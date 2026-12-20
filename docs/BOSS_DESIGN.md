@@ -1,0 +1,161 @@
+# Abyssal Hunter — Boss Design Specification
+
+This document is the **binding design contract** for every boss and minor enemy in Abyssal Hunter. Automated verification (`npm run sim:check`) enforces the data-encoded timing, answer, breakable, stagger, and readability rules below.
+
+---
+
+## 1. Anatomy Contract (Every Boss)
+
+1. **Dedicated Boss Chassis & Renderer**
+   - Bosses are **never** built from a player `CoreBodyPlanId` (`LANCER`, `BASTION`, `DRIFTER`).
+   - Each boss is defined as pure data in `src/sim/bosses/<boss>.ts` and rendered by a dedicated procedural canvas module in `src/render/bosses/<boss>.ts` supporting explicit visual states: `IDLE`, `MOVE`, `TELL`, `ACTIVE`, `RECOVERY`, `STAGGERED`, `PART_BROKEN`, and `PART_REGROWING`.
+   - Bosses are effectively immovable (`mass >= 1000` / infinite separation bias); touching a boss gently separates the player without contact damage unless an active contact move is executing.
+
+2. **Armored Shell (Chip Damage Only)**
+   - Most of the boss hurtbox is an armored shell taking **15–25%** damage (Carapace Tyrant front armor takes ~10% until cracked).
+   - Always hittable so players retain agency and build momentum, but strictly chip damage—fast kills require positioning, cracking armor, breaking organs, or exploiting stagger windows.
+
+3. **One Explicit Weak Point**
+   - Every boss exposes a distinct weak point via **positioning** (rear soft shell, flank, underside) or **timing** (recovery windows after major moves).
+   - Weak-point hits deal full or bonus damage and contribute high stagger.
+
+4. **1–2 Oversized Breakable Organs**
+   - Visually derived from the player organ they drop, rendered at **~2–3× player organ scale** with their own dedicated HP bar on both the boss body and HUD.
+   - Breaking an organ **must**:
+     1. Disable or materially weaken a specific declared boss move.
+     2. Inflict a large immediate stagger chunk.
+     3. Visibly alter the boss silhouette (sheared socket + pulsing scar).
+     4. Increase personal loot drop odds for that fight (`+15%` primary roll per break up to `95%`, `+10%` bonus roll per break, `+2%` Nightmare Apex chance per break).
+   - Breakables **regrow after ~20s** *(default)* with an unmistakable pulsing bud telegraph before restoring the organ and its move.
+
+5. **Stagger Meter & Topple Window**
+   - Filled by weak-point hits, organ breaks, heavy melee/whip impacts, Lancer dash-end strikes, and Bastion perfect-timed Braces.
+   - At 100% stagger, the boss **topples for ~3.0s** *(default)*: active moves are interrupted, movement halts, and the boss's exposed core takes heavily increased damage.
+
+---
+
+## 2. Move & Telegraph Contract
+
+6. **Signature Moves + Phase Escalation**
+   - Every boss has **3–4 signature moves** in Phase 1 and adds **+1 signature move per phase** (or co-op phase twist).
+   - Most moves belong to the boss body; organ-tied moves are explicitly declared so breaking that organ disables or weakens them.
+   - Minor enemies run on the exact same boss framework with **1–2 moves each**, acting as low-stakes move-reading practice before the boss.
+
+7. **Mandatory Three-Stage Lifecycle (`TELL → ACTIVE → RECOVERY`)**
+   - Every move must transition cleanly through `TELL → ACTIVE → RECOVERY`.
+   - Every `TELL` must be visible **both on the arena floor AND on the boss body** (charge glow, wind-up posture, limb pull-back).
+   - **Data-encoded minimums** (asserted by `sim:check`):
+     - Minimum Tell: **600ms (36 ticks)** on Normal/Hard, **450ms (27 ticks)** on Nightmare.
+     - Minimum Recovery: **800ms (48 ticks)** on all tiers.
+
+8. **Mandatory Single Answer Tag**
+   - Every move declares **exactly one** canonical answer from:
+     - `MOVE_OUT` — exit the danger zone before active ticks begin.
+     - `DASH_THROUGH` — use dash i-frames to cross a ring, wave, or sweeping line.
+     - `GET_BEHIND` — flank behind the boss's facing arc.
+     - `GET_CLOSE` — move inside a safe inner ring or close gap during barrage/wind-up.
+     - `BREAK_LINE` — break line-of-sight or snap a grab/tether line.
+     - `BREAK_ORGAN` — destroy an oversized boss organ to neutralize/weaken the threat.
+     - `SPREAD` — separate from co-op partner (Hard/Nightmare co-op; solvable solo).
+     - `STACK` — group with co-op partner to split or share a mechanic (Hard/Nightmare co-op; solvable solo).
+   - **No answer, no ship.**
+
+9. **No Contradictory Overlaps**
+   - Never overlap two simultaneous moves with contradictory answers (e.g., `STACK` + `SPREAD`, or `MOVE_OUT` + `GET_CLOSE` covering the same space) unless explicitly authored as a telegraphed Hard/Nightmare combo with staggered timing.
+
+10. **Damage & One-Shot Discipline**
+    - Clean-hit damage targets **20–35%** of an expected-gear player's Core HP.
+    - One-shots are prohibited except for explicitly named mechanic checks with **≥ 1.2s (72 ticks)** tells.
+    - Boss knockback on players is **fixed-distance and readable** (knockback into arena hazards is deliberate, never pinball).
+
+11. **Deterministic Move Selection**
+    - Weighted by target range band (`CLOSE`, `MID`, `FAR`) and move cooldowns.
+    - No move may be selected more than **2 times in a row**.
+    - Driven strictly by `SeededPRNG`; never per-tick random coin flips.
+
+12. **Universal Grab & Tether Rule**
+    - Every grab or tether follows one universal escape rule: **break by sustained pull-away or dashing**.
+    - Visual tether tension must thin dynamically and shift **crisp white → pulsing red-orange** as it nears snapping.
+
+13. **Difficulty Tier Scaling Without Readability Loss**
+    - Normal → Hard → Nightmare may add/combine moves, tighten tells *within the minimums in Rule 7*, and scale HP/damage/cadence.
+    - Difficulty tiers **never** shrink telegraph clarity, dim contrast, or hide floor indicators.
+
+14. **Fight-Length & Soft Enrage Targets**
+    - Expected-gear fight durations:
+      - **Normal**: 2–3 min (120–180s)
+      - **Hard**: 3–4 min (180–240s)
+      - **Nightmare**: 4–5 min (240–300s)
+    - **Soft enrage** triggers at **2× target upper bound** (accelerating pressure so stalled fights resolve).
+
+15. **Colorblind-Safe, Unobscured Telegraphs**
+    - Telegraphs always render on a dedicated layer **above water, arena floor, ink clouds, and ambient particles**, never hidden behind boss organs or visual FX.
+    - Every telegraph pairs an Okabe-Ito-safe color with **non-color shape/pattern cues** (perimeter stroke style, animated inner fill progression, directional chevrons or arrows):
+
+| Answer / Category | Primary Hue | Pattern / Shape Cue |
+|---|---|---|
+| `MOVE_OUT` / Direct Hit | Vermilion-Orange (`#ea580c`) | Solid outer border + expanding inner fill + dashed danger rim |
+| `DASH_THROUGH` / Wave / Ring | Sky-Blue (`#38bdf8`) | Double ring + outward/directional chevrons showing i-frame timing |
+| `GET_BEHIND` / `GET_CLOSE` | Amber-Gold (`#f59e0b`) | Highlighted safe-sector arc or directional wedge |
+| `BREAK_LINE` / Grab / Tether | Crisp White → Red-Orange | Dynamic width thinning + tension sparks + aim sightline |
+| `STACK` (Co-op Hard+) | Warm Yellow (`#facc15`) | Inward-pointing chevrons converging on anchor |
+| `SPREAD` (Co-op Hard+) | Bright Magenta (`#e879f9`) | Outward radial rings + dashed minimum separation perimeter |
+
+---
+
+## 3. Threat, Targeting & Anti-Kite Rules
+
+- Boss threat is **100% deterministic and visible** via a target marker on the targeted hunter.
+- Threat score combines: proximity weight + decaying recent damage + stickiness timer (prevents rapid flip-flopping).
+- Specific moves may explicitly override threat to target the **farthest player** (anti-turret check) or temporarily lock onto a **Drifter ink decoy**.
+- **Mandatory Anti-Kite / Ranged-Threat Rule (All Real Bosses):** No boss may be passively farmed from long range without threat. Every real boss must actively close distance (mobile chassis, charges, or pylon relocations) **AND** carry at least one long-range pressure move (`rangeBand: "FAR"` — e.g., `Burrow Charge`, `Siege Barrage`, `Harpoon`) that specifically punishes stationary ranged campers (such as a Drifter holding position inside a Resonance Well).
+
+---
+
+## 4. Boss Roster & Exclusive Loot Pools
+
+Every droppable organ belongs to **exactly one boss** (12 organs = 3 bosses × 4 organs).
+
+### Boss 1: Carapace Tyrant *(Crab — Teaches Positioning)*
+- **Arena Palette**: Cold Abyssal Trench (`#040b12` → `#091926`, pale limestone ledges).
+- **Weak Point**: Rear soft shell. Front armor takes ~10% damage; sustained front damage cracks front armor → stagger chunk + front armor drops for ~10s.
+- **Breakable Organ**: **Crusher Claw** (oversized Maw-like pincer). Breaking it disables *Crusher Grab*.
+- **Signature Moves**:
+  - *Claw Sweep* — front cone (`MOVE_OUT`).
+  - *Crusher Grab* — front grab → throw toward rim (`BREAK_LINE` / `DASH_THROUGH`, disabled when Crusher Claw broken).
+  - *Pivot Tail Slam* — rear cone punishing greedy rear camping (`MOVE_OUT`).
+  - *Burrow Charge* — telegraphed line charge (`MOVE_OUT`, long-range gap-closer against ranged kiters).
+  - *Phase 2 — Shell Quake* — expanding shockwave ring (`DASH_THROUGH`).
+- **Exclusive Drop Pool**: `CHITIN_PLATE`, `GRINDER_MAW`, `BONE_SPIKE`, `CALCIFIED_SPINE`.
+
+### Boss 2: Siege Siphon *(Artillery — Teaches Closing Distance Under Fire)*
+- **Arena Palette**: Thermal Basalt Caldera (`#0e0908` → `#1c120d`, 3–4 ember anchor pylons).
+- **Fixed Rhythm**:
+  - *Siege*: Anchors in place firing marked impact barrages (`MOVE_OUT` / `GET_CLOSE`, directly pressures distant Resonance Wells).
+  - *Relocate*: After sustained close pressure, telegraphs rapid reposition to a visible anchor pylon with the **destination highlighted during the tell**.
+  - *Point-Blank Blister Pop*: Close-range radial burst punishing careless hugging (`MOVE_OUT`); its recovery is the main melee punish window.
+- **Breakable Organs**: **Mortar Battery** (weakens barrages) and **Anchor** (shortens Siege duration).
+- **Phase 2**: *Creeping Barrage Walls* (`MOVE_OUT` / `DASH_THROUGH`).
+- **Exclusive Drop Pool**: `RECOIL_SPITTER`, `VOLATILE_BLISTER`, `JET_FLAGELLA`, `BIO_ANCHOR`.
+
+### Boss 3: Abyssal Angler *(Tether — Teaches Breaking Free & Partner Rescue)*
+- **Arena Palette**: Hadal Voltaic Rift (`#060814` → `#10152b`, conducting abyssal pylons).
+- **Breakable Organs**: **Voltaic Lure** and **Harpoon Tendril**.
+- **Signature Moves**:
+  - *Harpoon* — ≥0.6s aim-line tell; reels caught hunter toward Maw or hazard; breaks via sustained pull-away or dash (`BREAK_LINE`, long-range anti-kite check).
+  - *Lure Flash* — Voltaic ring discharge (`MOVE_OUT`).
+  - *Pylon Tether* — electrified beams linking arena pylons (`DASH_THROUGH`).
+  - *Maw Lunge* — committed frontal lunge (`GET_BEHIND`).
+  - *Phase 2 (Co-op)* — Twin Harpoons (one per hunter; partner can bump/harpoon the caught hunter free).
+- **Exclusive Drop Pool**: `HARPOON_TENDRIL`, `VOLTAIC_NODE`, `INK_VENT`, `BUMPER_SAC`.
+
+---
+
+## 5. Phase 1 Training Dummy *(Feel Calibration Boss)*
+
+Used exclusively in Phase 1 to validate movement precision, dash distance, i-frame windows, and body variants before Phase 2's full Carapace Tyrant:
+- **Anatomy**: Immovable armored training construct with a rear weak-point arc and stagger meter.
+- **Move 1 — Sweeping Slam (`MOVE_OUT`)**: `100°` frontal cone, `750ms` tell (45 ticks), `167ms` active (10 ticks), `900ms` recovery (54 ticks).
+- **Move 2 — Pulse Ring (`DASH_THROUGH`)**: Expanding shockwave ring (`90px → 390px`) with a distinct amber-gold 360° launch charge ring at `90px`, `800ms` tell (48 ticks), `533ms` wave sweep (32 ticks), `950ms` recovery (57 ticks).
+- **Move 3 — Target Barrage (`MOVE_OUT`, `rangeBand: "FAR"`)**: Ranged `122px` ground impact zone locking onto the target's position to test ranged positioning and Drifter's Resonance Well (`767ms` tell / 46 ticks, `167ms` active / 10 ticks, `900ms` recovery / 54 ticks).
+

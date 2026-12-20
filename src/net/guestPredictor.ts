@@ -1,0 +1,329 @@
+import { CORE_BODY_PLANS, SIM_CONFIG } from "../config.ts";
+import {
+  applyCoreControlForces,
+  createCreatureEntity,
+  stepCreatureDashTimers,
+  stepPhysicsSubsteps,
+  syncOrganWorldTransforms,
+  triggerCreatureDash,
+  wrapAngleRad,
+} from "../sim/physics.ts";
+import { ORGAN_PLUGINS } from "../sim/organs.ts";
+import type {
+  ArenaToyEntity,
+  ControlInput,
+  CreatureBlueprint,
+  CreatureEntity,
+  PlayerModifiers,
+  SimSnapshot,
+} from "../sim/types.ts";
+
+interface BufferedGuestInput {
+  seq: number;
+  clientTimeMs: number;
+  input: ControlInput;
+}
+
+export interface GuestPredictionMetrics {
+  reconcileCount: number;
+  snapCount: number;
+  maxCorrectionPx: number;
+  avgCorrectionPx: number;
+  lastCorrectionPx: number;
+}
+
+/**
+ * Client-Side Prediction (Option B) for Co-op Guests:
+ * - Predicts ONLY the local guest's own creature (movement, dash, and kinematic organ transforms).
+ * - Boss, host player, minor enemies, projectiles, and telegraphs remain smoothly interpolated
+ *   from authoritative host snapshots.
+ * - On host snapshot reconciliation, re-simulates unacked inputs from the host's authoritative
+ *   creature state and blends corrections smoothly over ~100ms (snapping only beyond 160px).
+ */
+export class GuestSelfPredictor {
+  private readonly creatureId: number;
+  private readonly arenaRadius: number;
+  private readonly currentStartRadius: number;
+  private readonly arenaToys: ArenaToyEntity[];
+
+  private predicted: CreatureEntity;
+  private inputBuffer: BufferedGuestInput[] = [];
+  private nextSeq = 1;
+
+  // Smooth visual reconciliation blend offset (decays to 0 over ~100ms)
+  private blendOffsetX = 0;
+  private blendOffsetY = 0;
+  private blendAngleOffset = 0;
+
+  // Telemetry for Phase 3 acceptance testing
+  private reconcileCount = 0;
+  private snapCount = 0;
+  private maxCorrectionPx = 0;
+  private totalCorrectionPx = 0;
+  private lastCorrectionPx = 0;
+
+  constructor(params: {
+    creatureId: number;
+    blueprint: CreatureBlueprint;
+    modifiers?: PlayerModifiers;
+    spawnX: number;
+    spawnY: number;
+    spawnAngle: number;
+    arenaRadius: number;
+    currentStartRadius: number;
+    arenaToys: ArenaToyEntity[];
+  }) {
+    this.creatureId = params.creatureId;
+    this.arenaRadius = params.arenaRadius;
+    this.currentStartRadius = params.currentStartRadius;
+    this.arenaToys = params.arenaToys.map((t) => ({ ...t }));
+
+    this.predicted = createCreatureEntity({
+      id: params.creatureId,
+      blueprint: params.blueprint,
+      isPlayer: true,
+      isHuman: true,
+      teamId: 1,
+      modifiers: params.modifiers,
+      x: params.spawnX,
+      y: params.spawnY,
+      angle: params.spawnAngle,
+    });
+  }
+
+  private stepSingleCreature(body: CreatureEntity, input: ControlInput): void {
+    if (!body.alive) return;
+    body.wobblePhase += 0.14;
+    const plan = CORE_BODY_PLANS[body.coreBodyPlan];
+
+    if (!body.downed) {
+      const dashJustPressed = input.dash && !body.dashWasPressed;
+      body.dashWasPressed = input.dash;
+
+      if (plan.dashVariant === "BASTION_BRACE") {
+        if (dashJustPressed && body.dashCharges > 0 && body.dashActiveTicks === 0 && body.dashChargeTicks === 0) {
+          body.dashChargeTicks = 1;
+          body.dashChargeMaxTicks = SIM_CONFIG.bastionChargeMaxTicks;
+        } else if (body.dashChargeTicks > 0) {
+          if (input.dash && body.dashChargeTicks < SIM_CONFIG.bastionChargeAutoReleaseTicks) {
+            body.dashChargeTicks++;
+          } else {
+            const rawSpan = Math.max(
+              1,
+              SIM_CONFIG.bastionChargeMaxTicks - SIM_CONFIG.bastionChargeTapCutoffTicks
+            );
+            const cf =
+              body.dashChargeTicks <= SIM_CONFIG.bastionChargeTapCutoffTicks
+                ? 0
+                : Math.min(1, (body.dashChargeTicks - SIM_CONFIG.bastionChargeTapCutoffTicks) / rawSpan);
+            body.dashChargeTicks = 0;
+            triggerCreatureDash(body, input, cf);
+          }
+        }
+      } else if (dashJustPressed) {
+        triggerCreatureDash(body, input);
+      }
+      stepCreatureDashTimers(body);
+    }
+
+    stepPhysicsSubsteps({
+      creatures: [body],
+      arenaToys: this.arenaToys,
+      tethers: [],
+      arenaRadius: this.arenaRadius,
+      currentStartRadius: this.currentStartRadius,
+      applySubstepForces: (c) => {
+        applyCoreControlForces(c, input, undefined, true);
+        if (!c.downed) {
+          for (let oi = 0; oi < c.organs.length; oi++) {
+            const org = c.organs[oi];
+            if (org.disabledTicks > 0) continue;
+            ORGAN_PLUGINS[org.node.organId]?.onSubstepForce?.(c, org, input);
+          }
+        }
+      },
+      options: {
+        dragEnabled: true,
+        arenaContainmentEnabled: true,
+      },
+    });
+    syncOrganWorldTransforms(body);
+  }
+
+  /**
+   * Advances local guest prediction by 1 fixed tick (60Hz) and buffers the input for reconciliation.
+   */
+  predictLocalStep(input: ControlInput, clientTimeMs: number): number {
+    const seq = this.nextSeq++;
+    this.inputBuffer.push({
+      seq,
+      clientTimeMs,
+      input: { ...input, clientTimestampMs: clientTimeMs },
+    });
+    if (this.inputBuffer.length > 90) {
+      this.inputBuffer.shift();
+    }
+
+    this.stepSingleCreature(this.predicted, input);
+
+    // Smoothly decay visual reconciliation error over ~100ms
+    const blendTicks = Math.max(1, (SIM_CONFIG.guestReconcileBlendMs / 1000) / SIM_CONFIG.dt);
+    const decay = Math.exp(-3.2 / blendTicks);
+    this.blendOffsetX *= decay;
+    this.blendOffsetY *= decay;
+    this.blendAngleOffset *= decay;
+    if (Math.abs(this.blendOffsetX) < 0.25) this.blendOffsetX = 0;
+    if (Math.abs(this.blendOffsetY) < 0.25) this.blendOffsetY = 0;
+    if (Math.abs(this.blendAngleOffset) < 0.004) this.blendAngleOffset = 0;
+
+    return seq;
+  }
+
+  /**
+   * Reconciles against an authoritative host snapshot by re-simulating unacked inputs
+   * and blending any discrepancy smoothly over ~100ms (snapping only beyond 160px).
+   */
+  reconcileFromHost(hostSnapshot: SimSnapshot, hostApproxReceiptTimeMs: number, estimatedRttMs = 120): void {
+    const auth = hostSnapshot.creatures.find((c) => c.id === this.creatureId);
+    if (!auth) return;
+
+    const prevVisualX = this.predicted.x + this.blendOffsetX;
+    const prevVisualY = this.predicted.y + this.blendOffsetY;
+    const prevVisualAngle = wrapAngleRad(this.predicted.angle + this.blendAngleOffset);
+
+    // Drop inputs older than the host snapshot's estimated generation time
+    const ackCutoffMs = hostApproxReceiptTimeMs - Math.max(16, estimatedRttMs * 0.5);
+    this.inputBuffer = this.inputBuffer.filter((entry) => entry.clientTimeMs > ackCutoffMs);
+
+    // Clone authoritative host state for local guest creature and replay unacked inputs
+    const replayed: CreatureEntity = {
+      ...this.predicted,
+      x: auth.x,
+      y: auth.y,
+      vx: auth.vx,
+      vy: auth.vy,
+      angle: auth.angle,
+      angularVelocity: auth.angularVelocity,
+      hp: auth.hp,
+      maxHp: auth.maxHp,
+      alive: auth.alive,
+      downed: auth.downed,
+      reviveProgressTicks: auth.reviveProgressTicks,
+      reviveTotalTicks: auth.reviveTotalTicks,
+      selfRevivesRemaining: auth.selfRevivesRemaining,
+      dashCharges: auth.dashCharges,
+      dashActiveTicks: auth.dashActiveTicks,
+      iframeTicks: auth.iframeTicks,
+      braceTicks: auth.braceTicks,
+      hitFlashTicks: auth.hitFlashTicks,
+      tailAngleOffset: auth.tailAngleOffset,
+      organs: this.predicted.organs.map((o, idx) => ({
+        ...o,
+        cooldownTicks: auth.organs[idx]?.cooldownTicks ?? o.cooldownTicks,
+        disabledTicks: auth.organs[idx]?.disabledTicks ?? o.disabledTicks,
+        flashTicks: auth.organs[idx]?.flashTicks ?? o.flashTicks,
+        node: { ...o.node },
+      })),
+    };
+    syncOrganWorldTransforms(replayed);
+
+    for (let i = 0; i < this.inputBuffer.length; i++) {
+      this.stepSingleCreature(replayed, this.inputBuffer[i].input);
+    }
+
+    const errX = prevVisualX - replayed.x;
+    const errY = prevVisualY - replayed.y;
+    const errDist = Math.hypot(errX, errY);
+
+    this.reconcileCount++;
+    this.lastCorrectionPx = errDist;
+    this.totalCorrectionPx += errDist;
+    if (errDist > this.maxCorrectionPx) this.maxCorrectionPx = errDist;
+
+    this.predicted = replayed;
+
+    if (errDist > SIM_CONFIG.guestReconcileSnapPx) {
+      // Beyond snap threshold (e.g. teleport/major knockback desync): snap immediately
+      this.snapCount++;
+      this.blendOffsetX = 0;
+      this.blendOffsetY = 0;
+      this.blendAngleOffset = 0;
+    } else {
+      // Smoothly blend correction over ~100ms so normal movement has zero visual snapping
+      this.blendOffsetX = errX;
+      this.blendOffsetY = errY;
+      this.blendAngleOffset = wrapAngleRad(prevVisualAngle - replayed.angle);
+    }
+  }
+
+  /**
+   * Produces a render-ready SimSnapshot where ONLY the guest's own creature uses the
+   * smoothed predicted state (with kinematic organ transforms), while everything else
+   * stays cleanly interpolated from the host.
+   */
+  applyToSnapshot(interpolatedHostSnapshot: SimSnapshot): SimSnapshot {
+    const px = this.predicted.x + this.blendOffsetX;
+    const py = this.predicted.y + this.blendOffsetY;
+    const pAngle = wrapAngleRad(this.predicted.angle + this.blendAngleOffset);
+    const plan = CORE_BODY_PLANS[this.predicted.coreBodyPlan] ?? CORE_BODY_PLANS.LANCER;
+    const cos = Math.cos(pAngle);
+    const sin = Math.sin(pAngle);
+    const tailAng = pAngle + this.predicted.tailAngleOffset;
+    const cosT = Math.cos(tailAng);
+    const sinT = Math.sin(tailAng);
+
+    return {
+      ...interpolatedHostSnapshot,
+      creatures: interpolatedHostSnapshot.creatures.map((c) => {
+        if (c.id !== this.creatureId) return c;
+        const organs = c.organs.map((o) => {
+          const isTail = plan.hasArticulatedTail && o.node.mountSegment === "TAIL";
+          const useC = isTail ? cosT : cos;
+          const useS = isTail ? sinT : sin;
+          return {
+            ...o,
+            worldX: px + (o.localX * useC - o.localY * useS),
+            worldY: py + (o.localX * useS + o.localY * useC),
+            worldAngle: (isTail ? tailAng : pAngle) + o.node.mountAngleRad,
+          };
+        });
+        return {
+          ...c,
+          x: px,
+          y: py,
+          vx: this.predicted.vx,
+          vy: this.predicted.vy,
+          angle: pAngle,
+          dashCharges: this.predicted.dashCharges,
+          dashActiveTicks: this.predicted.dashActiveTicks,
+          dashChargeTicks: this.predicted.dashChargeTicks,
+          iframeTicks: Math.max(c.iframeTicks, this.predicted.iframeTicks),
+          braceTicks: Math.max(c.braceTicks, this.predicted.braceTicks),
+          tailAngleOffset: this.predicted.tailAngleOffset,
+          tailWorldX: plan.hasArticulatedTail ? px - cosT * plan.tailOffset : px,
+          tailWorldY: plan.hasArticulatedTail ? py - sinT * plan.tailOffset : py,
+          organs,
+        };
+      }),
+    };
+  }
+
+  getPredictedPosition(): { x: number; y: number; angle: number } {
+    return {
+      x: this.predicted.x + this.blendOffsetX,
+      y: this.predicted.y + this.blendOffsetY,
+      angle: wrapAngleRad(this.predicted.angle + this.blendAngleOffset),
+    };
+  }
+
+  getMetrics(): GuestPredictionMetrics {
+    return {
+      reconcileCount: this.reconcileCount,
+      snapCount: this.snapCount,
+      maxCorrectionPx: this.maxCorrectionPx,
+      avgCorrectionPx:
+        this.reconcileCount > 0 ? this.totalCorrectionPx / this.reconcileCount : 0,
+      lastCorrectionPx: this.lastCorrectionPx,
+    };
+  }
+}
