@@ -66,7 +66,7 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 1. **Unobscured, Colorblind-Safe Telegraphs:** Floor telegraphs must always render above water, ink clouds, and ambient particles, using both Okabe-Ito-safe colors and distinct shape/pattern cues (border dash, fill progress, directional chevrons).
 2. **Keep the Illustrated Combat Guide Updated:** Whenever changing core combat mechanics, boss telegraphs, dash variants, or arenas:
    - Update `src/ui/CombatGuideModal.tsx` so rules and numbers derive from `SIM_CONFIG` / boss configs.
-   - Update deterministic scenes in `src/ui/TutorialShotStage.tsx` and regenerate `public/tutorial/*.png` via `python3 scripts/capture-tutorial-shots.py` when completing readability/tutorial passes (Phase 6).
+   - Update the scenes in `src/ui/TutorialShotStage.tsx`, which the guide draws live, and look at them: `?tutorialShot=<scene>`, or all at once with `python3 scripts/capture-tutorial-shots.py`.
 
 ---
 

@@ -279,3 +279,6 @@ Measured with the realistic bot at Expected gear on 10 tuning seeds, then confir
 - Maw Lunge recovery is `84` ticks; other Angler and Siphon recoveries went down to `48–60`.
 - Co-op HP: Siphon Normal `2.05` → `2.8`; Angler `4.6 / 3.35 / 2.95` → `2.4 / 2.1 / 2.0`.
 - **Bots:** they sidestep or parry bolts, step out just before impact instead of at 62% of a tell, and swim to the cool ring.
+
+### V2 Phase 7 — Sweep
+- Recoil Spitter glob damage `14.5` → `18`. On Nightmare the Bastion bot ran out of time with it on every boss, and Lancer won the crab `2/10`. At `18` Lancer wins `4/6` to `6/6` on all three bosses, Bastion `6/6` on the crab and `5/6` on the Angler. Bastion still never beats the Siphon with it; `21` did not change that.

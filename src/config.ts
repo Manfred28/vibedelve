@@ -673,7 +673,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     role: "Ranged Part-Breaker",
     keybindHint: "LMB, aims at cursor",
     description:
-      "Fires acid globs at the cursor with real recoil. About 60% of melee damage, but +50% to breakable parts, from any distance. Perfect parry: a point-blank blast.",
+      "Fires acid globs at the cursor with real recoil. Less damage than melee, but +50% to breakable parts, from any distance. Perfect parry: a point-blank blast.",
     rankPhysicalDesc: [
       "R2: +20% larger glob & pierces +1 target",
       "R3: Twin shot (2 angled piercing globs)",
@@ -686,7 +686,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     partDamageMult: 1.5,
     spitterGlobSpeed: 740,
     spitterGlobRadius: 9,
-    spitterGlobDamage: 14.5,
+    spitterGlobDamage: 18,
     spitterGlobKnockback: 1800,
     spitterGlobTicks: 68,
     spitterRecoilImpulse: 2200,

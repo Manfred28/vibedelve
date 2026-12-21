@@ -1,36 +1,44 @@
 import React, { useEffect, useState } from "react";
 import {
-  X,
+  Anchor,
+  BookOpen,
   ChevronLeft,
   ChevronRight,
-  BookOpen,
-  Wind,
-  Shield,
   Crosshair,
+  Flame,
+  Hammer,
+  Shield,
+  Swords,
   Target,
-  Anchor,
+  Wind,
+  X,
   Zap,
 } from "lucide-react";
-import { ALL_ORGAN_IDS, CORE_BODY_PLANS, ECONOMY_CONFIG, SIM_CONFIG } from "../config.ts";
+import { CORE_BODY_PLANS, ECONOMY_CONFIG, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
+import { ABYSSAL_ANGLER_SPEC } from "../sim/bosses/abyssalAngler.ts";
 import { CARAPACE_TYRANT_SPEC } from "../sim/bosses/carapaceTyrant.ts";
-import { TRAINING_DUMMY_SPEC } from "../sim/bosses/trainingDummy.ts";
+import { SIEGE_SIPHON_SPEC } from "../sim/bosses/siegeSiphon.ts";
+import { getBossSpec } from "../sim/bosses/tiers.ts";
+import type { BossSpec } from "../sim/types.ts";
 import { TutorialShotCanvas, type TutorialShotId } from "./TutorialShotStage.tsx";
 
+const sec = (ticks: number, digits = 0): string => (ticks / SIM_CONFIG.tickRate).toFixed(digits);
+const ms = (ticks: number): number => Math.round((ticks / SIM_CONFIG.tickRate) * 1000);
+const pct = (frac: number): string => `${Math.round(frac * 100)}%`;
+const getMove = (spec: BossSpec, id: string) => spec.moves.find((m) => m.id === id)!;
+
+const { LANCER, BASTION } = CORE_BODY_PLANS;
+const GUARD = BASTION.guard!;
 const CRAB_GUARD = CARAPACE_TYRANT_SPEC.guard!;
-const GUARD_OPEN_SEC = (CRAB_GUARD.openTicks / 60).toFixed(0);
-const PART_REGROW_SEC = (SIM_CONFIG.bossBreakableRegrowTicks / 60).toFixed(0);
-const TAIL_DWELL_SEC = (
-  (CARAPACE_TYRANT_SPEC.moves.find((m) => m.id === "carapace_tail_slam")?.minBehindTicks ?? 48) / 60
-).toFixed(1);
-const GRAB_CD_SEC = (
-  (CARAPACE_TYRANT_SPEC.moves.find((m) => m.id === "carapace_crusher_grab")?.cooldownTicks ?? 360) / 60
-).toFixed(0);
-const PARRY_DIM_WINDOW_SEC = (SIM_CONFIG.perfectParryDiminishWindowTicks / 60).toFixed(0);
-const GUARD = CORE_BODY_PLANS.BASTION.guard!;
-const PERFECT_MS = Math.round((GUARD.perfectTicks / 60) * 1000);
-const GOOD_MS = Math.round((GUARD.goodTicks / 60) * 1000);
-const WHIFF_SEC = (GUARD.whiffLockoutTicks / 60).toFixed(1);
-const RALLY_SEC = (SIM_CONFIG.rallyWindowTicks / 60).toFixed(0);
+const REGROW_SEC = sec(SIM_CONFIG.bossBreakableRegrowTicks);
+const TAIL_DWELL_SEC = sec(getMove(CARAPACE_TYRANT_SPEC, "carapace_tail_slam").minBehindTicks!, 1);
+const FORTRESS_SEC = sec(getBossSpec("CARAPACE_TYRANT", "NIGHTMARE", 2).moves.find((m) => m.fortress)!.nightmareTellTicks!);
+const ERUPTION_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_caldera_eruption").tellTicks, 1);
+const MAW_SEC = sec(getMove(ABYSSAL_ANGLER_SPEC, "angler_abyssal_maw").tellTicks, 1);
+const BOSSES = [CARAPACE_TYRANT_SPEC, SIEGE_SIPHON_SPEC, ABYSSAL_ANGLER_SPEC];
+const BEST_REAR_MULT = Math.max(...BOSSES.map((b) => b.weakPointDamageMult));
+const BEST_TOPPLE_MULT = Math.max(...BOSSES.map((b) => b.staggeredDamageMult));
+const BEACHED_SEC = sec(getMove(ABYSSAL_ANGLER_SPEC, "angler_maw_lunge").recoveryTicks, 1);
 
 interface CombatGuideModalProps {
   onClose: () => void;
@@ -38,6 +46,7 @@ interface CombatGuideModalProps {
 
 interface GuideEntry {
   id: TutorialShotId;
+  tab: string;
   title: string;
   category: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -49,99 +58,108 @@ interface GuideEntry {
 
 const GUIDE_ENTRIES: GuideEntry[] = [
   {
-    id: "dash-evade",
-    title: "Precision Movement & Dash i-Frames",
-    category: "MOVEMENT & EVASION",
+    id: "movement",
+    tab: "Movement",
+    title: "Swimming and Dashing",
+    category: "BASICS",
     icon: Wind,
-    summary:
-      "Release WASD to brake to a crisp stop within a quarter second, and tap Space or Shift to dash through danger with invulnerability frames. Lancer has two long dashes, Bastion one short step. Each Jet Flagella gives Lancer a longer, faster-recharging dash.",
-    lookFor:
-      "A bright ice-blue shimmer halo around your hunter while i-frames are active, plus a clean EVADED! flash when passing safely through an active boss shockwave.",
-    howToUse:
-      "Save a Dash charge for expanding blue shockwave rings (DASH THROUGH). Dash directly across the ring rather than trying to outrun it.",
-    stats: `i-Frames: ${Math.round((CORE_BODY_PLANS.LANCER.dashIframeTicks / 60) * 1000)}ms · Stop Braking <= 250ms`,
+    summary: `Swim with WASD, aim with the cursor, and dash with Space or Shift. Nothing can hit you during the first part of a dash. Lancer has ${LANCER.dashMaxCharges} long dashes, Bastion ${BASTION.dashMaxCharges} short step.`,
+    lookFor: "The pale shimmer around your hunter: while it shows, attacks pass through you.",
+    howToUse: "Dash across a shockwave, toward the boss. Keep a dash ready for the moment something grabs you.",
+    stats: `Untouchable for ${ms(LANCER.dashIframeTicks)}ms (Lancer), ${ms(BASTION.dashIframeTicks)}ms (Bastion)`,
   },
   {
-    id: "three-bodies",
-    title: "Lancer Slots, Bastion Parry",
+    id: "classes",
+    tab: "Classes",
+    title: "Lancer Flanks, Bastion Parries",
     category: "CLASSES",
     icon: Shield,
-    summary:
-      `Lancer has a weapon, two mobility slots and one ability. Bastion has a weapon, a guard and two abilities. Bastion parries by pressing right-click just before a yellow, solid-bordered attack lands: up to ${PERFECT_MS}ms early is perfect (no damage, stagger, and your weapon counters), up to ${GOOD_MS}ms is good (${Math.round(GUARD.goodDamageReduction * 100)}% less damage).`,
-    lookFor:
-      "The attacker flashes yellow and a rising tone plays when a perfect parry is possible. After a good parry the lost HP turns grey on your bar.",
-    howToUse:
-      `Deal damage within ${RALLY_SEC}s to win the grey HP back. A tap that stops nothing locks your guard for ${WHIFF_SEC}s, holding it only blocks ${Math.round(GUARD.heldDamageReduction * 100)}%, and dashed orange attacks can't be parried at all: step out.`,
-    stats: `Lancer ${CORE_BODY_PLANS.LANCER.dashMaxCharges} dashes · Bastion perfect ${PERFECT_MS}ms, good ${GOOD_MS}ms`,
+    summary: `Lancer has a weapon, two mobility organs and one ability, and wins by being where the boss is not looking. Bastion has a weapon, a guard and two abilities, and stands its ground. Press right-click just before a yellow attack lands: up to ${ms(GUARD.perfectTicks)}ms early is perfect, and your weapon strikes back. Up to ${ms(GUARD.goodTicks)}ms early is good, and takes off ${pct(GUARD.goodDamageReduction)} of the damage.`,
+    lookFor: "The attacker flashes yellow when a perfect parry is possible. After a good parry, the health you lost turns grey.",
+    howToUse: `Deal damage within ${sec(SIM_CONFIG.rallyWindowTicks)}s to win grey health back. A press that stops nothing locks your guard for ${sec(GUARD.whiffLockoutTicks, 1)}s. Holding the guard only blocks ${pct(GUARD.heldDamageReduction)}.`,
+    stats: `Perfect ${ms(GUARD.perfectTicks)}ms · Good ${ms(GUARD.goodTicks)}ms`,
   },
   {
-    id: "boss-breakables",
-    title: "Breakable Parts & the Claw Guard",
-    category: "BOSS HUNTING",
-    icon: Target,
-    summary:
-      `Every boss has 1–3 oversized parts with their own HP. Breaking one disables a move and adds a lot of stagger. Carapace Tyrant has two claws. Its small Pincer raises a guard between attacks: while it is up, hits on the front do almost nothing, but they fill the guard meter. A full meter opens the front for ${GUARD_OPEN_SEC}s at ${CRAB_GUARD.openDamageMult}x damage.`,
-    lookFor:
-      "HP rings around the claws, and the pale arc across the crab's front while the guard is up. The arc fills with the meter.",
-    howToUse:
-      `Heavy weapons, burst abilities and claw damage fill the meter fastest. Perfectly parrying Pincer Jab opens the guard at once, and breaking the Pincer removes it until the claw regrows after ${PART_REGROW_SEC}s. Breaking the Crusher Claw stops Crusher Grab. Or skip the guard: flank to the soft rear.`,
-    stats: `Open guard: ${CRAB_GUARD.openDamageMult}x for ${GUARD_OPEN_SEC}s · Regrow: ${PART_REGROW_SEC}s`,
-  },
-  {
-    id: "boss-telegraphs",
-    title: "Reading Boss Telegraphs & Co-op Markers",
-    category: "POSITIONING & TIMING",
+    id: "telegraphs",
+    tab: "Warnings",
+    title: "Reading Attacks",
+    category: "BASICS",
     icon: Crosshair,
     summary:
-      `Every boss move follows a clear Tell -> Active -> Recovery rhythm with distinct boss body animations and colorblind-safe floor shapes. Carapace Tyrant skitters sideways to keep its front to you, counters rear campers with Tail Slam, paces Crusher Grab (${GRAB_CD_SEC}s CD) between Claw Sweeps and quick Pincer Jabs, and crashes stunned if you bait Burrow Charge into a Reef Rock. On Hard it adds Shell-Snap and Rubble Spit. Hard & Nightmare bosses tighten tells and chain follow-up combos.`,
+      "Every attack marks the floor first. The mark fills up and the attack lands when the fill reaches the border. Color and border tell you the answer: yellow and solid can be parried or dodged, orange and dashed must be left, blue double rings are dashed through.",
     lookFor:
-      "Every attack fills up to its border and lands when the fill arrives. Yellow with a solid border and a shield can be parried. Orange with a dashed border can't: get out. Blue double rings: dash through. Green arrows inward: stack. Watch for Carapace Tyrant clamping its rear vents crimson for Shell-Snap Pivot, and the double ring that fills up before a shockwave launches.",
+      "In co-op, green circles with arrows pointing in want both of you inside. Circles with arrows pointing out want you apart. Alone, leave either one.",
     howToUse:
-      "When pinned by Crusher Grab or Harpoon, press Dash immediately (Bastion can also parry a crush) or pull away continuously to snap the tether before the throw. On Hard/Nightmare, stay alert after Burrow Charge, Pylon Relocate, or Maw Lunge for chained follow-ups. Stay close to a Downed ally for 2.0s to revive them (solo hunters get 1 automatic self-revive per fight).",
-    stats: `Tell >= 600ms Normal/Hard / >= 450ms Nightmare · Ally Revive ${(
-      SIM_CONFIG.allyReviveTicks / 60
-    ).toFixed(1)}s`,
+      "On Hard and Nightmare some attacks lead straight into another. The boss calls out COMBO, so wait before you strike back.",
+    stats: `Warning: at least ${ms(SIM_CONFIG.bossMinTellNormalTicks)}ms, on Nightmare ${ms(SIM_CONFIG.bossMinTellNightmareTicks)}ms`,
   },
   {
-    id: "weakpoint-stagger",
-    title: "Rear Weak Point, Rear Counters & Stagger Topple",
-    category: "DAMAGE WINDOWS",
+    id: "stagger",
+    tab: "Openings",
+    title: "Weak Points, Parts and Stagger",
+    category: "BASICS",
     icon: Target,
-    summary:
-      `Bosses carry armored fronts that resist passive chip stagger and glowing rear weak points (${CARAPACE_TYRANT_SPEC.weakPointDamageMult}x). Flanking is contested: lingering behind Carapace Tyrant for ${TAIL_DWELL_SEC}s triggers Tail Slam, and on Hard a heavy rear burst triggers Shell-Snap Pivot. Weak-point hits, open-guard hits, Burrow rock crashes, organ breaks, and perfect parries (stagger diminishes over ${PARRY_DIM_WINDOW_SEC}s to prevent chain-staggers) fill Stagger (+${Math.round(SIM_CONFIG.bossStaggerEscalationPerTopple * 100)}%/topple Solo, +${Math.round(SIM_CONFIG.bossCoopStaggerEscalationPerTopple * 100)}% Co-op).`,
-    lookFor:
-      "The luminous amber-gold rear weak-point arc (clamping crimson during Shell-Snap Pivot), and the flipped underside / bright gold STAGGERED! state when the stagger meter fills.",
-    howToUse:
-      "Trade clean hit-and-move windows behind Carapace Tyrant rather than camping its tail, or open its guard head-on, then unload all primary organs during its topple.",
-    stats: `Rear ${CARAPACE_TYRANT_SPEC.weakPointDamageMult}x · Open guard ${CRAB_GUARD.openDamageMult}x · Topple ${TRAINING_DUMMY_SPEC.staggeredDamageMult}x–${CARAPACE_TYRANT_SPEC.staggeredDamageMult}x (${(
-      SIM_CONFIG.bossStaggerToppleTicks / 60
-    ).toFixed(1)}s)`,
+    summary: `The front of a boss is armored and its rear is soft. Hits on the rear, broken parts, perfect parries and heavy weapons fill the stagger bar. When it is full the boss topples for ${sec(SIM_CONFIG.bossStaggerToppleTicks, 1)}s and takes far more damage. Every topple makes the next one harder to reach.`,
+    lookFor: "The bright arc at the rear, the rings around breakable parts, and a boss lying on its back.",
+    howToUse: `Breaking a part takes one of the boss's attacks away until it regrows after ${REGROW_SEC}s. Save your abilities for a topple.`,
+    stats: `Rear up to ${BEST_REAR_MULT}x damage · Topple up to ${BEST_TOPPLE_MULT}x`,
   },
   {
-    id: "bio-anchor",
-    title: "Grapple & Arena Pylons",
-    category: "ARENA GEOMETRY",
-    icon: Anchor,
-    summary:
-      "Each boss arena has its own Reef Rocks and conductive Anchor Pylons. Siege Siphon teleports between pylons and Abyssal Angler electrifies them. Lancer's Grapple reels you to whatever the hook hits.",
-    lookFor:
-      "Hexagonal teal-rimmed pylons, the relocation lane of Siege Siphon, and the taut grapple cable.",
-    howToUse:
-      "Hook the boss to close in, a pylon or rock to leave a danger zone, or your ally to pull them to you.",
-    stats: "Grapple: Lancer mobility slot (Q or E)",
+    id: "guard",
+    tab: "Tyrant",
+    title: "Carapace Tyrant: Get Past the Guard",
+    category: "BOSS 1",
+    icon: Swords,
+    summary: `The small claw raises a guard between attacks. Hits on it do almost nothing, but they fill its meter, and a full meter opens the front for ${sec(CRAB_GUARD.openTicks)}s at ${CRAB_GUARD.openDamageMult}x damage. The other way is around: the rear is soft, but stay there for ${TAIL_DWELL_SEC}s and the tail comes down.`,
+    lookFor: "The pale arc across its front. It fills with the meter.",
+    howToUse: "Parry Pincer Jab or break the small claw to open the guard. Bait Burrow Charge into a rock to stun it.",
+    stats: `Hard: it hits back at the guard, and molts · Nightmare: break the vent in Shell Fortress within ${FORTRESS_SEC}s`,
   },
   {
-    id: "voltaic-ink",
-    title: "Crafting & Progression",
-    category: "HUB META LOOP",
+    id: "siphon",
+    tab: "Siphon",
+    title: "Siege Siphon: Close In and Stay",
+    category: "BOSS 2",
+    icon: Flame,
+    summary:
+      "It stands still and shoots at anyone out of reach, even while it recovers from an attack. Next to it the guns are silent. When you stay close, it jumps to a far pylon and you start again.",
+    lookFor: "The barrels glow white just before a burst. They fly to where you were, so swim sideways. On Nightmare they aim ahead of you, so turn.",
+    howToUse: "Bastion can parry the shots back. Breaking the Mortar Battery silences the guns until it regrows.",
+    stats: `Hard: barrages leave hot pools · Nightmare: reach the calm ring around it within ${ERUPTION_SEC}s`,
+  },
+  {
+    id: "angler",
+    tab: "Angler",
+    title: "Abyssal Angler: Wait for It to Beach",
+    category: "BOSS 3",
     icon: Zap,
-    summary:
-      `Break boss parts for their materials: ${ECONOMY_CONFIG.breaksForRare} breaks of one part in a hunt guarantee its rare material. Craft and rank up organs in the hub, and spend Essence on stats up to the limit your clears allow.`,
-    lookFor:
-      "Organs grow at Rank 2 and 3. Apex organs glow gold. The dots next to a boss part count its breaks.",
+    summary: `It circles you and hardly ever stops. After a Maw Lunge it lies still for ${BEACHED_SEC}s: that is your opening. Its harpoon drags you to its mouth.`,
+    lookFor: "A yellow lane means a lunge or a harpoon. Step aside, then go for the rear.",
+    howToUse: "Dash to snap the harpoon, or let it carry you into reach. Bastion can parry the lunge and the hook.",
+    stats: `Hard: lunges leave a live wire · Nightmare: Abyssal Maw pulls you in for ${MAW_SEC}s. Swim out, parry, or break its Lure`,
+  },
+  {
+    id: "arena",
+    tab: "Arena",
+    title: "Pylons, Hazards and Allies",
+    category: "ARENA",
+    icon: Anchor,
+    summary: `Urchins, hot pools and live wires each cost ${pct(SIM_CONFIG.rimHazardDamageFrac)} of your health per touch. Lancer's ${ORGAN_SPECS.GRAPPLE.name} pulls you to whatever the hook hits, or pulls an ally to you.`,
+    lookFor: "Hexagonal pylons and rocks. Both stop you, and both can be hooked.",
+    howToUse: `Hook a pylon to leave a danger zone, or the boss to close in. Stay next to a downed ally for ${sec(SIM_CONFIG.allyReviveTicks, 1)}s to revive them. Alone, you get back up once per fight.`,
+    stats: "Grapple goes in a Lancer mobility slot",
+  },
+  {
+    id: "crafting",
+    tab: "Crafting",
+    title: "Organs, Essence and Skills",
+    category: "BETWEEN HUNTS",
+    icon: Hammer,
+    summary: `Kills give shards and broken parts give materials. ${ECONOMY_CONFIG.breaksForRare} breaks of one part in a hunt guarantee its rare material. Craft organs and rank them up in the hub: a higher rank changes what an organ does. Harder tiers give stronger materials.`,
+    lookFor: "Left: Rank 1. Right: Apex, the final form, with the trait of the boss it came from.",
     howToUse:
-      "Clear a boss on Normal to open its skill row; Hard and Nightmare add modifiers and give stronger materials. Your slot buttons are left-click, right-click, Q and E.",
-    stats: `${ALL_ORGAN_IDS.length} Organs · 12 Skills`,
+      "Spend Essence on stats. Each first clear raises the limit. A Normal clear also opens a skill for each class, and Hard and Nightmare let you modify it.",
+    stats: "Slots: left-click, right-click, Q and E",
   },
 ];
 
@@ -207,7 +225,7 @@ export const CombatGuideModal: React.FC<CombatGuideModalProps> = ({ onClose }) =
                 }`}
               >
                 <TabIcon className="w-3.5 h-3.5" />
-                <span>{item.title.split(" ")[0]}</span>
+                <span>{item.tab}</span>
               </button>
             );
           })}
@@ -231,13 +249,13 @@ export const CombatGuideModal: React.FC<CombatGuideModalProps> = ({ onClose }) =
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
               <div className="rounded-xl bg-[#0b1c2c]/90 border border-slate-800 p-3.5">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300 mb-1">
-                  Visual Cue
+                  Look for
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">{entry.lookFor}</p>
               </div>
               <div className="rounded-xl bg-[#0b1c2c]/90 border border-slate-800 p-3.5">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300 mb-1">
-                  Tactical Play
+                  What to do
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">{entry.howToUse}</p>
               </div>

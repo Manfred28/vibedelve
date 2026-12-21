@@ -28,7 +28,7 @@ One entry per organ, kept current with the code. Numbers live in `ORGAN_SPECS` a
 |---|---|---|---|---|
 | Bone Spike | Burst damage scaled by speed | Starter; crab materials | Riposte thrust | A longer spike |
 | Crusher Maul | Slow overhead slam, charged on hold; huge stagger | Crab | Ground-slam shockwave | Bigger head, wider slam |
-| Recoil Spitter | Cursor-aimed ranged attack, about 60% of melee damage, +50% to breakable parts | Siphon | Point-blank blast | Bigger, piercing shots; then a twin shot |
+| Recoil Spitter | Cursor-aimed ranged attack, less damage than melee, +50% to breakable parts | Siphon | Point-blank blast | Bigger, piercing shots; then a twin shot |
 | Grinder Maw | Sustained damage while attached; cracks armor | Angler (placeholder) | Clamping bite that cracks armor | Wider jaws, faster chew |
 
 ### Mobility (Lancer)

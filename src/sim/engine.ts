@@ -808,7 +808,7 @@ export class ArenaSimulation {
         boss.y,
         1.45,
         boss.coreRadius + 75,
-        "#facc15",
+        "#fdba74",
         "TOPPLED!",
         undefined,
         boss.id

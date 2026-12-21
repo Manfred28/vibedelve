@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Captures deterministic 960x540 in-game tutorial screenshots from the live
-Abyssal Hunter renderer (`?tutorialShot=<scene>`) into `public/tutorial/`.
+Abyssal Hunter renderer (`?tutorialShot=<scene>`) into `tutorial-shots/` (git-ignored),
+to check them. The Combat Guide draws the same scenes live and does not use these files.
 
 Usage:
   python3 scripts/capture-tutorial-shots.py
@@ -15,16 +16,18 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT_DIR = ROOT / "public" / "tutorial"
+OUT_DIR = ROOT / "tutorial-shots"
 PORT = 4179
 SCENES = [
-    "dash-evade",
-    "three-bodies",
-    "boss-telegraphs",
-    "boss-breakables",
-    "weakpoint-stagger",
-    "bio-anchor",
-    "voltaic-ink",
+    "movement",
+    "classes",
+    "telegraphs",
+    "guard",
+    "stagger",
+    "siphon",
+    "angler",
+    "arena",
+    "crafting",
 ]
 
 

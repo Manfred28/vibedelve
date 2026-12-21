@@ -40,7 +40,7 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
     kind: "VENT_SPITTER",
     name: "Vent Spitter",
     color: "#f97316",
-    accentColor: "#fde047",
+    accentColor: "#a3e635",
     coreRadius: 24,
     maxHp: 130,
     moveSpeed: 145,

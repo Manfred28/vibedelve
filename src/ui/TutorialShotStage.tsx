@@ -1,336 +1,337 @@
 import React, { useEffect, useRef } from "react";
 import { SIM_CONFIG } from "../config.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
-import { createStarterBlueprint } from "../sim/loadout.ts";
+import { buildLoadoutBlueprint, createStarterBlueprint } from "../sim/loadout.ts";
 import { ParticlePool } from "../render/particles.ts";
 import { renderArenaSnapshot } from "../render/canvasRenderer.ts";
-import type { ControlInput } from "../sim/types.ts";
+import type { ControlInput, SimSnapshot } from "../sim/types.ts";
 
-export type TutorialShotId =
-  | "dash-evade"
-  | "three-bodies"
-  | "boss-telegraphs"
-  | "boss-breakables"
-  | "weakpoint-stagger"
-  | "bio-anchor"
-  | "voltaic-ink";
+export const TUTORIAL_SHOT_IDS = [
+  "movement",
+  "classes",
+  "telegraphs",
+  "guard",
+  "stagger",
+  "siphon",
+  "angler",
+  "arena",
+  "crafting",
+] as const;
+export type TutorialShotId = (typeof TUTORIAL_SHOT_IDS)[number];
 
-function makeInput(overrides: Partial<ControlInput> = {}): ControlInput {
-  return {
-    ...NEUTRAL_INPUT,
-    ...overrides,
-  };
+const WIDTH = 960;
+const HEIGHT = 540;
+
+interface Camera {
+  x: number;
+  y: number;
+  zoom: number;
 }
 
-function aimAt(x: number, y: number, ang: number): Partial<ControlInput> {
-  return {
-    aimWorldX: x + Math.cos(ang) * 400,
-    aimWorldY: y + Math.sin(ang) * 400,
-    hasAimTarget: true,
-  };
-}
-
-function renderTutorialScene(
-  ctx: CanvasRenderingContext2D,
-  scene: TutorialShotId,
-  width: number,
-  height: number
+/** Steps a sim, feeding its particles, until `ticks` have passed or `until` holds. */
+function play(
+  sim: ArenaSimulation,
+  particles: ParticlePool,
+  ticks: number,
+  input: (t: number) => Partial<ControlInput> = () => ({}),
+  until: (snap: SimSnapshot) => boolean = () => false,
+  allyInput: (t: number) => Partial<ControlInput> = () => ({})
 ): void {
-  const particles = new ParticlePool();
-
-  if (scene === "boss-breakables") {
-    const sim = new ArenaSimulation({
-      seed: 7109,
-      playerBlueprint: createStarterBlueprint("LANCER"),
-      allyBlueprint: createStarterBlueprint("BASTION"),
-      bossId: "CARAPACE_TYRANT",
-      mapId: "CARAPACE_TRENCH",
-      skipWaves: true,
-      autoCycleBossMoves: false,
-    });
-    const playerId = sim.getPlayer().id;
-    // Both hunters press the front, so the guard is up and its meter is filling
-    for (let t = 0; t < 100; t++) {
-      const boss = sim.getBoss()!;
-      const drive = (id: number, stopGap: number, side: number) => {
-        const c = sim.getPlayers()[id];
-        const dx = boss.x - stopGap - c.x;
-        const dy = boss.y + side - c.y;
-        const d = Math.hypot(dx, dy);
-        return makeInput({
-          moveX: d > 12 ? dx / d : 0,
-          moveY: d > 12 ? dy / d : 0,
-          firePrimary: t < 84,
-          aimWorldX: boss.x,
-          aimWorldY: boss.y,
-          hasAimTarget: true,
-        });
-      };
-      const snap = sim.step(drive(0, 110, -150), drive(1, 138, 0));
-      particles.ingestSnapshot(snap, playerId);
-      particles.update(SIM_CONFIG.dt);
-    }
-    const snap = sim.getSnapshot();
-    renderArenaSnapshot(ctx, snap, particles, {
-      width,
-      height,
-      timeSec: 1.4,
-      showCallouts: true,
-      localCreatureId: playerId,
-      camera: { x: sim.getBoss()!.x - 50, y: sim.getBoss()!.y + 10, zoom: 1.5 },
-    });
-    return;
+  for (let t = 0; t < ticks; t++) {
+    const snap = sim.step({ ...NEUTRAL_INPUT, ...input(t) }, { ...NEUTRAL_INPUT, ...allyInput(t) });
+    particles.ingestSnapshot(snap, sim.getPlayer().id);
+    particles.update(SIM_CONFIG.dt);
+    if (until(snap)) return;
   }
+}
 
-  if (scene === "dash-evade") {
-    const sim = new ArenaSimulation({
-      seed: 7101,
-      playerBlueprint: createStarterBlueprint("LANCER"),
-      mapId: "TRAINING_BASIN",
-      autoCycleBossMoves: false,
-    });
-    const playerId = sim.getPlayer().id;
-    sim.triggerBossMove("dummy_ring_unparryable");
-    for (let t = 0; t < 66; t++) {
-      const p = sim.getPlayer();
-      const snap = sim.step(
-        makeInput({
-          moveX: 1,
-          dash: t === 56,
-          ...aimAt(p.x, p.y, 0),
-        })
-      );
-      particles.ingestSnapshot(snap, playerId);
-      particles.update(SIM_CONFIG.dt);
-    }
-    const snap = sim.getSnapshot();
-    renderArenaSnapshot(ctx, snap, particles, {
-      width,
-      height,
-      timeSec: 1.3,
-      showCallouts: true,
-      localCreatureId: playerId,
-      camera: { x: -80, y: 0, zoom: 1.15 },
-    });
-    return;
-  }
+function aimAt(x: number, y: number): Partial<ControlInput> {
+  return { aimWorldX: x, aimWorldY: y, hasAimTarget: true };
+}
 
-  if (scene === "boss-telegraphs") {
+function draw(ctx: CanvasRenderingContext2D, sim: ArenaSimulation, particles: ParticlePool, camera: Camera): void {
+  renderArenaSnapshot(ctx, sim.getSnapshot(), particles, {
+    width: WIDTH,
+    height: HEIGHT,
+    timeSec: 1.4,
+    localCreatureId: sim.getPlayer().id,
+    camera,
+  });
+}
+
+/** Four training moves side by side, one per answer. */
+function drawTelegraphGrid(ctx: CanvasRenderingContext2D): void {
+  const moves = [
+    { id: "dummy_cone_parryable", label: "YELLOW, SOLID: PARRY OR DODGE", ticks: 34 },
+    { id: "dummy_circle_unparryable", label: "ORANGE, DASHED: GET OUT", ticks: 34 },
+    { id: "dummy_ring_unparryable", label: "BLUE, DOUBLE RING: DASH THROUGH", ticks: 62 },
+    { id: "dummy_line_unparryable", label: "THE FILL REACHES THE BORDER ON IMPACT", ticks: 40 },
+  ];
+  const tile = document.createElement("canvas");
+  tile.width = WIDTH;
+  tile.height = HEIGHT;
+  const tileCtx = tile.getContext("2d");
+  if (!tileCtx) return;
+  moves.forEach((move, i) => {
     const sim = new ArenaSimulation({
       seed: 7102,
       playerBlueprint: createStarterBlueprint("BASTION"),
       mapId: "TRAINING_BASIN",
       autoCycleBossMoves: false,
     });
-    const playerId = sim.getPlayer().id;
-    sim.triggerBossMove("dummy_cone_parryable");
-    for (let t = 0; t < 38; t++) {
-      const p = sim.getPlayer();
-      const snap = sim.step(
-        makeInput({
-          moveX: 0.7,
-          moveY: -0.2,
-          altFire: t === 34,
-          ...aimAt(p.x, p.y, -0.1),
-        })
-      );
-      particles.ingestSnapshot(snap, playerId);
-      particles.update(SIM_CONFIG.dt);
-    }
-    const snap = sim.getSnapshot();
-    renderArenaSnapshot(ctx, snap, particles, {
-      width,
-      height,
-      timeSec: 1.1,
-      showCallouts: true,
-      localCreatureId: playerId,
-      camera: { x: -90, y: 15, zoom: 1.15 },
-    });
-    return;
-  }
+    const particles = new ParticlePool();
+    sim.triggerBossMove(move.id);
+    play(sim, particles, move.ticks);
+    draw(tileCtx, sim, particles, { x: sim.getBoss()!.x - 90, y: sim.getBoss()!.y, zoom: 1.35 });
+    const x = (i % 2) * (WIDTH / 2);
+    const y = Math.floor(i / 2) * (HEIGHT / 2);
+    ctx.drawImage(tile, x, y, WIDTH / 2, HEIGHT / 2);
+    ctx.fillStyle = "rgba(4, 12, 20, 0.85)";
+    ctx.fillRect(x, y, WIDTH / 2, 24);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "600 13px sans-serif";
+    ctx.fillText(move.label, x + 10, y + 17);
+  });
+  ctx.fillStyle = "#1e3a4c";
+  ctx.fillRect(WIDTH / 2 - 1, 0, 2, HEIGHT);
+  ctx.fillRect(0, HEIGHT / 2 - 1, WIDTH, 2);
+}
 
-  if (scene === "weakpoint-stagger") {
+const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = {
+  telegraphs: drawTelegraphGrid,
+
+  // A Lancer dashing through a shockwave
+  movement(ctx) {
+    const sim = new ArenaSimulation({
+      seed: 7101,
+      playerBlueprint: createStarterBlueprint("LANCER"),
+      mapId: "TRAINING_BASIN",
+      autoCycleBossMoves: false,
+    });
+    const particles = new ParticlePool();
+    const boss = sim.getBoss()!;
+    const p = sim.getPlayer();
+    p.x = boss.x - 330;
+    p.y = boss.y + 40;
+    sim.triggerBossMove("dummy_ring_unparryable");
+    let dashedAt = -1;
+    play(
+      sim,
+      particles,
+      130,
+      (t) => {
+        const wave = sim.getSnapshot().telegraphs.find((tg) => tg.stage === "ACTIVE");
+        const gap = Math.hypot(p.x - boss.x, p.y - boss.y) - (wave?.currentRadius ?? 0);
+        if (dashedAt < 0 && wave && gap < 130) dashedAt = t;
+        return { moveX: wave ? 1 : 0, dash: t === dashedAt, ...aimAt(boss.x, boss.y) };
+      },
+      () => dashedAt >= 0 && p.dashActiveTicks > 0 && p.dashActiveTicks < 6
+    );
+    draw(ctx, sim, particles, { x: boss.x - 110, y: boss.y, zoom: 1.15 });
+  },
+
+  // A Bastion parrying while a Lancer flanks
+  classes(ctx) {
+    const sim = new ArenaSimulation({
+      seed: 7106,
+      playerBlueprint: createStarterBlueprint("BASTION"),
+      allyBlueprint: createStarterBlueprint("LANCER"),
+      mapId: "TRAINING_BASIN",
+      autoCycleBossMoves: false,
+    });
+    const particles = new ParticlePool();
+    const boss = sim.getBoss()!;
+    const [bastion, lancer] = sim.getPlayers();
+    bastion.x = boss.x - 145;
+    bastion.y = boss.y;
+    lancer.x = boss.x + 20;
+    lancer.y = boss.y - 170;
+    sim.triggerBossMove("dummy_cone_parryable");
+    let hasParried = false;
+    play(
+      sim,
+      particles,
+      120,
+      () => ({
+        altFire: Boolean(sim.getBossState()!.stage === "TELL" && sim.getBossState()!.stageTicksRemaining <= 3),
+        ...aimAt(boss.x, boss.y),
+      }),
+      (snap) => {
+        hasParried ||= snap.cues.some((c) => c.kind === "PARRY_PERFECT");
+        return hasParried;
+      },
+      () => aimAt(boss.x, boss.y)
+    );
+    play(sim, particles, 8);
+    draw(ctx, sim, particles, { x: boss.x - 60, y: boss.y - 40, zoom: 1.5 });
+  },
+
+  // The crab's raised guard with its meter filling
+  guard(ctx) {
+    const sim = new ArenaSimulation({
+      seed: 7109,
+      playerBlueprint: createStarterBlueprint("BASTION"),
+      bossId: "CARAPACE_TYRANT",
+      skipWaves: true,
+      autoCycleBossMoves: false,
+    });
+    const particles = new ParticlePool();
+    const boss = sim.getBoss()!;
+    const p = sim.getPlayer();
+    play(sim, particles, 110, () => {
+      const dx = boss.x - 175 - p.x;
+      const dy = boss.y - p.y;
+      const d = Math.hypot(dx, dy);
+      return { moveX: d > 12 ? dx / d : 0, moveY: d > 12 ? dy / d : 0, firePrimary: true, ...aimAt(boss.x, boss.y) };
+    });
+    draw(ctx, sim, particles, { x: boss.x - 50, y: boss.y + 10, zoom: 1.5 });
+  },
+
+  // A toppled crab with a Lancer at its rear
+  stagger(ctx) {
     const sim = new ArenaSimulation({
       seed: 7103,
       playerBlueprint: createStarterBlueprint("LANCER"),
-      mapId: "TRAINING_BASIN",
+      bossId: "CARAPACE_TYRANT",
+      skipWaves: true,
       autoCycleBossMoves: false,
     });
-    const playerId = sim.getPlayer().id;
-    for (let t = 0; t < 48; t++) {
-      const p = sim.getPlayer();
-      const snap = sim.step(
-        makeInput({
-          moveX: 1,
-          moveY: t < 24 ? -0.9 : 0.4,
-          dash: t === 12 || t === 36,
-          ...aimAt(p.x, p.y, 0.2),
-        })
-      );
-      particles.ingestSnapshot(snap, playerId);
-      particles.update(SIM_CONFIG.dt);
-    }
-    const snap = sim.getSnapshot();
-    renderArenaSnapshot(ctx, snap, particles, {
-      width,
-      height,
-      timeSec: 1.5,
-      showCallouts: true,
-      localCreatureId: playerId,
-      camera: { x: -20, y: 0, zoom: 1.25 },
-    });
-    return;
-  }
+    const particles = new ParticlePool();
+    const boss = sim.getBoss()!;
+    const p = sim.getPlayer();
+    sim.applyBossStagger(boss, sim.getBossState()!.maxStagger * 2, boss.x, boss.y);
+    p.x = boss.x - Math.cos(boss.angle) * 150;
+    p.y = boss.y - Math.sin(boss.angle) * 150;
+    play(sim, particles, 50, () => ({ firePrimary: true, ...aimAt(boss.x, boss.y) }));
+    draw(ctx, sim, particles, { x: boss.x, y: boss.y, zoom: 1.5 });
+  },
 
-  if (scene === "bio-anchor") {
+  // Covering fire crossing thermal pools
+  siphon(ctx) {
+    const sim = new ArenaSimulation({
+      seed: 7110,
+      playerBlueprint: createStarterBlueprint("LANCER"),
+      bossId: "SIEGE_SIPHON",
+      difficulty: "HARD",
+      skipWaves: true,
+    });
+    const particles = new ParticlePool();
+    const boss = sim.getBoss()!;
+    const p = sim.getPlayer();
+    p.x = boss.x - 480;
+    p.y = boss.y + 60;
+    play(
+      sim,
+      particles,
+      900,
+      (t) => ({ moveY: t % 120 < 60 ? 0.8 : -0.8, ...aimAt(boss.x, boss.y) }),
+      (snap) => snap.projectiles.length > 0 && snap.boss!.seabedHazards.length > 0 && snap.boss!.stage !== "TELL"
+    );
+    play(sim, particles, 14);
+    draw(ctx, sim, particles, { x: (p.x + boss.x) / 2, y: (p.y + boss.y) / 2, zoom: 1.05 });
+  },
+
+  // An Angler beached at the end of its live wire
+  angler(ctx) {
+    const sim = new ArenaSimulation({
+      seed: 7111,
+      playerBlueprint: createStarterBlueprint("LANCER"),
+      bossId: "ABYSSAL_ANGLER",
+      difficulty: "HARD",
+      skipWaves: true,
+      autoCycleBossMoves: false,
+    });
+    const particles = new ParticlePool();
+    const boss = sim.getBoss()!;
+    const p = sim.getPlayer();
+    sim.triggerBossMove("angler_maw_lunge");
+    play(
+      sim,
+      particles,
+      200,
+      () => ({ moveY: 1, ...aimAt(boss.x, boss.y) }),
+      (snap) => snap.boss!.stage === "RECOVERY"
+    );
+    p.x = boss.x - Math.cos(boss.angle - 0.6) * 130;
+    p.y = boss.y - Math.sin(boss.angle - 0.6) * 130;
+    play(sim, particles, 36, () => aimAt(boss.x, boss.y));
+    const [wire] = sim.getBossState()!.seabedHazards;
+    draw(ctx, sim, new ParticlePool(), { x: (wire.x1 + boss.x) / 2, y: (wire.y1 + boss.y) / 2, zoom: 1.15 });
+  },
+
+  // A Lancer reeling itself to a pylon
+  arena(ctx) {
     const sim = new ArenaSimulation({
       seed: 7104,
-      playerBlueprint: createStarterBlueprint("LANCER"),
-      mapId: "CARAPACE_TRENCH",
+      playerBlueprint: buildLoadoutBlueprint("LANCER", {
+        weapon: "BONE_SPIKE",
+        mobility1: "GRAPPLE",
+        mobility2: "JET_FLAGELLA",
+      }),
+      bossId: "SIEGE_SIPHON",
+      skipWaves: true,
       autoCycleBossMoves: false,
     });
-    const playerId = sim.getPlayer().id;
-    for (let t = 0; t < 24; t++) {
-      const p = sim.getPlayer();
-      const snap = sim.step(
-        makeInput({
-          moveX: 0.7,
-          moveY: -0.3,
-          firePrimary: t === 6,
-          ...aimAt(p.x, p.y, -0.35),
-        })
-      );
-      particles.ingestSnapshot(snap, playerId);
-      particles.update(SIM_CONFIG.dt);
-    }
-    const snap = sim.getSnapshot();
-    renderArenaSnapshot(ctx, snap, particles, {
-      width,
-      height,
-      timeSec: 1.4,
-      showCallouts: true,
-      localCreatureId: playerId,
-      camera: { x: -160, y: 40, zoom: 1.15 },
-    });
-    return;
-  }
+    const particles = new ParticlePool();
+    const p = sim.getPlayer();
+    const pylon = sim.arenaToys.find((toy) => toy.kind === "ANCHOR_PYLON")!;
+    p.x = pylon.x + 270;
+    p.y = pylon.y + 90;
+    play(sim, particles, 60, (t) => ({ slotQ: t >= 4, ...aimAt(pylon.x, pylon.y) }), (snap) => snap.tethers.length > 0);
+    play(sim, particles, 5, () => ({ slotQ: true, ...aimAt(pylon.x, pylon.y) }));
+    draw(ctx, sim, particles, { x: (p.x + pylon.x) / 2, y: (p.y + pylon.y) / 2, zoom: 1.6 });
+  },
 
-  if (scene === "voltaic-ink") {
+  // The same Lancer at Rank 1 and with Apex organs
+  crafting(ctx) {
+    const loadout = { weapon: "CRUSHER_MAUL", mobility1: "JET_FLAGELLA", mobility2: "PIERCING_LUNGE" } as const;
+    const upgraded = buildLoadoutBlueprint("LANCER", loadout);
+    for (const node of upgraded.organs) {
+      node.rank = 3;
+      node.isApex = true;
+    }
     const sim = new ArenaSimulation({
       seed: 7105,
-      playerBlueprint: createStarterBlueprint("LANCER"),
+      playerBlueprint: buildLoadoutBlueprint("LANCER", loadout),
+      allyBlueprint: upgraded,
       mapId: "TRAINING_BASIN",
       autoCycleBossMoves: false,
     });
-    const playerId = sim.getPlayer().id;
-    for (let t = 0; t < 28; t++) {
-      const p = sim.getPlayer();
-      const snap = sim.step(
-        makeInput({
-          moveX: -0.4,
-          moveY: 0.8,
-          dash: t === 6,
-          firePrimary: t >= 12 && t <= 18,
-          ...aimAt(p.x, p.y, 0),
-        })
-      );
-      particles.ingestSnapshot(snap, playerId);
-      particles.update(SIM_CONFIG.dt);
-    }
-    const snap = sim.getSnapshot();
-    renderArenaSnapshot(ctx, snap, particles, {
-      width,
-      height,
-      timeSec: 1.2,
-      showCallouts: true,
-      localCreatureId: playerId,
-      camera: { x: -180, y: 20, zoom: 1.2 },
-    });
-    return;
-  }
+    const particles = new ParticlePool();
+    const [plain, apex] = sim.getPlayers();
+    for (const toy of sim.arenaToys) toy.y += 3000;
+    sim.getBoss()!.x += 2000;
+    plain.x = -90;
+    apex.x = 90;
+    plain.y = 0;
+    apex.y = 0;
+    play(sim, particles, 2, () => aimAt(plain.x + 300, 0), undefined, () => aimAt(apex.x + 300, 0));
+    draw(ctx, sim, particles, { x: 0, y: 0, zoom: 2.6 });
+  },
+};
 
-  // three-bodies showcase: co-op pair + training dummy boss
-  const sim = new ArenaSimulation({
-    seed: 7106,
-    playerBlueprint: createStarterBlueprint("LANCER"),
-    allyBlueprint: createStarterBlueprint("BASTION"),
-    mapId: "TRAINING_BASIN",
-    autoCycleBossMoves: false,
-  });
-  const playerId = sim.getPlayer().id;
-  for (let t = 0; t < 20; t++) {
-    const snap = sim.step(
-      makeInput({ moveX: 0.5, moveY: 0.1 }),
-      makeInput({ moveX: 0.4, moveY: -0.1 })
-    );
-    particles.ingestSnapshot(snap, playerId);
-    particles.update(SIM_CONFIG.dt);
-  }
-  const snap = sim.getSnapshot();
-  renderArenaSnapshot(ctx, snap, particles, {
-    width,
-    height,
-    timeSec: 1.2,
-    showCallouts: false,
-    localCreatureId: playerId,
-    camera: { x: -120, y: -15, zoom: 1.05 },
-  });
-}
-
-export const TutorialShotCanvas: React.FC<{
-  scene: TutorialShotId;
-  className?: string;
-}> = ({ scene, className }) => {
+export const TutorialShotCanvas: React.FC<{ scene: TutorialShotId; id?: string; className?: string }> = ({
+  scene,
+  id,
+  className = "w-full h-full object-cover block",
+}) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const width = 960;
-    const height = 540;
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    renderTutorialScene(ctx, scene, width, height);
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    ctx.clearRect(0, 0, WIDTH, HEIGHT);
+    SCENES[scene](ctx);
     canvas.dataset.ready = "true";
   }, [scene]);
 
-  return (
-    <canvas
-      ref={canvasRef}
-      width={960}
-      height={540}
-      className={className ?? "w-full h-full object-cover block"}
-    />
-  );
+  return <canvas ref={canvasRef} id={id} width={WIDTH} height={HEIGHT} className={className} />;
 };
 
-export const TutorialShotStage: React.FC<{ scene: TutorialShotId }> = ({ scene }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const width = 960;
-    const height = 540;
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    renderTutorialScene(ctx, scene, width, height);
-    canvas.dataset.ready = "true";
-  }, [scene]);
-
-  return (
-    <div className="w-screen h-screen bg-[#060e16] flex items-center justify-center overflow-hidden">
-      <canvas
-        ref={canvasRef}
-        id="tutorial-shot-canvas"
-        width={960}
-        height={540}
-        style={{ width: 960, height: 540 }}
-      />
-    </div>
-  );
-};
+/** One scene at its natural size, for `scripts/capture-tutorial-shots.py`. */
+export const TutorialShotStage: React.FC<{ scene: TutorialShotId }> = ({ scene }) => (
+  <div className="w-screen h-screen bg-[#060e16] flex items-center justify-center overflow-hidden">
+    <TutorialShotCanvas scene={scene} id="tutorial-shot-canvas" className="block" />
+  </div>
+);

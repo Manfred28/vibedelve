@@ -1,6 +1,9 @@
 import { getBossSpec } from "../../sim/bosses/tiers.ts";
 import type { BossBreakableState, BossRuntimeState, CreatureEntity } from "../../sim/types.ts";
 
+/** Bone, so that the ring around a claw is never read as a yellow parry telegraph. */
+const PART_RING_COLOR = "#e7d3bc";
+
 /**
  * Draws an oversized breakable boss organ (~2.2–2.5x scale) with individual HP ring,
  * hit flash, and pulsing regrow bud when broken.
@@ -23,7 +26,7 @@ export function drawBossBreakableOrgan(
     const budR = Math.max(8, b.radius * (0.28 + regrowFrac * 0.42) * pulse);
 
     ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
-    ctx.strokeStyle = "rgba(251, 191, 36, 0.45)";
+    ctx.strokeStyle = "rgba(231, 211, 188, 0.45)";
     ctx.lineWidth = 2;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
@@ -33,13 +36,13 @@ export function drawBossBreakableOrgan(
     ctx.setLineDash([]);
 
     // Growing core bud
-    ctx.fillStyle = "rgba(251, 191, 36, 0.5)";
+    ctx.fillStyle = "rgba(231, 211, 188, 0.45)";
     ctx.beginPath();
     ctx.arc(0, 0, budR, 0, Math.PI * 2);
     ctx.fill();
 
     // Regrow radial progress arc
-    ctx.strokeStyle = "#fbbf24";
+    ctx.strokeStyle = PART_RING_COLOR;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(0, 0, b.radius * 0.9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * regrowFrac);
@@ -699,7 +702,7 @@ export function drawCarapaceTyrantBoss(
       if (b.id === "carapace_pincer") {
         const raise = isGuardRaised && !isStaggered ? 1 : 0;
         const jab = isPincerJab ? (isTell ? -tellProgress * 0.5 : isActive ? 1.6 : 0) : 0;
-        drawBossBreakableOrgan(ctx, b, "#fbbf24", timeSec, (c, br) => {
+        drawBossBreakableOrgan(ctx, b, PART_RING_COLOR, timeSec, (c, br) => {
           drawPincer(c, br, {
             flash: b.flashTicks > 0,
             raise,
@@ -710,7 +713,7 @@ export function drawCarapaceTyrantBoss(
         if (raise && !b.broken) drawGuardGlow(ctx, r, guardFrac, timeSec);
         continue;
       }
-      drawBossBreakableOrgan(ctx, b, "#fbbf24", timeSec, (c, br) => {
+      drawBossBreakableOrgan(ctx, b, PART_RING_COLOR, timeSec, (c, br) => {
         let clawRot = 0;
         let clawShiftX = 0;
         let clawOpen = 0.16;
