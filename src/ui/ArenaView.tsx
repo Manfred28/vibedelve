@@ -39,6 +39,8 @@ import { createArenaToyEntity } from "../sim/physics.ts";
 import { getTelegraphStyle } from "../sim/telegraphStyle.ts";
 import type {
   BossBreakableState,
+  BossRuntimeState,
+  BossSpec,
   BossDifficulty,
   BossId,
   BossMoveAnswer,
@@ -122,19 +124,38 @@ interface HudSlot {
   readyFrac: number;
 }
 
+const BOSS_GUARD_LABELS = {
+  RAISED: "GUARD UP",
+  LOWERED: "GUARD",
+  OPEN: "GUARD OPEN: HIT THE FRONT",
+  BROKEN: "GUARD GONE",
+} as const;
+
 /** Recharge of one slot, for the HUD buttons. */
 function getSlotReadyFrac(p: CreatureEntity, slotId: string): number {
   const organ = p.organs.find((o) => o.node.nodeId === slotId);
   if (!organ) return 0;
   const spec = ORGAN_SPECS[organ.node.organId];
-  if (organ.node.organId === "VOLTAIC_NODE" && organ.cooldownTicks === 0) {
-    return (organ.voltaicCharge ?? 0) / 100;
+  if (organ.cooldownTicks === 0 && (organ.node.organId === "VOLTAIC_NODE" || organ.charge)) {
+    return (organ.charge ?? 0) / 100;
   }
   if (organ.disabledTicks > 0) return 1 - organ.disabledTicks / (spec.blisterRegrowTicks ?? 360);
   if (organ.node.organId === "BONE_SPIKE") {
     return 1 - Math.min(1, organ.actionTicks / SIM_CONFIG.spikeThrustCooldownTicks);
   }
   return organ.maxCooldownTicks > 0 ? 1 - organ.cooldownTicks / organ.maxCooldownTicks : 1;
+}
+
+function getBossGuard(bs: BossRuntimeState | null, spec: BossSpec): HudSnapshot["bossGuard"] {
+  if (!bs || !spec.guard || bs.guardMeterMax <= 0) return null;
+  const isBroken = bs.breakables.some((b) => b.id === spec.guard!.partId && b.broken);
+  return {
+    state: isBroken ? "BROKEN" : bs.guardOpenTicks > 0 ? "OPEN" : bs.guardRaised ? "RAISED" : "LOWERED",
+    meterFrac:
+      bs.guardOpenTicks > 0
+        ? bs.guardOpenTicks / spec.guard.openTicks
+        : bs.guardMeter / bs.guardMeterMax,
+  };
 }
 
 function getGuardState(p: CreatureEntity): HudSnapshot["guardState"] {
@@ -176,7 +197,8 @@ interface HudSnapshot {
   bossMaxHp: number;
   bossPhase: 1 | 2;
   bossEnraged: boolean;
-  bossFrontCracked: boolean;
+  /** Null for bosses without a guard. */
+  bossGuard: { state: "RAISED" | "LOWERED" | "OPEN" | "BROKEN"; meterFrac: number } | null;
   bossStagger: number;
   bossMaxStagger: number;
   bossState: string;
@@ -265,7 +287,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
     bossMaxHp: bossSpec.maxHp,
     bossPhase: 1,
     bossEnraged: false,
-    bossFrontCracked: false,
+    bossGuard: null,
     bossStagger: 0,
     bossMaxStagger: bossSpec.maxStagger,
     bossState: "IDLE",
@@ -439,7 +461,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
           cue.kind === "BOSS_MOVE_HIT" ||
           cue.kind === "BOSS_STAGGER" ||
           cue.kind === "BOSS_PART_BREAK" ||
-          cue.kind === "ARMOR_CRACK"
+          cue.kind === "BOSS_GUARD_OPEN"
         ) {
           shakeRef.current = Math.max(shakeRef.current, 8 * cue.intensity);
         }
@@ -691,7 +713,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               bossMaxHp: Math.ceil(bossCreature?.maxHp ?? bossSpec.maxHp),
               bossPhase: bossState?.phase ?? 1,
               bossEnraged: Boolean(bossState?.enraged),
-              bossFrontCracked: (bossState?.frontArmorCrackedTicks ?? 0) > 0,
+              bossGuard: getBossGuard(bossState, bossSpec),
               bossStagger: Math.round(bossState?.stagger ?? 0),
               bossMaxStagger: bossState?.maxStagger ?? bossSpec.maxStagger,
               bossState: bossState?.stage ?? "IDLE",
@@ -871,11 +893,6 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                     Phase 2
                   </span>
                 )}
-                {hud.bossFrontCracked && (
-                  <span className="text-[10px] font-mono font-bold text-amber-300 uppercase">
-                    · Shell Cracked
-                  </span>
-                )}
                 {hud.bossEnraged && (
                   <span className="text-[10px] font-mono font-bold text-rose-400 uppercase">
                     · Enraged
@@ -911,6 +928,29 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                 STAGGER {hud.bossStagger}/{hud.bossMaxStagger}
               </span>
             </div>
+
+            {/* Boss guard: fill it with frontal hits to open the front */}
+            {hud.bossGuard && (
+              <div className="w-full flex items-center gap-2">
+                <div className="flex-1 h-1.5 rounded-full bg-[#040b12]/90 border border-slate-800 overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-75 ${
+                      hud.bossGuard.state === "OPEN" ? "bg-sky-300" : "bg-slate-300"
+                    }`}
+                    style={{ width: `${hud.bossGuard.state === "BROKEN" ? 0 : hud.bossGuard.meterFrac * 100}%` }}
+                  />
+                </div>
+                <span
+                  className={`font-mono text-[10px] ${
+                    hud.bossGuard.state === "OPEN" || hud.bossGuard.state === "BROKEN"
+                      ? "text-sky-300 font-bold"
+                      : "text-slate-300"
+                  }`}
+                >
+                  {BOSS_GUARD_LABELS[hud.bossGuard.state]}
+                </span>
+              </div>
+            )}
 
             {/* Breakable Boss Organs Mini Strips */}
             {hud.bossBreakables.length > 0 && (
@@ -948,7 +988,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
             {/* Active Telegraph / Stagger Callout */}
             {hud.bossState === "STAGGERED" ? (
               <div className="mt-1 px-3 py-1 rounded-md bg-amber-400/20 border border-amber-300/70 text-amber-200 font-display font-bold text-xs tracking-wider uppercase backdrop-blur-sm">
-                STAGGERED · 2.0× DAMAGE
+                STAGGERED · {bossSpec.staggeredDamageMult}× DAMAGE
               </div>
             ) : (hud.bossState === "TELL" || hud.bossState === "ACTIVE") && hud.activeMoveName ? (
               <div

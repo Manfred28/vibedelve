@@ -92,6 +92,20 @@ export const OrganIcon: React.FC<OrganIconProps> = ({
           <path d="M14 15.8L15.4 14.4L16.8 15.8M18.2 16L19.6 14.6L21 16" fill="#f8fafc" />
         </svg>
       );
+    case "CRUSHER_MAUL":
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" className={className}>
+          <path d="M4 24L15.5 12.5" stroke="#a8a29e" strokeWidth="3" strokeLinecap="round" />
+          <path
+            d="M12 5.5L18.5 3L25 9.5L22.5 16L17.5 17.5L10.5 10.5Z"
+            fill="#92400e"
+            stroke={color}
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+          <path d="M14.5 7.5L20.5 13.5" stroke="#fed7aa" strokeWidth="1.3" strokeLinecap="round" />
+        </svg>
+      );
     case "VOLATILE_BLISTER":
       return (
         <svg width={size} height={size} viewBox="0 0 28 28" fill="none" className={className}>

@@ -24,7 +24,7 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 
 1. **Boss file first.** Each boss has `docs/bosses/<boss>.md`, written before its code and updated with it. [`carapace-tyrant.md`](docs/bosses/carapace-tyrant.md) is the reference example.
 2. **Where things live.** Data in `src/sim/bosses/<boss>.ts`, art in `src/render/bosses/<boss>.ts`. Shared logic in `src/sim/bossController.ts` (targeting, move selection, stage machine) and `src/sim/bossHits.ts` (hit shapes, defense, grabs). Escorts in `src/sim/minorEnemyController.ts`.
-3. **No boss or move ids in shared code.** Express boss-specific behavior as fields on `BossSpec` / `BossMoveSpec` (e.g. `signatureMoveInterval`, `isSignature`, `comboFollowUpMoveIdIfBehind`) so any boss can use it. `TRAINING_DUMMY` is the only exception.
+3. **No boss or move ids in shared code.** Express boss-specific behavior as fields on `BossSpec` / `BossMoveSpec` (e.g. `guard`, `skitter`, `isSignature`, `comboFollowUpMoveIdIfBehind`) so any boss can use it. `TRAINING_DUMMY` is the only exception.
 4. **Design against availability.** A tier may only rely on organs the ledger in [`docs/ORGANS.md`](docs/ORGANS.md) says the player can have.
 5. **Determinism.** Move weights, cooldowns, targeting and loot use `SeededPRNG`. Never `Math.random()` or `Date.now()` in `src/sim/`.
 

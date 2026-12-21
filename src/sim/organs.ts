@@ -1,4 +1,4 @@
-import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
+import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG, getOrganRankRadiusMult } from "../config.ts";
 import {
   applyForceAtWorldPoint,
   applyImpulseAtWorldPoint,
@@ -44,8 +44,8 @@ export interface OrganHookContext {
     staggerAmount?: number,
     armorPierceFrac?: number
   ): number;
-  /** Fills a boss's front-armor crack meter directly. No effect on bosses without one. */
-  crackFrontArmor(target: CreatureEntity, amount: number, attacker: CreatureEntity): void;
+  /** Fills a boss's guard meter directly. No effect on bosses without one. */
+  fillBossGuard(target: CreatureEntity, amount: number, attacker: CreatureEntity): void;
   applyKnockback(target: CreatureEntity, ix: number, iy: number, wx: number, wy: number): void;
   spawnProjectile(params: {
     ownerCreatureId: number;
@@ -238,6 +238,25 @@ function findWeaponTarget(
     if (hit) return { target, ...hit };
   }
   return null;
+}
+
+/** The closest unbroken boss part touched by a circle. */
+function nearestPart(
+  ctx: OrganHookContext,
+  x: number,
+  y: number,
+  radius: number
+): BossBreakableState | null {
+  let best: BossBreakableState | null = null;
+  let bestGap = radius;
+  for (const part of ctx.bossBreakables) {
+    const gap = Math.hypot(part.worldX - x, part.worldY - y) - part.radius;
+    if (!part.broken && gap <= bestGap) {
+      best = part;
+      bestGap = gap;
+    }
+  }
+  return best;
 }
 
 /** Adds Lancer's dash-strike stagger if one is ready, and uses it up. */
@@ -632,7 +651,96 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         label: "CRUSHING BITE!",
         color: ORGAN_SPECS.GRINDER_MAW.accentColor,
       });
-      ctx.crackFrontArmor(attacker, SIM_CONFIG.counterGrinderArmorCrack * powerMult, self);
+      ctx.fillBossGuard(attacker, SIM_CONFIG.counterGrinderGuardFill * powerMult, self);
+    },
+  },
+
+  CRUSHER_MAUL: {
+    id: "CRUSHER_MAUL",
+    onTickActive(ctx, creature, organ, trigger, input) {
+      if (organ.cooldownTicks > 0) {
+        organ.charge = 0;
+        return;
+      }
+      const spec = ORGAN_SPECS.CRUSHER_MAUL;
+      if (trigger.held) {
+        const ticks = spec.maulChargeTicks! * byRank(organ.node.rank, [1, 1, 0.85]);
+        organ.charge = Math.min(100, (organ.charge ?? 0) + 100 / ticks);
+        return;
+      }
+      if (!organ.charge) return;
+      const power = organ.charge / 100;
+      organ.charge = 0;
+      startCooldown(creature, organ, spec.cooldownTicks);
+      organ.flashTicks = 14;
+      const aim = getAimAngle(creature, creature.x, creature.y, input);
+      const reach = creature.coreRadius + spec.maulReachPx!;
+      const x = creature.x + Math.cos(aim) * reach;
+      const y = creature.y + Math.sin(aim) * reach;
+      const radius = spec.maulSlamRadius! * getOrganRankRadiusMult("CRUSHER_MAUL", organ.node.rank);
+      const damage =
+        (spec.maulMinDamage! + (spec.maulMaxDamage! - spec.maulMinDamage!) * power * power) *
+        CORE_BODY_PLANS[creature.coreBodyPlan].meleeDamageMult *
+        organDamageMult(creature, organ);
+      const stagger =
+        spec.maulMinStagger! + (spec.maulMaxStagger! - spec.maulMinStagger!) * power * power;
+      ctx.emitCue(
+        "MAUL_SLAM",
+        x,
+        y,
+        0.7 + power * 0.7,
+        radius,
+        spec.accentColor,
+        undefined,
+        creature.id,
+        undefined,
+        "CRUSHER_MAUL"
+      );
+      const victims = ctx.creatures.filter(
+        (t) =>
+          t.alive && !t.isPlayer && (Math.hypot(t.x - x, t.y - y) <= radius + t.coreRadius ||
+            (t.isBoss && nearestPart(ctx, x, y, radius) !== null))
+      );
+      if (victims.length === 0) return;
+      const strike = takeDashStrikeStagger(creature);
+      if (power > 0.7) ctx.requestHitStop(SIM_CONFIG.blisterHitStopTicks);
+      for (const target of victims) {
+        const part = target.isBoss ? nearestPart(ctx, x, y, radius) : null;
+        ctx.applyDamage(
+          target,
+          damage,
+          findFacingPart(target, x, y),
+          part?.worldX ?? x,
+          part?.worldY ?? y,
+          creature,
+          false,
+          "CRUSHER_MAUL",
+          (stagger + strike) * organStaggerMult(creature, organ)
+        );
+      }
+    },
+    onPerfectParry(ctx, self, organ, attacker, powerMult) {
+      organ.flashTicks = 16;
+      organ.charge = 0;
+      ctx.emitCue(
+        "PARRY_COUNTER",
+        organ.worldX,
+        organ.worldY,
+        1.3,
+        SIM_CONFIG.counterMaulRadius,
+        ORGAN_SPECS.CRUSHER_MAUL.accentColor,
+        "GROUND SLAM!",
+        self.id,
+        attacker.id,
+        "CRUSHER_MAUL"
+      );
+      blastAround(ctx, self, organ, {
+        radius: SIM_CONFIG.counterMaulRadius,
+        impulse: 5200,
+        allyPushFrac: 0,
+        damage: SIM_CONFIG.counterMaulDamage * powerMult * organDamageMult(self, organ),
+        stagger: SIM_CONFIG.counterMaulStagger * organStaggerMult(self, organ),
+      });
     },
   },
 
@@ -777,12 +885,12 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
       const gain =
         Math.max(0, Math.min(1, (speed - 160) / 260)) * 0.9 +
         (creature.dashActiveTicks > 0 ? 1.8 : 0);
-      organ.voltaicCharge = Math.min(
+      organ.charge = Math.min(
         100,
-        (organ.voltaicCharge ?? 0) + gain * byRank(organ.node.rank, [1, 1.2, 1.35])
+        (organ.charge ?? 0) + gain * byRank(organ.node.rank, [1, 1.2, 1.35])
       );
       if (!trigger.held || organ.cooldownTicks > 0) return;
-      if (organ.voltaicCharge < ORGAN_SPECS.VOLTAIC_NODE.voltaicMinChargeToFire!) return;
+      if (organ.charge < ORGAN_SPECS.VOLTAIC_NODE.voltaicMinChargeToFire!) return;
       ctx.triggerVoltaicDischarge(creature, organ);
     },
   },

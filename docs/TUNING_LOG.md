@@ -231,3 +231,16 @@ All in `src/config.ts` unless noted. Two values were tuned from bot runs; the re
 - New: Grapple (cooldown `240`), Piercing Lunge (cooldown `420`, 180–400px, 24–80 damage), Ink Cloak (`90` ticks, cooldown `1200`).
 
 **Not tuned:** no boss HP, damage or timing changed. Hard and Nightmare are therefore further off than before for Bastion and duo; numbers are in `docs/phase-reports/v2-phase-2.md`.
+
+### V2 Phase 3 — Crab v2, Normal
+Measured on Crab Normal with the starting loadout, 10 tuning seeds, then confirmed on holdout.
+
+- **Problem:** with the claw guard, the skitter and longer idles, the v1 numbers were far too easy (realistic Lancer `87s`, Bastion `104s`; four staggers a fight).
+- `maxHp` `3200` → `4600`, `maxStagger` `255` → `380`. The Hard and Nightmare HP multipliers drop to `3.5` and `8.2`, so those tiers keep their HP.
+- `idlePauseTicks` `34` → `54`, and recoveries trimmed (Sweep `54`→`50`, Grab `60`→`54`, Tail `58`→`52`, Burrow `66`→`58`, Quake `60`→`54`). Recovery falls from about 35% to 30% of the fight.
+- Shell `0.14` → `0.18` (phase 2 `0.30` → `0.25`), inside the 15–25% rule.
+- Skitter `250` px/s, `2.0` rad/s. Slower values let the bots reach the rear almost for free.
+- Guard meter `230`, open `240` ticks at `1.6×`, at most 40% per hit.
+- Crusher Claw HP `11%` → `13%`, Pincer `10%`. At `10%` and `7.5%` both claws stayed broken for most of a Bastion fight.
+- **Result, holdout:** realistic Lancer `10/10` at `135s`, Bastion `10/10` at `170s`; expert `97s` and `105s`.
+- **Weapons on Crab Normal** (realistic, Lancer / Bastion): Bone Spike `140s` / `169s`, Crusher Maul `138s` / `167s`, Grinder Maw `111s` / `114s`, Recoil Spitter `207s` / `223s`. The Maul breaks about twice as many claws as the Spike for Bastion (`8.9` against `5.1`).

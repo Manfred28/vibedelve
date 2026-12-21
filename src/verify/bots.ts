@@ -46,13 +46,14 @@ function pickLoadout(body: CoreBodyPlanId, tier: GearTier, bossContext?: BossId)
 function makeTieredBuild(
   body: CoreBodyPlanId,
   tier: GearTier,
-  bossContext?: BossId
+  bossContext?: BossId,
+  loadout: Loadout = pickLoadout(body, tier, bossContext)
 ): { blueprint: CreatureBlueprint; modifiers: PlayerModifiers } {
   const rank: 1 | 2 | 3 = tier === "NIGHTMARE" ? 3 : tier === "HARD" ? 2 : 1;
   const ilvl: 1 | 2 | 3 = tier === "NIGHTMARE" ? 3 : tier === "HARD" ? 2 : 1;
   const isApex = tier === "NIGHTMARE";
 
-  const rawBp = buildLoadoutBlueprint(body, pickLoadout(body, tier, bossContext));
+  const rawBp = buildLoadoutBlueprint(body, loadout);
   const blueprint: CreatureBlueprint = {
     ...rawBp,
     organs: rawBp.organs.map((o, idx) => ({
@@ -165,15 +166,17 @@ function useSlots(
   const isGuardian = CORE_BODY_PLANS[p.coreBodyPlan].guard !== null;
   const wantAbility = dist - targetRadius < 130;
   const isCharging = p.lungeChargeTicks > 0;
+  const maul = p.organs.find((o) => o.node.organId === "CRUSHER_MAUL");
+  const isMaulReady = (maul?.charge ?? 0) >= 100 && dist - targetRadius < 80;
   return {
-    firePrimary: dist - targetRadius < 85,
+    firePrimary: maul ? !isMaulReady : dist - targetRadius < 85,
     altFire: isGuardian ? wantGuard : wantAbility,
     slotQ: isGuardian && wantAbility,
     slotE: isGuardian ? wantAbility : isCharging ? p.lungeChargeTicks < 38 : isSafe && dist < 320,
   };
 }
 
-function computeHunterBotInput(
+export function computeHunterBotInput(
   snap: SimSnapshot,
   p: CreatureEntity,
   ally: CreatureEntity | undefined,
@@ -277,7 +280,16 @@ function computeHunterBotInput(
     targetX = boss.x;
     targetY = boss.y;
     targetRadius = boss.coreRadius;
-    wantFlankRear = !isStaggered;
+    // Lancer takes the rear; Bastion opens the guard from the front
+    wantFlankRear = !isStaggered && !(canGuard && snap.boss?.guardMeterMax);
+    const guardPart = canGuard && snap.boss?.guardMeterMax && snap.boss.guardOpenTicks <= 0
+      ? snap.boss.breakables.find((b) => !b.broken)
+      : undefined;
+    if (guardPart && !isStaggered) {
+      targetX = guardPart.worldX;
+      targetY = guardPart.worldY;
+      targetRadius = guardPart.radius;
+    }
   }
 
   const dx = targetX - p.x;
@@ -322,6 +334,9 @@ function computeHunterBotInput(
       moveX = dirX * 0.95 - dirY * osc;
       moveY = dirY * 0.95 + dirX * osc;
     }
+  } else if (canGuard && boss) {
+    moveX = dirX * 0.8 + perpX * 0.3;
+    moveY = dirY * 0.8 + perpY * 0.3;
   } else {
     const preferDistMin = 90;
     const preferDistMax = 135;
@@ -502,7 +517,7 @@ function computeHunterBotInput(
  * Realistic bot: sees the world 250ms late, has no exact read of the boss's facing, and times
  * parries from the wind-up with human error instead of from the parry window itself.
  */
-function computeRealisticHunterBotInput(
+export function computeRealisticHunterBotInput(
   delayedSnap: SimSnapshot,
   liveSelf: CreatureEntity,
   t: number,
@@ -559,14 +574,14 @@ function computeRealisticHunterBotInput(
   } else if (boss) {
     const bs = delayedSnap.boss;
     const isStaggered = bs?.stage === "STAGGERED";
-    const isCracked = (bs?.frontArmorCrackedTicks ?? 0) > 0;
-    const unbrokenClaw = bs?.breakables.find((b) => !b.broken);
+    const isGuardOpen = (bs?.guardOpenTicks ?? 0) > 0;
+    const guardPart = bs?.guardMeterMax ? bs.breakables.find((b) => !b.broken) : undefined;
 
     if (liveSelf.coreBodyPlan === "BASTION" && !isStaggered) {
-      // Realistic Bastion plays the FRONT ARMOR CRACK -> EXPOSED CLAW route directly!
-      if (isCracked && unbrokenClaw) {
-        aimX = unbrokenClaw.worldX;
-        aimY = unbrokenClaw.worldY;
+      // Bastion works the front: at the claws while the guard is up, at the body once it opens
+      if (guardPart && !isGuardOpen) {
+        aimX = guardPart.worldX;
+        aimY = guardPart.worldY;
         const cx = aimX - liveSelf.x;
         const cy = aimY - liveSelf.y;
         const cd = Math.hypot(cx, cy) || 1;
@@ -727,6 +742,8 @@ export interface BotTrialParams {
   seed: number;
   /** Player 1's class. In DUO the ally is always a Bastion with the same gear tier. */
   body: CoreBodyPlanId;
+  /** Replaces player 1's usual loadout for the tier. */
+  loadout?: Loadout;
   maxSec?: number;
   /** 0 = expert bot (perfect information). 15 = realistic bot (~250ms reaction delay). */
   realisticDelayTicks?: number;
@@ -734,6 +751,8 @@ export interface BotTrialParams {
 
 export interface BotTrialResult {
   victory: boolean;
+  /** Boss HP left at the end, 0..1. */
+  bossHpFrac: number;
   durationSec: number;
   wave1Sec: number;
   bossSec: number;
@@ -741,16 +760,15 @@ export interface BotTrialResult {
   breaks: number;
   staggers: number;
   damageTaken: number;
-  crusherGrabs: number;
-  shellSnaps: number;
-  burrowCharges: number;
-  armorCracks: number;
+  guardOpens: number;
+  /** Share of the boss fight spent in recovery, 0..1. */
+  recoveryFrac: number;
   perfectParries: number;
   goodParries: number;
 }
 
 export function runBotTrial(params: BotTrialParams): BotTrialResult {
-  const p1Build = makeTieredBuild(params.body, params.tier, params.bossId);
+  const p1Build = makeTieredBuild(params.body, params.tier, params.bossId, params.loadout);
   const p2Build = params.mode === "DUO" ? makeTieredBuild("BASTION", params.tier, params.bossId) : undefined;
   const sim = new ArenaSimulation({
     seed: params.seed,
@@ -769,11 +787,8 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
   const snapQueue: SimSnapshot[] = [snap];
   let bossStartTick = -1;
   let phase2StartTick = -1;
-  let lastTellKey = "";
-  let crusherGrabs = 0;
-  let shellSnaps = 0;
-  let burrowCharges = 0;
-  let armorCracks = 0;
+  let guardOpens = 0;
+  let recoveryTicks = 0;
 
   for (let t = 0; t < maxTicks; t++) {
     if (bossStartTick < 0 && snap.runPhase === "BOSS") {
@@ -782,17 +797,9 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     if (phase2StartTick < 0 && snap.boss?.phase === 2) {
       phase2StartTick = snap.tick;
     }
-    if (snap.boss?.stage === "TELL" && snap.boss.activeMoveId) {
-      const tk = `${snap.boss.activeMoveId}:${snap.tick - (snap.boss.stageTotalTicks - snap.boss.stageTicksRemaining)}`;
-      if (tk !== lastTellKey) {
-        lastTellKey = tk;
-        if (snap.boss.activeMoveId === "carapace_crusher_grab") crusherGrabs++;
-        if (snap.boss.activeMoveId === "carapace_shell_snap") shellSnaps++;
-        if (snap.boss.activeMoveId === "carapace_burrow_charge") burrowCharges++;
-      }
-    }
+    if (snap.boss?.stage === "RECOVERY") recoveryTicks++;
     for (const c of snap.cues) {
-      if (c.kind === "ARMOR_CRACK") armorCracks++;
+      if (c.kind === "BOSS_GUARD_OPEN") guardOpens++;
     }
 
     const p1 = snap.creatures[0];
@@ -813,6 +820,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     if (snap.runPhase === "VICTORY" || snap.runPhase === "DEFEAT") break;
   }
 
+  const boss = snap.creatures.find((c) => c.isBoss);
   const p1Id = snap.creatures[0].id;
   const p1Stats = snap.matchStatsByCreatureId?.[p1Id];
   const wave1Sec = bossStartTick >= 0 ? bossStartTick / 60 : snap.tick / 60;
@@ -821,6 +829,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
 
   return {
     victory: snap.runPhase === "VICTORY",
+    bossHpFrac: boss ? Math.max(0, boss.hp) / boss.maxHp : 1,
     durationSec: snap.tick / 60,
     wave1Sec,
     bossSec,
@@ -828,10 +837,8 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     breaks: snap.boss?.totalBreaks ?? 0,
     staggers: snap.boss?.staggerCount ?? 0,
     damageTaken: p1Stats?.damageTaken ?? 0,
-    crusherGrabs,
-    shellSnaps,
-    burrowCharges,
-    armorCracks,
+    guardOpens,
+    recoveryFrac: bossSec > 0 ? recoveryTicks / 60 / bossSec : 0,
     perfectParries: p1Stats?.perfectParries ?? 0,
     goodParries: p1Stats?.goodParries ?? 0,
   };

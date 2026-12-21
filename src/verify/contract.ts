@@ -241,7 +241,7 @@ console.log("\n=== Abyssal Hunter (Co-op Boss Hunter) — Contract checks ===\n"
 // Invariant 1: Organ & Boss Pool Registry Integrity
 // ----------------------------------------------------------------------------
 runCheck("Invariant 1: Organ specs, exclusive boss pools, and plugins", () => {
-  assert(ALL_ORGAN_IDS.length === 11, `Expected 11 organs, found ${ALL_ORGAN_IDS.length}`);
+  assert(ALL_ORGAN_IDS.length === 12, `Expected 12 organs, found ${ALL_ORGAN_IDS.length}`);
   assert(ALL_CORE_BODY_PLAN_IDS.length === 2, `Expected 2 body plans, found ${ALL_CORE_BODY_PLAN_IDS.length}`);
 
   const poolCounts: Record<string, number> = {};
@@ -265,7 +265,7 @@ runCheck("Invariant 1: Organ specs, exclusive boss pools, and plugins", () => {
     );
   }
 
-  assert(poolCounts.CARAPACE_TYRANT === 3, `CARAPACE_TYRANT pool expected 3, got ${poolCounts.CARAPACE_TYRANT}`);
+  assert(poolCounts.CARAPACE_TYRANT === 4, `CARAPACE_TYRANT pool expected 4, got ${poolCounts.CARAPACE_TYRANT}`);
   assert(poolCounts.SIEGE_SIPHON === 4, `SIEGE_SIPHON pool expected 4, got ${poolCounts.SIEGE_SIPHON}`);
   assert(poolCounts.ABYSSAL_ANGLER === 4, `ABYSSAL_ANGLER pool expected 4, got ${poolCounts.ABYSSAL_ANGLER}`);
 });
@@ -555,6 +555,7 @@ runCheck("Invariant 10: Every organ at every rank survives active fire + dash + 
     buildLoadoutBlueprint("LANCER", { weapon: "BONE_SPIKE", mobility1: "JET_FLAGELLA", mobility2: "GRAPPLE", ability1: "VOLTAIC_NODE" }),
     buildLoadoutBlueprint("LANCER", { weapon: "RECOIL_SPITTER", mobility1: "PIERCING_LUNGE", mobility2: "JET_FLAGELLA", ability1: "INK_CLOAK" }),
     buildLoadoutBlueprint("BASTION", { weapon: "GRINDER_MAW", guard: "CHITIN_PLATE", ability1: "BUMPER_SAC", ability2: "VOLATILE_BLISTER" }),
+    buildLoadoutBlueprint("BASTION", { weapon: "CRUSHER_MAUL", guard: "CHITIN_PLATE" }),
   ];
   const covered = new Set(builds.flatMap((b) => b.organs.map((o) => o.organId)));
   assert(ALL_ORGAN_IDS.every((id) => covered.has(id)), "Every organ must be in a stress build");
@@ -736,9 +737,9 @@ runCheck("Invariant 13: All 3 real bosses + escort waves run deterministically w
 });
 
 // ----------------------------------------------------------------------------
-// Invariant 14: Boss Breakable Organs (Break + Regrow) & Front-Armor Crack
+// Invariant 14: Boss Breakable Organs (Break + Regrow) & Claw Guard
 // ----------------------------------------------------------------------------
-runCheck("Invariant 14: Boss breakable organ breaks (stagger + cue), regrows after 20s, and Carapace Tyrant front armor cracks", () => {
+runCheck("Invariant 14: Boss breakable organ breaks (stagger + cue), regrows after 20s, and the claw guard opens", () => {
   // 14A. Break Carapace Tyrant's Crusher Claw and verify regrow after 1200 ticks
   const spitterBp = createRangedTestCreature();
   const breakSim = new ArenaSimulation({
@@ -751,7 +752,6 @@ runCheck("Invariant 14: Boss breakable organ breaks (stagger + cue), regrows aft
   });
 
   let sawPartBreak = false;
-  let sawArmorCrack = false;
   let sawPartRegrow = false;
 
   // Aim directly at Crusher Claw world position and fire rapidly until broken
@@ -791,38 +791,52 @@ runCheck("Invariant 14: Boss breakable organ breaks (stagger + cue), regrows aft
   }
   assert(sawPartRegrow && !breakSim.getBossState()!.breakables[0].broken, "Broken boss organ must regrow after 20s");
 
-  // 14B. Crack Carapace Tyrant front shell with sustained melee
-  const crackSim = new ArenaSimulation({
-    seed: 8202,
-    playerBlueprint: buildLoadoutBlueprint("BASTION", { weapon: "GRINDER_MAW" }),
-    bossId: "CARAPACE_TYRANT",
-    difficulty: "NORMAL",
-    skipWaves: true,
-    autoCycleBossMoves: false,
-  });
-  for (let t = 0; t < 900 && !sawArmorCrack; t++) {
-    const b = crackSim.getBoss()!;
-    const p = crackSim.getPlayer();
-    const dx = b.x - p.x;
-    const dy = b.y - p.y;
-    const d = Math.hypot(dx, dy);
-    const snap = crackSim.step(
-      makeInput({
-        moveX: dx / d,
-        moveY: dy / d,
-        firePrimary: true,
-        aimWorldX: b.x,
-        aimWorldY: b.y,
-        hasAimTarget: true,
-      })
-    );
-    if (snap.cues.some((c) => c.kind === "ARMOR_CRACK")) sawArmorCrack = true;
-  }
-  assert(sawArmorCrack, "Sustained frontal pressure on Carapace Tyrant must emit ARMOR_CRACK");
+  // 14B. The claw guard: hits on it fill a meter, no single hit opens it, and it opens and closes again
+  const guardSpec = BOSS_SPECS.CARAPACE_TYRANT.guard!;
+  assert(guardSpec.maxFillFracPerHit < 0.5, "No single hit may open the guard, nor two");
   assert(
-    (crackSim.getBossState()?.frontArmorCrackedTicks ?? 0) > 0,
-    "Carapace Tyrant frontArmorCrackedTicks must be active after ARMOR_CRACK"
+    guardSpec.raisedDamageMult < BOSS_SPECS.CARAPACE_TYRANT.shellDamageMult && guardSpec.openDamageMult > 1,
+    "A raised guard must be tougher than the shell, and an open one must reward hitting the front"
   );
+  for (const weapon of ["BONE_SPIKE", "CRUSHER_MAUL", "GRINDER_MAW", "RECOIL_SPITTER"] as const) {
+    const guardSim = new ArenaSimulation({
+      seed: 8202,
+      playerBlueprint: buildLoadoutBlueprint("BASTION", { weapon }),
+      bossId: "CARAPACE_TYRANT",
+      difficulty: "NORMAL",
+      skipWaves: true,
+      autoCycleBossMoves: false,
+    });
+    let sawRaised = false;
+    let openedAt = -1;
+    let closedAt = -1;
+    for (let t = 0; t < 2400 && closedAt < 0; t++) {
+      const b = guardSim.getBoss()!;
+      const p = guardSim.getPlayer();
+      const d = Math.hypot(b.x - p.x, b.y - p.y) || 1;
+      const charge = p.organs[0].charge ?? 0;
+      const before = guardSim.getBossState()!.guardMeter;
+      const snap = guardSim.step(
+        makeInput({
+          moveX: openedAt < 0 ? (b.x - p.x) / d : 0,
+          moveY: openedAt < 0 ? (b.y - p.y) / d : 0,
+          firePrimary: openedAt < 0 && charge < 100,
+          aimWorldX: b.x,
+          aimWorldY: b.y,
+          hasAimTarget: true,
+        })
+      );
+      if (snap.boss!.guardRaised) sawRaised = true;
+      if (openedAt < 0 && snap.boss!.guardOpenTicks > 0) {
+        openedAt = t;
+        assert(before > 0, `${weapon} must not open an untouched guard in one hit`);
+      }
+      if (openedAt >= 0 && snap.boss!.guardOpenTicks === 0) closedAt = t;
+    }
+    assert(sawRaised, "The crab must raise its guard at a hunter in front");
+    assert(openedAt > 0, `Sustained frontal hits with ${weapon} must open the guard`);
+    assert(Math.abs(closedAt - openedAt - guardSpec.openTicks) < 30, `${weapon}: the guard must close again`);
+  }
 });
 
 // ----------------------------------------------------------------------------
@@ -1066,7 +1080,7 @@ runCheck("Invariant 16: Strict Apex merge, salvage, starter inventory gating, 9-
   assert(!isHuntUnlocked(prof.progressionStep, "SIEGE_SIPHON", "NORMAL"), "Step 1 locked until Step 0 cleared");
 
   const pool = new Set(getBossExclusiveDropPool("CARAPACE_TYRANT"));
-  assert(pool.size === 3, "Carapace Tyrant exclusive pool must contain 3 organs");
+  assert(pool.size === 4, "Carapace Tyrant exclusive pool must contain 4 organs");
   const roll = rollPersonalBossLoot({
     seed: 7777,
     bossId: "CARAPACE_TYRANT",
@@ -1594,11 +1608,11 @@ runCheck("Invariant 17: Netcode Option B vs Abyssal Angler at 120ms/20ms/2% (inp
 
 
 // ----------------------------------------------------------------------------
-// Invariant 19: Carapace Tyrant Positioning, Stepped Turning, Burrow Hitbox & Rock Crash,
+// Invariant 19: Carapace Tyrant Positioning, Skitter, Burrow Hitbox & Rock Crash,
 //               Crusher Grab Pin+Throw, Stagger Decay & Urchin Rim
 // ----------------------------------------------------------------------------
-runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, Burrow hitbox & rock-crash, Crusher Grab pin+throw, stagger decay & rim urchins", () => {
-  // 19A. Stepped ~45° turning pauses in IDLE + no-pivot Tail Slam
+runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hitbox & rock-crash, Crusher Grab pin+throw, stagger decay & rim urchins", () => {
+  // 19A. Sideways skitter in IDLE + no-pivot Tail Slam
   const turnSim = new ArenaSimulation({
     seed: 9951,
     playerBlueprint: createStarterBlueprint("LANCER"),
@@ -1607,20 +1621,25 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
     skipWaves: true,
     autoCycleBossMoves: false,
   });
-  // Move player behind Carapace Tyrant (boss starts facing PI toward player at x=-260, so swim to x=+260)
+  // A hunter circling at mid range makes the crab slide sideways and turn, not turn on the spot
+  let slid = 0;
   for (let t = 0; t < 110; t++) {
+    const b0 = turnSim.getBoss()!;
+    const before = { x: b0.x, y: b0.y, angle: b0.angle };
     const p = turnSim.getPlayer();
-    const dx = 280 - p.x;
-    const dy = -160 - p.y;
+    const ang = Math.atan2(p.y - b0.y, p.x - b0.x) + 0.6;
+    const dx = b0.x + Math.cos(ang) * 230 - p.x;
+    const dy = b0.y + Math.sin(ang) * 230 - p.y;
     const d = Math.hypot(dx, dy) || 1;
-    turnSim.step(makeInput({ moveX: dx / d, moveY: dy / d, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
+    turnSim.step(makeInput({ moveX: dx / d, moveY: dy / d, aimWorldX: b0.x, aimWorldY: b0.y, hasAimTarget: true }));
+    const b1 = turnSim.getBoss()!;
+    slid += Math.abs(-(b1.x - before.x) * Math.sin(before.angle) + (b1.y - before.y) * Math.cos(before.angle));
   }
-  let sawStepPause = false;
-  for (let t = 0; t < 80; t++) {
-    const snap = turnSim.step(makeInput({ aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-    if ((snap.boss?.stepTurnPauseTicks ?? 0) > 0) sawStepPause = true;
-  }
-  assert(sawStepPause, "Carapace Tyrant must pause between ~45° shuffle turns in IDLE");
+  assert(slid > 120, `Carapace Tyrant must skitter sideways to face a circling hunter (slid ${slid.toFixed(0)}px)`);
+  for (let t = 0; t < 120; t++) turnSim.step(makeInput({}));
+  const facing = turnSim.getBoss()!;
+  const toHunter = Math.atan2(turnSim.getPlayer().y - facing.y, turnSim.getPlayer().x - facing.x);
+  assert(Math.abs(wrapAngleRad(toHunter - facing.angle)) < 0.3, "Skitter must end up facing a hunter who stands still");
 
   // Trigger Tail Slam and assert boss does NOT pivot during TELL or ACTIVE
   const tailStartAngle = turnSim.getBoss()!.angle;
@@ -1803,7 +1822,7 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
     mechSim.step(makeInput({ firePrimary: true, aimWorldX: 180, aimWorldY: 0, hasAimTarget: true }));
   }
   const peakStag = mechSim.getBossState()!.stagger;
-  assert(peakStag > 5, `Expected initial stagger > 5, got ${peakStag}`);
+  assert(peakStag > 1, `Expected initial stagger > 1, got ${peakStag}`);
   for (let t = 0; t < 245; t++) {
     mechSim.step(makeInput({ aimWorldX: 180, aimWorldY: 0, hasAimTarget: true }));
   }
@@ -1838,18 +1857,17 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
   assert(hpAfterUrchin < rimSim.getPlayer().maxHp - 15, "Urchin Bed must deal ~11% Core HP burst damage");
 
   // 19E. Zero rear-arc gap (±52° weak point fills targetBehindTicks), Shell-Snap Pivot 180° re-face,
-  //      accelerating stepped turns, NEVER whiffing FRONT move when target is behind
+  //      NEVER whiffing FRONT move when target is behind
   const rearSim = new ArenaSimulation({
     seed: 9957,
     playerBlueprint: createStarterBlueprint("LANCER"),
     bossId: "CARAPACE_TYRANT",
-    difficulty: "NORMAL",
+    difficulty: "HARD",
     skipWaves: true,
     autoCycleBossMoves: true,
   });
   let maxBehindTicksAt52Deg = 0;
   let sawShellSnap = false;
-  let sawStepTurnAcceleration = false;
   let sawFrontMoveWhileBehind = false;
   let sawSnapReface = false;
 
@@ -1870,9 +1888,6 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
     const sbs = snap.boss!;
     if ((sbs.targetBehindTicks ?? 0) > maxBehindTicksAt52Deg) {
       maxBehindTicksAt52Deg = sbs.targetBehindTicks ?? 0;
-    }
-    if ((sbs.stepTurnConsecutiveMisses ?? 0) >= 2) {
-      sawStepTurnAcceleration = true;
     }
     if (sbs.stage === "TELL" && sbs.activeMoveId === "carapace_shell_snap") {
       sawShellSnap = true;
@@ -1897,53 +1912,44 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
     `Hunter at +50° inside ±57.5° weak point must fill targetBehindTicks (max=${maxBehindTicksAt52Deg})`
   );
   assert(!sawFrontMoveWhileBehind, "Carapace Tyrant must NEVER pick a FRONT move when hunter is behind!");
-  assert(sawStepTurnAcceleration, "Consecutive missed stepped turns must trigger accelerating turn momentum!");
   assert(sawShellSnap, "Sustained rear pressure must trigger Shell-Snap Pivot!");
   assert(sawSnapReface, "Shell-Snap Pivot must re-face Carapace Tyrant toward the flanker!");
 
-  // 19F. Cracked Front Armor deals 1.85x (> rear 1.65x!) AND exposes Crusher Claw (1.55x breakable dmg)
-  const crackSim = new ArenaSimulation({
+  // 19F. A perfect Pincer Jab parry opens the guard, and breaking the Pincer removes it and the jab
+  const jabSim = new ArenaSimulation({
     seed: 9958,
-    playerBlueprint: buildLoadoutBlueprint("BASTION", { weapon: "GRINDER_MAW" }),
+    playerBlueprint: createStarterBlueprint("BASTION"),
     bossId: "CARAPACE_TYRANT",
     difficulty: "NORMAL",
     skipWaves: true,
     autoCycleBossMoves: false,
   });
-  const crackSpec = BOSS_SPECS.CARAPACE_TYRANT;
-  assert(
-    (crackSpec.frontArmorCrackedDamageMult ?? 1) > crackSpec.weakPointDamageMult,
-    `Cracked front armor mult (${crackSpec.frontArmorCrackedDamageMult}) must beat rear weak-point mult (${crackSpec.weakPointDamageMult})`
-  );
-  // Press into Carapace Tyrant's front to crack the shell, then verify CRACKED SHELL! cue
-  let sawArmorCrackCue = false;
-  let sawCrackedShellHit = false;
-  for (let t = 0; t < 900; t++) {
-    const b = crackSim.getBoss()!;
-    const p = crackSim.getPlayer();
-    const dx = b.x - p.x;
-    const dy = b.y - p.y;
-    const d = Math.hypot(dx, dy) || 1;
-    const snap = crackSim.step(
-      makeInput({
-        moveX: dx / d,
-        moveY: dy / d,
-        firePrimary: true,
-        aimWorldX: b.x,
-        aimWorldY: b.y,
-        hasAimTarget: true,
-      })
+  const walkIn = (sim: ArenaSimulation, input: Partial<ControlInput>) => {
+    const b = sim.getBoss()!;
+    const p = sim.getPlayer();
+    const d = Math.hypot(b.x - p.x, b.y - p.y) || 1;
+    const go = d > 135 ? 1 : 0;
+    return sim.step(
+      makeInput({ moveX: ((b.x - p.x) / d) * go, moveY: ((b.y - p.y) / d) * go, aimWorldX: b.x, aimWorldY: b.y, hasAimTarget: true, ...input })
     );
-    if (snap.cues.some((c) => c.kind === "ARMOR_CRACK" && c.label?.includes("1.85x"))) {
-      sawArmorCrackCue = true;
-    }
-    if (snap.cues.some((c) => c.label === "CRACKED SHELL!")) {
-      sawCrackedShellHit = true;
-    }
-    if (sawArmorCrackCue && sawCrackedShellHit) break;
+  };
+  for (let t = 0; t < 70; t++) walkIn(jabSim, {});
+  jabSim.triggerBossMove("carapace_pincer_jab");
+  let jabOpened = false;
+  for (let t = 0; t < 50; t++) {
+    const s = jabSim.getBossState()!;
+    const snap = walkIn(jabSim, { altFire: s.stage === "TELL" && s.stageTicksRemaining <= 6 });
+    if (snap.cues.some((c) => c.kind === "PARRY_PERFECT")) jabOpened = snap.boss!.guardOpenTicks > 0;
   }
-  assert(sawArmorCrackCue, "Sustained frontal melee must crack Carapace Tyrant front armor (1.85x callout)");
-  assert(sawCrackedShellHit, "Follow-up frontal hits during crack window must land CRACKED SHELL! 1.85x damage");
+  assert(jabOpened, "A perfect Pincer Jab parry must open the guard at once");
+  const crabMoves = BOSS_SPECS.CARAPACE_TYRANT;
+  assert(
+    crabMoves.breakables.find((b) => b.id === crabMoves.guard!.partId)?.disablesMoveIds?.includes("carapace_pincer_jab"),
+    "Breaking the Pincer must disable Pincer Jab"
+  );
+  for (const id of ["carapace_shell_snap", "carapace_rubble_spit"]) {
+    assert(crabMoves.moves.find((m) => m.id === id)?.minDifficulty === "HARD", `${id} belongs to Hard and above`);
+  }
 
   // 19G. Burrow Charge (>=10s) & Crusher Grab (>=6s) cooldown caps + Hard/Nightmare combo follow-up check
   const burrowSpec = BOSS_SPECS.CARAPACE_TYRANT.moves.find((m) => m.id === "carapace_burrow_charge")!;

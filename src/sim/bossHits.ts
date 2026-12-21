@@ -191,7 +191,7 @@ export function resolveBossMoveHits(
       ? evaluateGuard(target, [boss, { x: hitSrcX, y: hitSrcY }])
       : null;
     if (guardResult === "PERFECT") {
-      resolvePerfectParry(sim, target, boss, move.staggerOnPerfectParry);
+      resolvePerfectParry(sim, target, boss, move);
       continue;
     }
 
@@ -264,7 +264,7 @@ export function resolveBossMoveHits(
         wasDownedByHit: !preDowned && target.downed,
         kbVxDelta: nx * kbSpeed,
         kbVyDelta: ny * kbSpeed,
-        perfectParryStagger: move.parryable ? move.staggerOnPerfectParry : undefined,
+        parriedMove: move.parryable ? move : undefined,
       });
     }
 
@@ -469,7 +469,7 @@ export function stepBossGrabTethers(sim: ArenaSimulation, inputsByCreatureId: Ma
         const parry = evaluateGuard(target, [boss]);
         if (parry === "PERFECT" || parry === "GOOD") {
           if (parry === "PERFECT") {
-            resolvePerfectParry(sim, target, boss, GRAB_ESCAPE_STAGGER);
+            resolvePerfectParry(sim, target, boss, { staggerOnPerfectParry: GRAB_ESCAPE_STAGGER });
           } else {
             announceGoodParry(sim, target, boss);
           }

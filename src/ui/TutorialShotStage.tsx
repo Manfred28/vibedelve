@@ -49,13 +49,24 @@ function renderTutorialScene(
       autoCycleBossMoves: false,
     });
     const playerId = sim.getPlayer().id;
-    sim.triggerBossMove("carapace_claw_sweep");
-    for (let t = 0; t < 26; t++) {
-      const p = sim.getPlayer();
-      const snap = sim.step(
-        makeInput({ moveX: 0.5, moveY: -0.4, ...aimAt(p.x, p.y, -0.2) }),
-        makeInput({ moveX: 0.2, moveY: 0.5, dash: t === 6, ...aimAt(-200, 120, 0) })
-      );
+    // Both hunters press the front, so the guard is up and its meter is filling
+    for (let t = 0; t < 100; t++) {
+      const boss = sim.getBoss()!;
+      const drive = (id: number, stopGap: number, side: number) => {
+        const c = sim.getPlayers()[id];
+        const dx = boss.x - stopGap - c.x;
+        const dy = boss.y + side - c.y;
+        const d = Math.hypot(dx, dy);
+        return makeInput({
+          moveX: d > 12 ? dx / d : 0,
+          moveY: d > 12 ? dy / d : 0,
+          firePrimary: t < 84,
+          aimWorldX: boss.x,
+          aimWorldY: boss.y,
+          hasAimTarget: true,
+        });
+      };
+      const snap = sim.step(drive(0, 110, -150), drive(1, 138, 0));
       particles.ingestSnapshot(snap, playerId);
       particles.update(SIM_CONFIG.dt);
     }
@@ -66,7 +77,7 @@ function renderTutorialScene(
       timeSec: 1.4,
       showCallouts: true,
       localCreatureId: playerId,
-      camera: { x: -40, y: 10, zoom: 1.0 },
+      camera: { x: sim.getBoss()!.x - 50, y: sim.getBoss()!.y + 10, zoom: 1.5 },
     });
     return;
   }

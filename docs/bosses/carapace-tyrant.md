@@ -2,7 +2,7 @@
 
 The reference boss. Every later boss file copies this structure.
 
-**Status:** this is the v2 design. The code still runs v1, described in [Current build](#current-build-v1). Normal is rebuilt in roadmap phase 3, Hard and Nightmare in phase 5.
+**Status:** Normal is built and tuned (phase 3). Hard and Nightmare get their remix in phase 5; until then they run the Normal kit plus Shell-Snap, Rubble Spit and Trench Crush.
 
 ## 1. Purpose
 
@@ -44,12 +44,14 @@ Three breaks of one claw in a fight guarantee its rare material: Pristine Crushe
 - Between attacks, while a player is in front, the crab raises its Pincer. Frontal hits on the body then deal almost nothing.
 - A guard meter fills from frontal hits, weighted toward heavy weapons, burst abilities and part damage. A perfect parry of Pincer Jab fills it at once.
 - At a full meter the guard drops for about 4s. It is gone entirely while the Pincer is broken.
-- No single organ opens the guard in one hit.
+- No single organ opens the guard in one hit: a hit fills at most 40% of the meter.
+- Numbers live in `CARAPACE_TYRANT_SPEC.guard`. Front damage: 5% while raised, 18% on the bare shell (25% in phase 2), 160% while open, 80% while the Pincer is broken.
+- The meter drains after 5s without frontal hits.
 - It is shown by the claw's raised position, a glow and the meter. Never by full-body posing.
 
 ## 5. Locomotion identity
 
-- **Idle:** skitters sideways quickly to keep its front toward the target, instead of turning in place. Flanking means outmaneuvering a moving guard.
+- **Idle:** skitters sideways (250 px/s, turning at 2 rad/s) to keep its front toward the target, instead of turning in place. Flanking means outmaneuvering a moving guard.
 - **Locomotion move:** Burrow Charge is its long-range repositioning move.
 - **Planted time:** recovery at about 25% of the fight. The long recovery after a rock crash is a punish window by design.
 
@@ -70,20 +72,20 @@ Three breaks of one claw in a fight guarantee its rare material: Pristine Crushe
 - Burrow Charge crashing into a rock or the rim stuns the crab: long recovery and bonus stagger.
 - The rim carries urchin beds; Crusher Grab throws toward them.
 
-### Starting timings
+### Timings
 
-Moves that exist today keep their v1 timings as a starting point. Ticks are 1/60s.
+Ticks are 1/60s.
 
 | Move | Tell N / H / NM | Active | Recovery | Damage (max HP) |
 |---|---|---|---|---|
-| Claw Sweep | 42 / 38 / 29 | 10 | 54 | 20% |
-| Crusher Grab | 46 / 40 / 30 | 14 | 60 | 16%, then crush ticks and a 10% throw |
-| Tail Slam | 44 / 38 / 30 | 10 | 58 | 20% |
-| Burrow Charge | 48 / 42 / 32 | 24 | 66, or 132 after a crash | 24% |
-| Shell Quake | 48 / 42 / 34 | 32 | 60 | 24% |
+| Claw Sweep | 42 / 38 / 29 | 10 | 50 | 20% |
+| Crusher Grab | 46 / 40 / 30 | 14 | 54 | 16%, then crush ticks and a 10% throw |
+| Tail Slam | 44 / 38 / 30 | 10 | 52 | 20% |
+| Burrow Charge | 48 / 42 / 32 | 24 | 58, or 132 after a crash | 24% |
+| Shell Quake | 48 / 42 / 34 | 32 | 54 | 24% |
 | Shell-Snap (Hard) | 36 / 28 (H / NM) | 12 | 50 | 20% |
 | Rubble Spit (Hard) | 44 / 36 (H / NM) | 10 | 54 | 17% |
-| Pincer Jab | Set in phase 3 | | | |
+| Pincer Jab | 36 / 36 / 27 | 8 | 48 | 12% |
 
 ## 7. Tier remix
 
@@ -119,21 +121,10 @@ None may be mandatory on Normal. On Nightmare burst helps, but stays one route a
 
 The tier targets in `BOSS_DESIGN.md` apply unchanged.
 
+Measured on Normal, starting loadout, holdout seeds: Lancer 10/10 at 135s, Bastion 10/10 at 170s (realistic bot); 97s and 105s (expert bot). Recovery is about 30% of the fight.
+
 ## 11. Risks and tuning history
 
+- Trench Crush (`SPREAD`) is a v1 leftover on Hard and above. Decide in phase 5.
 - Hard and Nightmare numbers were tuned on a class that no longer exists. They are report-only until phase 5.
 - History: `docs/TUNING_LOG.md`.
-
-## Current build (v1)
-
-What phase 3 replaces or keeps. Data: `src/sim/bosses/carapaceTyrant.ts`.
-
-| Today | In v2 |
-|---|---|
-| Turns in place in 45° steps, with pauses that shorten when circled | Becomes the sideways skitter |
-| Front takes 14% (30% in phase 2) until a crack meter of 195 opens it for 6.5s at 1.85 times damage | Becomes the claw guard |
-| One breakable claw | Becomes Crusher and Pincer |
-| Shell-Snap and Rubble Spit appear on Normal | Move to Hard |
-| Trench Crush (`SPREAD`, Hard and above) | Not in the v2 kit. Decide in phase 5 |
-| Drops organs | Becomes materials per part |
-| Side-aware selection, rear dwell, rock crashes, grab pin and rim throw, urchins, stagger decay and escalation | Kept |

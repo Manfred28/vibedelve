@@ -2090,6 +2090,41 @@ function drawMountedOrgan(
       break;
     }
 
+    case "CRUSHER_MAUL": {
+      // Drawn back and up while charging, thrown forward on the slam
+      const charge = (organ.charge ?? 0) / 100;
+      const swing = isFlashing ? 0.55 : -charge * 0.9;
+      const shake = charge >= 1 ? Math.sin(timeSec * 50) * 1.2 : 0;
+      ctx.save();
+      ctx.rotate(swing);
+      ctx.translate(shake, 0);
+      ctx.strokeStyle = "#78716c";
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.9, 0);
+      ctx.lineTo(r * 0.9, 0);
+      ctx.stroke();
+      ctx.fillStyle = isFlashing ? "#ffedd5" : charge >= 1 ? "#f59e0b" : "#92400e";
+      ctx.strokeStyle = charge > 0 ? "#fed7aa" : "#d97706";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.5, -r * 0.85);
+      ctx.lineTo(r * 1.35, -r * 0.7);
+      ctx.lineTo(r * 1.6, 0);
+      ctx.lineTo(r * 1.35, r * 0.7);
+      ctx.lineTo(r * 0.5, r * 0.85);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(r * 0.95, -r * 0.6);
+      ctx.lineTo(r * 0.95, r * 0.6);
+      ctx.stroke();
+      ctx.restore();
+      break;
+    }
+
     case "GRINDER_MAW": {
       // LARGE Leviathan Maw (r: 19) — hinged crimson mandibles + gleaming ivory serrated teeth + throat glow
       const chomp =
@@ -2273,7 +2308,7 @@ function drawMountedOrgan(
 
     case "VOLTAIC_NODE": {
       // Kinetic Bio-Capacitor Coil — luminous indigo bulb + twin electrodes + live charge glow
-      const chargeFrac = Math.max(0, Math.min(1, (organ.voltaicCharge ?? 0) / 100));
+      const chargeFrac = Math.max(0, Math.min(1, (organ.charge ?? 0) / 100));
       const charged = chargeFrac >= 0.55;
       const pulse = 1 + Math.sin(timeSec * (charged ? 18 : 6) + index) * (charged ? 0.09 : 0.04);
 
@@ -2664,7 +2699,7 @@ export function renderBlueprintPreviewCanvas(
       tipSpeed: 0,
       triggerHeld: false,
       actionTicks: 0,
-      voltaicCharge: node.organId === "VOLTAIC_NODE" ? 65 : 0,
+      charge: node.organId === "VOLTAIC_NODE" ? 65 : 0,
     };
   });
 

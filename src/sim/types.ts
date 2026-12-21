@@ -25,6 +25,7 @@ export type TelegraphShape = "CONE" | "CIRCLE" | "RING" | "LINE" | "TETHER" | "T
 export type OrganId =
   | "BONE_SPIKE"       // Weapon: burst melee scaled by speed
   | "GRINDER_MAW"      // Weapon: sustained melee while attached; cracks armor
+  | "CRUSHER_MAUL"     // Weapon: slow charged slam; fills guard meters
   | "RECOIL_SPITTER"   // Weapon: cursor-aimed ranged attack; breaks parts
   | "JET_FLAGELLA"     // Mobility: dash distance and recharge
   | "PIERCING_LUNGE"   // Mobility: hold to charge, drive through the boss
@@ -102,7 +103,7 @@ export interface MountedOrganState {
   tipSpeed: number;             // Tangential + linear world speed of organ (px/s) for whip trails
   triggerHeld: boolean;         // Last tick's button state, for press edges
   actionTicks: number;          // Recharge of the weapon's button action (spike thrust, maw clamp)
-  voltaicCharge?: number;       // 0..100 charge level on VOLTAIC_NODE
+  charge?: number;              // 0..100: Voltaic Node's stored power, Crusher Maul's wind-up
 }
 
 export interface ContactPartRef {
@@ -236,6 +237,35 @@ export interface BossBreakableState {
   timesBroken: number;
 }
 
+/**
+ * A raised part that protects the boss's front between attacks. Frontal hits fill a meter;
+ * when it is full the guard drops for a while. Breaking the part removes the guard until it regrows.
+ */
+export interface BossGuardSpec {
+  partId: string;
+  /** Damage and stagger multipliers for frontal body hits while the guard is raised. */
+  raisedDamageMult: number;
+  raisedStaggerMult: number;
+  /** While the guard is open. */
+  openDamageMult: number;
+  openStaggerMult: number;
+  openTicks: number;
+  /** Front damage multiplier while the part is broken. */
+  brokenDamageMult: number;
+  meterMax: number;
+  /** One hit fills at most this share of the meter. */
+  maxFillFracPerHit: number;
+  /** Damage to breakable parts fills the meter at this rate. */
+  partDamageFillMult: number;
+}
+
+/** A boss that keeps its front to the target by sliding sideways between attacks. */
+export interface BossSkitterSpec {
+  speed: number;
+  turnRateRad: number;
+  phase2Mult: number;
+}
+
 export interface BossMoveSpec {
   id: string;
   name: string;
@@ -259,6 +289,8 @@ export interface BossMoveSpec {
   /** Whether Bastion can parry this move. Its telegraph style is derived from this flag. */
   parryable: boolean;
   staggerOnPerfectParry: number;
+  /** A perfect parry of this move drops the boss's guard. */
+  parryOpensGuard?: boolean;
   tiedBreakableId?: string;
   /** Counts toward the boss's guaranteed signature slot (BossSpec.signatureMoveInterval). */
   isSignature?: boolean;
@@ -302,16 +334,12 @@ export interface BossSpec {
   coreRadius: number;
   moveSpeed: number;         // 0 for immovable Training Dummy / anchored Siege Siphon
   turnSpeed: number;
-  steppedTurnAngleRad?: number;
-  steppedTurnPauseTicks?: number;
-  phase2SteppedTurnPauseTicks?: number;
+  skitter?: BossSkitterSpec;
+  guard?: BossGuardSpec;
   phase2ShellDamageMult?: number;
   nightmarePhase2ShellDamageMult?: number;
   rearWeakArcRad: number;
   shellDamageMult: number;
-  frontArmorCrackThreshold?: number;
-  frontArmorCrackDurationTicks?: number;
-  frontArmorCrackedDamageMult?: number;
   weakPointDamageMult: number;
   staggeredDamageMult: number;
   maxStagger: number;
@@ -388,11 +416,8 @@ export interface BossRuntimeState {
   staggerCount?: number;
   staggeredTicks: number;
   ticksSinceLastStagger?: number;
-  ticksSinceFrontArmorHit?: number;
   targetBehindTicks?: number;
   rearWeakpointDamageAccum?: number;
-  stepTurnPauseTicks?: number;
-  stepTurnConsecutiveMisses?: number;
   burrowSubmerged?: boolean;
   burrowCrashRecovery?: boolean;
   phase2PlatesShed?: boolean;
@@ -405,10 +430,12 @@ export interface BossRuntimeState {
   autoCycleMoves: boolean;
   breakables: BossBreakableState[];
   totalBreaks: number;
-  frontArmorDamage: number;
-  frontArmorCrackThreshold: number;
-  frontArmorCrackedTicks: number;
-  frontArmorCrackedDamageMult?: number;
+  /** Claw guard. guardMeterMax is 0 for bosses without one. */
+  guardRaised: boolean;
+  guardMeter: number;
+  guardMeterMax: number;
+  guardOpenTicks: number;
+  ticksSinceGuardHit: number;
   enraged: boolean;
   relocateTargetX?: number;
   relocateTargetY?: number;
@@ -578,7 +605,8 @@ export type SimEventCueKind =
   | "CREATURE_KO"
   | "BOSS_PART_BREAK"
   | "BOSS_PART_REGROW"
-  | "ARMOR_CRACK"
+  | "BOSS_GUARD_OPEN"
+  | "MAUL_SLAM"
   | "PLAYER_DOWNED"
   | "PLAYER_REVIVED"
   | "WAVE_CLEAR"

@@ -261,10 +261,10 @@ function checkCounters(): void {
     for (let t = 0; t < move.tellTicks + 20; t++) {
       const bs = s.sim.getBossState()!;
       const hp = s.sim.getBoss()!.hp;
-      const armor = bs.frontArmorDamage;
+      const armor = bs.guardMeter;
       const snap = s.step({ altFire: bs.stage === "TELL" && bs.stageTicksRemaining === 5 });
       if (has(snap, "PARRY_PERFECT")) {
-        return { damage: hp - s.sim.getBoss()!.hp, armor: s.sim.getBossState()!.frontArmorDamage - armor };
+        return { damage: hp - s.sim.getBoss()!.hp, armor: s.sim.getBossState()!.guardMeter - armor };
       }
     }
     throw new Error("ASSERTION FAILED: Setup: the sweep was not parried");
@@ -277,7 +277,7 @@ function checkCounters(): void {
     spike.damage > maw.damage && spike.damage > spitter.damage && spike.damage > unarmed.damage,
     "Bone Spike must have the hardest-hitting riposte"
   );
-  assert(maw.armor > spike.armor + 30, `Grinder Maw's counter must crack armor (${maw.armor} vs ${spike.armor})`);
+  assert(maw.armor > spike.armor + 30, `Grinder Maw's counter must fill the guard meter (${maw.armor} vs ${spike.armor})`);
 }
 
 function checkGrabEscape(): void {
@@ -431,11 +431,11 @@ function checkOrgans(): void {
   // Voltaic Node charges from speed, not from standing still
   const voltaic = scene(buildLoadoutBlueprint("LANCER", { ability1: "VOLTAIC_NODE" }));
   for (let t = 0; t < 120; t++) voltaic.step();
-  assert((voltaic.sim.getPlayer().organs[0].voltaicCharge ?? 0) === 0, "Voltaic must not charge at rest");
+  assert((voltaic.sim.getPlayer().organs[0].charge ?? 0) === 0, "Voltaic must not charge at rest");
   for (let t = 0; t < 200; t++) {
     voltaic.step({ moveX: Math.cos(t * 0.03), moveY: Math.sin(t * 0.03), dash: t % 60 === 0 });
   }
-  assert((voltaic.sim.getPlayer().organs[0].voltaicCharge ?? 0) > 40, "Voltaic must charge while moving fast");
+  assert((voltaic.sim.getPlayer().organs[0].charge ?? 0) > 40, "Voltaic must charge while moving fast");
 }
 
 function checkSnapshotRoundTrip(): void {

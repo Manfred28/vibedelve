@@ -23,9 +23,10 @@ export function resolvePerfectParry(
   sim: ArenaSimulation,
   target: CreatureEntity,
   attacker: CreatureEntity,
-  staggerOnPerfectParry: number,
+  move: Pick<BossMoveSpec, "staggerOnPerfectParry" | "parryOpensGuard">,
   leadMs = target.guardTicks * TICK_MS
 ): void {
+  const { staggerOnPerfectParry } = move;
   consumeGuard(target, "PERFECT");
   target.dashStrikeTicks = 0;
   const powerMult = 1 + (target.perfectParryBonus ?? 0);
@@ -46,6 +47,7 @@ export function resolvePerfectParry(
     sim.applyBossStagger(attacker, stagger, target.x, target.y);
     const stats = sim.matchStats.get(target.id);
     if (stats) stats.staggerDealt += stagger;
+    if (move.parryOpensGuard) sim.openBossGuard(attacker, target);
   }
 
   const stats = sim.matchStats.get(target.id);

@@ -1,7 +1,13 @@
 /** Boss brain: target choice, move selection, telegraphs, and the tell/active/recovery state machine. */
 import { SIM_CONFIG } from "../config.ts";
-import { stepBossKinematicTranslate, wrapAngleRad } from "./physics.ts";
-import type { BossMoveSpec, BossTelegraph, CreatureEntity } from "./types.ts";
+import { getBossTurnLead, stepBossKinematicTranslate, wrapAngleRad } from "./physics.ts";
+import type {
+  BossMoveSpec,
+  BossSkitterSpec,
+  BossSpec,
+  BossTelegraph,
+  CreatureEntity,
+} from "./types.ts";
 import { resolveBossMoveHits } from "./bossHits.ts";
 import { getTelegraphStyle } from "./telegraphStyle.ts";
 import { updateParryWindow } from "./parry.ts";
@@ -60,6 +66,10 @@ function selectBossTarget(
   return { x: chosen.x, y: chosen.y, creatureId: chosen.id };
 }
 
+function isMoveInTier(sim: ArenaSimulation, move: BossMoveSpec): boolean {
+  return !move.minDifficulty || DIFFICULTY_ORDER[sim.difficulty] >= DIFFICULTY_ORDER[move.minDifficulty];
+}
+
 function isMoveDisabledByBreakable(sim: ArenaSimulation, moveId: string): boolean {
   if (!sim.bossState) return false;
   const spec = sim.getActiveBossSpec();
@@ -113,6 +123,7 @@ function pickNextBossMove(
     const snapMove = spec.moves.find(
       (m) =>
         m.isRearCounterPivot &&
+        isMoveInTier(sim, m) &&
         !isMoveDisabledByBreakable(sim, m.id) &&
         !sim.bossMoveCooldowns.has(m.id) &&
         !(m.id === sim.bossLastMoveId && sim.bossConsecutiveMoveCount >= 2)
@@ -131,10 +142,9 @@ function pickNextBossMove(
     return true;
   };
 
-  const diffOrd = DIFFICULTY_ORDER[sim.difficulty];
   let eligible = spec.moves.filter((m) => {
     if (m.minPhase && bs.phase < m.minPhase) return false;
-    if (m.minDifficulty && diffOrd < DIFFICULTY_ORDER[m.minDifficulty]) return false;
+    if (!isMoveInTier(sim, m)) return false;
     if (isMoveDisabledByBreakable(sim, m.id)) return false;
     if (sim.bossMoveCooldowns.has(m.id)) return false;
     if (m.id === sim.bossLastMoveId && sim.bossConsecutiveMoveCount >= 2) return false;
@@ -166,7 +176,7 @@ function pickNextBossMove(
   if (pool.length === 0) {
     pool = spec.moves.filter((m) => {
       if (m.minPhase && bs.phase < m.minPhase) return false;
-      if (m.minDifficulty && diffOrd < DIFFICULTY_ORDER[m.minDifficulty]) return false;
+      if (!isMoveInTier(sim, m)) return false;
       if (isMoveDisabledByBreakable(sim, m.id)) return false;
       if (isTargetInRear) {
         return m.sideRequirement !== "FRONT";
@@ -179,7 +189,7 @@ function pickNextBossMove(
     pool.length > 0
       ? pool
       : spec.moves.filter((m) =>
-          isTargetInRear ? m.sideRequirement !== "FRONT" : m.sideRequirement !== "REAR"
+          isMoveInTier(sim, m) && m.sideRequirement !== (isTargetInRear ? "FRONT" : "REAR")
         );
   const finalCandidates = candidates.length > 0 ? candidates : spec.moves;
 
@@ -538,6 +548,57 @@ function buildBossTelegraphs(
   ];
 }
 
+/** Raises and lowers the guard, and drains its meter when nobody attacks it. */
+function stepBossGuard(sim: ArenaSimulation, boss: CreatureEntity, spec: BossSpec): void {
+  const bs = sim.bossState!;
+  const guard = spec.guard;
+  if (!guard) return;
+  if (bs.guardOpenTicks > 0) {
+    bs.guardOpenTicks--;
+  } else if (bs.guardMeter > 0 && ++bs.ticksSinceGuardHit >= SIM_CONFIG.bossGuardDecayDelayTicks) {
+    const decay = bs.guardMeterMax * SIM_CONFIG.bossGuardDecayPerSecFrac * SIM_CONFIG.dt;
+    bs.guardMeter = Math.max(0, bs.guardMeter - decay);
+  }
+  const partBroken = bs.breakables.some((b) => b.id === guard.partId && b.broken);
+  bs.guardRaised =
+    bs.stage === "IDLE" &&
+    bs.guardOpenTicks <= 0 &&
+    !partBroken &&
+    sim.getPlayers().some((p) => {
+      if (!p.alive || p.downed) return false;
+      const off = wrapAngleRad(Math.atan2(p.y - boss.y, p.x - boss.x) - boss.angle);
+      return Math.abs(off) < Math.PI - bs.rearWeakArcRad * 0.5;
+    });
+}
+
+/** Slides sideways toward the side the target is on while turning at a limited rate. */
+function skitterToTarget(
+  sim: ArenaSimulation,
+  boss: CreatureEntity,
+  skitter: BossSkitterSpec,
+  targetAngle: number,
+  targetDist: number
+): void {
+  const bs = sim.bossState!;
+  const pace = (bs.phase === 2 ? skitter.phase2Mult : 1) * (bs.enraged ? 1.2 : 1);
+  const err = wrapAngleRad(targetAngle - boss.angle);
+  const lead = getBossTurnLead(skitter.turnRateRad * pace, sim.getBossTurnStiffness());
+  sim.bossLockedAngle = wrapAngleRad(
+    boss.angle + Math.max(-lead, Math.min(lead, err))
+  );
+  if (Math.abs(err) < 0.12) return;
+  const side = Math.sign(err) * Math.min(1, Math.abs(err) / 0.5);
+  // A target hugging the shell is outrun by the turn; sliding matters at range
+  const speed = skitter.speed * pace * side * Math.min(1, targetDist / 200);
+  stepBossKinematicTranslate(
+    boss,
+    -Math.sin(boss.angle) * speed,
+    Math.cos(boss.angle) * speed,
+    SIM_CONFIG.dt,
+    sim.arenaRadius
+  );
+}
+
 export function stepBossAI(sim: ArenaSimulation): void {
   const boss = sim.getBoss();
   const bs = sim.bossState;
@@ -572,17 +633,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
     }
   }
 
-  // Front armor crack countdown & idle crack-meter decay
-  if (bs.frontArmorCrackedTicks > 0) {
-    bs.frontArmorCrackedTicks--;
-  } else if (bs.frontArmorDamage > 0 && bs.frontArmorCrackThreshold > 0) {
-    bs.ticksSinceFrontArmorHit = (bs.ticksSinceFrontArmorHit ?? 0) + 1;
-    if (bs.ticksSinceFrontArmorHit >= SIM_CONFIG.bossFrontArmorCrackDecayDelayTicks) {
-      const decayPerTick =
-        bs.frontArmorCrackThreshold * SIM_CONFIG.bossFrontArmorCrackDecayPerSecFrac * SIM_CONFIG.dt;
-      bs.frontArmorDamage = Math.max(0, bs.frontArmorDamage - decayPerTick);
-    }
-  }
+  stepBossGuard(sim, boss, spec);
 
   // Stagger decay after 3.0s without stagger input (makes topples an earned burst window)
   if (bs.stage !== "STAGGERED" && bs.stagger > 0 && bs.bossId !== "TRAINING_DUMMY") {
@@ -625,7 +676,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
       1.45,
       boss.coreRadius + 84,
       "#f97316",
-      spec.phase2ShellDamageMult !== undefined ? "PHASE 2 — PLATES SHED!" : "PHASE 2!",
+      spec.phase2ShellDamageMult !== undefined ? "PLATES SHED!" : "PHASE 2!",
       boss.id
     );
   }
@@ -719,47 +770,15 @@ export function stepBossAI(sim: ArenaSimulation): void {
     const dy = toTargetDy;
     const dist = toTargetDist;
 
-    // Stepped shuffle turning with accelerating momentum when consecutive steps fail to square up!
-    if (spec.steppedTurnAngleRad && spec.steppedTurnAngleRad > 0) {
-      if ((bs.stepTurnPauseTicks ?? 0) > 0) {
-        bs.stepTurnPauseTicks = (bs.stepTurnPauseTicks ?? 0) - 1;
-      } else {
-        const angleErr = wrapAngleRad(toTargetAng - boss.angle);
-        if (Math.abs(angleErr) > 0.16) {
-          const misses = bs.stepTurnConsecutiveMisses ?? 0;
-          const stepAngle = spec.steppedTurnAngleRad * (1 + 0.28 * misses);
-          const stepMag = Math.min(Math.abs(angleErr), stepAngle);
-          sim.bossLockedAngle = wrapAngleRad(boss.angle + Math.sign(angleErr) * stepMag);
-          const remErr = Math.abs(angleErr) - stepMag;
-          if (remErr > 0.42) {
-            bs.stepTurnConsecutiveMisses = Math.min(3, misses + 1);
-          } else if (Math.abs(angleErr) <= 0.45) {
-            bs.stepTurnConsecutiveMisses = 0;
-          }
-          const pauseBase =
-            bs.phase === 2
-              ? spec.phase2SteppedTurnPauseTicks ?? 16
-              : spec.steppedTurnPauseTicks ?? 26;
-          const tierTurnMult = SIM_CONFIG.difficultyScaling[sim.difficulty].idlePauseMult;
-          const scaledPause = Math.max(7, Math.round(pauseBase * tierTurnMult * Math.pow(0.72, misses)));
-          bs.stepTurnPauseTicks = bs.enraged ? Math.max(6, Math.round(scaledPause * 0.75)) : scaledPause;
-        } else {
-          bs.stepTurnConsecutiveMisses = 0;
-        }
-      }
+    if (spec.skitter) {
+      skitterToTarget(sim, boss, spec.skitter, toTargetAng, dist);
     } else {
       sim.bossLockedAngle = toTargetAng;
     }
 
-    // Mobile boss pursuit during IDLE (stepped-turn bosses advance primarily when oriented forward)
+    // Close in on a distant target
     if (spec.moveSpeed > 0 && dist > boss.coreRadius + 110) {
-      const frontAlign = Math.abs(wrapAngleRad(toTargetAng - boss.angle));
-      const alignMult = spec.steppedTurnAngleRad ? (frontAlign < Math.PI * 0.58 ? 1.0 : 0.45) : 1.0;
-      const speed =
-        spec.moveSpeed *
-        alignMult *
-        (bs.phase === 2 ? 1.15 : 1.0) *
-        (bs.enraged ? 1.2 : 1.0);
+      const speed = spec.moveSpeed * (bs.phase === 2 ? 1.15 : 1.0) * (bs.enraged ? 1.2 : 1.0);
       stepBossKinematicTranslate(
         boss,
         (dx / dist) * speed,
@@ -770,7 +789,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
     }
 
     if (bs.autoCycleMoves) {
-      const rearCounter = spec.moves.find((m) => m.isRearCounterPivot);
+      const rearCounter = spec.moves.find((m) => m.isRearCounterPivot && isMoveInTier(sim, m));
       // Cut the idle pause short if a flanker has dealt a heavy rear burst and the rear counter is ready
       if (
         rearCounter &&
@@ -843,7 +862,6 @@ export function stepBossAI(sim: ArenaSimulation): void {
       if (activeMove.isRearCounterPivot) {
         // Snap 180° directly toward the flanker as the shock-jolt fires!
         sim.bossLockedAngle = toTargetAng;
-        bs.stepTurnConsecutiveMisses = 0;
         sim.emitCue(
           "CALLOUT",
           boss.x,

@@ -75,7 +75,8 @@ const CUE_KINDS: readonly SimEventCueKind[] = [
   "CREATURE_KO",
   "BOSS_PART_BREAK",
   "BOSS_PART_REGROW",
-  "ARMOR_CRACK",
+  "BOSS_GUARD_OPEN",
+  "MAUL_SLAM",
   "PLAYER_DOWNED",
   "PLAYER_REVIVED",
   "WAVE_CLEAR",
@@ -128,7 +129,7 @@ export interface SnapshotMeta {
   creatures: PackedCreatureMeta[];
 }
 
-// [cooldownTicks, maxCooldownTicks, disabledTicks, flashTicks, tipSpeed, voltaicCharge, actionTicks]
+// [cooldownTicks, maxCooldownTicks, disabledTicks, flashTicks, tipSpeed, charge, actionTicks]
 export type PackedOrganTuple = [number, number, number, number, number, number, number];
 
 // [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks], or 0 when all are zero
@@ -254,7 +255,7 @@ export class SnapshotPacker {
         o.disabledTicks,
         o.flashTicks,
         Math.round(o.tipSpeed),
-        o.voltaicCharge ? Math.round(o.voltaicCharge) : 0,
+        o.charge ? Math.round(o.charge) : 0,
         o.actionTicks,
       ]);
       const status: PackedStatusTuple = [
@@ -456,7 +457,7 @@ export class SnapshotUnpacker {
           disabledTicks: oTuple ? oTuple[2] : 0,
           flashTicks: oTuple ? oTuple[3] : 0,
           tipSpeed: oTuple ? oTuple[4] : 0,
-          voltaicCharge: oTuple ? oTuple[5] : 0,
+          charge: oTuple ? oTuple[5] : 0,
           triggerHeld: false,
           actionTicks: oTuple ? oTuple[6] : 0,
         };

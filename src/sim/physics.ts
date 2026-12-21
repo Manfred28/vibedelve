@@ -159,7 +159,7 @@ export function createCreatureEntity(params: {
         tipSpeed: 0,
         triggerHeld: false,
         actionTicks: 0,
-        voltaicCharge: node.organId === "VOLTAIC_NODE" ? 0 : undefined,
+        charge: 0,
       };
     });
 
@@ -572,13 +572,20 @@ export function stepCreatureDashTimers(body: CreatureEntity): void {
 /**
  * Smoothly rotates a boss or minor enemy toward a target angle using critically damped physics torque.
  */
+const BOSS_TURN_DAMPING = 0.9;
+
+/** How far ahead of the body the desired angle must sit for a steady turn at `rateRad` per second. */
+export function getBossTurnLead(rateRad: number, turnStiffness: number): number {
+  return (2 * BOSS_TURN_DAMPING * rateRad) / turnStiffness;
+}
+
 export function applyBossTurnTowards(
   boss: CreatureEntity,
   desiredAngle: number,
   turnStiffness = 5.5
 ): void {
   const err = wrapAngleRad(desiredAngle - boss.angle);
-  const zeta = 0.9;
+  const zeta = BOSS_TURN_DAMPING;
   const tau =
     boss.momentOfInertia *
     (turnStiffness * turnStiffness * err - 2 * zeta * turnStiffness * boss.angularVelocity);

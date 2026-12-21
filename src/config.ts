@@ -90,6 +90,8 @@ export interface OrganSpec {
   cooldownTicks: number;
   /** Damage multiplier against breakable boss parts (default 1). */
   partDamageMult?: number;
+  /** How fast this organ's hits fill a boss's guard meter, per point of damage (default 1). */
+  guardFillMult?: number;
   // Optional organ-specific parameters
   continuousThrust?: number;
   dashDistanceBonusFrac?: number;
@@ -124,6 +126,13 @@ export interface OrganSpec {
   grinderStaggerPerHit?: number;
   grinderClampImpulse?: number;
   grinderTickCooldown?: number;
+  maulChargeTicks?: number;
+  maulReachPx?: number;
+  maulSlamRadius?: number;
+  maulMinDamage?: number;
+  maulMaxDamage?: number;
+  maulMinStagger?: number;
+  maulMaxStagger?: number;
   blisterExplosionRadius?: number;
   blisterExplosionImpulse?: number;
   blisterSelfRecoilImpulse?: number;
@@ -364,7 +373,10 @@ export const SIM_CONFIG = {
   counterSpikeDamage: 44,
   counterSpikeArmorPierceFrac: 0.65,
   counterGrinderDamage: 30,
-  counterGrinderArmorCrack: 80,           // Added straight to a front-armor crack meter
+  counterGrinderGuardFill: 80,            // Added straight to a guard meter
+  counterMaulDamage: 34,
+  counterMaulStagger: 26,
+  counterMaulRadius: 150,
   counterSpitterDamage: 36,
   counterSpitterReachPx: 190,
 
@@ -430,8 +442,8 @@ export const SIM_CONFIG = {
   bossCoopStaggerEscalationCapMult: 5.00,   // Co-op cap at 5.00x base threshold (prevents Bastion chain-stagger!)
   bossStaggerDecayDelayTicks: 180,          // 3.0s without stagger input before decay begins
   bossStaggerDecayPerSecFrac: 0.095,        // Decays ~9.5% of maxStagger per second when idle
-  bossFrontArmorCrackDecayDelayTicks: 300,  // 5.0s without frontal hits (longer than Bastion full-charge CD!)
-  bossFrontArmorCrackDecayPerSecFrac: 0.08,
+  bossGuardDecayDelayTicks: 300,            // 5s without frontal hits before a guard meter drains
+  bossGuardDecayPerSecFrac: 0.08,
   rimHazardDamageFrac: 0.085,           // 8.5% max HP when knocked/thrown into rim urchin beds
   rimHazardCooldownTicks: 45,
   rimHazardReboundSpeed: 310,
@@ -465,7 +477,8 @@ export function getOrganRankRadiusMult(organId: OrganId, rank: 1 | 2 | 3 = 1): n
     case "BONE_SPIKE":
       return 1 + 0.18 * step; // 1.18x / 1.36x longer & thicker lance
     case "GRINDER_MAW":
-      return 1 + 0.14 * step; // 1.14x / 1.28x wider jaw hitbox
+    case "CRUSHER_MAUL":
+      return 1 + 0.14 * step; // 1.14x / 1.28x wider jaw or maul head
     default:
       return 1 + 0.08 * step; // Subtle physical growth on utility/ranged organs
   }
@@ -544,6 +557,33 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     bumperBlastImpulse: 8800,
     bumperBlastDamage: 20,
     bumperBlastStagger: 30,
+    guardFillMult: 2.2,
+  },
+  CRUSHER_MAUL: {
+    id: "CRUSHER_MAUL",
+    name: "Crusher Maul",
+    shortLabel: "Maul",
+    bossPool: "CARAPACE_TYRANT",
+    slot: "WEAPON",
+    role: "Guard Breaker",
+    keybindHint: "Hold LMB, release to slam",
+    description:
+      "A crab claw on a haft. Hold to raise it and release to slam the ground in front of you: slow, with huge stagger. Fills guard meters fastest. Perfect parry: a ground-slam shockwave.",
+    rankPhysicalDesc: ["R2: +14% wider slam", "R3: +28% wider slam & 15% faster wind-up"],
+    apexTraitDesc: "Apex: -15% CD & +20% stagger",
+    accentColor: "#d97706",
+    mass: 6.5,
+    radius: 19,
+    restitution: 0.2,
+    cooldownTicks: 40,
+    guardFillMult: 1.8,
+    maulChargeTicks: 42,
+    maulReachPx: 46,
+    maulSlamRadius: 58,
+    maulMinDamage: 16,
+    maulMaxDamage: 56,
+    maulMinStagger: 6,
+    maulMaxStagger: 36,
   },
 
   // === Siege Siphon ===
@@ -654,6 +694,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     blisterExplosionDamage: 60,
     blisterExplosionStagger: 22,
     blisterRegrowTicks: 8 * 60,
+    guardFillMult: 1.4,
   },
 
   // === Abyssal Angler ===
@@ -678,6 +719,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     restitution: 0.25,
     cooldownTicks: 12,
     partDamageMult: 1.25,
+    guardFillMult: 1.3,
     grinderDamagePerHit: 12.2,
     grinderStaggerPerHit: 8.5,
     grinderClampImpulse: 600,

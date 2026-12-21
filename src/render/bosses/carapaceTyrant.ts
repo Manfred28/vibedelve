@@ -73,6 +73,63 @@ export function drawBossBreakableOrgan(
   ctx.restore();
 }
 
+interface PincerPose {
+  flash: boolean;
+  /** 1 while held across the front as a guard. */
+  raise: number;
+  /** Lengths of claw radius the claw is pushed forward. */
+  thrust: number;
+  open: number;
+}
+
+/** The small claw. While guarding it folds inward across the crab's front. */
+function drawPincer(c: CanvasRenderingContext2D, br: number, pose: PincerPose): void {
+  c.save();
+  c.translate(br * (pose.thrust + pose.raise * 0.55), -br * pose.raise * 0.9);
+  c.rotate(-pose.raise * 1.15);
+  c.strokeStyle = "#1c1917";
+  c.lineWidth = 2.5;
+  c.fillStyle = pose.flash ? "#ffffff" : pose.raise ? "#f59e0b" : "#b45309";
+  c.beginPath();
+  c.ellipse(0, 0, br * 0.85, br * 0.55, 0, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+  c.fillStyle = pose.flash ? "#ffffff" : "#d97706";
+  for (const s of [-1, 1]) {
+    c.save();
+    c.rotate(s * pose.open);
+    c.beginPath();
+    c.moveTo(br * 0.45, s * 3);
+    c.lineTo(br * 1.75, s * 5);
+    c.lineTo(br * 0.6, s * br * 0.45);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.restore();
+  }
+  c.restore();
+}
+
+/** Arc over the guarded front. It fills with the guard meter. */
+function drawGuardGlow(ctx: CanvasRenderingContext2D, r: number, meterFrac: number, timeSec: number): void {
+  const half = 1.05;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = `rgba(226, 232, 240, ${(0.4 + Math.sin(timeSec * 6) * 0.1).toFixed(2)})`;
+  ctx.lineWidth = 11;
+  ctx.beginPath();
+  ctx.arc(0, 0, r + 30, -half, half);
+  ctx.stroke();
+  if (meterFrac > 0.01) {
+    ctx.strokeStyle = "#7dd3fc";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 30, -half, -half + 2 * half * Math.min(1, meterFrac));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /**
  * Dedicated procedural renderer for Boss 1: Carapace Tyrant (Armored Abyssal Dredger Crab).
  * Encodes distinct per-move body tells, speed-driven leg animation, submerged burrow state,
@@ -91,7 +148,9 @@ export function drawCarapaceTyrantBoss(
   const isTell = stage === "TELL";
   const isActive = stage === "ACTIVE";
   const isRecovery = stage === "RECOVERY";
-  const isCracked = (bossState?.frontArmorCrackedTicks ?? 0) > 0;
+  const isCracked = (bossState?.guardOpenTicks ?? 0) > 0;
+  const isGuardRaised = Boolean(bossState?.guardRaised);
+  const guardFrac = bossState?.guardMeterMax ? bossState.guardMeter / bossState.guardMeterMax : 0;
   const isSubmerged = Boolean(bossState?.burrowSubmerged);
   const isCrashRecovery = isRecovery && Boolean(bossState?.burrowCrashRecovery);
   const platesShed = Boolean(bossState?.phase2PlatesShed) || bossState?.phase === 2;
@@ -105,6 +164,7 @@ export function drawCarapaceTyrantBoss(
   const activeProgress = isActive ? stageProgress : 0;
 
   const isClawSweep = activeMoveId === "carapace_claw_sweep";
+  const isPincerJab = activeMoveId === "carapace_pincer_jab";
   const isCrusherGrab = activeMoveId === "carapace_crusher_grab";
   const isTailSlam = activeMoveId === "carapace_tail_slam";
   const isShellSnap = activeMoveId === "carapace_shell_snap";
@@ -361,30 +421,6 @@ export function drawCarapaceTyrantBoss(
     ctx.restore();
   }
 
-  // Off-hand secondary heavy pincer (right side, non-breakable armor claw)
-  ctx.save();
-  ctx.translate(r * 0.65, r * 0.55);
-  const offRot = isRecovery
-    ? 0.42
-    : isStaggered
-    ? 0.55 + Math.sin(timeSec * 12) * 0.12
-    : isTell && isCrusherGrab
-    ? -0.25
-    : isTell && isClawSweep
-    ? 0.48
-    : isActive
-    ? -0.25
-    : 0.15;
-  ctx.rotate(offRot);
-  ctx.fillStyle = "#92400e";
-  ctx.strokeStyle = "#1c1917";
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.ellipse(14, 0, 22, 13, 0.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-
   // Main Layered Armored Carapace Shell — OR Flipped Soft Glowing Underside when STAGGERED!
   if (isStaggered) {
     // FLIPPED ON ITS BACK: pale-gold exposed belly sternum signaling 2.5x damage!
@@ -588,9 +624,23 @@ export function drawCarapaceTyrantBoss(
     }
   }
 
-  // Oversized Breakable Organ: Crusher Claw (per-move animated wind-up & jaw aperture!)
+  // Breakable claws. Drawn above the shell; the raised Pincer is the guard's main sign.
   if (bossState) {
     for (const b of bossState.breakables) {
+      if (b.id === "carapace_pincer") {
+        const raise = isGuardRaised && !isStaggered ? 1 : 0;
+        const jab = isPincerJab ? (isTell ? -tellProgress * 0.5 : isActive ? 1.6 : 0) : 0;
+        drawBossBreakableOrgan(ctx, b, "#fbbf24", timeSec, (c, br) => {
+          drawPincer(c, br, {
+            flash: b.flashTicks > 0,
+            raise,
+            thrust: jab,
+            open: isStaggered ? 0.6 : isTell && isPincerJab ? 0.5 : 0.22,
+          });
+        });
+        if (raise && !b.broken) drawGuardGlow(ctx, r, guardFrac, timeSec);
+        continue;
+      }
       drawBossBreakableOrgan(ctx, b, "#fbbf24", timeSec, (c, br) => {
         let clawRot = 0;
         let clawShiftX = 0;

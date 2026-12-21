@@ -3,12 +3,11 @@ import type { BossSpec } from "../types.ts";
 
 /**
  * Boss 1: Carapace Tyrant — Armored Abyssal Crab (Teaches Positioning, Flanking & Front-Armor Crack)
- * - Turns in deliberate ~45° shuffle steps with pauses between steps, creating readable flanking windows.
- * - Front armored shell takes 14% chip damage until cracked (~8% HP threshold, decays if unpressured).
- * - Glowing rear soft-shell weak point (115°) takes 1.65× damage + bonus stagger.
- * - Oversized breakable Crusher Claw (2.2× Grinder Maw scale) disables Crusher Grab for 20s and bursts stagger.
- * - Anti-kite: Rubble Spit (mid-range 280–480px) + Burrow Charge (submerged line rush, crashes on rocks/rim).
- * - Phase 2 (<=55% HP): sheds heavy outer armor plates (front takes 30%, faster shuffle turns) + Shell Quake.
+ * - Skitters sideways between attacks to keep its front to the target, so flanking means outrunning it.
+ * - Two breakable claws. The Pincer raises the guard: between attacks the front takes almost nothing until
+ *   its meter fills, a Pincer Jab is perfectly parried, or the Pincer breaks.
+ * - The rear soft shell is always a weak point; Tail Slam punishes camping it.
+ * - Burrow Charge crashes on rocks and the rim. Phase 2 sheds plates and adds Shell Quake.
  */
 export const CARAPACE_TYRANT_SPEC: BossSpec = {
   id: "CARAPACE_TYRANT",
@@ -16,24 +15,31 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   subtitle: "Armored Abyssal Dredger",
   color: "#d97706",
   mapId: "CARAPACE_TRENCH",
-  maxHp: 3200,
+  maxHp: 4600,
   coreRadius: 72,
   moveSpeed: 132,
   turnSpeed: 3.4,
-  steppedTurnAngleRad: (45 * Math.PI) / 180,
-  steppedTurnPauseTicks: 26,         // ~433ms pause between 45° shuffles in P1
-  phase2SteppedTurnPauseTicks: 16,   // ~267ms faster shuffles after shedding plates in P2
-  phase2ShellDamageMult: 0.30,       // Sheds heavy outer plates at 55% HP
-  nightmarePhase2ShellDamageMult: 0.22, // Nightmare retains stiffer P2 plates
+  skitter: { speed: 250, turnRateRad: 2.0, phase2Mult: 1.2 },
+  guard: {
+    partId: "carapace_pincer",
+    raisedDamageMult: 0.05,
+    raisedStaggerMult: 0.25,
+    openDamageMult: 1.6,
+    openStaggerMult: 1.2,
+    openTicks: 240,
+    brokenDamageMult: 0.8,
+    meterMax: 230,
+    maxFillFracPerHit: 0.4,
+    partDamageFillMult: 0.7,
+  },
+  phase2ShellDamageMult: 0.25,       // Sheds outer plates at 55% HP
+  nightmarePhase2ShellDamageMult: 0.22,
   rearWeakArcRad: (115 * Math.PI) / 180,
-  shellDamageMult: 0.14,
-  frontArmorCrackThreshold: 195,     // Decays after 5.0s idle (longer than Bastion full-charge CD), heavy-hit weighted
-  frontArmorCrackDurationTicks: 390, // Crisp 6.5s high-value burst window
-  frontArmorCrackedDamageMult: 1.85, // Beats rear weak point (1.65x) & exposes Crusher Claw!
+  shellDamageMult: 0.18,
   weakPointDamageMult: 1.65,
   staggeredDamageMult: 2.25,         // Big flipped-underside payoff for earned topples (2–3 per fight)
-  maxStagger: 255,
-  idlePauseTicks: 34,
+  maxStagger: 380,
+  idlePauseTicks: 54,
   phase2HpFrac: 0.55,
   signatureMoveInterval: 3,
   targetDurationSec: {
@@ -43,8 +49,8 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   },
   // Boss 1 Normal faces the starting loadout; Hard/Nightmare combine tighter tells, combo chains, 1.11x/1.14x dmg & 3-4m/4-5m HP targets
   difficultyHpMultOverride: {
-    HARD: 5.05,
-    NIGHTMARE: 11.8,
+    HARD: 3.5,
+    NIGHTMARE: 8.2,
   },
   coopHpMultByDifficulty: {
     NORMAL: 2.20,
@@ -57,14 +63,26 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     {
       id: "carapace_crusher_claw",
       name: "Crusher Claw",
-      organDropId: "BUMPER_SAC",
+      organDropId: "CRUSHER_MAUL",
       localX: 60,
       localY: -72,
       radius: 46, // ~2.2x Grinder Maw's 21px radius (brief target: 2–3x player organ scale)
-      maxHpFrac: 0.11,
+      maxHpFrac: 0.13,
       staggerOnBreak: 82,
       disablesMoveIds: ["carapace_crusher_grab"],
       weakensMoveIds: ["carapace_claw_sweep"],
+      regrowTicks: SIM_CONFIG.bossBreakableRegrowTicks,
+    },
+    {
+      id: "carapace_pincer",
+      name: "Pincer",
+      organDropId: "BUMPER_SAC",
+      localX: 66,
+      localY: 62,
+      radius: 32,
+      maxHpFrac: 0.10,
+      staggerOnBreak: 60,
+      disablesMoveIds: ["carapace_pincer_jab"],
       regrowTicks: SIM_CONFIG.bossBreakableRegrowTicks,
     },
   ],
@@ -82,7 +100,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       hardTellTicks: 38,      // 633ms
       nightmareTellTicks: 29, // 483ms
       activeTicks: 10,
-      recoveryTicks: 54,      // 900ms
+      recoveryTicks: 50,      // 833ms
       shape: "CONE",
       radius: 250,
       arcRad: (108 * Math.PI) / 180,
@@ -91,6 +109,29 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       staggerOnPerfectParry: 36,
       isSignature: true,
       tiedBreakableId: "carapace_crusher_claw",
+    },
+    {
+      id: "carapace_pincer_jab",
+      name: "Pincer Jab",
+      answer: "MOVE_OUT",
+      parryable: true,
+      rangeBand: "CLOSE",
+      sideRequirement: "FRONT",
+      weight: 2.8,
+      cooldownTicks: 140,
+      tellTicks: 36,          // 600ms, its fastest attack
+      hardTellTicks: 36,
+      nightmareTellTicks: 27, // 450ms
+      activeTicks: 8,
+      recoveryTicks: 48,      // 800ms
+      shape: "LINE",
+      radius: 235,
+      width: 58,
+      damageFrac: 0.12,
+      knockbackSpeed: 180,
+      staggerOnPerfectParry: 26,
+      parryOpensGuard: true,
+      tiedBreakableId: "carapace_pincer",
     },
     {
       id: "carapace_crusher_grab",
@@ -105,7 +146,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       hardTellTicks: 40,      // 667ms
       nightmareTellTicks: 30, // 500ms
       activeTicks: 14,
-      recoveryTicks: 60,      // 1000ms
+      recoveryTicks: 54,      // 900ms
       shape: "LINE",
       radius: 380,
       width: 72,
@@ -121,6 +162,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     {
       id: "carapace_rubble_spit",
       name: "Rubble Spit",
+      minDifficulty: "HARD",
       answer: "MOVE_OUT",
       parryable: false,
       rangeBand: "MID",
@@ -160,7 +202,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       hardTellTicks: 38,      // 633ms
       nightmareTellTicks: 30, // 500ms
       activeTicks: 10,
-      recoveryTicks: 58,      // 967ms
+      recoveryTicks: 52,      // 867ms
       shape: "CONE",
       radius: 240,
       arcRad: (128 * Math.PI) / 180,
@@ -172,6 +214,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     {
       id: "carapace_shell_snap",
       name: "Shell-Snap Pivot",
+      minDifficulty: "HARD",
       answer: "MOVE_OUT",
       parryable: false,
       rangeBand: "CLOSE",
@@ -204,7 +247,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       hardTellTicks: 42,      // 700ms
       nightmareTellTicks: 32, // 533ms
       activeTicks: 24,        // 24 ticks * (1100 / 60) = 440px EXACT travel matching radius!
-      recoveryTicks: 66,      // 1100ms normal recovery (extends to 132 ticks / 2.2s on rock/rim crash!)
+      recoveryTicks: 58,      // 967ms normal recovery (extends to 132 ticks / 2.2s on rock/rim crash!)
       shape: "LINE",
       radius: 440,
       width: 112,             // Exact ±56px hitbox matching drawn dirt lane
@@ -232,7 +275,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       hardTellTicks: 42,      // 700ms
       nightmareTellTicks: 34, // 567ms
       activeTicks: 32,
-      recoveryTicks: 60,      // 1000ms
+      recoveryTicks: 54,      // 900ms
       shape: "RING",
       radius: 460,
       innerRadius: 96,

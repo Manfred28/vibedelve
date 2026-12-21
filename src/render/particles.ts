@@ -333,7 +333,8 @@ export class ParticlePool {
           const isWhipWeapon =
             org.node.organId === "BONE_SPIKE" ||
             org.node.organId === "BUMPER_SAC" ||
-            org.node.organId === "GRINDER_MAW";
+            org.node.organId === "GRINDER_MAW" ||
+            org.node.organId === "CRUSHER_MAUL";
           if (isWhipWeapon && org.tipSpeed >= SIM_CONFIG.whipTrailSpeedThreshold) {
             const tipOffset =
               org.node.organId === "BONE_SPIKE" ? 18 : org.radius * 0.7;

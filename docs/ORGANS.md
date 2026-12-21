@@ -2,7 +2,7 @@
 
 One entry per organ, kept current with the code. Numbers live in `ORGAN_SPECS` and `SIM_CONFIG` (`src/config.ts`); this file records identity and intent.
 
-**Status:** slots and every organ below are in the game, except **Crusher Maul** and **Thorn Buckler** (not built, no roadmap phase yet). Crafting sources arrive in phase 4; today each organ drops whole from one boss.
+**Status:** slots and every organ below are in the game, except **Thorn Buckler** (phase 4). Crafting sources arrive in phase 4; today each organ drops whole from one boss.
 
 ## Slot model
 

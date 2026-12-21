@@ -132,11 +132,9 @@ Every boss gets `docs/bosses/<boss>.md`, written before its code and kept curren
 
 | Rule | Today | Closed in |
 |---|---|---|
-| Crab anatomy and moves | v1 crab: one breakable claw, a front-armor crack meter, stepped turning. See its boss file | Phase 3 |
-| Shell takes 15–25% | Crab front takes 14% in phase 1 | Phase 3 |
-| Recovery about 25% of the fight | About 35%; bosses stand still for about two-thirds of a fight | Phases 3 and 6 |
 | Parts award materials; break pips | Breaks raise organ drop odds instead | Phase 4 |
 | Entry, Expected and Overgeared gear profiles | Hand-picked gear per tier in `src/verify/bots.ts` | Phase 4 |
+| Recovery about 25% of the fight | Crab 30%. Siphon and Angler still stand still for about two-thirds of a fight | Phase 6 |
 | Difficulty remixes | Hard and Nightmare are mostly HP multipliers | Phases 5 and 6 |
 | Hard and Nightmare targets | Not met, and not gated. See `TUNING_LOG.md` | Phases 5 and 6 |
 | Boss files for Siphon and Angler | Not written. Their data files are the only record | Phase 6 |

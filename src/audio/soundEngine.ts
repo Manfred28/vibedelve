@@ -269,10 +269,16 @@ export class SoundEngine {
       case "BOSS_PART_REGROW":
         if (this.canTrigger(cue.kind, 0.2)) this.synthLimbRegrow(gainScale * 0.9);
         break;
-      case "ARMOR_CRACK":
+      case "BOSS_GUARD_OPEN":
         if (this.canTrigger(cue.kind, 0.2)) {
           this.synthLimbSever(gainScale * 1.1);
           this.synthChitinKnock(gainScale * 1.15);
+        }
+        break;
+      case "MAUL_SLAM":
+        if (this.canTrigger(cue.kind, 0.15)) {
+          this.synthChitinKnock(gainScale * 1.3);
+          this.synthLimbSever(gainScale * 0.6);
         }
         break;
       case "PLAYER_DOWNED":

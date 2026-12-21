@@ -164,7 +164,7 @@ export function stepMinorEnemiesAI(sim: ArenaSimulation): void {
         rt.hitPlayerIds.add(p.id);
         const guardResult = move.parryable ? evaluateGuard(p, [enemy]) : null;
         if (guardResult === "PERFECT") {
-          resolvePerfectParry(sim, p, enemy, move.staggerOnPerfectParry);
+          resolvePerfectParry(sim, p, enemy, move);
           continue;
         }
         if (p.iframeTicks > 0) {

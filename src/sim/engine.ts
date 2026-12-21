@@ -129,7 +129,8 @@ export interface RecentPlayerBossHit {
   kbVxDelta: number;
   kbVyDelta: number;
   /** Set when the move could have been parried: the stagger a perfect parry would have dealt. */
-  perfectParryStagger?: number;
+  /** Set when the move could have been parried. */
+  parriedMove?: Pick<BossMoveSpec, "staggerOnPerfectParry" | "parryOpensGuard">;
 }
 
 function createEmptyMatchStats(): CreatureMatchStats {
@@ -506,11 +507,8 @@ export class ArenaSimulation {
       staggerCount: 0,
       staggeredTicks: 0,
       ticksSinceLastStagger: 0,
-      ticksSinceFrontArmorHit: 0,
       targetBehindTicks: 0,
       rearWeakpointDamageAccum: 0,
-      stepTurnPauseTicks: 0,
-      stepTurnConsecutiveMisses: 0,
       burrowSubmerged: false,
       burrowCrashRecovery: false,
       phase2PlatesShed: false,
@@ -523,12 +521,11 @@ export class ArenaSimulation {
       autoCycleMoves: this.autoCycleBossMoves,
       breakables,
       totalBreaks: 0,
-      frontArmorDamage: 0,
-      frontArmorCrackThreshold: Math.round(
-        (spec.frontArmorCrackThreshold ?? 0) * Math.pow(hpScale, 0.72)
-      ),
-      frontArmorCrackedTicks: 0,
-      frontArmorCrackedDamageMult: spec.frontArmorCrackedDamageMult ?? 1.0,
+      guardRaised: false,
+      guardMeter: 0,
+      guardMeterMax: Math.round((spec.guard?.meterMax ?? 0) * Math.pow(hpScale, 0.72)),
+      guardOpenTicks: 0,
+      ticksSinceGuardHit: 0,
       enraged: false,
     };
 
@@ -690,6 +687,10 @@ export class ArenaSimulation {
     this.cues[this.cues.length - 1].parryLeadMs = Math.round(leadMs);
   }
 
+  /** @internal */ getBossTurnStiffness(): number {
+    return this.getActiveBossSpec().turnSpeed * (this.bossState?.phase2PlatesShed ? 1.35 : 1);
+  }
+
   /** @internal */ applyBossStagger(boss: CreatureEntity, amount: number, wx: number, wy: number): void {
     if (!boss.isBoss || !this.bossState || amount <= 0) return;
     if (this.bossState.stage === "STAGGERED") return;
@@ -808,28 +809,22 @@ export class ArenaSimulation {
         }
       }
 
-      const isCrackedFront = this.bossState.frontArmorCrackedTicks > 0;
+      const guard = this.getActiveBossSpec().guard;
+      const isGuardOpen = this.bossState.guardOpenTicks > 0;
+      const guardFill = dmg * (sourceOrganId ? (ORGAN_SPECS[sourceOrganId].guardFillMult ?? 1) : 1);
       if (hitBreakable) {
         this.bossTicksSincePartHit = 0;
         const basePartBreakMult = sourceOrganId ? (ORGAN_SPECS[sourceOrganId].partDamageMult ?? 1) : 1;
-        // Cracked front armor exposes the Crusher Claw for +55% bonus part-break damage!
-        const partBreakMult = basePartBreakMult * (isCrackedFront ? 1.55 : 1.0);
-        this.applyDamageToBossBreakable(target, hitBreakable, dmg * partBreakMult, attacker);
+        this.applyDamageToBossBreakable(target, hitBreakable, dmg * basePartBreakMult, attacker);
+        if (guard) this.fillBossGuard(target, guardFill * guard.partDamageFillMult, attacker);
       }
 
       if (this.bossState.stage === "STAGGERED") {
         dmg *= this.bossState.staggeredDamageMult;
       } else if (hitBreakable) {
-        if (isCrackedFront) {
-          // Exposed Claw while front shell is cracked: full 1.20x body bleed + bonus stagger!
-          dmg *= 1.20;
-          effectiveStagger *= 1.15;
-        } else {
-          // Direct hit on an unbroken oversized organ primarily damages the organ itself;
-          // reduced body bleed (0.50x) ensures flanking or cracking front armor stays rewarding.
-          dmg *= 0.50;
-          effectiveStagger *= 0.65;
-        }
+        // A part soaks the hit: the body takes half
+        dmg *= 0.50;
+        effectiveStagger *= 0.65;
       } else {
         const hitAngleFromBoss = Math.atan2(sourceY - target.y, sourceX - target.x);
         const rearAngle = wrapAngleRad(target.angle + Math.PI);
@@ -861,39 +856,37 @@ export class ArenaSimulation {
               sourceOrganId
             );
           }
-        } else if (isCrackedFront) {
-          // Cracked front shell rewards frontal pressure: 1.85x burst (beats rear 1.65x!) + 1.35x stagger!
-          const crackedMult = this.bossState.frontArmorCrackedDamageMult ?? 1.0;
-          dmg *= crackedMult;
-          effectiveStagger *= crackedMult > 1.2 ? 1.35 : 0.75;
-          if (crackedMult > 1.2) {
-            this.emitCue(
-              "WEAK_POINT_HIT",
-              sourceX,
-              sourceY,
-              1.15,
-              undefined,
-              "#fde047",
-              "CRACKED SHELL!",
-              attacker?.id,
-              target.id,
-              sourceOrganId
-            );
-          }
         } else {
-          const pierce = Math.max(0, Math.min(1, armorPierceFrac));
-          const effShellMult =
-            this.bossState.shellDamageMult + (1 - this.bossState.shellDamageMult) * pierce;
-          // Heavy armored shell strongly resists passive chip stagger (armor-piercing blows scale cleanly to 1.0x)
-          effectiveStagger *= 0.45 + 0.55 * pierce;
-          // Accumulate front-armor crack meter for Carapace Tyrant (weighted toward heavy/piercing blows, decays if idle)
-          if (this.bossState.frontArmorCrackThreshold > 0) {
-            const isHeavyHit =
-              rawDamage >= 22 || pierce > 0.25 || sourceOrganId === "GRINDER_MAW";
-            const crackWeight = isHeavyHit ? 1.05 + pierce * 0.65 : 0.45;
-            this.addFrontArmorDamage(target, rawDamage * crackWeight, sourceX, sourceY, attacker);
+          // Front: open guard, broken guard part, raised guard, or plain shell
+          const isGuardBroken =
+            guard !== undefined &&
+            this.bossState.breakables.some((b) => b.id === guard.partId && b.broken);
+          if (guard && (isGuardOpen || isGuardBroken)) {
+            dmg *= isGuardOpen ? guard.openDamageMult : guard.brokenDamageMult;
+            effectiveStagger *= guard.openStaggerMult;
+            if (isGuardOpen) {
+              this.emitCue(
+                "WEAK_POINT_HIT",
+                sourceX,
+                sourceY,
+                1.15,
+                undefined,
+                "#38bdf8",
+                "GUARD OPEN!",
+                attacker?.id,
+                target.id,
+                sourceOrganId
+              );
+            }
+          } else {
+            const isRaised = guard !== undefined && this.bossState.guardRaised;
+            const frontMult = isRaised ? guard.raisedDamageMult : this.bossState.shellDamageMult;
+            const frontStaggerMult = isRaised ? guard.raisedStaggerMult : 0.45;
+            const pierce = Math.max(0, Math.min(1, armorPierceFrac));
+            dmg *= frontMult + (1 - frontMult) * pierce;
+            effectiveStagger *= frontStaggerMult + (1 - frontStaggerMult) * pierce;
+            if (guard) this.fillBossGuard(target, guardFill, attacker);
           }
-          dmg *= effShellMult;
         }
       }
 
@@ -1084,33 +1077,34 @@ export class ArenaSimulation {
     this.emitCue("RALLY_HEAL", player.x, player.y, 0.7, undefined, "#34d399", undefined, player.id, player.id);
   }
 
-  /** Fills the front-armor crack meter and cracks the armor when it is full. */
-  private addFrontArmorDamage(
-    boss: CreatureEntity,
-    amount: number,
-    sourceX: number,
-    sourceY: number,
-    attacker?: CreatureEntity
-  ): void {
+  /** Fills the guard meter and drops the guard when it is full. One hit can only fill part of it. */
+  private fillBossGuard(boss: CreatureEntity, amount: number, attacker?: CreatureEntity): void {
     const bs = this.bossState;
-    if (!bs || bs.frontArmorCrackThreshold <= 0 || bs.frontArmorCrackedTicks > 0) return;
-    bs.ticksSinceFrontArmorHit = 0;
-    bs.frontArmorDamage += amount;
-    if (bs.frontArmorDamage < bs.frontArmorCrackThreshold) return;
-    bs.frontArmorDamage = 0;
-    const spec = this.getActiveBossSpec();
-    bs.frontArmorCrackedTicks = spec.frontArmorCrackDurationTicks ?? 390;
-    const crackedMult = spec.frontArmorCrackedDamageMult ?? 1.0;
-    this.applyBossStagger(boss, 28, sourceX, sourceY);
+    const guard = this.getActiveBossSpec().guard;
+    if (!bs || !guard || amount <= 0 || bs.stage === "STAGGERED" || bs.guardOpenTicks > 0) return;
+    if (bs.breakables.some((b) => b.id === guard.partId && b.broken)) return;
+    bs.ticksSinceGuardHit = 0;
+    bs.guardMeter += Math.min(amount, bs.guardMeterMax * guard.maxFillFracPerHit);
+    if (bs.guardMeter >= bs.guardMeterMax) this.openBossGuard(boss, attacker);
+  }
+
+  /** @internal */ openBossGuard(boss: CreatureEntity, attacker?: CreatureEntity): void {
+    const bs = this.bossState;
+    const guard = this.getActiveBossSpec().guard;
+    if (!bs || !guard || bs.guardOpenTicks > 0) return;
+    if (bs.breakables.some((b) => b.id === guard.partId && b.broken)) return;
+    bs.guardMeter = 0;
+    bs.guardOpenTicks = guard.openTicks;
+    bs.guardRaised = false;
     this.hitStopTicks = Math.max(this.hitStopTicks, 3);
     this.emitCue(
-      "ARMOR_CRACK",
+      "BOSS_GUARD_OPEN",
       boss.x,
       boss.y,
       1.35,
       boss.coreRadius + 48,
-      "#fbbf24",
-      crackedMult > 1.2 ? `SHELL CRACKED! ${crackedMult.toFixed(2)}x!` : "SHELL CRACKED!",
+      "#38bdf8",
+      "GUARD BROKEN!",
       attacker?.id,
       boss.id
     );
@@ -1133,8 +1127,8 @@ export class ArenaSimulation {
       bossBreakables: this.bossState?.breakables ?? [],
       applyDamage: (t, dmg, part, sx, sy, atk, isAoE, orgId, stag, pierce) =>
         this.applyDamage(t, dmg, part, sx, sy, atk, isAoE, orgId, stag, pierce),
-      crackFrontArmor: (target, amount, attacker) => {
-        if (target.isBoss) this.addFrontArmorDamage(target, amount, attacker.x, attacker.y, attacker);
+      fillBossGuard: (target, amount, attacker) => {
+        if (target.isBoss) this.fillBossGuard(target, amount, attacker);
       },
       applyKnockback: (target, ix, iy, wx, wy) => {
         if (!target.immovable) {
@@ -1186,13 +1180,13 @@ export class ArenaSimulation {
       organ.node.isApex
     );
     const apexStagMult = organ.node.isApex ? 1 + SIM_CONFIG.apexStaggerBonus : 1.0;
-    const chargeFrac = (organ.voltaicCharge ?? 0) / 100;
+    const chargeFrac = (organ.charge ?? 0) / 100;
     const dmg = (spec.voltaicZapDamage ?? 46) * chargeFrac * organMult * (owner.damageMult ?? 1);
     const stag =
       (spec.voltaicZapStagger ?? 16) * chargeFrac * organMult * (owner.staggerMult ?? 1) * apexStagMult;
     organ.cooldownTicks = scaleOrganCooldown(owner, organ, spec.cooldownTicks, 10);
     organ.maxCooldownTicks = organ.cooldownTicks;
-    organ.voltaicCharge = 0;
+    organ.charge = 0;
     organ.flashTicks = 12;
 
     const hitPart = findFacingPart(bestTarget, organ.worldX, organ.worldY);
@@ -1307,7 +1301,7 @@ export class ArenaSimulation {
 
     const attacker = this.creatures.find((c) => c.id === rec.bossId);
     if (kind === "PARRY") {
-      if (rec.perfectParryStagger === undefined || !attacker?.alive) return false;
+      if (!rec.parriedMove || !attacker?.alive) return false;
       if (evaluateGuard(player, [attacker]) === null) return false;
     }
 
@@ -1346,7 +1340,7 @@ export class ArenaSimulation {
     }
     this.recentBossHitsByPlayerId.delete(player.id);
     if (kind === "PARRY" && attacker) {
-      resolvePerfectParry(this, player, attacker, rec.perfectParryStagger!, leadBeforeHitMs);
+      resolvePerfectParry(this, player, attacker, rec.parriedMove!, leadBeforeHitMs);
       return true;
     }
     this.emitCue(
@@ -2037,8 +2031,7 @@ export class ArenaSimulation {
             const activeMv = this.bossState.activeMoveId
               ? spec.moves.find((m) => m.id === this.bossState!.activeMoveId)
               : null;
-            const p2TurnBoost = this.bossState.phase2PlatesShed ? 1.35 : 1.0;
-            const baseTurn = spec.turnSpeed * p2TurnBoost;
+            const baseTurn = this.getBossTurnStiffness();
             if (activeMv?.noPivot) {
               // Keep boss angle rock-steady during no-pivot Tail Slam
               applyBossTurnTowards(creature, this.bossLockedAngle, Math.max(9.0, baseTurn * 3.5));
