@@ -1,0 +1,102 @@
+# Organ catalogue
+
+One entry per organ, kept current with the code. Numbers live in `ORGAN_SPECS` and `SIM_CONFIG` (`src/config.ts`); this file records identity and intent.
+
+**Status:** this is the V2 roster. Until roadmap phase 2 lands, the code still runs free placement on a Biomass budget.
+
+## Slot model
+
+| Class | Weapon | Mobility | Guard | Ability |
+|---|---|---|---|---|
+| Lancer | 1 | 2 | — | 1 |
+| Bastion | 1 | — | 1 | 2 |
+
+- One organ fits one slot type. There is no passive slot for now.
+- Slots map to fixed hardpoints on the body.
+- Every ranged or aimed organ aims at the cursor, whatever its hardpoint.
+- Cooldown damage spikes live in the Ability slot. That is the main progression lever.
+- Slot count and crafted ranks are the power budget. There is no Biomass.
+- Both classes can use any weapon.
+
+**Starting loadouts:** Lancer has Bone Spike and Jet Flagella. Bastion has Bone Spike and Chitin Plate. Neither starts with an ability.
+
+## Roster
+
+### Weapons (both classes)
+
+| Organ | Identity | Source | Parry counter | Ranks change |
+|---|---|---|---|---|
+| Bone Spike | Burst damage scaled by speed | Starter; crab materials | Riposte thrust | A longer spike |
+| Crusher Maul | Slow overhead slam, charged on hold; huge stagger | Crab | Ground-slam shockwave | Bigger head, wider slam |
+| Recoil Spitter | Cursor-aimed ranged attack, about 60% of melee damage, +50% to breakable parts | Siphon | Point-blank blast | Bigger, piercing shots; then a twin shot |
+| Grinder Maw | Sustained damage while attached; cracks armor | Angler (placeholder) | Clamping bite that cracks armor | Wider jaws, faster chew |
+
+### Mobility (Lancer)
+
+| Organ | Identity | Source | Ranks change |
+|---|---|---|---|
+| Jet Flagella | More dash distance, faster recharge | Starter; Siphon materials | Stronger thrust and reach |
+| Piercing Lunge | Hold to charge, drive through the boss, end behind it | Siphon and crab | Longer lunge |
+| Grapple | Cursor-aimed hook: on a boss reels you in, on terrain zips you, on an ally pulls them out | Angler | Longer range, stronger reel |
+
+### Guard (Bastion)
+
+| Organ | Identity | Source | Ranks change |
+|---|---|---|---|
+| Chitin Plate | Baseline guard: wider good window, stronger reduction | Starter; crab materials | A better good parry |
+| Thorn Buckler | Narrower perfect window, much bigger counter | Crab and Siphon | Bigger counter |
+
+### Ability (both classes)
+
+| Organ | Identity | Source | Ranks change |
+|---|---|---|---|
+| Bumper Sac | Short-range shockwave: stagger, knocks back adds | Crab | Wider wave |
+| Volatile Blister | Cooldown burst damage | Siphon | Wider blast, shorter regrow |
+| Voltaic Node | Charges while moving fast, then discharges a bolt | Angler | Longer range, faster charge, then a second target |
+| Ink Cloak | Negates the next hit within about 1.5s; about 20s cooldown | Angler (placeholder) | Longer cloak, shorter cooldown |
+
+**Cut:** Calcified Spine, Mirror Shell and Living Carapace. Harpoon Tendril and Bio-Anchor merge into Grapple. Ink Vent becomes Ink Cloak.
+
+## Matchups
+
+| Organ | Answers | Declared counter to | Weak against |
+|---|---|---|---|
+| Bone Spike | Short punish windows | — | Armored fronts |
+| Crusher Maul | Guards and armor | Crab guard meter | Fast, mobile bosses |
+| Recoil Spitter | `BREAK_ORGAN`; distance | Crab claws | Bosses that close in fast |
+| Grinder Maw | Long punish windows | Crab front | Anything that forces you off |
+| Jet Flagella | `MOVE_OUT`, `DASH_THROUGH` | — | — |
+| Piercing Lunge | `GET_BEHIND` | Bosses with a weak rear | Rear counters (Tail Slam) |
+| Grapple | `GET_CLOSE`, ally rescue | Crab after Burrow Charge; Siphon at range | — |
+| Chitin Plate | Parryable moves | — | Unparryable zones |
+| Thorn Buckler | Parryable moves | Bosses with frequent single hits | Unparryable zones |
+| Bumper Sac | Adds, guard meters | Crab guard, Shell Fortress | Range |
+| Volatile Blister | Damage checks | Crab guard, Shell Fortress | Short windows while it regrows |
+| Voltaic Node | Fights that keep you moving | — | Long planted punishes |
+| Ink Cloak | Any single hit | — | Multi-hit attacks |
+
+Siphon and Angler counters are confirmed when their boss files are written (phase 6).
+
+## Availability ledger
+
+Which organs a player can have before each step. Boss files design against this.
+
+| Before facing | New organs available |
+|---|---|
+| Crab Normal | Bone Spike, Jet Flagella, Chitin Plate |
+| Siphon Normal | Bumper Sac, Crusher Maul |
+| Angler Normal | Recoil Spitter, Volatile Blister, Piercing Lunge, Thorn Buckler |
+| Crab Hard and later | Grinder Maw, Grapple, Voltaic Node, Ink Cloak |
+
+Until crafting exists (phase 4), organs drop whole from one boss each, set by `ORGAN_SPECS[id].bossPool`. Phase 4 adds a check that every intended counter is craftable before the step that relies on it.
+
+## Evaluating a new organ
+
+1. **Identity:** one verb, a declared slot and answers, and no overlap with an existing organ.
+2. **Measure:** swap it into the reference builds for each class. Run every boss with the realistic and expert bots on tuning seeds. Record clear time, damage taken, breaks and staggers against the baseline.
+3. **Flag:**
+   - **Dominant:** best in its slot on two or more bosses with nothing that competes.
+   - **Dead:** never best anywhere, and no declared counter.
+   - **Undeclared mandatory:** win rate at Entry gear collapses without it, but no boss file names it as a counter.
+
+An organ may be near-mandatory for a boss only if that boss file declares it, and only below the Overgeared line. Rare counters are welcome; accidental ones are bugs.

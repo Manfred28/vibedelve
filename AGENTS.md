@@ -4,6 +4,8 @@ description: Binding architecture, boss design, organ/loot, physics safety, read
 
 # Abyssal Hunter — Agent & Engineering Rules
 
+**Design source of truth:** the "Abyssal Hunter — Design V2" doc, mirrored in `docs/BOSS_DESIGN.md`, `docs/bosses/*.md` and `docs/ORGANS.md`. Rules marked "not built" there are agreed direction that the code has not reached yet. The roadmap runs in seven phases; reports are in `docs/phase-reports/v2-phase-N.md`.
+
 Follow these guidelines whenever adding or modifying **bosses**, **minor enemies**, **player bodies**, **organs**, **progression/loot**, **netcode**, or **combat visuals** in Abyssal Hunter.
 
 ---
@@ -18,18 +20,13 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 
 ## 2. Boss & Enemy Design Contract
 
-All bosses and minor enemies MUST comply with the binding rules in [`docs/BOSS_DESIGN.md`](docs/BOSS_DESIGN.md):
+[`docs/BOSS_DESIGN.md`](docs/BOSS_DESIGN.md) is binding: ten foundational rules, the boss framework, the telegraph color language, the boss file template and the process for a new boss. Read it before touching a boss.
 
-1. **Dedicated Boss Data & Art:** Each boss lives in `src/sim/bosses/<boss>.ts` (data) and `src/render/bosses/<boss>.ts` (procedural canvas renderer). Never reuse a player `CoreBodyPlanId` as a boss body.
-   - Shared boss logic lives in `src/sim/bossController.ts` (targeting, move selection, stage machine) and `src/sim/bossHits.ts` (hit shapes, braces, grabs). Escorts live in `src/sim/minorEnemyController.ts`.
-   - **No boss or move ids in shared code.** Express boss-specific behavior as fields on `BossSpec` / `BossMoveSpec` (e.g. `signatureMoveInterval`, `isSignature`, `punishExposedFrontWeightMult`, `comboFollowUpMoveIdIfBehind`) so any boss can use it. `TRAINING_DUMMY` is the only exception.
-2. **Tell → Active → Recovery:** Every boss and minor-enemy move encodes explicit `tellTicks`, `activeTicks`, `recoveryTicks`, and a single canonical `answer` (`MOVE_OUT`, `DASH_THROUGH`, `GET_BEHIND`, `GET_CLOSE`, `BREAK_LINE`, `BREAK_ORGAN`, `SPREAD`, `STACK`).
-   - Minimum tell: **600ms (36 ticks)** on Normal/Hard, **450ms (27 ticks)** on Nightmare.
-   - Minimum recovery: **800ms (48 ticks)** on all tiers.
-   - Tells must render **both** on the arena floor and on the boss body.
-3. **Breakables & Stagger:** Each boss defines 1–2 oversized breakable organs (`~2–3×` player organ radius) with their own HP bar. Breaking an organ must disable/weaken a declared move, grant a stagger burst, alter visuals, raise loot drop odds, and regrow after ~20s with a pulsing-bud tell. Filling the stagger meter triggers a ~3s topple exposing the core, and each topple escalates the boss's stagger threshold by `+28%` (capped at `2.35×` base) to prevent trivial chain-staggers.
-4. **Universal Grab/Tether Escape:** Every boss grab or tether breaks via sustained pull-away or dashing, with visible tension thinning (`white → red-orange`).
-5. **Determinism:** All boss move weights, cooldown checks (never >2× consecutively), target selection, and loot rolls use `SeededPRNG`. Never use `Math.random()` or `Date.now()` in `src/sim/`.
+1. **Boss file first.** Each boss has `docs/bosses/<boss>.md`, written before its code and updated with it. [`carapace-tyrant.md`](docs/bosses/carapace-tyrant.md) is the reference example.
+2. **Where things live.** Data in `src/sim/bosses/<boss>.ts`, art in `src/render/bosses/<boss>.ts`. Shared logic in `src/sim/bossController.ts` (targeting, move selection, stage machine) and `src/sim/bossHits.ts` (hit shapes, defense, grabs). Escorts in `src/sim/minorEnemyController.ts`.
+3. **No boss or move ids in shared code.** Express boss-specific behavior as fields on `BossSpec` / `BossMoveSpec` (e.g. `signatureMoveInterval`, `isSignature`, `comboFollowUpMoveIdIfBehind`) so any boss can use it. `TRAINING_DUMMY` is the only exception.
+4. **Design against availability.** A tier may only rely on organs the ledger in [`docs/ORGANS.md`](docs/ORGANS.md) says the player can have.
+5. **Determinism.** Move weights, cooldowns, targeting and loot use `SeededPRNG`. Never `Math.random()` or `Date.now()` in `src/sim/`.
 
 ---
 
@@ -82,4 +79,4 @@ npm run sim:check
 - `npm run sim:contract` (seconds): timing, determinism, economy, netcode and mechanic rules. Run it after every change.
 - `npm run sim:balance` (under a minute, parallel): bot fights for both bodies across every boss, tier and mode. Cells with a `gate` in `src/verify/balance.ts` can fail the run. **Report-only cells are untuned content, not passing content**; give a cell a gate when you retune it. Never tune against `HOLDOUT_SEEDS`.
 
-At the end of each phase, also write `docs/phase-reports/phase-N.md` documenting what was built, what was cut, measured numbers, verification output, known issues, and tuning changes.
+At the end of each phase, also write `docs/phase-reports/v2-phase-N.md` documenting what was built, what was cut, measured numbers, verification output, known issues, and tuning changes.
