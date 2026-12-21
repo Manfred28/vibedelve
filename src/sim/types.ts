@@ -334,6 +334,7 @@ export interface BossMoveSpec {
   hardBarrageCount?: number;
   nightmareBarrageCount?: number;
   leadBarrageVelocity?: boolean; // 2nd zone predicts target movement vector to punish predictable ranged kiting
+  leadBarrageMinDifficulty?: BossDifficulty; // Minimum tier at which velocity-leading engages (defaults to NORMAL)
   isRearAttack?: boolean;
   sideRequirement?: "FRONT" | "REAR" | "ANY";
   minBehindTicks?: number;

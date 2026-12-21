@@ -306,7 +306,7 @@ export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
     tailRadius: 0,
     tailOffset: 0,
     meleeDamageMult: 0.72,
-    bossKnockbackTakenMult: 1.35,
+    bossKnockbackTakenMult: 1.12,
     dashMaxCharges: 1,
     dashDistancePx: 165,
     dashDurationTicks: 10, // 0.167s
@@ -461,9 +461,10 @@ export const SIM_CONFIG = {
   // Combines meaningful damage, faster cadence, combo follow-ups, and calibrated HP (not pure HP sponges!)
   difficultyScaling: {
     NORMAL: { hpMult: 1.0, damageMult: 1.0, staggerMult: 1.0, idlePauseMult: 1.0, recoveryMult: 1.0 },
-    HARD: { hpMult: 2.55, damageMult: 1.14, staggerMult: 1.70, idlePauseMult: 0.84, recoveryMult: 0.94 },
-    NIGHTMARE: { hpMult: 5.05, damageMult: 1.18, staggerMult: 2.65, idlePauseMult: 0.72, recoveryMult: 0.88 },
+    HARD: { hpMult: 2.85, damageMult: 1.07, staggerMult: 1.85, idlePauseMult: 0.88, recoveryMult: 0.96 },
+    NIGHTMARE: { hpMult: 5.95, damageMult: 1.09, staggerMult: 2.95, idlePauseMult: 0.78, recoveryMult: 0.92 },
   },
+  coopBossDamageMult: 0.88, // Moderates 2P crossfire & cleave so co-op is never harder than solo
 
   // Boss Stagger Escalation & Decay (prevents solo & co-op chain-staggers)
   bossStaggerEscalationPerTopple: 0.32,     // +32% max stagger per topple in Solo
@@ -474,7 +475,7 @@ export const SIM_CONFIG = {
   bossStaggerDecayPerSecFrac: 0.095,        // Decays ~9.5% of maxStagger per second when idle
   bossFrontArmorCrackDecayDelayTicks: 300,  // 5.0s without frontal hits (longer than Bastion full-charge CD!)
   bossFrontArmorCrackDecayPerSecFrac: 0.08,
-  rimHazardDamageFrac: 0.11,            // 11% max HP when knocked/thrown into rim urchin beds
+  rimHazardDamageFrac: 0.085,           // 8.5% max HP when knocked/thrown into rim urchin beds
   rimHazardCooldownTicks: 45,
   rimHazardReboundSpeed: 310,
 

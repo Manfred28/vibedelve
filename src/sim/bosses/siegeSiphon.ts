@@ -31,7 +31,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   coopHpMultByDifficulty: {
     NORMAL: 2.05,
     HARD: 3.10,
-    NIGHTMARE: 3.00,
+    NIGHTMARE: 2.95,
   },
   dropPool: ["RECOIL_SPITTER", "VOLATILE_BLISTER", "JET_FLAGELLA", "BIO_ANCHOR"],
   waveCount: 2,

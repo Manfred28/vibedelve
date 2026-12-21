@@ -90,7 +90,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     category: "POSITIONING & TIMING",
     icon: Crosshair,
     summary:
-      `Every boss move follows a clear Tell -> Active -> Recovery rhythm with distinct boss body animations and colorblind-safe floor shapes. Carapace Tyrant shuffles in accelerating ~45° turning steps, counters rear campers with Tail Slam and Shell-Snap Pivot, paces Crusher Grab (${GRAB_CD_SEC}s CD) alongside Claw Sweep, lobs velocity-leading multi-boulder Rubble Spit at distant kiters, and crashes stunned if you bait Burrow Charge into a Reef Rock. Hard & Nightmare bosses tighten tells and chain follow-up combos.`,
+      `Every boss move follows a clear Tell -> Active -> Recovery rhythm with distinct boss body animations and colorblind-safe floor shapes. Carapace Tyrant shuffles in accelerating ~45° turning steps, counters rear campers with Tail Slam and Shell-Snap Pivot, paces Crusher Grab (${GRAB_CD_SEC}s CD) alongside Claw Sweep, lobs Rubble Spit at distant kiters (upgrading to 2 velocity-leading boulders on Hard/Nightmare), and crashes stunned if you bait Burrow Charge into a Reef Rock. Hard & Nightmare bosses tighten tells and chain follow-up combos.`,
     lookFor:
       "Vermilion wedges, exact-width burrow dirt trenches, and velocity-leading boulder zones fill 0% -> 100% before detonating (MOVE OUT or frontal Brace). Watch for Carapace Tyrant clamping its rear vents crimson for Shell-Snap Pivot, and Pulse Rings charging a golden 360° halo before launching an expanding sky-blue shockwave (DASH THROUGH).",
     howToUse:

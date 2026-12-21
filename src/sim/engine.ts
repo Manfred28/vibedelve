@@ -1680,7 +1680,12 @@ export class ArenaSimulation {
       const rad = move.radius * (weakened ? 0.85 : 1);
       this.bossBarrageZones.push({ x: this.bossLockedTargetX, y: this.bossLockedTargetY, radius: rad });
 
-      if (move.leadBarrageVelocity && count >= 2) {
+      const shouldLead =
+        Boolean(move.leadBarrageVelocity) &&
+        (!move.leadBarrageMinDifficulty ||
+          DIFFICULTY_ORDER[this.difficulty] >= DIFFICULTY_ORDER[move.leadBarrageMinDifficulty]);
+
+      if (shouldLead && count >= 2) {
         const targetEntity =
           target.creatureId !== null
             ? this.creatures.find((c) => c.id === target.creatureId) ?? null
@@ -1712,7 +1717,7 @@ export class ArenaSimulation {
       } else {
         for (let i = 1; i < count; i++) {
           const ang = (i * Math.PI * 2) / Math.max(2, count) + this.tick * 0.03;
-          const offDist = rad * 1.45;
+          const offDist = rad * 1.72;
           const pt = this.clampArenaPoint(
             this.bossLockedTargetX + Math.cos(ang) * offDist,
             this.bossLockedTargetY + Math.sin(ang) * offDist,
@@ -2371,7 +2376,7 @@ export class ArenaSimulation {
         if (this.bossComboFollowUpId) {
           let followId = this.bossComboFollowUpId;
           this.bossComboFollowUpId = null;
-          this.bossComboCooldownTicks = 300; // 5.0s cooldown between combo chains
+          this.bossComboCooldownTicks = 390; // 6.5s cooldown between combo chains
           // If Carapace Tyrant is chaining off Burrow Charge and target is behind, use Shell-Snap Pivot instead of whiffing front Claw Sweep
           if (
             spec.id === "CARAPACE_TYRANT" &&
@@ -2634,7 +2639,11 @@ export class ArenaSimulation {
       let overlaps = false;
       let hitSrcX = boss.x;
       let hitSrcY = boss.y;
-      let coopDmgMult = 1.0;
+      let coopDmgMult =
+        this.getPlayers().length >= 2 && this.bossState?.bossId !== "TRAINING_DUMMY"
+          ? SIM_CONFIG.coopBossDamageMult
+          : 1.0;
+      let suppressKnockback = false;
 
       if (move.coopMechanic === "SPREAD") {
         if (alivePlayers.length <= 1) {
@@ -2647,7 +2656,7 @@ export class ArenaSimulation {
             hitSrcY = srcY;
           }
         } else {
-          // Co-op: each player carries a spread circle; heavy overlap penalty if allies don't spread!
+          // Co-op: each player carries a spread circle; clean separation solves it (light splash), overlap punishes!
           overlaps = true;
           hitSrcX = target.x;
           hitSrcY = target.y;
@@ -2656,7 +2665,8 @@ export class ArenaSimulation {
               other.id !== target.id &&
               Math.hypot(other.x - target.x, other.y - target.y) <= effRadius * 1.65
           );
-          coopDmgMult = overlappingAlly ? 1.48 : 0.72;
+          coopDmgMult *= overlappingAlly ? 1.35 : 0.20;
+          if (!overlappingAlly) suppressKnockback = true;
         }
       } else if (move.coopMechanic === "STACK") {
         const zdx = target.x - this.bossLockedTargetX;
@@ -2668,8 +2678,8 @@ export class ArenaSimulation {
           const stackedCount = alivePlayers.filter(
             (p) => Math.hypot(p.x - this.bossLockedTargetX, p.y - this.bossLockedTargetY) <= effRadius + p.coreRadius * 0.5
           ).length;
-          coopDmgMult =
-            alivePlayers.length === 1 ? 0.68 : stackedCount >= 2 ? 0.52 : 1.35;
+          coopDmgMult *=
+            alivePlayers.length === 1 ? 0.58 : stackedCount >= 2 ? 0.28 : 1.15;
         }
       } else if (move.isMultiBarrage && this.bossBarrageZones.length > 0) {
         for (const z of this.bossBarrageZones) {
@@ -2879,9 +2889,11 @@ export class ArenaSimulation {
       const kdist = Math.hypot(kdx, kdy);
       const nx = kdist > 4 ? kdx / kdist : dist > 1e-4 ? dx / dist : Math.cos(this.bossLockedAngle);
       const ny = kdist > 4 ? kdy / kdist : dist > 1e-4 ? dy / dist : Math.sin(this.bossLockedAngle);
-      const kbSpeed = move.knockbackSpeed * targetPlan.bossKnockbackTakenMult;
+      const kbSpeed = suppressKnockback ? 0 : move.knockbackSpeed * targetPlan.bossKnockbackTakenMult;
       const kbImpulse = target.totalMass * kbSpeed;
-      applyImpulseAtWorldPoint(target, nx * kbImpulse, ny * kbImpulse, target.x, target.y);
+      if (kbImpulse > 0) {
+        applyImpulseAtWorldPoint(target, nx * kbImpulse, ny * kbImpulse, target.x, target.y);
+      }
 
       if (target.isRemoteGuest) {
         this.recentBossHitsByPlayerId.set(target.id, {
@@ -3374,22 +3386,21 @@ export class ArenaSimulation {
         continue;
       }
 
-      // Co-op ally proximity channel revive (~2s within 110px)
-      let helperInRange = false;
+      // Co-op ally proximity channel revive (~2s base, 1.5x faster when Drifter revives!)
+      let helperReviveRate = 0;
       for (const ally of aliveUpright) {
         if (ally.id === p.id) continue;
         if (Math.hypot(ally.x - p.x, ally.y - p.y) <= SIM_CONFIG.allyReviveRadius) {
-          helperInRange = true;
-          break;
+          helperReviveRate = Math.max(helperReviveRate, CORE_BODY_PLANS[ally.coreBodyPlan].reviveSpeedMult);
         }
       }
 
-      if (helperInRange) {
-        p.reviveProgressTicks = (p.reviveProgressTicks ?? 0) + 1;
+      if (helperReviveRate > 0) {
+        p.reviveProgressTicks = (p.reviveProgressTicks ?? 0) + helperReviveRate;
         if (p.reviveProgressTicks >= reviveTarget) {
           p.downed = false;
-          p.hp = Math.round(p.maxHp * 0.6);
-          p.iframeTicks = 50;
+          p.hp = Math.round(p.maxHp * 0.65);
+          p.iframeTicks = 72;
           p.reviveProgressTicks = 0;
           this.emitCue(
             "PLAYER_REVIVED",

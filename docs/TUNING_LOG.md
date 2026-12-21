@@ -169,3 +169,32 @@ Every non-locked default from the Co-op Boss Hunter Pivot Brief starts at its br
     - `BASTION` (Front-Crack route): `10/10`, Boss `102.6s`, P2 `63.7s`, Stags `3.4`, Breaks `2.6`, Dmg `275`, Grabs `7.0`, Cracks `6.3`.
     - `DRIFTER`: `7/10`, Boss `141.4s`, P2 `75.5s`, Stags `3.0`, Breaks `2.1`, Dmg `357`, Grabs `7.1`, Snaps `4.3`, Burrows `6.9`, Cracks `2.3`.
 
+### Post-Phase 6.4 — Separate Holdout Seed Gate, Co-op SPREAD/STACK & Revive Fixes, Drifter Rubble Spit Curve & Exact 3–4m / 4–5m Tier Targets
+- **Why:** Fresh-seed holdout testing of `931fb1f` exposed 4 remaining issues: (1) tuning against a single 10-seed set allowed 3 cells to dip below 70% on fresh seeds, (2) 2-boulder velocity-leading `Rubble Spit` on Normal over-punished Realistic Drifter (`4/10`, `440` avg dmg), (3) Nightmare Duo was harder than Nightmare Solo (`4/10`, `799` dmg vs `7/10`, `339` dmg) due to Co-op `SPREAD` dealing unavoidable `0.72×` damage even when properly separated, `STACK` overwriting `coopBossDamageMult`, and Drifter's `1.5×` ally revive speed being unwired, and (4) Hard (`150–180s`) and Nightmare (`197–223s`) ran ~20–40s shorter than the brief's `180–240s` and `240–300s` targets.
+- **Separate Holdout Seed Gate (`src/verify/simCheck.ts`):**
+  - Kept the existing 10 tuning seeds in Invariant 18 and added **Invariant 20: Separate 10-Seed Holdout Gate** using disjoint fresh seeds (`81013..82657`, never tuned against), verifying Realistic & Flanking 3-body suites, all Carapace Tyrant tiers/modes, Hard/Nightmare Solo & Duo for Siege Siphon & Abyssal Angler, Co-op `>=` Solo survivability, and Duo stagger caps.
+- **Normal vs. Hard/Nightmare `Rubble Spit` Progression (`src/sim/types.ts`, `src/sim/engine.ts`, `src/sim/bosses/carapaceTyrant.ts`):**
+  - Added `leadBarrageMinDifficulty: "HARD"` on `carapace_rubble_spit` and stepped barrage count (`barrageCount: 2` → **`1`** on Normal; `hardBarrageCount` / `nightmareBarrageCount`: `3` → **`2`** velocity-leading boulders on Hard/Nightmare), with `cooldownTicks: 150` → `175`, `tellTicks: 46/40/32` → `48/44/36`, `damageFrac: 0.20` → `0.17`, `knockbackSpeed: 300` → `270`.
+  - Also moderated `DRIFTER.bossKnockbackTakenMult` (`1.35` → `1.12`) and `rimHazardDamageFrac` (`0.11` → `0.085`) to stop cheap wall-bounce damage loops, and tuned Carapace Tyrant/Abyssal Angler move `damageFrac` values cleanly within the brief's `20–35%` band (`carapace_claw_sweep`: `0.22` → `0.20`, `radius: 260` → `250`; `carapace_tail_slam`: `0.22` → `0.20`; `carapace_shell_snap`: `0.21` → `0.20`; `carapace_burrow_charge`: `0.28` → `0.24`; `carapace_shell_quake`: `0.27` → `0.24`, `nightmareTellTicks: 32` → `34`; `carapace_trench_crush`: `0.25` → `0.22`; `angler_maw_lunge`: `0.30` → `0.27`; `angler_lure_flash`: `0.28` → `0.24`; `angler_pylon_tether`: `0.29` → `0.25`; `angler_voltaic_spread`: `0.28` → `0.24`).
+- **Co-op Fairness Fixes (`src/config.ts`, `src/sim/engine.ts`):**
+  - Fixed Co-op `SPREAD` (`0.72` → **`0.20`** + zero knockback on clean separation; `1.48` → `1.35` on overlap) and `STACK` (preserved `coopBossDamageMult`; `0.52` → **`0.28`** when both players stack, `0.68` → `0.58` solo, `1.35` → `1.15` unstacked).
+  - Wired `CORE_BODY_PLANS[ally.coreBodyPlan].reviveSpeedMult` (`1.5×` for Drifter) into Co-op ally revives, raised Co-op wake-up HP (`60%` → `65%`) and post-revive i-frames (`50` → `72` ticks), added `SIM_CONFIG.coopBossDamageMult: 0.88`, and raised `bossComboCooldownTicks` (`300` → `390` ticks [`6.5s`]).
+- **Exact Brief Fight-Length Calibration (`180–240s` Hard, `240–300s` Nightmare) (`src/config.ts`, `src/sim/bosses/*.ts`):**
+  - `SIM_CONFIG.difficultyScaling`: `HARD` (`hpMult: 2.55` → `2.85`, `damageMult: 1.14` → `1.07`, `staggerMult: 1.70` → `1.85`, `idlePauseMult: 0.84` → `0.88`, `recoveryMult: 0.94` → `0.96`); `NIGHTMARE` (`hpMult: 5.05` → `5.95`, `damageMult: 1.18` → `1.09`, `staggerMult: 2.65` → `2.95`, `idlePauseMult: 0.72` → `0.78`, `recoveryMult: 0.88` → `0.92`).
+  - `CARAPACE_TYRANT`: `difficultyHpMultOverride: { HARD: 4.35 → 5.05, NIGHTMARE: 10.1 → 11.8 }`, `coopHpMultByDifficulty: { NORMAL: 2.20, HARD: 4.35 → 4.95, NIGHTMARE: 3.15 → 3.45 }`.
+  - `SIEGE_SIPHON`: `coopHpMultByDifficulty.NIGHTMARE`: `3.00` → `2.95`.
+  - `ABYSSAL_ANGLER`: `coopHpMultByDifficulty`: `{ NORMAL: 4.60, HARD: 3.55 → 3.35, NIGHTMARE: 3.50 → 2.95 }`.
+- **Measured Verification (`npm run sim:check`, ALL 20 Invariants Pass — Tuning & Disjoint Holdout):**
+  - **10-Seed Tuning Matrix (Normal `124–158s`, Hard `199–229s`, Nightmare `247–265s`):**
+    - `CARAPACE_TYRANT`: Normal Solo `130.7s` (10/10) / Duo `137.6s` (10/10); Hard Solo `212.1s` (8/10) / Duo `227.9s` (10/10); Nightmare Solo `265.3s` (9/10) / Duo `262.7s` (10/10, stg `7.1`).
+    - `SIEGE_SIPHON`: Normal Solo `124.0s` (10/10) / Duo `157.6s` (10/10); Hard Solo `200.5s` (10/10) / Duo `198.6s` (10/10); Nightmare Solo `253.7s` (8/10) / Duo `247.2s` (9/10, stg `5.2`).
+    - `ABYSSAL_ANGLER`: Normal Solo `131.8s` (10/10) / Duo `153.6s` (10/10); Hard Solo `228.7s` (10/10) / Duo `217.3s` (10/10); Nightmare Solo `262.7s` (10/10) / Duo `263.6s` (10/10, stg `5.1`).
+    - Realistic 250ms (10 tuning seeds): Lancer `8/10` (`152.3s`, `98` dmg), Bastion `10/10` (`104.0s`, `287` dmg, `6.6` cracks), Drifter `8/10` (`143.4s`, `325` dmg).
+  - **Invariant 20 — Separate 10-Seed Holdout Gate (Disjoint Fresh Seeds, Passed on First Run):**
+    - Realistic 250ms (Crab Normal): Lancer `9/10` (`154.5s`, `79` dmg), Bastion `10/10` (`101.4s`, `338` dmg), Drifter `7/10` (`140.8s`, `321` dmg).
+    - Flanking (Crab Normal): Lancer `10/10` (`127.5s`), Bastion `10/10` (`137.8s`), Drifter `10/10` (`123.0s`).
+    - Carapace Tyrant: Normal Duo `10/10` (`138.7s`), Hard Solo `10/10` (`214.1s`) / Duo `10/10` (`220.0s`), Nightmare Solo `8/10` (`264.2s`) / Duo `10/10` (`248.7s`, `500` dmg, `7.1` stags).
+    - Siege Siphon: Hard Solo `10/10` (`200.5s`) / Duo `10/10` (`194.2s`), Nightmare Solo `9/10` (`250.5s`) / Duo `10/10` (`257.2s`).
+    - Abyssal Angler: Hard Solo `8/10` (`222.8s`) / Duo `10/10` (`210.7s`), Nightmare Solo `8/10` (`256.7s`) / Duo `10/10` (`268.5s`).
+
+

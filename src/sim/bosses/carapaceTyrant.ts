@@ -39,15 +39,15 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     HARD: 195,
     NIGHTMARE: 255,
   },
-  // Boss 1 Normal faces 12-Biomass starters; Hard/Nightmare combine tighter tells, combo chains, 1.14x/1.18x dmg & calibrated HP
+  // Boss 1 Normal faces 12-Biomass starters; Hard/Nightmare combine tighter tells, combo chains, 1.11x/1.14x dmg & 3-4m/4-5m HP targets
   difficultyHpMultOverride: {
-    HARD: 4.35,
-    NIGHTMARE: 10.1,
+    HARD: 5.05,
+    NIGHTMARE: 11.8,
   },
   coopHpMultByDifficulty: {
     NORMAL: 2.20,
-    HARD: 4.35,
-    NIGHTMARE: 3.15,
+    HARD: 4.95,
+    NIGHTMARE: 3.45,
   },
   dropPool: ["CHITIN_PLATE", "GRINDER_MAW", "BONE_SPIKE", "CALCIFIED_SPINE"],
   waveCount: 1,
@@ -82,10 +82,10 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       activeTicks: 10,
       recoveryTicks: 54,      // 900ms
       shape: "CONE",
-      radius: 260,
+      radius: 250,
       arcRad: (108 * Math.PI) / 180,
-      damageFrac: 0.22,
-      knockbackSpeed: 350,
+      damageFrac: 0.20,
+      knockbackSpeed: 330,
       staggerOnPerfectBrace: 36,
       tiedBreakableId: "carapace_crusher_claw",
     },
@@ -119,23 +119,24 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       rangeBand: "MID",
       sideRequirement: "ANY", // Lobs over its shell to punish ranged kiters from any flank!
       weight: 3.6,
-      cooldownTicks: 150,     // 2.5s cadence (readable counterplay on Drifter's 2.6s dash!)
-      tellTicks: 46,          // 767ms (readable window for 250ms reaction delay!)
-      hardTellTicks: 40,      // 667ms
-      nightmareTellTicks: 32, // 533ms
+      cooldownTicks: 175,     // 2.92s cadence (readable counterplay on Drifter's 2.6s dash!)
+      tellTicks: 48,          // 800ms (readable window for 250ms reaction delay!)
+      hardTellTicks: 44,      // 733ms
+      nightmareTellTicks: 36, // 600ms
       activeTicks: 10,
       recoveryTicks: 54,      // 900ms
       shape: "TARGET_ZONE",
       radius: 108,
-      damageFrac: 0.20,
-      knockbackSpeed: 300,
+      damageFrac: 0.17,
+      knockbackSpeed: 270,
       staggerOnPerfectBrace: 30,
       targetFarthest: true,
       isMultiBarrage: true,
-      barrageCount: 2,        // 1st boulder on target + 2nd boulder leads target movement vector!
-      hardBarrageCount: 3,    // Hard/Nightmare adds a 3rd flank cut-off boulder
-      nightmareBarrageCount: 3,
+      barrageCount: 1,        // Normal: 1 aimed boulder (pressures Resonance Wells cleanly); Hard/NM: 2 velocity-leading boulders!
+      hardBarrageCount: 2,
+      nightmareBarrageCount: 2,
       leadBarrageVelocity: true,
+      leadBarrageMinDifficulty: "HARD",
     },
     {
       id: "carapace_tail_slam",
@@ -155,8 +156,8 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       shape: "CONE",
       radius: 240,
       arcRad: (128 * Math.PI) / 180,
-      damageFrac: 0.22,
-      knockbackSpeed: 350,
+      damageFrac: 0.20,
+      knockbackSpeed: 340,
       staggerOnPerfectBrace: 32,
       isRearAttack: true,
     },
@@ -176,8 +177,8 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       recoveryTicks: 50,      // 833ms (>=800ms min recovery)
       shape: "CIRCLE",
       radius: 205,
-      damageFrac: 0.21,
-      knockbackSpeed: 400,
+      damageFrac: 0.20,
+      knockbackSpeed: 380,
       staggerOnPerfectBrace: 34,
       isRearCounterPivot: true,
     },
@@ -197,8 +198,8 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       shape: "LINE",
       radius: 440,
       width: 112,             // Exact ±56px hitbox matching drawn dirt lane
-      damageFrac: 0.28,
-      knockbackSpeed: 420,
+      damageFrac: 0.24,
+      knockbackSpeed: 390,
       staggerOnPerfectBrace: 46,
       targetFarthest: true,
       isChargeDash: true,
@@ -217,15 +218,15 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       cooldownTicks: 185,
       tellTicks: 48,          // 800ms
       hardTellTicks: 42,      // 700ms
-      nightmareTellTicks: 32, // 533ms
+      nightmareTellTicks: 34, // 567ms
       activeTicks: 32,
       recoveryTicks: 60,      // 1000ms
       shape: "RING",
       radius: 460,
       innerRadius: 96,
       ringWidth: 54,
-      damageFrac: 0.27,
-      knockbackSpeed: 340,
+      damageFrac: 0.24,
+      knockbackSpeed: 320,
       staggerOnPerfectBrace: 42,
       minPhase: 2,
       comboFollowUpMoveId: "carapace_trench_crush", // Nightmare P2: Shell Quake chains straight into Trench Crush!
@@ -246,8 +247,8 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       recoveryTicks: 54,      // 900ms
       shape: "TARGET_ZONE",
       radius: 126,
-      damageFrac: 0.25,
-      knockbackSpeed: 340,
+      damageFrac: 0.22,
+      knockbackSpeed: 310,
       staggerOnPerfectBrace: 35,
       minDifficulty: "HARD",
       coopMechanic: "SPREAD",

@@ -2912,7 +2912,7 @@ runCheck("Invariant 18: Multi-seed (10x) Solo & Duo balance, Duo stagger/pacing 
           mode: cfg.mode,
           tier: cfg.tier,
           seed: s + bossId.length * 13,
-          maxSec: cfg.difficulty === "NIGHTMARE" ? 345 : 275,
+          maxSec: cfg.difficulty === "NIGHTMARE" ? 390 : cfg.difficulty === "HARD" ? 320 : 275,
         });
         if (res.victory) {
           wins++;
@@ -3008,29 +3008,35 @@ runCheck("Invariant 18: Multi-seed (10x) Solo & Duo balance, Duo stagger/pacing 
     }
     if (r.mode === "SOLO") {
       if (r.difficulty === "NORMAL") {
-        if (r.avgDurationSec < 75 || r.avgDurationSec > 215) {
-          matrixViolations.push(`${r.bossId} NORMAL SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 75–215s`);
+        if (r.avgDurationSec < 90 || r.avgDurationSec > 205) {
+          matrixViolations.push(`${r.bossId} NORMAL SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 90–205s`);
         }
         if (r.avgStaggers > 5) {
           matrixViolations.push(`${r.bossId} NORMAL SOLO avg staggers ${r.avgStaggers.toFixed(1)} > 5`);
         }
       } else if (r.difficulty === "HARD") {
-        if (r.avgDurationSec < 130 || r.avgDurationSec > 265) {
-          matrixViolations.push(`${r.bossId} HARD SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 130–265s`);
+        if (r.avgDurationSec < 165 || r.avgDurationSec > 265) {
+          matrixViolations.push(`${r.bossId} HARD SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 165–265s`);
         }
       } else if (r.difficulty === "NIGHTMARE") {
-        if (r.avgDurationSec < 205 || r.avgDurationSec > 330) {
-          matrixViolations.push(`${r.bossId} NIGHTMARE SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 205–330s`);
+        if (r.avgDurationSec < 225 || r.avgDurationSec > 330) {
+          matrixViolations.push(`${r.bossId} NIGHTMARE SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 225–330s`);
         }
       }
     } else {
       const [minDuo, maxDuo] =
-        r.difficulty === "NORMAL" ? [85, 210] : r.difficulty === "HARD" ? [120, 265] : [165, 325];
+        r.difficulty === "NORMAL" ? [95, 205] : r.difficulty === "HARD" ? [160, 265] : [215, 330];
       if (r.avgDurationSec < minDuo || r.avgDurationSec > maxDuo) {
         matrixViolations.push(`${r.bossId} ${r.difficulty} DUO avg duration ${r.avgDurationSec.toFixed(1)}s outside ${minDuo}–${maxDuo}s`);
       }
       if (r.avgStaggers > 9.0) {
         matrixViolations.push(`${r.bossId} ${r.difficulty} DUO avg staggers ${r.avgStaggers.toFixed(1)} > 9.0 (co-op chain-stagger!)`);
+      }
+      const soloPeer = tierSummaryRows.find(
+        (s) => s.bossId === r.bossId && s.difficulty === r.difficulty && s.mode === "SOLO"
+      );
+      if (soloPeer && r.wins + 1 < soloPeer.wins) {
+        matrixViolations.push(`${r.bossId} ${r.difficulty} DUO (${r.wins}/${r.trials}) is harder than SOLO (${soloPeer.wins}/${soloPeer.trials})`);
       }
     }
   }
@@ -3060,8 +3066,8 @@ runCheck("Invariant 18: Multi-seed (10x) Solo & Duo balance, Duo stagger/pacing 
     if (row.wins < 7) matrixViolations.push(`Realistic 250ms ${row.body} wins ${row.wins}/${row.trials} < 7/10`);
   }
   const realDrifter = realisticCrabRows.find((r) => r.body === "DRIFTER")!;
-  if (realDrifter.avgDamageTaken < 35) {
-    matrixViolations.push(`Realistic Drifter dmg taken ${realDrifter.avgDamageTaken.toFixed(0)} < 35 (ranged kiting must be threatened!)`);
+  if (realDrifter.avgDamageTaken < 45 || realDrifter.avgDamageTaken > 380) {
+    matrixViolations.push(`Realistic Drifter dmg taken ${realDrifter.avgDamageTaken.toFixed(0)} outside 45–380 balanced threat band`);
   }
   const realBastion = realisticCrabRows.find((r) => r.body === "BASTION")!;
   if (realBastion.armorCracks < 1) {
@@ -3520,6 +3526,24 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
     skipWaves: true,
     autoCycleBossMoves: false,
   });
+  // Walk Bastion into frontal melee range before testing 2 consecutive Perfect Braces inside 10s
+  for (let pre = 0; pre < 60; pre++) {
+    const b = braceDrSim.getBoss()!;
+    const p = braceDrSim.getPlayer();
+    const dx = b.x - p.x;
+    const dy = b.y - p.y;
+    const d = Math.hypot(dx, dy) || 1;
+    if (d <= 150) break;
+    braceDrSim.step(
+      makeInput({
+        moveX: dx / d,
+        moveY: dy / d,
+        aimWorldX: b.x,
+        aimWorldY: b.y,
+        hasAimTarget: true,
+      })
+    );
+  }
   const braceGains: number[] = [];
   for (let rep = 0; rep < 2; rep++) {
     braceDrSim.triggerBossMove("carapace_claw_sweep");
@@ -3552,8 +3576,23 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
       }
       prevStag = snap.boss?.stagger ?? prevStag;
     }
-    // Wait out recovery before 2nd sweep inside the 10s diminishing window
-    for (let w = 0; w < 95; w++) braceDrSim.step(NEUTRAL_INPUT);
+    // Wait out recovery while staying in front of boss before 2nd sweep inside the 10s diminishing window
+    for (let w = 0; w < 95; w++) {
+      const b = braceDrSim.getBoss()!;
+      const p = braceDrSim.getPlayer();
+      const dx = b.x - p.x;
+      const dy = b.y - p.y;
+      const d = Math.hypot(dx, dy) || 1;
+      braceDrSim.step(
+        makeInput({
+          moveX: d > 140 ? dx / d : 0,
+          moveY: d > 140 ? dy / d : 0,
+          aimWorldX: b.x,
+          aimWorldY: b.y,
+          hasAimTarget: true,
+        })
+      );
+    }
   }
   assert(
     braceGains.length === 2 && braceGains[1] < braceGains[0] * 0.75,
@@ -3584,6 +3623,178 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
   assert(sawComboFollowUp, "Hard Carapace Tyrant Burrow Charge must chain into its follow-up combo move!");
 });
 
+// Separate Holdout Seed Gate (disjoint from Invariant 18 tuning seeds — NEVER tune parameters directly to these seeds!)
+interface HoldoutRow {
+  label: string;
+  wins: number;
+  trials: number;
+  avgDurSec: number;
+  avgDmg: number;
+  avgStags: number;
+}
+const holdoutSummaryRows: HoldoutRow[] = [];
+
+runCheck("Invariant 20: Separate 10-seed Holdout Gate (disjoint seeds never used for tuning)", () => {
+  const HOLDOUT_SEEDS = [81013, 81197, 81373, 81551, 81727, 81919, 82103, 82279, 82469, 82657];
+  const holdoutViolations: string[] = [];
+
+  // 1. Realistic 250ms-delay 3-body suite on Carapace Tyrant Normal
+  for (const body of ["LANCER", "BASTION", "DRIFTER"] as const) {
+    let wins = 0;
+    let totalDur = 0;
+    let totalDmg = 0;
+    let totalStag = 0;
+    for (const s of HOLDOUT_SEEDS) {
+      const res = runBotTrial({
+        bossId: "CARAPACE_TYRANT",
+        difficulty: "NORMAL",
+        mode: "SOLO",
+        tier: "STARTER",
+        body,
+        seed: s + body.length * 19,
+        maxSec: 285,
+        realisticDelayTicks: 15,
+      });
+      if (res.victory) {
+        wins++;
+        totalDur += res.bossSec;
+        totalDmg += res.damageTaken;
+        totalStag += res.staggers;
+      }
+    }
+    const avgDurSec = wins > 0 ? totalDur / wins : 0;
+    const avgDmg = wins > 0 ? totalDmg / wins : 0;
+    const avgStags = wins > 0 ? totalStag / wins : 0;
+    holdoutSummaryRows.push({
+      label: `Realistic ${body} (Crab Normal)`,
+      wins,
+      trials: HOLDOUT_SEEDS.length,
+      avgDurSec,
+      avgDmg,
+      avgStags,
+    });
+    if (wins < 7) {
+      holdoutViolations.push(`Holdout Realistic ${body} wins ${wins}/${HOLDOUT_SEEDS.length} < 7/10`);
+    }
+    if (body === "DRIFTER" && (avgDmg < 45 || avgDmg > 380)) {
+      holdoutViolations.push(`Holdout Realistic DRIFTER dmg ${avgDmg.toFixed(0)} outside 45–380`);
+    }
+  }
+
+  // 2. Flanking 3-body suite on Carapace Tyrant Normal
+  for (const body of ["LANCER", "BASTION", "DRIFTER"] as const) {
+    let wins = 0;
+    let totalDur = 0;
+    let totalDmg = 0;
+    let totalStag = 0;
+    for (const s of HOLDOUT_SEEDS) {
+      const res = runBotTrial({
+        bossId: "CARAPACE_TYRANT",
+        difficulty: "NORMAL",
+        mode: "SOLO",
+        tier: "STARTER",
+        body,
+        seed: s + 400 + body.length * 23,
+        maxSec: 285,
+        realisticDelayTicks: 0,
+      });
+      if (res.victory) {
+        wins++;
+        totalDur += res.bossSec;
+        totalDmg += res.damageTaken;
+        totalStag += res.staggers;
+      }
+    }
+    holdoutSummaryRows.push({
+      label: `Flanking ${body} (Crab Normal)`,
+      wins,
+      trials: HOLDOUT_SEEDS.length,
+      avgDurSec: wins > 0 ? totalDur / wins : 0,
+      avgDmg: wins > 0 ? totalDmg / wins : 0,
+      avgStags: wins > 0 ? totalStag / wins : 0,
+    });
+    if (wins < 7) {
+      holdoutViolations.push(`Holdout Flanking ${body} wins ${wins}/${HOLDOUT_SEEDS.length} < 7/10`);
+    }
+  }
+
+  // 3. Key Boss × Tier × Mode holdout matrix (all 6 Carapace Tyrant cells + Hard/Nightmare Solo & Duo for Siphon & Angler)
+  const holdoutCells: Array<{ bossId: BossId; difficulty: BossDifficulty; mode: "SOLO" | "DUO"; tier: "NORMAL" | "HARD" | "NIGHTMARE" }> = [
+    { bossId: "CARAPACE_TYRANT", difficulty: "NORMAL", mode: "DUO", tier: "NORMAL" },
+    { bossId: "CARAPACE_TYRANT", difficulty: "HARD", mode: "SOLO", tier: "HARD" },
+    { bossId: "CARAPACE_TYRANT", difficulty: "HARD", mode: "DUO", tier: "HARD" },
+    { bossId: "CARAPACE_TYRANT", difficulty: "NIGHTMARE", mode: "SOLO", tier: "NIGHTMARE" },
+    { bossId: "CARAPACE_TYRANT", difficulty: "NIGHTMARE", mode: "DUO", tier: "NIGHTMARE" },
+    { bossId: "SIEGE_SIPHON", difficulty: "HARD", mode: "SOLO", tier: "HARD" },
+    { bossId: "SIEGE_SIPHON", difficulty: "HARD", mode: "DUO", tier: "HARD" },
+    { bossId: "SIEGE_SIPHON", difficulty: "NIGHTMARE", mode: "SOLO", tier: "NIGHTMARE" },
+    { bossId: "SIEGE_SIPHON", difficulty: "NIGHTMARE", mode: "DUO", tier: "NIGHTMARE" },
+    { bossId: "ABYSSAL_ANGLER", difficulty: "HARD", mode: "SOLO", tier: "HARD" },
+    { bossId: "ABYSSAL_ANGLER", difficulty: "HARD", mode: "DUO", tier: "HARD" },
+    { bossId: "ABYSSAL_ANGLER", difficulty: "NIGHTMARE", mode: "SOLO", tier: "NIGHTMARE" },
+    { bossId: "ABYSSAL_ANGLER", difficulty: "NIGHTMARE", mode: "DUO", tier: "NIGHTMARE" },
+  ];
+
+  const holdoutWinsByKey = new Map<string, number>();
+  for (const cell of holdoutCells) {
+    let wins = 0;
+    let totalDur = 0;
+    let totalDmg = 0;
+    let totalStag = 0;
+    for (const s of HOLDOUT_SEEDS) {
+      const res = runBotTrial({
+        bossId: cell.bossId,
+        difficulty: cell.difficulty,
+        mode: cell.mode,
+        tier: cell.tier,
+        seed: s + cell.bossId.length * 31 + (cell.mode === "DUO" ? 7 : 0),
+        maxSec: cell.difficulty === "NIGHTMARE" ? 390 : cell.difficulty === "HARD" ? 320 : 275,
+      });
+      if (res.victory) {
+        wins++;
+        totalDur += res.durationSec;
+        totalDmg += res.damageTaken;
+        totalStag += res.staggers;
+      }
+    }
+    const avgDurSec = wins > 0 ? totalDur / wins : 0;
+    const avgDmg = wins > 0 ? totalDmg / wins : 0;
+    const avgStags = wins > 0 ? totalStag / wins : 0;
+    holdoutWinsByKey.set(`${cell.bossId}:${cell.difficulty}:${cell.mode}`, wins);
+    holdoutSummaryRows.push({
+      label: `${cell.bossId} ${cell.difficulty} ${cell.mode}`,
+      wins,
+      trials: HOLDOUT_SEEDS.length,
+      avgDurSec,
+      avgDmg,
+      avgStags,
+    });
+    if (wins < 7) {
+      holdoutViolations.push(`Holdout ${cell.bossId} ${cell.difficulty} ${cell.mode} wins ${wins}/${HOLDOUT_SEEDS.length} < 7/10`);
+    }
+    if (cell.mode === "DUO" && avgStags > 9.0) {
+      holdoutViolations.push(`Holdout ${cell.bossId} ${cell.difficulty} DUO staggers ${avgStags.toFixed(1)} > 9.0`);
+    }
+  }
+  for (const bossId of REAL_BOSS_IDS) {
+    for (const diff of ["HARD", "NIGHTMARE"] as const) {
+      const sWins = holdoutWinsByKey.get(`${bossId}:${diff}:SOLO`);
+      const dWins = holdoutWinsByKey.get(`${bossId}:${diff}:DUO`);
+      if (sWins !== undefined && dWins !== undefined && dWins + 1 < sWins) {
+        holdoutViolations.push(`Holdout ${bossId} ${diff} DUO (${dWins}/10) harder than SOLO (${sWins}/10)`);
+      }
+    }
+  }
+
+  if (holdoutViolations.length > 0) {
+    console.log("\n--- 10-Seed Holdout Gate Snapshot (Violations Detected) ---");
+    for (const h of holdoutSummaryRows) {
+      console.log(`  ${h.label.padEnd(34)} | ${`${h.wins}/${h.trials}`.padStart(5)} | ${h.avgDurSec.toFixed(1).padStart(5)}s | dmg=${h.avgDmg.toFixed(0).padStart(3)} | stg=${h.avgStags.toFixed(1)}`);
+    }
+    throw new Error(`ASSERTION FAILED: ${holdoutViolations.join(" | ")}`);
+  }
+});
+
 // Print Phase 1 Movement Feel Table
 console.log("\n=== Phase 1 Movement & Dash Feel Measurements ===");
 console.log(
@@ -3605,7 +3816,7 @@ console.log(
 );
 
 // Print Multi-Tier / Multi-Seed Boss Balance Matrix
-console.log("\n=== Phase 2 & 5 Multi-Seed Boss Balance Matrix (10 seeds/cell, Ownable Normal Gear, Solo & Duo) ===");
+console.log("\n=== Phase 2 & 5 Multi-Seed Boss Balance Matrix (10 tuning seeds/cell, Ownable Normal Gear, Solo & Duo) ===");
 console.log("| Boss            | Tier      | Mode | Win Rate | Avg Dur (s) | Avg Breaks | Avg Staggers |");
 console.log("|-----------------|-----------|------|----------|-------------|------------|--------------|");
 for (const r of tierSummaryRows) {
@@ -3615,7 +3826,7 @@ for (const r of tierSummaryRows) {
 }
 
 // Print Carapace Tyrant True Starter-Gear 3-Body Benchmark (Flanking Bot vs Realistic 250ms-Delay Bot)
-console.log("\n=== Boss 1: Carapace Tyrant Normal Solo — True Starter Gear (Flanking Bot) ===");
+console.log("\n=== Boss 1: Carapace Tyrant Normal Solo — True Starter Gear (Flanking Bot, 10 tuning seeds) ===");
 console.log("| Body    | Wins | Wave 1 | Boss (s) | P2 (s) | Stags | Breaks | Dmg Taken | Grabs | Snaps | Burrows | Cracks |");
 console.log("|---------|------|--------|----------|--------|-------|--------|-----------|-------|-------|---------|--------|");
 for (const s of starterCrabRows) {
@@ -3624,7 +3835,7 @@ for (const s of starterCrabRows) {
   );
 }
 
-console.log("\n=== Boss 1: Carapace Tyrant Normal Solo — Realistic Bot (250ms Reaction Delay, No Angle Oracle, Front-Crack Bastion) ===");
+console.log("\n=== Boss 1: Carapace Tyrant Normal Solo — Realistic Bot (250ms Delay, 10 tuning seeds) ===");
 console.log("| Body    | Wins | Wave 1 | Boss (s) | P2 (s) | Stags | Breaks | Dmg Taken | Grabs | Snaps | Burrows | Cracks |");
 console.log("|---------|------|--------|----------|--------|-------|--------|-----------|-------|-------|---------|--------|");
 for (const s of realisticCrabRows) {
@@ -3633,6 +3844,15 @@ for (const s of realisticCrabRows) {
   );
 }
 console.log(`  Starter Gear on Nightmare Win Rate: ${(nightmareStarterWinRate * 100).toFixed(0)}% (gear-check target <= 20%)`);
+
+console.log("\n=== Invariant 20: Separate 10-Seed Holdout Gate (Disjoint Fresh Seeds) ===");
+console.log("| Scenario                           | Win Rate | Avg Dur (s) | Avg Dmg | Avg Stags |");
+console.log("|------------------------------------|----------|-------------|---------|-----------|");
+for (const h of holdoutSummaryRows) {
+  console.log(
+    `| ${h.label.padEnd(34)} | ${`${h.wins}/${h.trials}`.padStart(8)} | ${h.avgDurSec.toFixed(1).padStart(11)} | ${h.avgDmg.toFixed(0).padStart(7)} | ${h.avgStags.toFixed(1).padStart(9)} |`
+  );
+}
 
 console.log(`\nALL ${passedCount} CO-OP BOSS HUNTER INVARIANTS PASSED!\n`);
 
