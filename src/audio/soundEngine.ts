@@ -174,14 +174,15 @@ export class SoundEngine {
       case "DASH_EVADE":
         if (this.canTrigger(cue.kind, 0.08)) this.synthEvadeChime(gainScale * 1.15);
         break;
-      case "BRACE_START":
+      case "GUARD_START":
         if (this.canTrigger(cue.kind, 0.08)) this.synthChitinKnock(gainScale * 0.95);
         break;
-      case "BRACE_BLOCK":
+      case "GUARD_BLOCK":
+      case "PARRY_GOOD":
         if (this.canTrigger(cue.kind, 0.08)) this.synthShellDeflect(gainScale * 1.15);
         break;
-      case "PERFECT_BRACE":
-        if (this.canTrigger(cue.kind, 0.1)) this.synthPerfectBraceGong(gainScale * 1.25);
+      case "PARRY_PERFECT":
+        if (this.canTrigger(cue.kind, 0.1)) this.synthParryGong(gainScale * 1.25);
         break;
       case "BOSS_TELL":
         if (this.canTrigger(cue.kind, 0.18)) this.synthBossTell(gainScale * 0.9);
@@ -213,11 +214,11 @@ export class SoundEngine {
       case "ACID_HIT":
         if (this.canTrigger(cue.kind, 0.06)) this.synthAcidSizzle(gainScale);
         break;
-      case "HARPOON_FIRE":
-        if (this.canTrigger(cue.kind, 0.08)) this.synthHarpoonFire(gainScale);
+      case "GRAPPLE_FIRE":
+        if (this.canTrigger(cue.kind, 0.08)) this.synthGrappleFire(gainScale);
         break;
-      case "HARPOON_LATCH":
-        if (this.canTrigger(cue.kind, 0.08)) this.synthHarpoonLatch(gainScale);
+      case "GRAPPLE_LATCH":
+        if (this.canTrigger(cue.kind, 0.08)) this.synthGrappleLatch(gainScale);
         break;
       case "GRINDER_SHRED":
         if (this.canTrigger(cue.kind, 0.09)) this.synthGrinderBuzz(gainScale);
@@ -225,8 +226,20 @@ export class SoundEngine {
       case "BLISTER_EXPLODE":
         if (this.canTrigger(cue.kind, 0.1)) this.synthBlisterDrop(gainScale * 1.1);
         break;
-      case "CHITIN_BLOCK":
-        if (this.canTrigger(cue.kind, 0.06)) this.synthChitinKnock(gainScale);
+      case "PARRY_WINDOW":
+        if (this.canTrigger(cue.kind, 0.1)) this.synthParryWindow(gainScale);
+        break;
+      case "PARRY_COUNTER":
+        if (this.canTrigger(cue.kind, 0.1)) this.synthSpikeClang(gainScale * 1.3);
+        break;
+      case "PARRY_WHIFF":
+        if (this.canTrigger(cue.kind, 0.1)) this.synthThud(gainScale * 0.6);
+        break;
+      case "RALLY_HEAL":
+        if (this.canTrigger(cue.kind, 0.35)) this.synthEvadeChime(gainScale * 0.35);
+        break;
+      case "LUNGE_HIT":
+        if (this.canTrigger(cue.kind, 0.08)) this.synthSpikeClang(gainScale * 1.3);
         break;
       case "MELEE_CRIT":
         if (this.canTrigger(cue.kind, 0.07)) {
@@ -237,17 +250,12 @@ export class SoundEngine {
       case "SHELL_DEFLECT":
         if (this.canTrigger(cue.kind, 0.06)) this.synthShellDeflect(gainScale);
         break;
-      case "ANCHOR_FIRE":
-        if (this.canTrigger(cue.kind, 0.08)) this.synthHarpoonFire(gainScale * 0.92);
-        break;
-      case "ANCHOR_LATCH":
-        if (this.canTrigger(cue.kind, 0.08)) this.synthAnchorLatch(gainScale);
-        break;
       case "VOLTAIC_ZAP":
         if (this.canTrigger(cue.kind, 0.06)) this.synthVoltaicZap(gainScale);
         break;
-      case "INK_VENT":
-        if (this.canTrigger(cue.kind, 0.1)) this.synthInkVent(gainScale);
+      case "CLOAK_NEGATE":
+      case "INK_CLOAK":
+        if (this.canTrigger(cue.kind, 0.1)) this.synthInkCloak(gainScale);
         break;
       case "CREATURE_KO":
         if (this.canTrigger(cue.kind, 0.25)) this.synthCreatureKO(gainScale);
@@ -255,7 +263,7 @@ export class SoundEngine {
       case "BOSS_PART_BREAK":
         if (this.canTrigger(cue.kind, 0.2)) {
           this.synthLimbSever(gainScale * 1.15);
-          this.synthPerfectBraceGong(gainScale * 0.8);
+          this.synthParryGong(gainScale * 0.8);
         }
         break;
       case "BOSS_PART_REGROW":
@@ -285,6 +293,24 @@ export class SoundEngine {
       default:
         break;
     }
+  }
+
+  /** A rising tone that reaches its top as the perfect parry window opens onto the hit. */
+  private synthParryWindow(vol: number): void {
+    const ctx = this.ctx!;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(620, now);
+    osc.frequency.exponentialRampToValueAtTime(1480, now + 0.16);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.2 * vol, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+    osc.connect(gain);
+    gain.connect(this.getOutput());
+    osc.start(now);
+    osc.stop(now + 0.22);
   }
 
   private synthDashWhoosh(vol: number): void {
@@ -323,7 +349,7 @@ export class SoundEngine {
     });
   }
 
-  private synthPerfectBraceGong(vol: number): void {
+  private synthParryGong(vol: number): void {
     const ctx = this.ctx!;
     const out = this.getOutput();
     const now = ctx.currentTime;
@@ -575,7 +601,7 @@ export class SoundEngine {
     src.stop(now + 0.17);
   }
 
-  private synthHarpoonFire(vol: number): void {
+  private synthGrappleFire(vol: number): void {
     const ctx = this.ctx!;
     const out = this.getOutput();
     const now = ctx.currentTime;
@@ -591,7 +617,7 @@ export class SoundEngine {
     osc.stop(now + 0.12);
   }
 
-  private synthHarpoonLatch(vol: number): void {
+  private synthGrappleLatch(vol: number): void {
     const ctx = this.ctx!;
     const out = this.getOutput();
     const now = ctx.currentTime;
@@ -748,23 +774,6 @@ export class SoundEngine {
     }
   }
 
-  private synthAnchorLatch(vol: number): void {
-    const ctx = this.ctx!;
-    const out = this.getOutput();
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(this.jitter(290, 0.05), now);
-    osc.frequency.exponentialRampToValueAtTime(this.jitter(620, 0.04), now + 0.05);
-    osc.frequency.exponentialRampToValueAtTime(190, now + 0.13);
-    gain.gain.setValueAtTime(0.22 * vol, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-    osc.connect(gain).connect(out);
-    osc.start(now);
-    osc.stop(now + 0.15);
-  }
-
   private synthVoltaicZap(vol: number): void {
     const ctx = this.ctx!;
     const out = this.getOutput();
@@ -796,7 +805,7 @@ export class SoundEngine {
     }
   }
 
-  private synthInkVent(vol: number): void {
+  private synthInkCloak(vol: number): void {
     const ctx = this.ctx!;
     const out = this.getOutput();
     const now = ctx.currentTime;

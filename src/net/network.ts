@@ -1,6 +1,6 @@
 import { joinRoom, type MessageAction, type Room } from "trystero";
-import { ALL_ORGAN_IDS, CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
-import { computeTotalBiomass, getDescendantNodeIds } from "../sim/organs.ts";
+import { CORE_BODY_PLANS, SIM_CONFIG } from "../config.ts";
+import { normalizeBlueprint } from "../sim/loadout.ts";
 import type {
   BossDifficulty,
   BossId,
@@ -9,7 +9,6 @@ import type {
   CoreBodyPlanId,
   CreatureBlueprint,
   NetLatencyProfile,
-  OrganNode,
 } from "../sim/types.ts";
 import {
   NetworkDiagnostics,
@@ -49,7 +48,6 @@ export type MultiplayerMode = "COOP_HUNT";
 export interface RoomConfig {
   mode: MultiplayerMode;
   maxSlots: number;
-  biomassBudget: number;
   bossId: BossId;
   difficulty: BossDifficulty;
 }
@@ -79,9 +77,8 @@ export interface CompactControlInput {
   my: number;
   th?: number;
   tn: number;
-  d: 0 | 1;
-  b: 0 | 1;
-  f: 0 | 1;
+  /** Held buttons: 1 dash, 2 weapon, 4 guard or ability, 8 slot Q, 16 slot E. */
+  b: number;
   ax?: number;
   ay?: number;
   ha?: 0 | 1;
@@ -95,9 +92,12 @@ export function packControlInput(input: ControlInput): CompactControlInput {
     mx: Math.round(input.moveX * 100) / 100,
     my: Math.round(input.moveY * 100) / 100,
     tn: Math.round(input.turn * 100) / 100,
-    d: input.dash ? 1 : 0,
-    b: input.boost ? 1 : 0,
-    f: input.firePrimary ? 1 : 0,
+    b:
+      (input.dash ? 1 : 0) |
+      (input.firePrimary ? 2 : 0) |
+      (input.altFire ? 4 : 0) |
+      (input.slotQ ? 8 : 0) |
+      (input.slotE ? 16 : 0),
     sc: input.scheme === "KEYBOARD" ? "K" : input.scheme === "TANK" ? "T" : "M",
   };
   if (input.throttle !== 0) {
@@ -125,9 +125,11 @@ export function unpackControlInput(packed: CompactControlInput): ControlInput {
     moveY: packed.my,
     throttle: packed.th ?? 0,
     turn: packed.tn,
-    dash: packed.d === 1,
-    boost: packed.b === 1,
-    firePrimary: packed.f === 1,
+    dash: (packed.b & 1) !== 0,
+    firePrimary: (packed.b & 2) !== 0,
+    altFire: (packed.b & 4) !== 0,
+    slotQ: (packed.b & 8) !== 0,
+    slotE: (packed.b & 16) !== 0,
     aimWorldX: packed.ax,
     aimWorldY: packed.ay,
     hasAimTarget: packed.ha === 1,
@@ -318,65 +320,21 @@ export function generatePeerId(): string {
   return out;
 }
 
-/**
- * Host-side sanitization & budget enforcement for any synced CreatureBlueprint.
- * Ensures valid organ IDs, valid mutation IDs (<=2), max organ count, and Biomass <= roomBudget.
- */
-export function sanitizeBlueprintForBudget(
+/** Rebuilds a peer's blueprint: known body, organs that fit their slots, safe text fields. */
+export function sanitizePeerBlueprint(
   raw: CreatureBlueprint,
-  biomassBudget: number,
   fallbackColor: string
 ): CreatureBlueprint {
-  const validPlan: CoreBodyPlanId =
-    raw.coreBodyPlan && raw.coreBodyPlan in CORE_BODY_PLANS
-      ? raw.coreBodyPlan
-      : "LANCER";
-  const validOrganSet = new Set<string>(ALL_ORGAN_IDS);
-
-  const sanitizedOrgans: OrganNode[] = [];
-  for (let i = 0; i < (raw.organs ?? []).length; i++) {
-    const n = raw.organs[i];
-    if (!n || typeof n.nodeId !== "string" || !validOrganSet.has(n.organId)) continue;
-    if (!Number.isFinite(n.localX) || !Number.isFinite(n.localY) || !Number.isFinite(n.mountAngleRad)) {
-      continue;
-    }
-    const depth = n.depth === 1 || n.depth === 2 || n.depth === 3 || n.depth === 4 ? n.depth : 1;
-    sanitizedOrgans.push({
-      nodeId: n.nodeId,
-      parentId: typeof n.parentId === "string" ? n.parentId : "CORE",
-      organId: n.organId,
-      localX: n.localX,
-      localY: n.localY,
-      mountAngleRad: n.mountAngleRad,
-      depth,
-      ...(n.mountSegment === "TAIL" ? { mountSegment: "TAIL" as const } : {}),
-    });
-    if (sanitizedOrgans.length >= SIM_CONFIG.maxOrgansPerCreature) break;
-  }
-
-  let kept = sanitizedOrgans;
-  while (computeTotalBiomass(kept) > biomassBudget && kept.length > 0) {
-    let worstIdx = kept.length - 1;
-    for (let i = kept.length - 1; i >= 0; i--) {
-      if (kept[i].depth > kept[worstIdx].depth) {
-        worstIdx = i;
-      }
-    }
-    const removeId = kept[worstIdx].nodeId;
-    const desc = getDescendantNodeIds(kept, removeId);
-    desc.add(removeId);
-    kept = kept.filter((o) => !desc.has(o.nodeId));
-  }
-
-  const finalOrgans = kept.filter((o) => Boolean(ORGAN_SPECS[o.organId]));
-
-  return {
+  const coreBodyPlan: CoreBodyPlanId = Object.hasOwn(CORE_BODY_PLANS, raw.coreBodyPlan)
+    ? raw.coreBodyPlan
+    : "LANCER";
+  return normalizeBlueprint({
     id: typeof raw.id === "string" && raw.id.trim() ? raw.id.slice(0, 48) : "creature",
     name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim().slice(0, 28) : "Abyssal Hunter",
     color: typeof raw.color === "string" && /^#[0-9a-fA-F]{6}$/.test(raw.color) ? raw.color : fallbackColor,
-    coreBodyPlan: validPlan,
-    organs: finalOrgans,
-  };
+    coreBodyPlan,
+    organs: raw.organs,
+  });
 }
 
 // ============================================================================

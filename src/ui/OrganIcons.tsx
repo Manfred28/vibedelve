@@ -57,7 +57,7 @@ export const OrganIcon: React.FC<OrganIconProps> = ({
           <ellipse cx="11" cy="10.2" rx="3.4" ry="1.6" transform="rotate(-24 11 10.2)" fill="#fffbeb" opacity="0.82" />
         </svg>
       );
-    case "HARPOON_TENDRIL":
+    case "GRAPPLE":
       return (
         <svg width={size} height={size} viewBox="0 0 28 28" fill="none" className={className}>
           <circle cx="8.5" cy="14" r="5.6" fill="#134e4a" stroke={color} strokeWidth="1.7" />
@@ -123,18 +123,17 @@ export const OrganIcon: React.FC<OrganIconProps> = ({
           <circle cx="16.6" cy="18.4" r="1.2" fill="#e2e8f0" />
         </svg>
       );
-    case "BIO_ANCHOR":
+    case "PIERCING_LUNGE":
       return (
         <svg width={size} height={size} viewBox="0 0 28 28" fill="none" className={className}>
-          <circle cx="9" cy="14" r="5.5" fill="#0f766e" stroke="#5eead4" strokeWidth="1.6" />
-          <circle cx="9" cy="14" r="2.6" stroke="#99f6e4" strokeWidth="1.1" opacity="0.7" />
           <path
-            d="M12.5 14H24M21.5 14Q19.5 8.5 14.5 7.5M21.5 14Q19.5 19.5 14.5 20.5"
-            stroke="#99f6e4"
-            strokeWidth="2.1"
-            strokeLinecap="round"
+            d="M26 14L13 10.5L8 4L6.5 11.5L3 14L6.5 16.5L8 24L13 17.5Z"
+            fill="#164e63"
+            stroke={color}
+            strokeWidth="1.7"
+            strokeLinejoin="round"
           />
-          <circle cx="24" cy="14" r="1.8" fill="#f0fdfa" />
+          <path d="M7.5 14H22" stroke="#e0f2fe" strokeWidth="1.4" strokeLinecap="round" />
         </svg>
       );
     case "VOLTAIC_NODE":
@@ -156,7 +155,7 @@ export const OrganIcon: React.FC<OrganIconProps> = ({
           />
         </svg>
       );
-    case "INK_VENT":
+    case "INK_CLOAK":
       return (
         <svg width={size} height={size} viewBox="0 0 28 28" fill="none" className={className}>
           <path d="M14 11.5L23.5 8V12.5L14 13.5Z" fill="#3b0764" stroke="#d8b4fe" strokeWidth="1.2" />

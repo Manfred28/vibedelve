@@ -1,12 +1,101 @@
-import type { BossSpec } from "../types.ts";
+import type { BossMoveSpec, BossSpec } from "../types.ts";
 
-/**
- * Calibration Training-Dummy Boss Specification.
- * Encodes 3 fully telegraphed moves complying with all timing & answer rules in docs/BOSS_DESIGN.md:
- * 1. Sweeping Slam (MOVE_OUT) — 100° frontal cone, 750ms tell, 900ms recovery
- * 2. Pulse Ring (DASH_THROUGH) — expanding shockwave ring, 800ms tell, 950ms recovery
- * 3. Target Barrage (MOVE_OUT) — ranged circle, 767ms tell, 900ms recovery
- */
+/** One training move per telegraph shape. Each exists in a parryable and an unparryable variant. */
+type ShapeMove = Omit<BossMoveSpec, "id" | "name" | "parryable" | "staggerOnPerfectParry">;
+
+const SHAPE_MOVES: ReadonlyArray<ShapeMove & { key: string; label: string }> = [
+  {
+    key: "cone",
+    label: "Sweep",
+    answer: "MOVE_OUT",
+    rangeBand: "CLOSE",
+    weight: 1.0,
+    cooldownTicks: 90,
+    tellTicks: 48,           // 800ms
+    nightmareTellTicks: 32,
+    activeTicks: 10,
+    recoveryTicks: 54,
+    shape: "CONE",
+    radius: 275,
+    arcRad: (100 * Math.PI) / 180,
+    damageFrac: 0.25,
+    knockbackSpeed: 360,
+  },
+  {
+    key: "circle",
+    label: "Slam",
+    answer: "MOVE_OUT",
+    rangeBand: "CLOSE",
+    weight: 1.0,
+    cooldownTicks: 90,
+    tellTicks: 52,           // 867ms
+    nightmareTellTicks: 36,
+    activeTicks: 10,
+    recoveryTicks: 54,
+    shape: "CIRCLE",
+    radius: 230,
+    damageFrac: 0.25,
+    knockbackSpeed: 360,
+  },
+  {
+    key: "line",
+    label: "Lance",
+    answer: "MOVE_OUT",
+    rangeBand: "ANY",
+    weight: 1.0,
+    cooldownTicks: 100,
+    tellTicks: 48,           // 800ms
+    nightmareTellTicks: 33,
+    activeTicks: 10,
+    recoveryTicks: 54,
+    shape: "LINE",
+    radius: 460,
+    width: 96,
+    damageFrac: 0.26,
+    knockbackSpeed: 380,
+  },
+  {
+    key: "ring",
+    label: "Pulse",
+    answer: "DASH_THROUGH",
+    rangeBand: "ANY",
+    weight: 1.0,
+    cooldownTicks: 105,
+    tellTicks: 48,           // 800ms
+    nightmareTellTicks: 34,
+    activeTicks: 32,         // 533ms radial sweep from 90px -> 390px
+    recoveryTicks: 57,
+    shape: "RING",
+    innerRadius: 90,
+    radius: 390,
+    ringWidth: 52,
+    damageFrac: 0.28,
+    knockbackSpeed: 390,
+  },
+  {
+    key: "zone",
+    label: "Barrage",
+    answer: "MOVE_OUT",
+    rangeBand: "FAR",
+    weight: 1.0,
+    cooldownTicks: 100,
+    tellTicks: 48,           // 800ms
+    nightmareTellTicks: 33,
+    activeTicks: 10,
+    recoveryTicks: 54,
+    shape: "TARGET_ZONE",
+    radius: 122,
+    damageFrac: 0.26,
+    knockbackSpeed: 340,
+  },
+];
+
+const TRAINING_MOVES: BossMoveSpec[] = SHAPE_MOVES.flatMap(({ key, label, ...move }) => [
+  { ...move, id: `dummy_${key}_parryable`, name: `${label} · Parry`, parryable: true, staggerOnPerfectParry: 40 },
+  { ...move, id: `dummy_${key}_unparryable`, name: `${label} · Evade`, parryable: false, staggerOnPerfectParry: 0 },
+]);
+
+/** Calibration target: a stationary boss for practising parry and dodge timing. */
 export const TRAINING_DUMMY_SPEC: BossSpec = {
   id: "TRAINING_DUMMY",
   name: "Abyssal Automaton",
@@ -32,60 +121,5 @@ export const TRAINING_DUMMY_SPEC: BossSpec = {
   breakables: [],
   waveCount: 0,
   minorEnemyKinds: [],
-  moves: [
-    {
-      id: "dummy_sweeping_slam",
-      name: "Sweeping Slam",
-      answer: "MOVE_OUT",
-      rangeBand: "CLOSE",
-      weight: 1.0,
-      cooldownTicks: 90,
-      tellTicks: 45,           // 750ms (>= 600ms Normal min)
-      nightmareTellTicks: 32,  // 533ms (>= 450ms Nightmare min)
-      activeTicks: 10,         // 167ms
-      recoveryTicks: 54,       // 900ms (>= 800ms min)
-      shape: "CONE",
-      radius: 275,
-      arcRad: (100 * Math.PI) / 180,
-      damageFrac: 0.25,
-      knockbackSpeed: 360,
-      staggerOnPerfectBrace: 40,
-    },
-    {
-      id: "dummy_pulse_ring",
-      name: "Pulse Ring",
-      answer: "DASH_THROUGH",
-      rangeBand: "ANY",
-      weight: 1.0,
-      cooldownTicks: 105,
-      tellTicks: 48,           // 800ms (>= 600ms Normal min)
-      nightmareTellTicks: 34,  // 567ms (>= 450ms Nightmare min)
-      activeTicks: 32,         // 533ms radial sweep from 90px -> 390px
-      recoveryTicks: 57,       // 950ms (>= 800ms min)
-      shape: "RING",
-      innerRadius: 90,
-      radius: 390,
-      ringWidth: 52,
-      damageFrac: 0.28,
-      knockbackSpeed: 390,
-      staggerOnPerfectBrace: 35,
-    },
-    {
-      id: "dummy_target_barrage",
-      name: "Target Barrage",
-      answer: "MOVE_OUT",
-      rangeBand: "FAR",
-      weight: 1.0,
-      cooldownTicks: 100,
-      tellTicks: 46,           // 767ms (>= 600ms Normal min)
-      nightmareTellTicks: 33,  // 550ms (>= 450ms Nightmare min)
-      activeTicks: 10,         // 167ms impact detonation
-      recoveryTicks: 54,       // 900ms (>= 800ms min)
-      shape: "TARGET_ZONE",
-      radius: 122,
-      damageFrac: 0.26,
-      knockbackSpeed: 340,
-      staggerOnPerfectBrace: 35,
-    },
-  ],
+  moves: TRAINING_MOVES,
 };

@@ -1,17 +1,17 @@
 /** Headless player bots, their gear profiles, and the single-fight trial runner. */
-import { SIM_CONFIG } from "../config.ts";
+import { CORE_BODY_PLANS } from "../config.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
-import { computeTotalBiomass } from "../sim/organs.ts";
+import { STARTER_LOADOUTS, buildLoadoutBlueprint, type Loadout } from "../sim/loadout.ts";
 import { wrapAngleRad } from "../sim/physics.ts";
 import {
   LINEAR_HUNT_STEPS,
   computePlayerModifiers,
   createDefaultProfile,
 } from "../sim/progression.ts";
-import { createStarterBlueprint } from "../sim/starters.ts";
 import type {
   BossDifficulty,
   BossId,
+  BossTelegraph,
   ControlInput,
   CoreBodyPlanId,
   CreatureBlueprint,
@@ -19,9 +19,29 @@ import type {
   PlayerModifiers,
   SimSnapshot,
 } from "../sim/types.ts";
-import { assert, buildValidTestCreature, makeInput } from "./harness.ts";
+import { makeInput } from "./harness.ts";
 
 export type GearTier = "STARTER" | "NORMAL" | "HARD" | "NIGHTMARE";
+
+/** What a player can own before each Normal boss, and from Hard on. */
+const LOADOUTS: Record<"AFTER_CRAB" | "AFTER_SIPHON", Record<CoreBodyPlanId, Loadout>> = {
+  AFTER_CRAB: {
+    LANCER: { ...STARTER_LOADOUTS.LANCER, ability1: "BUMPER_SAC" },
+    BASTION: { ...STARTER_LOADOUTS.BASTION, ability1: "BUMPER_SAC" },
+  },
+  AFTER_SIPHON: {
+    LANCER: { ...STARTER_LOADOUTS.LANCER, mobility2: "PIERCING_LUNGE", ability1: "VOLATILE_BLISTER" },
+    BASTION: { ...STARTER_LOADOUTS.BASTION, ability1: "BUMPER_SAC", ability2: "VOLATILE_BLISTER" },
+  },
+};
+
+function pickLoadout(body: CoreBodyPlanId, tier: GearTier, bossContext?: BossId): Loadout {
+  if (tier === "STARTER" || (tier === "NORMAL" && bossContext === "CARAPACE_TYRANT")) {
+    return STARTER_LOADOUTS[body];
+  }
+  if (tier === "NORMAL" && bossContext === "SIEGE_SIPHON") return LOADOUTS.AFTER_CRAB[body];
+  return LOADOUTS.AFTER_SIPHON[body];
+}
 
 function makeTieredBuild(
   body: CoreBodyPlanId,
@@ -32,58 +52,7 @@ function makeTieredBuild(
   const ilvl: 1 | 2 | 3 = tier === "NIGHTMARE" ? 3 : tier === "HARD" ? 2 : 1;
   const isApex = tier === "NIGHTMARE";
 
-  let rawBp: CreatureBlueprint;
-  // On Boss 1 Normal, use strictly ownable starter inventory (2x Jet, 1x Bone Spike, 0 Essence/Skills)
-  if (tier === "STARTER" || (tier === "NORMAL" && bossContext === "CARAPACE_TYRANT")) {
-    rawBp = createStarterBlueprint(body);
-  } else if (tier === "NORMAL" && bossContext === "SIEGE_SIPHON") {
-    // Ownable before Siege Siphon: Starter + Boss 1 (Carapace Tyrant) drops only
-    if (body === "BASTION") {
-      rawBp = buildValidTestCreature("BASTION", [
-        { organId: "GRINDER_MAW", mountAngleRad: 0 },
-        { organId: "BONE_SPIKE", mountAngleRad: 0.92 },
-        { organId: "RECOIL_SPITTER", mountAngleRad: -0.92 },
-        { organId: "JET_FLAGELLA", mountAngleRad: 1.56 },
-        { organId: "JET_FLAGELLA", mountAngleRad: -1.62 },
-      ]);
-    } else {
-      rawBp = buildValidTestCreature("LANCER", [
-        { organId: "BONE_SPIKE", mountAngleRad: 0 },
-        { organId: "GRINDER_MAW", mountAngleRad: 1.05 },
-        { organId: "RECOIL_SPITTER", mountAngleRad: -0.95 },
-        { organId: "JET_FLAGELLA", mountAngleRad: Math.PI - 0.55 },
-        { organId: "JET_FLAGELLA", mountAngleRad: -Math.PI + 0.55 },
-      ]);
-    }
-  } else if (tier === "NORMAL" && bossContext === "ABYSSAL_ANGLER" && body === "LANCER") {
-    // Ownable before Abyssal Angler: starter + Boss 1 + Boss 2 drops only. The Bastion build below already qualifies.
-    rawBp = buildValidTestCreature("LANCER", [
-      { organId: "BONE_SPIKE", mountAngleRad: 0 },
-      { organId: "RECOIL_SPITTER", mountAngleRad: 0.72 },
-      { organId: "VOLATILE_BLISTER", mountAngleRad: -0.72 },
-      { organId: "JET_FLAGELLA", mountAngleRad: Math.PI - 0.55 },
-      { organId: "JET_FLAGELLA", mountAngleRad: -Math.PI + 0.55 },
-    ]);
-  } else if (body === "BASTION") {
-    rawBp = buildValidTestCreature("BASTION", [
-      { organId: "GRINDER_MAW", mountAngleRad: 0 },
-      { organId: "RECOIL_SPITTER", mountAngleRad: -0.65 },
-      { organId: "VOLATILE_BLISTER", mountAngleRad: -1.25 },
-      { organId: "BONE_SPIKE", mountAngleRad: 0.78 },
-      { organId: "JET_FLAGELLA", mountAngleRad: 1.56 },
-      { organId: "JET_FLAGELLA", mountAngleRad: -1.76 },
-    ]);
-  } else {
-    rawBp = buildValidTestCreature("LANCER", [
-      { organId: "BONE_SPIKE", mountAngleRad: 0 },
-      { organId: "RECOIL_SPITTER", mountAngleRad: 0.72 },
-      { organId: "VOLATILE_BLISTER", mountAngleRad: -0.72 },
-      { organId: "VOLTAIC_NODE", mountAngleRad: 1.58 },
-      { organId: "JET_FLAGELLA", mountAngleRad: Math.PI - 0.55 },
-      { organId: "JET_FLAGELLA", mountAngleRad: -Math.PI + 0.55 },
-    ]);
-  }
-
+  const rawBp = buildLoadoutBlueprint(body, pickLoadout(body, tier, bossContext));
   const blueprint: CreatureBlueprint = {
     ...rawBp,
     organs: rawBp.organs.map((o, idx) => ({
@@ -93,7 +62,6 @@ function makeTieredBuild(
       isApex: isApex && idx < 3,
     })),
   };
-  assert(computeTotalBiomass(blueprint.organs) <= SIM_CONFIG.fixedBiomassBudget, "Tiered build exceeds 18 Biomass");
 
   let prof = createDefaultProfile();
   if (tier === "NORMAL" && bossContext === "SIEGE_SIPHON") {
@@ -158,6 +126,51 @@ function makeTieredBuild(
     };
   }
   return { blueprint, modifiers: computePlayerModifiers(prof, body) };
+}
+
+/** Whether a point is inside a telegraph, with a safety margin. */
+function isInTelegraph(p: { x: number; y: number }, tg: BossTelegraph, margin: number): boolean {
+  const relX = p.x - tg.x;
+  const relY = p.y - tg.y;
+  const dist = Math.hypot(relX, relY);
+  switch (tg.shape) {
+    case "CONE":
+      return (
+        dist < tg.radius + margin &&
+        Math.abs(wrapAngleRad(Math.atan2(relY, relX) - tg.angle)) <=
+          (tg.arcRad ?? Math.PI * 0.5) * 0.5 + 0.18
+      );
+    case "LINE": {
+      const along = relX * Math.cos(tg.angle) + relY * Math.sin(tg.angle);
+      const cross = -relX * Math.sin(tg.angle) + relY * Math.cos(tg.angle);
+      return (
+        along > -margin &&
+        along < (tg.length ?? tg.radius) + margin &&
+        Math.abs(cross) < (tg.width ?? 72) * 0.5 + margin
+      );
+    }
+    default:
+      return dist < tg.radius + margin;
+  }
+}
+
+/** Slot buttons: the weapon in reach, abilities up close, Piercing Lunge from a safe moment. */
+function useSlots(
+  p: CreatureEntity,
+  dist: number,
+  targetRadius: number,
+  isSafe: boolean,
+  wantGuard: boolean
+): Partial<ControlInput> {
+  const isGuardian = CORE_BODY_PLANS[p.coreBodyPlan].guard !== null;
+  const wantAbility = dist - targetRadius < 130;
+  const isCharging = p.lungeChargeTicks > 0;
+  return {
+    firePrimary: dist - targetRadius < 85,
+    altFire: isGuardian ? wantGuard : wantAbility,
+    slotQ: isGuardian && wantAbility,
+    slotE: isGuardian ? wantAbility : isCharging ? p.lungeChargeTicks < 38 : isSafe && dist < 320,
+  };
 }
 
 function computeHunterBotInput(
@@ -230,14 +243,10 @@ function computeHunterBotInput(
         if (p.dashCharges > 0) wantDash = true;
       }
     }
-    if (p.coreBodyPlan === "BASTION" && p.dashChargeTicks > 0) {
-      wantDash = false;
-    }
     return makeInput({
       moveX,
       moveY,
       dash: wantDash,
-      firePrimary: true,
       aimWorldX: boss?.x ?? ally.x,
       aimWorldY: boss?.y ?? ally.y,
       hasAimTarget: true,
@@ -246,7 +255,9 @@ function computeHunterBotInput(
 
   let targetX = 0;
   let targetY = 0;
+  let targetRadius = 0;
   let wantFlankRear = false;
+  const canGuard = CORE_BODY_PLANS[p.coreBodyPlan].guard !== null;
 
   if (minors.length > 0) {
     let best = minors[0];
@@ -260,10 +271,12 @@ function computeHunterBotInput(
     }
     targetX = best.x;
     targetY = best.y;
+    targetRadius = best.coreRadius;
   } else if (boss) {
     const isStaggered = snap.boss?.stage === "STAGGERED";
     targetX = boss.x;
     targetY = boss.y;
+    targetRadius = boss.coreRadius;
     wantFlankRear = !isStaggered;
   }
 
@@ -278,19 +291,16 @@ function computeHunterBotInput(
   const isStaggeredBoss = Boolean(boss && snap.boss?.stage === "STAGGERED");
   let moveX = perpX * 0.85;
   let moveY = perpY * 0.85;
-  let wantBoost = dist < 210;
 
   if (minors.length > 0) {
     // Melee hunters drive directly into minor enemies for crisp Bone Spike / Grinder Maw hits
     moveX = dirX;
     moveY = dirY;
-    wantBoost = dist < 200;
   } else if (isStaggeredBoss) {
     // Unleash full contact melee onto the flipped/staggered boss!
     const osc = Math.sin(t * 0.16) * 0.35;
     moveX = dirX * 0.95 - dirY * osc;
     moveY = dirY * 0.95 + dirX * osc;
-    wantBoost = true;
   } else if (wantFlankRear && boss) {
     // Steer around the boss's flanks toward the glowing rear weak-point pocket
     const angToPlayer = Math.atan2(p.y - boss.y, p.x - boss.x);
@@ -311,7 +321,6 @@ function computeHunterBotInput(
       const osc = Math.sin(t * 0.14) * 0.35;
       moveX = dirX * 0.95 - dirY * osc;
       moveY = dirY * 0.95 + dirX * osc;
-      wantBoost = true;
     }
   } else {
     const preferDistMin = 90;
@@ -333,6 +342,7 @@ function computeHunterBotInput(
   }
 
   let wantDash = false;
+  let wantGuard = false;
   let inImmediateDanger = false;
   let aimX = targetX;
   let aimY = targetY;
@@ -342,31 +352,22 @@ function computeHunterBotInput(
   let zoneOverlapCount = 0;
 
   for (const tg of snap.telegraphs) {
-    if (tg.shape === "RING" && tg.stage === "ACTIVE") {
+    if (canGuard && tg.parryable && tg.shape !== "TETHER" && isInTelegraph(p, tg, 42)) {
+      // Face the attack, hold ground, and parry when the window opens
+      inImmediateDanger = true;
+      aimX = tg.x;
+      aimY = tg.y;
+      moveX = dirX * 0.3;
+      moveY = dirY * 0.3;
+      if (tg.parryWindowOpen) wantGuard = true;
+    } else if (tg.shape === "RING" && tg.stage === "ACTIVE") {
       const dBoss = Math.hypot(p.x - tg.x, p.y - tg.y);
       const rr = tg.currentRadius ?? 90;
-      if (Math.abs(dBoss - rr) < 74 && (p.dashCharges > 0 || p.dashChargeTicks > 0)) {
+      if (Math.abs(dBoss - rr) < 74 && p.dashCharges > 0) {
         inImmediateDanger = true;
         wantDash = true;
         moveX = (tg.x - p.x) / Math.max(1, dBoss);
         moveY = (tg.y - p.y) / Math.max(1, dBoss);
-        if (p.coreBodyPlan === "BASTION") {
-          aimX = tg.x;
-          aimY = tg.y;
-        }
-      }
-    } else if (
-      p.coreBodyPlan === "BASTION" &&
-      tg.shape === "RING" &&
-      tg.stage === "TELL" &&
-      tg.progress > 0.80
-    ) {
-      const dBoss = Math.hypot(p.x - tg.x, p.y - tg.y);
-      if (dBoss < 175 && (p.dashCharges > 0 || p.dashChargeTicks > 0)) {
-        inImmediateDanger = true;
-        wantDash = true;
-        aimX = tg.x;
-        aimY = tg.y;
       }
     } else if (
       (tg.shape === "CIRCLE" || tg.shape === "TARGET_ZONE") &&
@@ -397,19 +398,9 @@ function computeHunterBotInput(
         zoneEscX += escX / ed;
         zoneEscY += escY / ed;
         zoneOverlapCount++;
-        if (p.coreBodyPlan === "BASTION") {
-          if (
-            tg.progress > 0.78 &&
-            dZone < tg.radius + 24 &&
-            (p.dashChargeTicks > 0 || p.dashCharges > 0)
-          ) {
-            wantDash = true;
-            aimX = tg.x;
-            aimY = tg.y;
-          }
-        } else if (tg.progress > 0.68 && p.dashCharges > 0) {
-          wantDash = true;
-        }
+        // A short step cannot leave a zone, so Bastion saves it for the invulnerability at impact
+        const dashAt = canGuard ? 0.92 : 0.68;
+        if (tg.progress > dashAt && p.dashCharges > 0) wantDash = true;
       }
     } else if (tg.shape === "TETHER") {
       inImmediateDanger = true;
@@ -427,22 +418,11 @@ function computeHunterBotInput(
       const angDiff = wrapAngleRad(Math.atan2(relY, relX) - tg.angle);
       if (dCone < tg.radius + 42 && Math.abs(angDiff) <= halfArc) {
         inImmediateDanger = true;
-        if (
-          p.coreBodyPlan === "BASTION" &&
-          tg.progress > 0.78 &&
-          (p.dashChargeTicks > 0 || p.dashCharges > 0)
-        ) {
-          // Bastion holds frontal Shield-Brace facing the boss cone through impact to parry + stagger!
-          wantDash = true;
-          aimX = tg.x;
-          aimY = tg.y;
-        } else {
-          const escSide = angDiff >= 0 ? 1 : -1;
-          const escAng = tg.angle + escSide * (halfArc + 0.38);
-          moveX = Math.cos(escAng);
-          moveY = Math.sin(escAng);
-          if (tg.progress > 0.74 && p.dashCharges > 0 && p.coreBodyPlan !== "BASTION") wantDash = true;
-        }
+        const escSide = angDiff >= 0 ? 1 : -1;
+        const escAng = tg.angle + escSide * (halfArc + 0.38);
+        moveX = Math.cos(escAng);
+        moveY = Math.sin(escAng);
+        if (tg.progress > (canGuard ? 0.92 : 0.74) && p.dashCharges > 0) wantDash = true;
       }
     } else if (tg.shape === "LINE" && ((tg.stage === "TELL" && tg.progress > 0.08) || (tg.stage === "ACTIVE" && !tg.isBurrowTrail))) {
       const lx = Math.cos(tg.angle);
@@ -457,20 +437,8 @@ function computeHunterBotInput(
         const sign = cross >= 0 ? 1 : -1;
         moveX = -ly * sign;
         moveY = lx * sign;
-        if (p.coreBodyPlan === "BASTION") {
-          if (
-            !tg.isBurrowTrail &&
-            tg.stage === "TELL" &&
-            tg.progress > 0.78 &&
-            (p.dashChargeTicks > 0 || p.dashCharges > 0)
-          ) {
-            wantDash = true;
-            aimX = tg.x;
-            aimY = tg.y;
-          }
-        } else if ((tg.stage === "ACTIVE" || tg.progress > 0.72) && p.dashCharges > 0) {
-          wantDash = true;
-        }
+        const dashAt = canGuard ? 0.92 : 0.72;
+        if ((tg.stage === "ACTIVE" || tg.progress > dashAt) && p.dashCharges > 0) wantDash = true;
       }
     }
   }
@@ -500,34 +468,11 @@ function computeHunterBotInput(
       wantDash = true;
       moveX = dirX;
       moveY = dirY;
-    } else if (
-      p.coreBodyPlan === "BASTION" &&
-      !wantDash &&
-      dist < 250 &&
-      snap.boss?.stage === "STAGGERED"
-    ) {
-      if (p.dashChargeTicks > 0 && p.dashChargeTicks < 42) {
-        wantDash = true;
-        moveX = dirX;
-        moveY = dirY;
-      } else if (p.dashCharges > 0 && p.dashChargeTicks === 0) {
-        wantDash = true;
-        moveX = dirX;
-        moveY = dirY;
-      }
     }
   } else if (!inImmediateDanger && minors.length > 0) {
     if (p.coreBodyPlan === "LANCER" && p.dashCharges >= 1 && dist > 85 && dist < 210 && t % 45 === 10) {
       wantDash = true;
-    } else if (p.coreBodyPlan === "BASTION" && dist < 220) {
-      if (p.dashChargeTicks > 0 && p.dashChargeTicks < 34) wantDash = true;
-      else if (p.dashCharges > 0 && p.dashChargeTicks === 0 && t % 75 === 10) wantDash = true;
     }
-  }
-
-  // Release an offensive Siege Ram charge only if not actively holding a defensive Shield-Brace
-  if (p.coreBodyPlan === "BASTION" && inImmediateDanger && p.dashChargeTicks > 18) {
-    wantDash = false;
   }
 
   const mLen = Math.hypot(moveX, moveY);
@@ -540,8 +485,13 @@ function computeHunterBotInput(
     moveX,
     moveY,
     dash: wantDash,
-    firePrimary: true,
-    boost: wantBoost,
+    ...useSlots(
+      p,
+      dist,
+      targetRadius,
+      !inImmediateDanger && (snap.boss?.stage === "RECOVERY" || isStaggeredBoss),
+      wantGuard
+    ),
     aimWorldX: aimX,
     aimWorldY: aimY,
     hasAimTarget: true,
@@ -549,14 +499,14 @@ function computeHunterBotInput(
 }
 
 /**
- * Realistic-delay Hunter Bot (~250ms / 15-tick human reaction delay, NO exact boss.angle oracle!).
- * Tests how a human player who reads visual quadrants, dodges tells after ~250ms, and (on Bastion)
- * uses the Front Armor Crack (1.85x) + Claw Break route experiences Carapace Tyrant.
+ * Realistic bot: sees the world 250ms late, has no exact read of the boss's facing, and times
+ * parries from the wind-up with human error instead of from the parry window itself.
  */
 function computeRealisticHunterBotInput(
   delayedSnap: SimSnapshot,
   liveSelf: CreatureEntity,
-  t: number
+  t: number,
+  delayTicks: number
 ): ControlInput {
   if (!liveSelf.alive) return NEUTRAL_INPUT;
   if (liveSelf.downed) return makeInput({ dash: true });
@@ -564,8 +514,10 @@ function computeRealisticHunterBotInput(
   const boss = delayedSnap.creatures.find((c) => c.isBoss && c.alive);
   const minors = delayedSnap.creatures.filter((c) => Boolean(c.minorEnemyKind) && c.alive);
 
+  const canGuard = CORE_BODY_PLANS[liveSelf.coreBodyPlan].guard !== null;
   let targetX = 0;
   let targetY = 0;
+  let targetRadius = 0;
   if (minors.length > 0) {
     let best = minors[0];
     let bestD = Infinity;
@@ -578,9 +530,11 @@ function computeRealisticHunterBotInput(
     }
     targetX = best.x;
     targetY = best.y;
+    targetRadius = best.coreRadius;
   } else if (boss) {
     targetX = boss.x;
     targetY = boss.y;
+    targetRadius = boss.coreRadius;
   }
 
   const dx = targetX - liveSelf.x;
@@ -595,7 +549,7 @@ function computeRealisticHunterBotInput(
   let moveX = perpX * 0.7;
   let moveY = perpY * 0.7;
   let wantDash = false;
-  let wantBoost = dist < 210;
+  let wantGuard = false;
   let aimX = targetX;
   let aimY = targetY;
 
@@ -619,14 +573,13 @@ function computeRealisticHunterBotInput(
         moveX = cx / cd;
         moveY = cy / cd;
       } else {
-        // Hold front-midline (~125px) and drive Grinder Maw + Charged Bull-Rush straight through front shell!
+        // Hold front-midline (~125px) and hit straight through the front shell
         moveX = dist > 115 ? dirX * 0.92 + perpX * 0.2 : dirX * 0.65 + perpX * 0.45;
         moveY = dist > 115 ? dirY * 0.92 + perpY * 0.2 : dirY * 0.65 + perpY * 0.45;
       }
     } else if (isStaggered) {
       moveX = dirX;
       moveY = dirY;
-      wantBoost = true;
     } else {
       // Coarse quadrant awareness only (NO exact boss.angle oracle!): orbits in 90° buckets
       const coarseBossFacing = Math.round(boss.angle / (Math.PI * 0.5)) * (Math.PI * 0.5);
@@ -661,7 +614,20 @@ function computeRealisticHunterBotInput(
   let zoneEscY = 0;
   let zoneDangerCount = 0;
   for (const tg of delayedSnap.telegraphs) {
-    if (tg.shape === "RING" && (tg.stage === "ACTIVE" || (tg.stage === "TELL" && tg.progress > 0.55))) {
+    if (canGuard && tg.parryable && tg.shape !== "TETHER" && isInTelegraph(liveSelf, tg, 40)) {
+      inDanger = true;
+      aimX = tg.x;
+      aimY = tg.y;
+      moveX = dirX * 0.3;
+      moveY = dirY * 0.3;
+      const bs = delayedSnap.boss;
+      if (bs?.stage === "TELL" && tg.stage === "TELL") {
+        const ticksToImpact = bs.stageTicksRemaining - delayTicks;
+        // Presses land 3-27 ticks before impact, differently for each wind-up
+        const impactTick = delayedSnap.tick + bs.stageTicksRemaining;
+        if (ticksToImpact <= 3 + ((impactTick * 7919) % 25) && liveSelf.guardTicks === 0) wantGuard = true;
+      }
+    } else if (tg.shape === "RING" && (tg.stage === "ACTIVE" || (tg.stage === "TELL" && tg.progress > 0.55))) {
       const db = Math.hypot(liveSelf.x - tg.x, liveSelf.y - tg.y);
       const predictedRingR =
         tg.stage === "ACTIVE"
@@ -681,18 +647,9 @@ function computeRealisticHunterBotInput(
         zoneEscX += ((liveSelf.x - tg.x) / Math.max(1, dz)) * w;
         zoneEscY += ((liveSelf.y - tg.y) / Math.max(1, dz)) * w;
         zoneDangerCount++;
-        if (liveSelf.coreBodyPlan === "BASTION") {
-          if (tg.progress > 0.20 && liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0 && dz < tg.radius + 16) {
-            wantDash = true; // 1-tick tap triggers immediate Shield-Brace!
-            aimX = tg.x;
-            aimY = tg.y;
-          }
-        } else if (
-          liveSelf.dashCharges > 0 &&
-          dz < tg.radius + 10
-        ) {
-          wantDash = true;
-        }
+        // Bastion's short step only helps right at impact
+        const readyToDash = canGuard ? tg.progress > 0.62 : true;
+        if (readyToDash && liveSelf.dashCharges > 0 && dz < tg.radius + 10) wantDash = true;
       }
     } else if (tg.shape === "CONE" && tg.stage === "TELL") {
       const rx = liveSelf.x - tg.x;
@@ -702,20 +659,10 @@ function computeRealisticHunterBotInput(
       const ad = wrapAngleRad(Math.atan2(ry, rx) - tg.angle);
       if (dc < tg.radius + 36 && Math.abs(ad) <= ha) {
         inDanger = true;
-        if (liveSelf.coreBodyPlan === "BASTION") {
-          aimX = tg.x;
-          aimY = tg.y;
-          if (tg.progress > 0.20 && liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0) {
-            wantDash = true; // Crisp 1-tick tap triggers Perfect Brace frontal parry!
-          }
-        } else {
-          const escAng = tg.angle + (ad >= 0 ? 1 : -1) * (ha + 0.42);
-          moveX = Math.cos(escAng);
-          moveY = Math.sin(escAng);
-          if (tg.progress > 0.06 && liveSelf.dashCharges > 0) {
-            wantDash = true;
-          }
-        }
+        const escAng = tg.angle + (ad >= 0 ? 1 : -1) * (ha + 0.42);
+        moveX = Math.cos(escAng);
+        moveY = Math.sin(escAng);
+        if (tg.progress > (canGuard ? 0.62 : 0.06) && liveSelf.dashCharges > 0) wantDash = true;
       }
     } else if (tg.shape === "LINE" && (tg.stage === "TELL" || (tg.stage === "ACTIVE" && !tg.isBurrowTrail))) {
       const lx = Math.cos(tg.angle);
@@ -730,18 +677,8 @@ function computeRealisticHunterBotInput(
         const sign = cross >= 0 ? 1 : -1;
         moveX = -ly * sign;
         moveY = lx * sign;
-        if (liveSelf.coreBodyPlan === "BASTION") {
-          if (!tg.isBurrowTrail && tg.stage === "TELL" && tg.progress > 0.20 && liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0) {
-            wantDash = true;
-            aimX = tg.x;
-            aimY = tg.y;
-          }
-        } else if (
-          (tg.stage === "ACTIVE" || tg.progress > 0.08) &&
-          liveSelf.dashCharges > 0
-        ) {
-          wantDash = true;
-        }
+        const dashAt = canGuard ? 0.62 : 0.08;
+        if ((tg.stage === "ACTIVE" || tg.progress > dashAt) && liveSelf.dashCharges > 0) wantDash = true;
       }
     } else if (tg.shape === "TETHER") {
       inDanger = true;
@@ -750,37 +687,13 @@ function computeRealisticHunterBotInput(
       const ad = Math.hypot(ax, ay) || 1;
       moveX = ax / ad;
       moveY = ay / ad;
-      if (liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0) wantDash = true;
+      if (liveSelf.dashCharges > 0) wantDash = true;
     }
   }
   if (zoneDangerCount > 0) {
     const zl = Math.hypot(zoneEscX, zoneEscY) || 1;
     moveX = zoneEscX / zl;
     moveY = zoneEscY / zl;
-  }
-
-  // Bastion charges Siege Bull-Rush into front armor during safe RECOVERY/STAGGERED windows to crack the shell!
-  if (!inDanger && boss) {
-    if (liveSelf.coreBodyPlan === "BASTION" && dist < 250 && (delayedSnap.boss?.stage === "RECOVERY" || delayedSnap.boss?.stage === "STAGGERED")) {
-      if (liveSelf.dashChargeTicks > 0 && liveSelf.dashChargeTicks < 34) {
-        wantDash = true;
-        moveX = dirX;
-        moveY = dirY;
-      } else if (
-        liveSelf.dashCharges > 0 &&
-        liveSelf.dashChargeTicks === 0 &&
-        (delayedSnap.boss?.frontArmorCrackedTicks ?? 0) === 0 &&
-        (delayedSnap.boss?.stage === "STAGGERED" || liveSelf.hp > liveSelf.maxHp * 0.40)
-      ) {
-        wantDash = true;
-        moveX = dirX;
-        moveY = dirY;
-      }
-    }
-  }
-
-  if (liveSelf.coreBodyPlan === "BASTION" && inDanger && liveSelf.dashChargeTicks > 0) {
-    wantDash = false; // Immediate release so tap-Brace activates before impact!
   }
 
   const ml = Math.hypot(moveX, moveY);
@@ -793,8 +706,13 @@ function computeRealisticHunterBotInput(
     moveX,
     moveY,
     dash: wantDash,
-    firePrimary: true,
-    boost: wantBoost,
+    ...useSlots(
+      liveSelf,
+      dist,
+      targetRadius,
+      !inDanger && (delayedSnap.boss?.stage === "RECOVERY" || delayedSnap.boss?.stage === "STAGGERED"),
+      wantGuard
+    ),
     aimWorldX: aimX,
     aimWorldY: aimY,
     hasAimTarget: true,
@@ -827,6 +745,8 @@ export interface BotTrialResult {
   shellSnaps: number;
   burrowCharges: number;
   armorCracks: number;
+  perfectParries: number;
+  goodParries: number;
 }
 
 export function runBotTrial(params: BotTrialParams): BotTrialResult {
@@ -880,7 +800,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     let in1: ControlInput;
     if (delayTicks > 0) {
       const delayed = snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)];
-      in1 = computeRealisticHunterBotInput(delayed, p1, t);
+      in1 = computeRealisticHunterBotInput(delayed, p1, t, delayTicks);
     } else {
       in1 = computeHunterBotInput(snap, p1, p2, t, 1);
     }
@@ -912,5 +832,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     shellSnaps,
     burrowCharges,
     armorCracks,
+    perfectParries: p1Stats?.perfectParries ?? 0,
+    goodParries: p1Stats?.goodParries ?? 0,
   };
 }

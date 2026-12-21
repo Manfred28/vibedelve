@@ -2,7 +2,7 @@ import React from "react";
 import { Award, RotateCcw, Sparkles, Trophy, Undo2 } from "lucide-react";
 import { ORGAN_SPECS } from "../config.ts";
 import { BOSS_SPECS } from "../sim/bosses/registry.ts";
-import { getEffectiveOrganPowerMult } from "../sim/progression.ts";
+import { getEffectiveOrganPowerMult } from "../sim/organPower.ts";
 import type { LootRollResult } from "../sim/types.ts";
 import { OrganIcon } from "./OrganIcons.tsx";
 

@@ -44,7 +44,7 @@ export function drawTrainingDummyBoss(
     ctx.stroke();
 
     if (stagFrac > 0.005 || isStaggered) {
-      ctx.strokeStyle = isStaggered ? "#facc15" : "#fbbf24";
+      ctx.strokeStyle = "#f59e0b";
       ctx.lineWidth = isStaggered ? 5.5 : 4;
       ctx.beginPath();
       ctx.arc(
@@ -94,7 +94,7 @@ export function drawTrainingDummyBoss(
   const weakHalf = (bossState?.rearWeakArcRad ?? (110 * Math.PI) / 180) * 0.5;
   const pulse = 0.72 + Math.sin(timeSec * 5.2) * 0.28;
   ctx.save();
-  ctx.strokeStyle = isStaggered ? "#facc15" : "#38bdf8";
+  ctx.strokeStyle = isStaggered ? "#f59e0b" : "#38bdf8";
   ctx.lineWidth = isStaggered ? 9 : 7;
   ctx.lineCap = "round";
   ctx.globalAlpha = isStaggered ? 0.95 : 0.75 * pulse;
@@ -103,7 +103,7 @@ export function drawTrainingDummyBoss(
   ctx.stroke();
 
   // Luminous rear core vent fins
-  ctx.fillStyle = isStaggered ? "rgba(250, 204, 21, 0.35)" : "rgba(56, 189, 248, 0.28)";
+  ctx.fillStyle = isStaggered ? "rgba(245, 158, 11, 0.35)" : "rgba(56, 189, 248, 0.28)";
   ctx.beginPath();
   ctx.moveTo(-r * 0.45, 0);
   ctx.arc(0, 0, r * 0.88, Math.PI - weakHalf * 0.72, Math.PI + weakHalf * 0.72);
@@ -141,7 +141,7 @@ export function drawTrainingDummyBoss(
     ctx.fillStyle = isTell
       ? "#f97316"
       : isActive
-      ? "#fde047"
+      ? "#fb923c"
       : isRecovery
       ? "#475569"
       : "#64748b";
@@ -160,7 +160,7 @@ export function drawTrainingDummyBoss(
 
   // Central Reactor Eye (shows boss move state & answer color at a glance)
   const eyeColor = isStaggered
-    ? "#facc15"
+    ? "#f59e0b"
     : isTell || isActive
     ? bossState?.activeMoveAnswer === "DASH_THROUGH"
       ? "#38bdf8"
@@ -191,7 +191,7 @@ export function drawTrainingDummyBoss(
 
   // Staggered fracture cracks across hull
   if (isStaggered) {
-    ctx.strokeStyle = "#facc15";
+    ctx.strokeStyle = "#f59e0b";
     ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.moveTo(-26, -18);

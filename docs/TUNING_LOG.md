@@ -203,3 +203,31 @@ Every non-locked default from the Co-op Boss Hunter Pivot Brief starts at its br
   - Bastion is far too fast on Hard and Nightmare: Crab `67s` / `82s`, Siphon `72s` / `108s`, Angler `79s` / `125s`. Lancer: Crab `163s` / `171s`, Siphon `125s` / `131s`, Angler `157s` / `134s`.
   - Bastion loses to Siege Siphon on Normal (`1/10`). It already did before the cut (`2/6`); the old suite never ran that matchup.
 - These cells are report-only in `src/verify/balance.ts` until the V2 roadmap retunes them. No values were changed to compensate.
+
+### V2 Phase 2 — Classes and Slots
+All in `src/config.ts` unless noted. Two values were tuned from bot runs; the rest are first values for new mechanics, to be judged in the feel review.
+
+**Tuned from measurements (Crab Normal, starting loadout, realistic bot)**
+- Bone Spike thrust got its own recharge, `spikeThrustCooldownTicks: 36`. Sharing the contact cooldown roughly halved fight length.
+- `BASTION.meleeDamageMult`: `1.20` → `1.00`. Riposte counters now supply that damage.
+- Result: Lancer `9/10` at `143s`, Bastion `10/10` at `140s`; holdout `7/10` at `148s` and `10/10` at `143s`. Both sit in the 2–3 minute target.
+
+**Bastion**
+- Brace (36 ticks, 16-tick perfect window) and the charged Bull-Rush are removed. Guard: perfect `11` ticks (183ms), good `27` ticks (450ms, 50% less damage), held 25%, whiff lockout `24` ticks, 40% move speed.
+- Dash `145px` / `132` ticks → step `90px` / `90` ticks.
+- Rally: `0.60` HP per point of damage, for `180` ticks after a good parry.
+- Perfect-parry stagger keeps Brace's diminishing returns (`1.0 / 0.50 / 0.25 / 0.12` over 10s) and per-move cap (`1.15×`).
+
+**Lancer**
+- Momentum: up to `+8%` damage between `260` and `480` px/s.
+
+**Organs (old → new)**
+- Chitin Plate: passive 65% block → `+6` ticks good window and `+12` points of guard reduction.
+- Bumper Sac: cooldown `90` → `360`, damage `16` → `20`, stagger `14` → `30`. Drop pool: Angler → crab, guaranteed on the first Normal clear.
+- Volatile Blister: damage `26` → `60`, regrow `6s` → `8s`; no longer detonates on contact.
+- Voltaic Node: range `185` → `280`, damage `12` → `46`, stagger `10` → `16`, cooldown `50` → `60`. Starting charge `35` → `0`.
+- Recoil Spitter: `+50%` to breakable parts, stagger `4`.
+- Grinder Maw: drop pool crab → Angler; `+25%` to breakable parts.
+- New: Grapple (cooldown `240`), Piercing Lunge (cooldown `420`, 180–400px, 24–80 damage), Ink Cloak (`90` ticks, cooldown `1200`).
+
+**Not tuned:** no boss HP, damage or timing changed. Hard and Nightmare are therefore further off than before for Bastion and duo; numbers are in `docs/phase-reports/v2-phase-2.md`.

@@ -1,7 +1,9 @@
 /** Escort enemies: movement stage machine, telegraphs and hits. */
 import { SIM_CONFIG } from "../config.ts";
 import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
+import { evaluateGuard, getGuardParams } from "./guard.ts";
 import { findFacingPart } from "./organs.ts";
+import { announceGoodParry, announceHeldGuard, explainMissedParry, resolvePerfectParry, updateParryWindow } from "./parry.ts";
 import { applyImpulseAtWorldPoint, wrapAngleRad } from "./physics.ts";
 import { pointOverlapsLine } from "./bossHits.ts";
 import type { ArenaSimulation } from "./engine.ts";
@@ -74,6 +76,8 @@ export function stepMinorEnemiesAI(sim: ArenaSimulation): void {
         moveId: move.id,
         moveName: "",
         answer: move.answer,
+        parryable: move.parryable,
+        parryWindowOpen: updateParryWindow(sim, enemy, move, rt.stageTicksRemaining, rt.hitPlayerIds),
         stage: "TELL",
         progress,
         shape: move.shape,
@@ -108,6 +112,8 @@ export function stepMinorEnemiesAI(sim: ArenaSimulation): void {
         moveId: move.id,
         moveName: "",
         answer: move.answer,
+        parryable: move.parryable,
+        parryWindowOpen: updateParryWindow(sim, enemy, move, 0, rt.hitPlayerIds),
         stage: "ACTIVE",
         progress,
         shape: move.shape,
@@ -156,15 +162,39 @@ export function stepMinorEnemiesAI(sim: ArenaSimulation): void {
 
         if (!overlaps) continue;
         rt.hitPlayerIds.add(p.id);
+        const guardResult = move.parryable ? evaluateGuard(p, [enemy]) : null;
+        if (guardResult === "PERFECT") {
+          resolvePerfectParry(sim, p, enemy, move.staggerOnPerfectParry);
+          continue;
+        }
         if (p.iframeTicks > 0) {
           sim.emitCue("DASH_EVADE", p.x, p.y, 0.9, p.coreRadius + 18, "#38bdf8", "EVADED!", p.id, enemy.id);
           continue;
         }
+        if (sim.tryCloakNegate(p, enemy)) continue;
+        const guard = guardResult ? getGuardParams(p) : null;
+        let guardDamageMult = 1;
+        if (guard && guardResult === "GOOD") {
+          guardDamageMult = 1 - guard.goodDamageReduction;
+          announceGoodParry(sim, p, enemy);
+        } else if (guard) {
+          guardDamageMult = 1 - guard.heldDamageReduction;
+          announceHeldGuard(sim, p, enemy);
+        } else {
+          explainMissedParry(sim, p, enemy, move.parryable);
+        }
         const rawDmg =
-          move.damageFrac * p.maxHp * SIM_CONFIG.difficultyScaling[sim.difficulty].damageMult;
+          move.damageFrac *
+          p.maxHp *
+          SIM_CONFIG.difficultyScaling[sim.difficulty].damageMult *
+          guardDamageMult;
         const srcX = isZone ? rt.lockedTargetX : enemy.x;
         const srcY = isZone ? rt.lockedTargetY : enemy.y;
-        sim.applyDamage(p, rawDmg, findFacingPart(p, srcX, srcY), srcX, srcY, enemy, isZone);
+        const applied = sim.applyDamage(p, rawDmg, findFacingPart(p, srcX, srcY), srcX, srcY, enemy, isZone);
+        if (guardResult === "GOOD") {
+          sim.grantRally(p, applied);
+          continue;
+        }
         const kdx = p.x - srcX;
         const kdy = p.y - srcY;
         const kd = Math.hypot(kdx, kdy) || 1;

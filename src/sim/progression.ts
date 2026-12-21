@@ -1,12 +1,20 @@
 import {
   ALL_CORE_BODY_PLAN_IDS,
+  CORE_BODY_PLANS,
   ESSENCE_CURVE_CONFIG,
+  FIRST_CLEAR_GUARANTEED_ORGAN,
   ORGAN_SPECS,
   SIM_CONFIG,
   evaluateEssenceBonus,
 } from "../config.ts";
 import { SeededPRNG } from "./prng.ts";
-import { createStarterBlueprint } from "./starters.ts";
+import {
+  createStarterBlueprint,
+  equipOrgan,
+  getEquipError,
+  normalizeBlueprint,
+} from "./loadout.ts";
+import { getEffectiveOrganPowerMult } from "./organPower.ts";
 import type {
   BossDifficulty,
   BossId,
@@ -25,10 +33,23 @@ import type {
 } from "./types.ts";
 
 export const PROFILE_STORAGE_KEY = "abyssal_hunter_profile_v1";
-export const CURRENT_PROFILE_SCHEMA_VERSION = 2;
+export const CURRENT_PROFILE_SCHEMA_VERSION = 3;
 
 /** Organs removed from the roster. Migration refunds each owned copy at its salvage value. */
 const RETIRED_ORGAN_IDS: ReadonlySet<string> = new Set(["CALCIFIED_SPINE"]);
+
+/** v2 -> v3: organs that were merged or renamed. Owned copies keep their rank, item level and Apex. */
+const REPLACED_ORGAN_IDS: Readonly<Record<string, OrganId>> = {
+  HARPOON_TENDRIL: "GRAPPLE",
+  BIO_ANCHOR: "GRAPPLE",
+  INK_VENT: "INK_CLOAK",
+};
+
+function toCurrentOrganId(raw: unknown): OrganId | null {
+  if (typeof raw !== "string") return null;
+  const id = REPLACED_ORGAN_IDS[raw] ?? raw;
+  return Object.hasOwn(ORGAN_SPECS, id) ? (id as OrganId) : null;
+}
 
 export interface HuntStepDef {
   stepIndex: number;
@@ -64,7 +85,7 @@ export const CLASS_SKILL_TREES: Record<CoreBodyPlanId, readonly ClassSkillNode[]
       body: "LANCER",
       row: 1,
       name: "Concussive Lunge",
-      description: "+25% stagger buildup from Dash-Strikes and weak-point hits.",
+      description: "+25% stagger buildup from all attacks.",
       effectSummary: "+25% Stagger",
     },
     {
@@ -114,7 +135,7 @@ export const CLASS_SKILL_TREES: Record<CoreBodyPlanId, readonly ClassSkillNode[]
       body: "BASTION",
       row: 1,
       name: "Breaker Prow",
-      description: "+16% all damage and +22% stagger power on Siege Rams & melee.",
+      description: "+16% all damage and +22% stagger power.",
       effectSummary: "+16% DMG · +22% Stagger",
     },
     {
@@ -122,8 +143,8 @@ export const CLASS_SKILL_TREES: Record<CoreBodyPlanId, readonly ClassSkillNode[]
       body: "BASTION",
       row: 2,
       name: "Aegis Riposte",
-      description: "Perfect Brace deals +30 bonus counter damage and +18% stagger.",
-      effectSummary: "+30 Counter · +18% Stagger",
+      description: "Perfect parries deal +30% counter damage and stagger, and all stagger is +18%.",
+      effectSummary: "+30% Parry · +18% Stagger",
     },
     {
       id: "bastion_r2_march",
@@ -158,17 +179,6 @@ export function getDifficultyIlvl(difficulty: BossDifficulty): OrganIlvl {
   return 1;
 }
 
-export function getEffectiveOrganPowerMult(
-  rank: OrganRank = 1,
-  ilvl: OrganIlvl = 1,
-  isApex = false
-): number {
-  const rankMult = SIM_CONFIG.rankPowerMults[Math.max(0, Math.min(2, rank - 1))];
-  const ilvlMult = 1 + Math.max(0, ilvl - 1) * SIM_CONFIG.ilvlPowerBonusPerStep;
-  const apexMult = isApex ? 1 + SIM_CONFIG.apexPowerBonus : 1;
-  return rankMult * ilvlMult * apexMult;
-}
-
 export function isHuntUnlocked(
   progressionStep: number,
   bossId: BossId,
@@ -183,9 +193,9 @@ export function isHuntUnlocked(
 }
 
 export const STARTER_MIN_ORGAN_COUNTS: Partial<Record<OrganId, number>> = {
-  JET_FLAGELLA: 2,
+  JET_FLAGELLA: 1,
   BONE_SPIKE: 1,
-  RECOIL_SPITTER: 1,
+  CHITIN_PLATE: 1,
 };
 
 function deterministicHashHex(seedStr: string): string {
@@ -262,12 +272,7 @@ export function selectClassSkill(
 
 export function createStarterInventory(): OwnedOrganItem[] {
   let seq = 1;
-  const starterOrgans: OrganId[] = [
-    "JET_FLAGELLA",
-    "JET_FLAGELLA",
-    "BONE_SPIKE",
-    "RECOIL_SPITTER",
-  ];
+  const starterOrgans: OrganId[] = ["BONE_SPIKE", "JET_FLAGELLA", "CHITIN_PLATE"];
   return starterOrgans.map((organId) => ({
     instanceId: `starter_${seq++}_${organId}`,
     organId,
@@ -303,49 +308,44 @@ export function getUnusedOwnedCount(
 }
 
 /**
- * Binds each mounted organ node in a blueprint to a distinct owned copy in descending power order.
- * Any mounted node exceeding owned inventory counts (and its attachment descendants) is pruned.
+ * Binds each equipped organ to a distinct owned copy in descending power order.
+ * Organs without an owned copy, or that do not fit their slot, are taken off.
  */
 export function bindBlueprintToOwnedInventory(
   blueprint: CreatureBlueprint,
   inventory: readonly OwnedOrganItem[]
 ): CreatureBlueprint {
-  const copiesByOrgan = new Map<OrganId, OwnedOrganItem[]>();
-  const usedIndexByOrgan = new Map<OrganId, number>();
-
-  const keptIds = new Set<string>();
-  const keptNodes: CreatureBlueprint["organs"] = [];
-
-  // Traverse parent-first (ascending depth) so pruned parents drop children cleanly
-  const ordered = [...blueprint.organs].sort((a, b) => a.depth - b.depth);
-  for (const node of ordered) {
-    if (node.parentId !== "CORE" && !keptIds.has(node.parentId)) {
-      continue;
-    }
-    let copies = copiesByOrgan.get(node.organId);
-    if (!copies) {
-      copies = getOwnedCopiesSorted(inventory, node.organId);
-      copiesByOrgan.set(node.organId, copies);
-    }
-    const idx = usedIndexByOrgan.get(node.organId) ?? 0;
-    if (idx >= copies.length) {
-      continue;
-    }
-    const item = copies[idx];
-    usedIndexByOrgan.set(node.organId, idx + 1);
-    keptIds.add(node.nodeId);
-    keptNodes.push({
-      ...node,
-      rank: item.rank,
-      ilvl: item.ilvl,
-      isApex: item.isApex,
-    });
+  const used = new Map<OrganId, number>();
+  const organs: CreatureBlueprint["organs"] = [];
+  for (const node of normalizeBlueprint(blueprint).organs) {
+    const index = used.get(node.organId) ?? 0;
+    const item = getOwnedCopiesSorted(inventory, node.organId)[index];
+    if (!item) continue;
+    used.set(node.organId, index + 1);
+    organs.push({ ...node, rank: item.rank, ilvl: item.ilvl, isApex: item.isApex });
   }
+  return { ...blueprint, organs };
+}
 
-  return {
-    ...blueprint,
-    organs: keptNodes,
-  };
+/** v2 -> v3: moves a freeform build onto slots, first come first served. */
+function convertFreeformBlueprint(raw: CreatureBlueprint, body: CoreBodyPlanId): CreatureBlueprint {
+  let out: CreatureBlueprint = { ...createStarterBlueprint(body), name: raw.name, organs: [] };
+  for (const node of raw.organs) {
+    const organId = toCurrentOrganId(node?.organId);
+    if (!organId) continue;
+    const slot = CORE_BODY_PLANS[body].hardpoints.find(
+      (h) =>
+        !out.organs.some((o) => o.nodeId === h.slotId) && !getEquipError(out, h.slotId, organId)
+    );
+    if (slot) out = equipOrgan(out, slot.slotId, organId);
+  }
+  // Never leave a class without its starting weapon or guard
+  for (const node of createStarterBlueprint(body).organs) {
+    if (!out.organs.some((o) => o.nodeId === node.nodeId)) {
+      out = equipOrgan(out, node.nodeId, node.organId);
+    }
+  }
+  return out;
 }
 
 export function createDefaultProfile(): PlayerProfile {
@@ -394,23 +394,23 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
       ? obj.activeBody
       : defaults.activeBody;
 
+  const isCurrentVersion = Number(obj.schemaVersion) >= 3;
+
   const rawInventory: OwnedOrganItem[] = Array.isArray(obj.inventory)
-    ? obj.inventory
-        .filter(
-          (item): item is OwnedOrganItem =>
-            Boolean(item) &&
-            typeof item.instanceId === "string" &&
-            typeof item.organId === "string" &&
-            Boolean(ORGAN_SPECS[item.organId as OrganId])
-        )
-        .map((item) => ({
-          instanceId: item.instanceId,
-          organId: item.organId,
-          rank: item.rank === 3 ? 3 : item.rank === 2 ? 2 : 1,
-          ilvl: item.ilvl === 3 ? 3 : item.ilvl === 2 ? 2 : 1,
-          isApex: Boolean(item.isApex),
-        }))
-    : defaults.inventory;
+    ? obj.inventory.flatMap((item): OwnedOrganItem[] => {
+        const organId = toCurrentOrganId(item?.organId);
+        if (!organId || typeof item.instanceId !== "string") return [];
+        return [
+          {
+            instanceId: item.instanceId,
+            organId,
+            rank: item.rank === 3 ? 3 : item.rank === 2 ? 2 : 1,
+            ilvl: item.ilvl === 3 ? 3 : item.ilvl === 2 ? 2 : 1,
+            isApex: Boolean(item.isApex),
+          },
+        ];
+      })
+    : [];
 
   // v1 -> v2: Drifter and Calcified Spine were cut. Drifter's builds and skill picks are dropped
   // (freeing the points); retired organs are refunded as Essence.
@@ -418,21 +418,21 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
     .filter((item) => Boolean(item) && RETIRED_ORGAN_IDS.has(item.organId))
     .reduce((sum, item) => sum + getOrganSalvageEssence(item), 0);
 
-  const inventory = rawInventory.length > 0 ? rawInventory : defaults.inventory;
+  // Every profile owns at least the starter organs
+  const inventory = [
+    ...rawInventory,
+    ...defaults.inventory.filter((s) => !rawInventory.some((it) => it.organId === s.organId)),
+  ];
 
+  const migrateBlueprint = (body: CoreBodyPlanId): CreatureBlueprint => {
+    const raw = obj.blueprintsByBody?.[body];
+    if (!raw || !Array.isArray(raw.organs)) return defaults.blueprintsByBody[body];
+    const blueprint = isCurrentVersion ? raw : convertFreeformBlueprint(raw, body);
+    return { ...blueprint, coreBodyPlan: body };
+  };
   const blueprintsByBody: Record<CoreBodyPlanId, CreatureBlueprint> = {
-    LANCER: bindBlueprintToOwnedInventory(
-      obj.blueprintsByBody?.LANCER && Array.isArray(obj.blueprintsByBody.LANCER.organs)
-        ? { ...obj.blueprintsByBody.LANCER, coreBodyPlan: "LANCER" }
-        : defaults.blueprintsByBody.LANCER,
-      inventory
-    ),
-    BASTION: bindBlueprintToOwnedInventory(
-      obj.blueprintsByBody?.BASTION && Array.isArray(obj.blueprintsByBody.BASTION.organs)
-        ? { ...obj.blueprintsByBody.BASTION, coreBodyPlan: "BASTION" }
-        : defaults.blueprintsByBody.BASTION,
-      inventory
-    ),
+    LANCER: bindBlueprintToOwnedInventory(migrateBlueprint("LANCER"), inventory),
+    BASTION: bindBlueprintToOwnedInventory(migrateBlueprint("BASTION"), inventory),
   };
 
   const essenceInvested: Record<EssenceStatId, number> = {
@@ -533,7 +533,7 @@ export function computePlayerModifiers(
   let staggerMult = 1 + evaluateEssenceBonus(ESSENCE_CURVE_CONFIG.staggerPower, e.staggerPower);
   let organCdReduce = evaluateEssenceBonus(ESSENCE_CURVE_CONFIG.organCooldown, e.organCooldown);
   let extraDashCharges = 0;
-  let perfectBraceBonus = 0;
+  let perfectParryBonus = 0;
   let reviveSpeedMult = 1;
 
   const chosen = new Set(profile.selectedSkills[body] ?? []);
@@ -556,7 +556,7 @@ export function computePlayerModifiers(
     staggerMult += 0.22;
   }
   if (chosen.has("bastion_r2_parry")) {
-    perfectBraceBonus += 30;
+    perfectParryBonus += 0.3;
     staggerMult += 0.18;
   }
   if (chosen.has("bastion_r2_march")) {
@@ -580,7 +580,7 @@ export function computePlayerModifiers(
     staggerMult,
     organCooldownMult: Math.max(0.55, 1 - organCdReduce),
     extraDashCharges,
-    perfectBraceBonus,
+    perfectParryBonus,
     reviveSpeedMult,
   };
 }
@@ -787,7 +787,9 @@ export function rollPersonalBossLoot(options: {
     const guaranteedFirstBossDrop =
       isFirstClear && bossId === "CARAPACE_TYRANT" && difficulty === "NORMAL";
     if (guaranteedFirstBossDrop || prng.next() <= primaryChance) {
-      const organId = pool[prng.int(0, pool.length - 1)];
+      const organId = guaranteedFirstBossDrop
+        ? FIRST_CLEAR_GUARANTEED_ORGAN
+        : pool[prng.int(0, pool.length - 1)];
       const isApex = apexChance > 0 && prng.next() <= apexChance;
       drops.push({
         source: "PRIMARY",

@@ -33,11 +33,9 @@ function r2(n: number): number {
 const TOY_KINDS: readonly ArenaToyKind[] = ["REEF_ROCK", "ANCHOR_PYLON"];
 const PROJ_KINDS: readonly ProjectileKind[] = [
   "ACID_GLOB",
-  "HARPOON",
-  "ANCHOR_HOOK",
+  "GRAPPLE_HOOK",
 ];
 const ARC_KINDS: readonly ElectricArcVisual["kind"][] = [
-  "TRIPWIRE",
   "DISCHARGE",
   "TETHER",
 ];
@@ -45,9 +43,15 @@ const CUE_KINDS: readonly SimEventCueKind[] = [
   "COLLISION_THUD",
   "DASH_TRIGGER",
   "DASH_EVADE",
-  "BRACE_START",
-  "BRACE_BLOCK",
-  "PERFECT_BRACE",
+  "GUARD_START",
+  "GUARD_BLOCK",
+  "PARRY_WINDOW",
+  "PARRY_GOOD",
+  "PARRY_PERFECT",
+  "PARRY_WHIFF",
+  "PARRY_MISS",
+  "PARRY_COUNTER",
+  "RALLY_HEAL",
   "BOSS_TELL",
   "BOSS_MOVE_HIT",
   "BOSS_STAGGER",
@@ -58,17 +62,16 @@ const CUE_KINDS: readonly SimEventCueKind[] = [
   "BUMPER_BLAST",
   "SPITTER_FIRE",
   "ACID_HIT",
-  "HARPOON_FIRE",
-  "HARPOON_LATCH",
+  "GRAPPLE_FIRE",
+  "GRAPPLE_LATCH",
+  "LUNGE_HIT",
   "GRINDER_SHRED",
   "BLISTER_EXPLODE",
   "REEF_BOUNCE",
-  "CHITIN_BLOCK",
   "SHELL_DEFLECT",
-  "ANCHOR_FIRE",
-  "ANCHOR_LATCH",
   "VOLTAIC_ZAP",
-  "INK_VENT",
+  "INK_CLOAK",
+  "CLOAK_NEGATE",
   "CREATURE_KO",
   "BOSS_PART_BREAK",
   "BOSS_PART_REGROW",
@@ -91,11 +94,11 @@ const CUE_KIND_TO_IDX = new Map<SimEventCueKind, number>(CUE_KINDS.map((k, idx) 
 
 const FLAG_ALIVE = 1 << 0;
 const FLAG_IN_CURRENT = 1 << 1;
-const FLAG_LAST_BOOST = 1 << 2;
+const FLAG_GUARD_BLOCKED = 1 << 2;
 const FLAG_IS_PLAYER = 1 << 3;
 const FLAG_IS_HUMAN = 1 << 4;
 const FLAG_DOWNED = 1 << 5;
-const FLAG_HYDRO_DISRUPT = 1 << 6;
+const FLAG_LUNGE_ACTIVE = 1 << 6;
 const FLAG_IMMOVABLE = 1 << 7;
 
 export interface PackedCreatureMeta {
@@ -125,10 +128,13 @@ export interface SnapshotMeta {
   creatures: PackedCreatureMeta[];
 }
 
-// [cooldownTicks, maxCooldownTicks, disabledTicks, flashTicks, tipSpeed, voltaicCharge]
-export type PackedOrganTuple = [number, number, number, number, number, number];
+// [cooldownTicks, maxCooldownTicks, disabledTicks, flashTicks, tipSpeed, voltaicCharge, actionTicks]
+export type PackedOrganTuple = [number, number, number, number, number, number, number];
 
-// [id, x, y, vx, vy, angle, angularVelocity, hp, flags, hitFlashTicks, wobblePhase, wobbleAmp, dashCharges, dashActiveTicks, iframeTicks, braceTicks, tailAngleOffset, organsCompact]
+// [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks], or 0 when all are zero
+export type PackedStatusTuple = [number, number, number, number, number];
+
+// [id, x, y, vx, vy, angle, angularVelocity, hp, flags, hitFlashTicks, wobblePhase, wobbleAmp, dashCharges, dashActiveTicks, iframeTicks, guardTicks, tailAngleOffset, organsCompact, status]
 export type PackedCreatureTuple = [
   number,
   number,
@@ -148,14 +154,14 @@ export type PackedCreatureTuple = [
   number,
   number,
   PackedOrganTuple[],
+  PackedStatusTuple | 0,
 ];
 
 export type PackedToyTuple = [number, number, number, number, number, number, number, number];
 export type PackedProjectileTuple = [number, number, number, number, number, number, number, number, number];
 export type PackedTetherTuple = [number, number, string, number, number, number, number, number?, number?, number?];
-export type PackedInkCloudTuple = [number, number, number, number, number, number, number];
 export type PackedElectricArcTuple = [number, number, number, number, number, number, number, number, string];
-export type PackedCueTuple = [number, number, number, number, number, number, number, string, string, number?, number?, number?];
+export type PackedCueTuple = [number, number, number, number, number, number, number, string, string, number?, number?, number?, number?];
 
 export interface PackedSnapshot {
   t: number;
@@ -171,7 +177,6 @@ export interface PackedSnapshot {
   rv?: Array<[number, number, number]>; // [creatureId, reviveProgressTicks, selfRevivesRemaining]
   c: PackedCreatureTuple[];
   ty: PackedToyTuple[];
-  ic?: PackedInkCloudTuple[];
   ea?: PackedElectricArcTuple[];
   pr: PackedProjectileTuple[];
   te: PackedTetherTuple[];
@@ -236,11 +241,11 @@ export class SnapshotPacker {
       let flags = 0;
       if (c.alive) flags |= FLAG_ALIVE;
       if (c.inAbyssalCurrent) flags |= FLAG_IN_CURRENT;
-      if (c.lastBoost) flags |= FLAG_LAST_BOOST;
+      if (c.guardBlocked) flags |= FLAG_GUARD_BLOCKED;
       if (c.isPlayer) flags |= FLAG_IS_PLAYER;
       if (c.isHuman) flags |= FLAG_IS_HUMAN;
       if (c.downed) flags |= FLAG_DOWNED;
-      if (c.hydroDisruptTicks > 0) flags |= FLAG_HYDRO_DISRUPT;
+      if (c.lungeActive) flags |= FLAG_LUNGE_ACTIVE;
       if (c.immovable) flags |= FLAG_IMMOVABLE;
 
       const organsCompact: PackedOrganTuple[] = c.organs.map((o) => [
@@ -250,7 +255,15 @@ export class SnapshotPacker {
         o.flashTicks,
         Math.round(o.tipSpeed),
         o.voltaicCharge ? Math.round(o.voltaicCharge) : 0,
+        o.actionTicks,
       ]);
+      const status: PackedStatusTuple = [
+        c.guardLockoutTicks,
+        r1(c.rallyHp),
+        c.rallyTicks,
+        c.cloakTicks,
+        c.lungeChargeTicks,
+      ];
 
       return [
         c.id,
@@ -268,9 +281,10 @@ export class SnapshotPacker {
         c.dashCharges,
         c.dashActiveTicks,
         c.iframeTicks,
-        c.braceTicks,
+        c.guardTicks,
         r2(c.tailAngleOffset),
         organsCompact,
+        status.some((v) => v > 0) ? status : 0,
       ];
     });
 
@@ -310,16 +324,6 @@ export class SnapshotPacker {
       t.anchorWorldY !== undefined ? r1(t.anchorWorldY) : 0,
     ]);
 
-    const inkClouds: PackedInkCloudTuple[] = snapshot.inkClouds.map((ic) => [
-      ic.id,
-      ic.ownerCreatureId,
-      r1(ic.x),
-      r1(ic.y),
-      r1(ic.radius),
-      ic.ticksRemaining,
-      ic.maxTicks,
-    ]);
-
     const electricArcs: PackedElectricArcTuple[] = snapshot.electricArcs.map((ea) => [
       ea.id,
       ea.sourceCreatureId,
@@ -332,7 +336,7 @@ export class SnapshotPacker {
       ea.color ?? "",
     ]);
 
-    const cues: PackedCueTuple[] = accumulatedCues.map((ev) => [
+    const cues: PackedCueTuple[] = accumulatedCues.map((ev): PackedCueTuple => [
       ev.id,
       ev.tick,
       CUE_KIND_TO_IDX.get(ev.kind) ?? 0,
@@ -345,6 +349,7 @@ export class SnapshotPacker {
       ev.sourceCreatureId ?? 0,
       ev.targetCreatureId ?? 0,
       ev.organId !== undefined ? (ORGAN_ID_TO_IDX.get(ev.organId) ?? -1) : -1,
+      ...(ev.parryLeadMs !== undefined ? ([ev.parryLeadMs] as const) : ([] as const)),
     ]);
 
     const revives: Array<[number, number, number]> = snapshot.creatures
@@ -363,7 +368,6 @@ export class SnapshotPacker {
       ...(revives.length > 0 ? { rv: revives } : {}),
       c: creatures,
       ty: arenaToys,
-      ...(inkClouds.length > 0 ? { ic: inkClouds } : {}),
       ...(electricArcs.length > 0 ? { ea: electricArcs } : {}),
       pr: projectiles,
       te: tethers,
@@ -416,9 +420,10 @@ export class SnapshotUnpacker {
         dashCharges,
         dashActiveTicks,
         iframeTicks,
-        braceTicks,
+        guardTicks,
         tailAngleOffset,
         organsCompact,
+        packedStatus,
       ] = tuple;
       const cm = this.metaByCreatureId.get(id);
       if (!cm) continue;
@@ -433,18 +438,15 @@ export class SnapshotUnpacker {
       const organs: MountedOrganState[] = cm.organs.map((node, idx) => {
         const spec = ORGAN_SPECS[node.organId];
         const oTuple = organsCompact[idx];
-        const isTail = !cm.isBoss && plan.hasArticulatedTail && node.mountSegment === "TAIL";
-        const useCos = isTail ? cosT : cos;
-        const useSin = isTail ? sinT : sin;
-        const rx = node.localX * useCos - node.localY * useSin;
-        const ry = node.localX * useSin + node.localY * useCos;
+        const rx = node.localX * cos - node.localY * sin;
+        const ry = node.localX * sin + node.localY * cos;
         return {
           node: { ...node },
           localX: node.localX,
           localY: node.localY,
           worldX: x + rx,
           worldY: y + ry,
-          worldAngle: (isTail ? tailAng : angle) + node.mountAngleRad,
+          worldAngle: angle + node.mountAngleRad,
           radius: spec.radius,
           mass: spec.mass,
           restitution: spec.restitution,
@@ -455,9 +457,13 @@ export class SnapshotUnpacker {
           flashTicks: oTuple ? oTuple[3] : 0,
           tipSpeed: oTuple ? oTuple[4] : 0,
           voltaicCharge: oTuple ? oTuple[5] : 0,
+          triggerHeld: false,
+          actionTicks: oTuple ? oTuple[6] : 0,
         };
       });
 
+      const [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks] =
+        packedStatus || [0, 0, 0, 0, 0];
       const rvEntry = packed.rv?.find((r) => r[0] === id);
       creatures.push({
         id,
@@ -508,16 +514,19 @@ export class SnapshotUnpacker {
         dashDirY: sin,
         dashTargetSpeed: 0,
         dashWasPressed: false,
-        dashChargeTicks: 0,
-        dashChargeMaxTicks: SIM_CONFIG.bastionChargeMaxTicks,
-        dashActiveChargeFrac: 0,
-        dashRamHitDone: false,
         iframeTicks,
         dashStrikeTicks: 0,
-        braceTicks,
-        braceElapsedTicks: 0,
+        guardTicks,
+        guardBlocked: (flags & FLAG_GUARD_BLOCKED) !== 0,
+        guardLockoutTicks,
+        guardWasPressed: false,
+        rallyHp,
+        rallyTicks,
+        cloakTicks,
+        lungeChargeTicks,
+        lungeActive: (flags & FLAG_LUNGE_ACTIVE) !== 0,
+        lungePower: 0,
         recentBlastHitTicks: 0,
-        hydroDisruptTicks: (flags & FLAG_HYDRO_DISRUPT) !== 0 ? 1 : 0,
         tailAngleOffset,
         tailAngularVelocity: 0,
         tailWorldX: !cm.isBoss && plan.hasArticulatedTail ? x - cosT * plan.tailOffset : x,
@@ -529,7 +538,6 @@ export class SnapshotUnpacker {
         downed: (flags & FLAG_DOWNED) !== 0,
         inAbyssalCurrent: (flags & FLAG_IN_CURRENT) !== 0,
         lastThrottle: Math.min(1, Math.hypot(vx, vy) / 260),
-        lastBoost: (flags & FLAG_LAST_BOOST) !== 0,
       });
     }
 
@@ -570,15 +578,6 @@ export class SnapshotUnpacker {
         pulsePhase: t[7],
         homeX: t[2],
         homeY: t[3],
-      })),
-      inkClouds: (packed.ic ?? []).map((ic) => ({
-        id: ic[0],
-        ownerCreatureId: ic[1],
-        x: ic[2],
-        y: ic[3],
-        radius: ic[4],
-        ticksRemaining: ic[5],
-        maxTicks: ic[6],
       })),
       electricArcs: (packed.ea ?? []).map((ea) => ({
         id: ea[0],
@@ -637,6 +636,7 @@ export class SnapshotUnpacker {
           sourceCreatureId: ev[9] && ev[9] > 0 ? ev[9] : undefined,
           targetCreatureId: ev[10] && ev[10] > 0 ? ev[10] : undefined,
           organId: orgIdx !== undefined && orgIdx >= 0 ? ALL_ORGAN_IDS[orgIdx] : undefined,
+          ...(ev[12] !== undefined ? { parryLeadMs: ev[12] } : {}),
         };
       }),
       maxPenetrationSeen: 0,
@@ -679,14 +679,11 @@ export function interpolateSnapshots(
     const cosT = Math.cos(tailAng);
     const sinT = Math.sin(tailAng);
     const organs = nc.organs.map((o) => {
-      const isTail = !nc.isBoss && plan.hasArticulatedTail && o.node.mountSegment === "TAIL";
-      const c = isTail ? cosT : cos;
-      const s = isTail ? sinT : sin;
       return {
         ...o,
-        worldX: x + (o.localX * c - o.localY * s),
-        worldY: y + (o.localX * s + o.localY * c),
-        worldAngle: (isTail ? tailAng : angle) + o.node.mountAngleRad,
+        worldX: x + (o.localX * cos - o.localY * sin),
+        worldY: y + (o.localX * sin + o.localY * cos),
+        worldAngle: angle + o.node.mountAngleRad,
       };
     });
 

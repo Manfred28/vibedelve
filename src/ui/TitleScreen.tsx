@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { BookOpen, Play, SlidersHorizontal, Users, Volume2, VolumeX } from "lucide-react";
 import { renderBlueprintPreviewCanvas } from "../render/canvasRenderer.ts";
-import { createStarterBlueprint } from "../sim/starters.ts";
+import { createStarterBlueprint } from "../sim/loadout.ts";
 import type { CoreBodyPlanId } from "../sim/types.ts";
 
 interface TitleScreenProps {
@@ -97,7 +97,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         ctx.fill();
       }
 
-      // Live animated silhouettes of the 3 hunter bodies
+      // Live animated silhouettes of the hunter bodies
       const spriteSize = Math.min(220, Math.max(130, Math.min(w, h) * 0.25));
       for (let i = 0; i < SHOWCASE_BODIES.length; i++) {
         const s = SHOWCASE_BODIES[i];
@@ -172,7 +172,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           ABYSSAL HUNTER
         </h1>
         <p className="mt-4 max-w-md text-sm sm:text-base text-slate-300 leading-relaxed">
-          Graft modular organs onto agile or armored deep-sea hunters. Break oversized boss limbs, harvest rank-up organ drops, and hunt solo or in 2-player co-op.
+          Pick an agile Lancer or an armored Bastion and fill its organ slots. Break oversized boss limbs, harvest rank-up organ drops, and hunt solo or in 2-player co-op.
         </p>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">

@@ -25,7 +25,12 @@ const TAIL_DWELL_SEC = (
 const GRAB_CD_SEC = (
   (CARAPACE_TYRANT_SPEC.moves.find((m) => m.id === "carapace_crusher_grab")?.cooldownTicks ?? 360) / 60
 ).toFixed(0);
-const BRACE_DIM_WINDOW_SEC = (SIM_CONFIG.bastionPerfectBraceWindowTicks / 60).toFixed(0);
+const PARRY_DIM_WINDOW_SEC = (SIM_CONFIG.perfectParryDiminishWindowTicks / 60).toFixed(0);
+const GUARD = CORE_BODY_PLANS.BASTION.guard!;
+const PERFECT_MS = Math.round((GUARD.perfectTicks / 60) * 1000);
+const GOOD_MS = Math.round((GUARD.goodTicks / 60) * 1000);
+const WHIFF_SEC = (GUARD.whiffLockoutTicks / 60).toFixed(1);
+const RALLY_SEC = (SIM_CONFIG.rallyWindowTicks / 60).toFixed(0);
 
 interface CombatGuideModalProps {
   onClose: () => void;
@@ -49,7 +54,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     category: "MOVEMENT & EVASION",
     icon: Wind,
     summary:
-      "Release WASD to brake to a crisp stop within a quarter second, and tap Space or Shift to fire your universal Dash with invulnerability frames. Mounting Jet Flagella increases dash reach and trims recharge cooldown.",
+      "Release WASD to brake to a crisp stop within a quarter second, and tap Space or Shift to dash through danger with invulnerability frames. Lancer has two long dashes, Bastion one short step. Each Jet Flagella gives Lancer a longer, faster-recharging dash.",
     lookFor:
       "A bright ice-blue shimmer halo around your hunter while i-frames are active, plus a clean EVADED! flash when passing safely through an active boss shockwave.",
     howToUse:
@@ -58,16 +63,16 @@ const GUIDE_ENTRIES: GuideEntry[] = [
   },
   {
     id: "three-bodies",
-    title: "Two Hunter Bodies",
-    category: "ROLES & DASH VARIANTS",
+    title: "Lancer Slots, Bastion Parry",
+    category: "CLASSES",
     icon: Shield,
     summary:
-      "Choose between Lancer (agile 2-charge flanker with Dash-Strike stagger) and Bastion (heavy juggernaut with -55% rear shell, tap-to-parry Shield-Brace, and hold-to-charge Siege Bull-Rush that pierces boss armor at longer cooldown).",
+      `Lancer has a weapon, two mobility slots and one ability. Bastion has a weapon, a guard and two abilities. Bastion parries by pressing right-click just before a yellow, solid-bordered attack lands: up to ${PERFECT_MS}ms early is perfect (no damage, stagger, and your weapon counters), up to ${GOOD_MS}ms is good (${Math.round(GUARD.goodDamageReduction * 100)}% less damage).`,
     lookFor:
-      "Bastion's glowing golden frontal shield and charging prow spearhead, and Lancer's cyan Dash-Strike ring.",
+      "The attacker flashes yellow and a rising tone plays when a perfect parry is possible. After a good parry the lost HP turns grey on your bar.",
     howToUse:
-      "Flank rear weak points as Lancer, or hold Space as Bastion to unleash armor-piercing Siege Rams or tap Space to Perfect Brace.",
-    stats: `Lancer ${CORE_BODY_PLANS.LANCER.dashMaxCharges} charges · Bastion Siege Ram ${SIM_CONFIG.bastionSiegeRamMinDamage}–${SIM_CONFIG.bastionSiegeRamMaxDamage} DMG`,
+      `Deal damage within ${RALLY_SEC}s to win the grey HP back. A tap that stops nothing locks your guard for ${WHIFF_SEC}s, holding it only blocks ${Math.round(GUARD.heldDamageReduction * 100)}%, and dashed orange attacks can't be parried at all: step out.`,
+    stats: `Lancer ${CORE_BODY_PLANS.LANCER.dashMaxCharges} dashes · Bastion perfect ${PERFECT_MS}ms, good ${GOOD_MS}ms`,
   },
   {
     id: "boss-breakables",
@@ -77,9 +82,9 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     summary:
       `Every real boss mounts 1–2 oversized breakable organs (like Carapace Tyrant's Crusher Claw or Siege Siphon's Mortar Battery). Cracking Carapace Tyrant's front armor (${CRACK_DECAY_SEC}s decay delay) opens a ${CRACK_WINDOW_SEC}s CRACKED SHELL burst (${CRACK_BURST_MULT}x frontal damage—beating its ${CARAPACE_TYRANT_SPEC.weakPointDamageMult}x rear weak point—and exposes its Crusher Claw to 1.55x part-break damage).`,
     lookFor:
-      "Glowing cyan HP rings around oversized boss limbs (turning into pulsing regrow buds when broken) and the SHELL CRACKED! banner when heavy frontal hits or Bastion Siege Rams shatter Carapace Tyrant's front plate.",
+      "Glowing cyan HP rings around oversized boss limbs (turning into pulsing regrow buds when broken) and the SHELL CRACKED! banner when heavy frontal hits shatter Carapace Tyrant's front plate.",
     howToUse:
-      `Smash Carapace Tyrant's front shell with Bastion Siege Rams or heavy melee to trigger the ${CRACK_BURST_MULT}x burst window, then shred its exposed Crusher Claw to disable Crusher Grab, trigger bonus stagger, and boost loot drop odds before it regrows after ${(SIM_CONFIG.bossBreakableRegrowTicks / 60).toFixed(0)}s.`,
+      `Smash Carapace Tyrant's front shell with heavy melee or a Grinder Maw parry counter to trigger the ${CRACK_BURST_MULT}x burst window, then shred its exposed Crusher Claw to disable Crusher Grab, trigger bonus stagger, and boost loot drop odds before it regrows after ${(SIM_CONFIG.bossBreakableRegrowTicks / 60).toFixed(0)}s.`,
     stats: `Front Crack: ${CRACK_BURST_MULT}x DMG (${CRACK_WINDOW_SEC}s) · Regrow: ${(SIM_CONFIG.bossBreakableRegrowTicks / 60).toFixed(0)}s`,
   },
   {
@@ -90,9 +95,9 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     summary:
       `Every boss move follows a clear Tell -> Active -> Recovery rhythm with distinct boss body animations and colorblind-safe floor shapes. Carapace Tyrant shuffles in accelerating ~45° turning steps, counters rear campers with Tail Slam and Shell-Snap Pivot, paces Crusher Grab (${GRAB_CD_SEC}s CD) alongside Claw Sweep, lobs Rubble Spit at distant kiters (upgrading to 2 velocity-leading boulders on Hard/Nightmare), and crashes stunned if you bait Burrow Charge into a Reef Rock. Hard & Nightmare bosses tighten tells and chain follow-up combos.`,
     lookFor:
-      "Vermilion wedges, exact-width burrow dirt trenches, and velocity-leading boulder zones fill 0% -> 100% before detonating (MOVE OUT or frontal Brace). Watch for Carapace Tyrant clamping its rear vents crimson for Shell-Snap Pivot, and Pulse Rings charging a golden 360° halo before launching an expanding sky-blue shockwave (DASH THROUGH).",
+      "Every attack fills up to its border and lands when the fill arrives. Yellow with a solid border and a shield can be parried. Orange with a dashed border can't: get out. Blue double rings: dash through. Green arrows inward: stack. Watch for Carapace Tyrant clamping its rear vents crimson for Shell-Snap Pivot, and the double ring that fills up before a shockwave launches.",
     howToUse:
-      "When pinned by Crusher Grab or Harpoon, press Dash immediately (Bastion Shield-Bursts free too) or pull away continuously to snap the tether before the throw. On Hard/Nightmare, stay alert after Burrow Charge, Pylon Relocate, or Maw Lunge for chained follow-ups. Stay close to a Downed ally for 2.0s to revive them (solo hunters get 1 automatic self-revive per fight).",
+      "When pinned by Crusher Grab or Harpoon, press Dash immediately (Bastion can also parry a crush) or pull away continuously to snap the tether before the throw. On Hard/Nightmare, stay alert after Burrow Charge, Pylon Relocate, or Maw Lunge for chained follow-ups. Stay close to a Downed ally for 2.0s to revive them (solo hunters get 1 automatic self-revive per fight).",
     stats: `Tell >= 600ms Normal/Hard / >= 450ms Nightmare · Ally Revive ${(
       SIM_CONFIG.allyReviveTicks / 60
     ).toFixed(1)}s`,
@@ -103,7 +108,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     category: "DAMAGE WINDOWS",
     icon: Target,
     summary:
-      `Bosses carry armored fronts that resist passive chip stagger and glowing rear weak points (${CARAPACE_TYRANT_SPEC.weakPointDamageMult}x). Flanking is contested: lingering behind Carapace Tyrant for ${TAIL_DWELL_SEC}s triggers Tail Slam, and heavy rear burst triggers Shell-Snap Pivot. Deliberate weak-point hits, Front Armor Cracks, Burrow rock crashes, organ breaks, and Perfect Braces (stagger diminishes over ${BRACE_DIM_WINDOW_SEC}s to prevent chain-staggers) fill Stagger (+${Math.round(SIM_CONFIG.bossStaggerEscalationPerTopple * 100)}%/topple Solo, +${Math.round(SIM_CONFIG.bossCoopStaggerEscalationPerTopple * 100)}% Co-op).`,
+      `Bosses carry armored fronts that resist passive chip stagger and glowing rear weak points (${CARAPACE_TYRANT_SPEC.weakPointDamageMult}x). Flanking is contested: lingering behind Carapace Tyrant for ${TAIL_DWELL_SEC}s triggers Tail Slam, and heavy rear burst triggers Shell-Snap Pivot. Deliberate weak-point hits, Front Armor Cracks, Burrow rock crashes, organ breaks, and perfect parries (stagger diminishes over ${PARRY_DIM_WINDOW_SEC}s to prevent chain-staggers) fill Stagger (+${Math.round(SIM_CONFIG.bossStaggerEscalationPerTopple * 100)}%/topple Solo, +${Math.round(SIM_CONFIG.bossCoopStaggerEscalationPerTopple * 100)}% Co-op).`,
     lookFor:
       "The luminous amber-gold rear weak-point arc (clamping crimson during Shell-Snap Pivot), and the flipped underside / bright gold STAGGERED! state when the stagger meter fills.",
     howToUse:
@@ -114,16 +119,16 @@ const GUIDE_ENTRIES: GuideEntry[] = [
   },
   {
     id: "bio-anchor",
-    title: "Bio-Anchor & Arena Pylons",
+    title: "Grapple & Arena Pylons",
     category: "ARENA GEOMETRY",
     icon: Anchor,
     summary:
-      "Each boss arena has a unique palette, Reef Rocks, and conductive Anchor Pylons. Siege Siphon teleports between pylons and Abyssal Angler electrifies them — use Bio-Anchor to swing wide or read relocation beacons.",
+      "Each boss arena has its own Reef Rocks and conductive Anchor Pylons. Siege Siphon teleports between pylons and Abyssal Angler electrifies them. Lancer's Grapple reels you to whatever the hook hits.",
     lookFor:
-      "Hexagonal teal-rimmed Anchor Pylons, glowing relocation beacons during Siege Siphon's Pylon Relocate, and taut cyan grapple cables.",
+      "Hexagonal teal-rimmed pylons, the relocation lane of Siege Siphon, and the taut grapple cable.",
     howToUse:
-      "Latch an Anchor Pylon on the flank to whip Bone Spikes at high angular speed or snap out of a boss slam cone.",
-    stats: `Fixed Hunter Budget: ${SIM_CONFIG.fixedBiomassBudget} Biomass`,
+      "Hook the boss to close in, a pylon or rock to leave a danger zone, or your ally to pull them to you.",
+    stats: "Grapple: Lancer mobility slot (Q or E)",
   },
   {
     id: "voltaic-ink",
@@ -135,7 +140,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     lookFor:
       "Physical organ growth at R2/R3, and golden pulsing APEX halos (-15% CD & +20% stagger).",
     howToUse:
-      "Clear Carapace Tyrant, Siege Siphon, and Abyssal Angler across Normal, Hard (ilvl 2), and Nightmare (ilvl 3 + Apex). Fire primary organs with LMB and utility organs with RMB.",
+      "Clear Carapace Tyrant, Siege Siphon, and Abyssal Angler across Normal, Hard (ilvl 2), and Nightmare (ilvl 3 + Apex). Your slot buttons are left-click, right-click, Q and E.",
     stats: `${ALL_ORGAN_IDS.length} Organs · 9 First-Clear Skill Points`,
   },
 ];

@@ -9,7 +9,7 @@ import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
-import { createStarterBlueprint } from "../sim/starters.ts";
+import { createStarterBlueprint } from "../sim/loadout.ts";
 import type { BossDifficulty, BossId } from "../sim/types.ts";
 import { runBotTrial, type BotTrialParams, type BotTrialResult } from "./bots.ts";
 
@@ -167,8 +167,8 @@ async function main(): Promise<void> {
   const violations = idleHunterSurvivors().map((b) => `${b}: an idle hunter survived 65s`);
 
   console.log("\n=== Balance matrix (averages over wins; damage and staggers per win) ===");
-  console.log("| Cell                                             | Wins  | Boss (s) | P2 (s) | Dmg | Stags | Breaks | Gate |");
-  console.log("|--------------------------------------------------|-------|----------|--------|-----|-------|--------|------|");
+  console.log("| Cell                                             | Wins  | Boss (s) | P2 (s) | Dmg | Stags | Breaks | Parry P/G | Gate |");
+  console.log("|--------------------------------------------------|-------|----------|--------|-----|-------|--------|-----------|------|");
   cells.forEach((cell, i) => {
     const wins = results[i].filter((r) => r.victory);
     const avg = (pick: (r: BotTrialResult) => number): number => mean(wins.map(pick));
@@ -177,7 +177,7 @@ async function main(): Promise<void> {
     violations.push(...failed);
     const status = !cell.gate ? "-" : failed.length > 0 ? "FAIL" : "ok";
     console.log(
-      `| ${cell.label.padEnd(48)} | ${`${wins.length}/${cell.seeds.length}`.padStart(5)} | ${bossSec.toFixed(0).padStart(8)} | ${avg((r) => r.phase2Sec).toFixed(0).padStart(6)} | ${avg((r) => r.damageTaken).toFixed(0).padStart(3)} | ${avg((r) => r.staggers).toFixed(1).padStart(5)} | ${avg((r) => r.breaks).toFixed(1).padStart(6)} | ${status.padEnd(4)} |`
+      `| ${cell.label.padEnd(48)} | ${`${wins.length}/${cell.seeds.length}`.padStart(5)} | ${bossSec.toFixed(0).padStart(8)} | ${avg((r) => r.phase2Sec).toFixed(0).padStart(6)} | ${avg((r) => r.damageTaken).toFixed(0).padStart(3)} | ${avg((r) => r.staggers).toFixed(1).padStart(5)} | ${avg((r) => r.breaks).toFixed(1).padStart(6)} | ${`${avg((r) => r.perfectParries).toFixed(1)}/${avg((r) => r.goodParries).toFixed(1)}`.padStart(9)} | ${status.padEnd(4)} |`
     );
   });
 

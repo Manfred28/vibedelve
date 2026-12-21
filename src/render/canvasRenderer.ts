@@ -1,14 +1,12 @@
 import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
+import { getGuardParams } from "../sim/guard.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
 import type {
   ArenaToyEntity,
-  BossTelegraph,
   CreatureBlueprint,
   CreatureEntity,
   ElectricArcVisual,
-  InkCloudEntity,
   MountedOrganState,
-  OrganDepth,
   SimSnapshot,
 } from "../sim/types.ts";
 import { drawAbyssalAnglerBoss } from "./bosses/abyssalAngler.ts";
@@ -17,6 +15,7 @@ import { drawMinorEnemy } from "./bosses/minorEnemies.ts";
 import { drawSiegeSiphonBoss } from "./bosses/siegeSiphon.ts";
 import { drawTrainingDummyBoss } from "./bosses/trainingDummy.ts";
 import type { ParticlePool } from "./particles.ts";
+import { drawBossTelegraphs, drawParryWindowFlash } from "./telegraphs.ts";
 
 export interface CameraState {
   x: number;
@@ -32,6 +31,7 @@ export interface RenderOptions {
   camera?: CameraState;
   shakeAmp?: number;
   showCallouts?: boolean;
+  hideHpBars?: boolean;
   aimWorld?: { x: number; y: number } | null;
   localCreatureId?: number;
 }
@@ -198,12 +198,7 @@ export function renderArenaSnapshot(
   // 2. Physical Arena Geometry (Reef Rocks & Anchor Pylons)
   drawArenaToys(ctx, snapshot.arenaToys, timeSec);
 
-  // 3. Ink Vent Viscous Fluid Clouds
-  if (snapshot.inkClouds && snapshot.inkClouds.length > 0) {
-    drawInkClouds(ctx, snapshot.inkClouds, timeSec);
-  }
-
-  // 4. Active Elastic Harpoon & Bio-Anchor Tethers
+  // 4. Grapple and grab cables
   drawTethers(ctx, snapshot, timeSec);
 
   // 5. Glowing Whip-Arc Motion Smears (behind creatures)
@@ -253,15 +248,21 @@ export function renderArenaSnapshot(
     if (c.downed) {
       drawDownedReviveRing(ctx, c, timeSec);
     }
-    drawCreature(ctx, c, timeSec, isTestDrive, isLocal, isAlly);
+    drawCreature(ctx, c, timeSec, isTestDrive || Boolean(opts.hideHpBars), isLocal, isAlly);
   }
 
-  // 7b. Voltaic Electric Arcs (Tripwires, Discharges, Tesla Tethers)
+  // 7a. Attackers whose hit can be parried right now
+  for (const t of snapshot.telegraphs) {
+    const attacker = t.parryWindowOpen && snapshot.creatures.find((c) => c.id === t.bossCreatureId);
+    if (attacker) drawParryWindowFlash(ctx, attacker, t);
+  }
+
+  // 7b. Voltaic Electric Arcs
   if (snapshot.electricArcs && snapshot.electricArcs.length > 0) {
     drawElectricArcs(ctx, snapshot.electricArcs, timeSec);
   }
 
-  // 8. Projectiles (Acid Globs, Bomb Globs, Siege Slugs, Harpoons, Anchor Hooks)
+  // 8. Projectiles (Acid Globs, Grapple Hooks)
   drawProjectiles(ctx, snapshot, timeSec);
 
   // 9. World-Space Aim Sightline & Reticle (MOUSE_AIM mode)
@@ -280,7 +281,7 @@ export function renderArenaSnapshot(
 
   ctx.restore();
 
-  // 11. Screen-Space Off-Screen Edge Chevrons (Enemies & Biomass Blooms)
+  // 11. Screen-Space Off-Screen Edge Chevrons (Enemies)
   if (!isTestDrive) {
     drawOffscreenPointers(ctx, snapshot, width, height, camera, scale, timeSec, localCreatureId);
   }
@@ -594,465 +595,6 @@ function drawAbyssalStage(
   ctx.restore();
 }
 
-/**
- * Renders colorblind-safe, high-contrast Boss Ground Telegraphs (Okabe-Ito-derived palette +
- * distinct geometry/pattern cues):
- * - MOVE_OUT (CONE): Vermilion/orange-red sweep wedge with radial fill progress + dashed border + outward chevrons
- * - DASH_THROUGH (RING): Sky-blue double-stroke expanding shockwave ring + inward/cross dash chevrons
- */
-function drawBossTelegraphs(
-  ctx: CanvasRenderingContext2D,
-  telegraphs: readonly BossTelegraph[],
-  timeSec: number
-): void {
-  for (let i = 0; i < telegraphs.length; i++) {
-    const t = telegraphs[i];
-    ctx.save();
-    ctx.translate(t.x, t.y);
-
-    if (t.shape === "CONE") {
-      const halfArc = (t.arcRad ?? Math.PI * 0.55) * 0.5;
-      const startAng = t.angle - halfArc;
-      const endAng = t.angle + halfArc;
-      const isActive = t.stage === "ACTIVE";
-      const prog = Math.max(0, Math.min(1, t.progress));
-
-      // Base translucent footprint showing exact danger boundary from frame 1
-      ctx.fillStyle = isActive
-        ? "rgba(234, 88, 12, 0.36)"
-        : "rgba(234, 88, 12, 0.14)";
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.arc(0, 0, t.radius, startAng, endAng);
-      ctx.closePath();
-      ctx.fill();
-
-      // Inner expanding fill progress sweep showing exact detonation timing
-      if (!isActive && prog > 0.01) {
-        const fillR = t.radius * prog;
-        const fillGrad = ctx.createRadialGradient(0, 0, 20, 0, 0, Math.max(25, fillR));
-        fillGrad.addColorStop(0, "rgba(251, 146, 60, 0.08)");
-        fillGrad.addColorStop(0.8, "rgba(234, 88, 12, 0.28)");
-        fillGrad.addColorStop(1, "rgba(254, 215, 170, 0.55)");
-        ctx.fillStyle = fillGrad;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, fillR, startAng, endAng);
-        ctx.closePath();
-        ctx.fill();
-
-        // Crisp timing arc line marching outward to the outer rim
-        ctx.strokeStyle = "#fed7aa";
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.arc(0, 0, fillR, startAng, endAng);
-        ctx.stroke();
-      }
-
-      // Outer high-contrast vermilion perimeter (dashed during tell, solid bright white-orange during active)
-      ctx.strokeStyle = isActive ? "#fff7ed" : "#fb923c";
-      ctx.lineWidth = isActive ? 4.5 : 3.0;
-      if (!isActive) ctx.setLineDash([16, 10]);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.arc(0, 0, t.radius, startAng, endAng);
-      ctx.closePath();
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Colorblind-safe directional "MOVE OUT" outward-pointing flank chevrons along cone edges
-      const chevronPulse = 0.65 + Math.sin(timeSec * 16) * 0.25;
-      ctx.strokeStyle = `rgba(254, 215, 170, ${chevronPulse.toFixed(2)})`;
-      ctx.lineWidth = 2.4;
-      ctx.lineCap = "round";
-      for (const edgeAng of [startAng, endAng]) {
-        const outDir = edgeAng === startAng ? edgeAng - Math.PI * 0.5 : edgeAng + Math.PI * 0.5;
-        for (const rFrac of [0.46, 0.78]) {
-          const ex = Math.cos(edgeAng) * t.radius * rFrac;
-          const ey = Math.sin(edgeAng) * t.radius * rFrac;
-          ctx.save();
-          ctx.translate(ex, ey);
-          ctx.rotate(outDir);
-          ctx.beginPath();
-          ctx.moveTo(-4, -7);
-          ctx.lineTo(5, 0);
-          ctx.lineTo(-4, 7);
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
-    } else if (t.shape === "RING") {
-      const isActive = t.stage === "ACTIVE";
-      const prog = Math.max(0, Math.min(1, t.progress));
-      const bandW = t.ringWidth ?? 52;
-      const launchR = t.innerRadius ?? 90;
-
-      if (!isActive) {
-        // Subtle dim outer reach boundary (slate, visually distinct from the amber launch charge ring!)
-        ctx.strokeStyle = "rgba(148, 163, 184, 0.24)";
-        ctx.lineWidth = 1.6;
-        ctx.setLineDash([10, 12]);
-        ctx.beginPath();
-        ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        // Base launch track right at innerRadius (where the wave erupts)
-        ctx.strokeStyle = "rgba(251, 191, 36, 0.22)";
-        ctx.lineWidth = 6.0;
-        ctx.beginPath();
-        ctx.arc(0, 0, launchR, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Inward-converging charge halo collapsing from (launchR + 64) -> launchR at exact 100%
-        const convergeR = launchR + (1 - prog) * 64;
-        ctx.strokeStyle = `rgba(253, 224, 71, ${(0.28 + prog * 0.58).toFixed(2)})`;
-        ctx.lineWidth = 2.2 + prog * 2.0;
-        ctx.setLineDash([8, 8]);
-        ctx.beginPath();
-        ctx.arc(0, 0, convergeR, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        // Distinct 360° Amber-Gold -> White radial charge arc filling 0% -> 100% right on launchR
-        ctx.strokeStyle = prog > 0.82 ? "#ffffff" : "#fbbf24";
-        ctx.lineWidth = 5.5 + prog * 2.5;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.arc(0, 0, launchR, -Math.PI * 0.5, -Math.PI * 0.5 + prog * Math.PI * 2);
-        ctx.stroke();
-
-        // Inner sky-blue glow foreshadowing the DASH-THROUGH wave that erupts at 100%
-        ctx.strokeStyle = `rgba(56, 189, 248, ${(0.25 + prog * 0.55).toFixed(2)})`;
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.arc(0, 0, launchR - 6, 0, Math.PI * 2);
-        ctx.stroke();
-      } else {
-        // Active expanding sky-blue shockwave ring (DASH THROUGH!)
-        const curR = t.currentRadius ?? t.radius * prog;
-        const innerR = Math.max(10, curR - bandW * 0.5);
-        const outerR = curR + bandW * 0.5;
-
-        const ringGrad = ctx.createRadialGradient(0, 0, innerR, 0, 0, outerR);
-        ringGrad.addColorStop(0, "rgba(56, 189, 248, 0.05)");
-        ringGrad.addColorStop(0.35, "rgba(56, 189, 248, 0.42)");
-        ringGrad.addColorStop(0.55, "rgba(224, 242, 254, 0.72)");
-        ringGrad.addColorStop(0.75, "rgba(56, 189, 248, 0.44)");
-        ringGrad.addColorStop(1, "rgba(56, 189, 248, 0.05)");
-
-        ctx.fillStyle = ringGrad;
-        ctx.beginPath();
-        ctx.arc(0, 0, outerR, 0, Math.PI * 2);
-        ctx.arc(0, 0, innerR, 0, Math.PI * 2, true);
-        ctx.fill();
-
-        // Crisp double-stroke shockwave rim
-        ctx.strokeStyle = "#e0f2fe";
-        ctx.lineWidth = 3.2;
-        ctx.beginPath();
-        ctx.arc(0, 0, outerR - 2, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 2.2;
-        ctx.setLineDash([14, 10]);
-        ctx.beginPath();
-        ctx.arc(0, 0, innerR + 2, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        // 8 inward-facing dash-through double chevrons on the ring
-        ctx.strokeStyle = "rgba(240, 249, 255, 0.88)";
-        ctx.lineWidth = 2.0;
-        ctx.lineCap = "round";
-        for (let k = 0; k < 8; k++) {
-          const a = (k / 8) * Math.PI * 2 + timeSec * 0.4;
-          const cx = Math.cos(a) * curR;
-          const cy = Math.sin(a) * curR;
-          ctx.save();
-          ctx.translate(cx, cy);
-          ctx.rotate(a + Math.PI);
-          ctx.beginPath();
-          ctx.moveTo(-6, -6);
-          ctx.lineTo(2, 0);
-          ctx.lineTo(-6, 6);
-          ctx.moveTo(1, -6);
-          ctx.lineTo(9, 0);
-          ctx.lineTo(1, 6);
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
-    } else if (t.shape === "TARGET_ZONE" || t.shape === "CIRCLE") {
-      const isActive = t.stage === "ACTIVE";
-      const prog = Math.max(0, Math.min(1, t.progress));
-      const isStack = t.answer === "STACK";
-
-      const baseFill = isStack
-        ? isActive
-          ? "rgba(250, 204, 21, 0.36)"
-          : "rgba(52, 211, 153, 0.16)"
-        : isActive
-        ? "rgba(234, 88, 12, 0.42)"
-        : "rgba(234, 88, 12, 0.14)";
-
-      ctx.fillStyle = baseFill;
-      ctx.beginPath();
-      ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (!isActive && prog > 0.01) {
-        const fillR = t.radius * prog;
-        const fillGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, Math.max(10, fillR));
-        if (isStack) {
-          fillGrad.addColorStop(0, "rgba(52, 211, 153, 0.10)");
-          fillGrad.addColorStop(0.78, "rgba(16, 185, 129, 0.28)");
-          fillGrad.addColorStop(1, "rgba(253, 224, 71, 0.58)");
-        } else {
-          fillGrad.addColorStop(0, "rgba(251, 146, 60, 0.12)");
-          fillGrad.addColorStop(0.78, "rgba(234, 88, 12, 0.30)");
-          fillGrad.addColorStop(1, "rgba(254, 215, 170, 0.60)");
-        }
-        ctx.fillStyle = fillGrad;
-        ctx.beginPath();
-        ctx.arc(0, 0, fillR, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = isStack ? "#fde047" : "#fed7aa";
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.arc(0, 0, fillR, 0, Math.PI * 2);
-        ctx.stroke();
-      } else if (isActive) {
-        const flashR = t.radius * (0.45 + prog * 0.55);
-        ctx.strokeStyle = `rgba(255, 247, 237, ${(1 - prog * 0.6).toFixed(2)})`;
-        ctx.lineWidth = 5.0 * (1 - prog * 0.5);
-        ctx.beginPath();
-        ctx.arc(0, 0, flashR, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      ctx.strokeStyle = isStack
-        ? isActive
-          ? "#fef08a"
-          : "#34d399"
-        : isActive
-        ? "#fff7ed"
-        : "#fb923c";
-      ctx.lineWidth = isActive ? 4.4 : 3.0;
-      if (!isActive) ctx.setLineDash([14, 9]);
-      ctx.beginPath();
-      ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Directional chevrons: inward for STACK, outward for MOVE_OUT / SPREAD
-      if (!isActive) {
-        const chevronPulse = 0.65 + Math.sin(timeSec * 16) * 0.25;
-        ctx.strokeStyle = isStack
-          ? `rgba(167, 243, 208, ${chevronPulse.toFixed(2)})`
-          : `rgba(254, 215, 170, ${chevronPulse.toFixed(2)})`;
-        ctx.lineWidth = 2.4;
-        ctx.lineCap = "round";
-        for (let k = 0; k < 4; k++) {
-          const a = (k / 4) * Math.PI * 2 + Math.PI * 0.25;
-          const cx = Math.cos(a) * (t.radius - 12);
-          const cy = Math.sin(a) * (t.radius - 12);
-          ctx.save();
-          ctx.translate(cx, cy);
-          ctx.rotate(isStack ? a + Math.PI : a);
-          ctx.beginPath();
-          ctx.moveTo(-4, -6);
-          ctx.lineTo(4, 0);
-          ctx.lineTo(-4, 6);
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
-    } else if (t.shape === "LINE") {
-      const isActive = t.stage === "ACTIVE";
-      const prog = Math.max(0, Math.min(1, t.progress));
-      const len = t.length ?? t.radius;
-      const halfW = (t.width ?? 72) * 0.5;
-      const isGetClose = t.answer === "GET_CLOSE";
-      const isBreakLine = t.answer === "BREAK_LINE";
-      const isBurrowTrail = Boolean(t.isBurrowTrail);
-
-      ctx.save();
-      ctx.rotate(t.angle);
-
-      if (isBurrowTrail) {
-        // Exact-width churning seabed dirt trench for Burrow Charge (exact visual = hitbox!)
-        ctx.fillStyle = isActive
-          ? "rgba(180, 83, 9, 0.44)"
-          : "rgba(146, 64, 14, 0.24)";
-        ctx.fillRect(0, -halfW, len, halfW * 2);
-
-        // Marching churned-earth fill showing exact subterranean eruption progress
-        const fillLen = isActive ? len * Math.min(1, prog + 0.12) : len * prog;
-        if (fillLen > 4) {
-          const dirtGrad = ctx.createLinearGradient(0, -halfW, 0, halfW);
-          dirtGrad.addColorStop(0, "rgba(251, 146, 60, 0.42)");
-          dirtGrad.addColorStop(0.5, "rgba(180, 83, 9, 0.48)");
-          dirtGrad.addColorStop(1, "rgba(251, 146, 60, 0.42)");
-          ctx.fillStyle = dirtGrad;
-          ctx.fillRect(0, -halfW, fillLen, halfW * 2);
-
-          // Leading upheaval ridge wave
-          ctx.strokeStyle = "#fff7ed";
-          ctx.lineWidth = 3.6;
-          ctx.beginPath();
-          ctx.moveTo(fillLen, -halfW);
-          ctx.lineTo(fillLen + 10, 0);
-          ctx.lineTo(fillLen, halfW);
-          ctx.stroke();
-        }
-
-        // Crisp trench edge walls showing exact ±halfW danger boundary
-        ctx.strokeStyle = isActive ? "#fef3c7" : "#fb923c";
-        ctx.lineWidth = isActive ? 4.2 : 3.2;
-        if (!isActive) ctx.setLineDash([16, 8]);
-        ctx.strokeRect(0, -halfW, len, halfW * 2);
-        ctx.setLineDash([]);
-
-        // Cracked sediment tracks & forward chevrons inside the dirt lane
-        ctx.strokeStyle = "rgba(254, 215, 170, 0.72)";
-        ctx.lineWidth = 2.4;
-        const step = 68;
-        const off = (timeSec * 190) % step;
-        for (let lx = off; lx < len - 18; lx += step) {
-          ctx.beginPath();
-          ctx.moveTo(lx - 10, -halfW * 0.56);
-          ctx.lineTo(lx + 8, 0);
-          ctx.lineTo(lx - 10, halfW * 0.56);
-          ctx.stroke();
-        }
-
-        // Scattered churned pebbles along the trench edges
-        ctx.fillStyle = "rgba(253, 186, 116, 0.75)";
-        for (let lx = 24; lx < len - 12; lx += 44) {
-          const jitterY = ((lx * 13) % 9) - 4;
-          ctx.beginPath();
-          ctx.arc(lx, -halfW + 7 + jitterY * 0.5, 3.2, 0, Math.PI * 2);
-          ctx.arc(lx + 18, halfW - 7 - jitterY * 0.5, 3.2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      } else {
-        // Base lane footprint
-        ctx.fillStyle = isBreakLine
-          ? isActive
-            ? "rgba(244, 63, 94, 0.36)"
-            : "rgba(244, 63, 94, 0.14)"
-          : isGetClose
-          ? isActive
-            ? "rgba(45, 212, 191, 0.34)"
-            : "rgba(45, 212, 191, 0.14)"
-          : isActive
-          ? "rgba(234, 88, 12, 0.38)"
-          : "rgba(234, 88, 12, 0.14)";
-        ctx.fillRect(0, -halfW, len, halfW * 2);
-
-        // Marching length progress fill
-        if (!isActive && prog > 0.01) {
-          const fillLen = len * prog;
-          ctx.fillStyle = isBreakLine
-            ? "rgba(244, 63, 94, 0.28)"
-            : isGetClose
-            ? "rgba(45, 212, 191, 0.26)"
-            : "rgba(251, 146, 60, 0.30)";
-          ctx.fillRect(0, -halfW, fillLen, halfW * 2);
-
-          ctx.strokeStyle = "#fff7ed";
-          ctx.lineWidth = 2.8;
-          ctx.beginPath();
-          ctx.moveTo(fillLen, -halfW);
-          ctx.lineTo(fillLen, halfW);
-          ctx.stroke();
-        }
-
-        // Outer border
-        ctx.strokeStyle = isBreakLine
-          ? "#fb7185"
-          : isGetClose
-          ? "#2dd4bf"
-          : isActive
-          ? "#fff7ed"
-          : "#fb923c";
-        ctx.lineWidth = isActive ? 4 : 2.8;
-        if (!isActive) ctx.setLineDash([14, 9]);
-        ctx.strokeRect(0, -halfW, len, halfW * 2);
-        ctx.setLineDash([]);
-
-        // Forward-pointing charge chevrons inside lane
-        ctx.strokeStyle = "rgba(255, 247, 237, 0.65)";
-        ctx.lineWidth = 2.2;
-        const step = 85;
-        const off = (timeSec * 150) % step;
-        for (let lx = off; lx < len - 24; lx += step) {
-          ctx.beginPath();
-          ctx.moveTo(lx - 8, -halfW * 0.45);
-          ctx.lineTo(lx + 6, 0);
-          ctx.lineTo(lx - 8, halfW * 0.45);
-          ctx.stroke();
-        }
-
-        // Pylon Relocate destination beacon circle
-        if (isGetClose) {
-          ctx.strokeStyle = "#5eead4";
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(len, 0, 56, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-      }
-
-      ctx.restore();
-    } else if (t.shape === "TETHER" && t.targetX !== undefined && t.targetY !== undefined) {
-      // Active Boss Grab / Crush Tether line with break tension thinning (white -> red-orange)
-      const dx = t.targetX - t.x;
-      const dy = t.targetY - t.y;
-      const tension = Math.max(0, Math.min(1, t.tensionFrac ?? 0));
-      const isCrush = t.moveName.toUpperCase().includes("CRUSH");
-
-      ctx.strokeStyle =
-        tension > 0.68
-          ? "#fb923c"
-          : tension > 0.35
-          ? "#fca5a5"
-          : isCrush
-          ? "#f8fafc"
-          : "#f43f5e";
-      ctx.lineWidth = Math.max(2.2, 6.2 - tension * 3.4);
-      ctx.setLineDash([10, 6]);
-      ctx.lineDashOffset = -timeSec * 95;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(dx, dy);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Midpoint break-tension callout pill
-      const mx = dx * 0.5;
-      const my = dy * 0.5;
-      const label = isCrush ? "CRUSHING! DASH / PULL" : "DASH TO BREAK";
-      const boxW = isCrush ? 142 : 96;
-      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
-      ctx.fillRect(mx - boxW * 0.5, my - 11, boxW, 22);
-      ctx.strokeStyle = tension > 0.65 ? "#fb923c" : "#f43f5e";
-      ctx.lineWidth = 1.4;
-      ctx.strokeRect(mx - boxW * 0.5, my - 11, boxW, 22);
-      ctx.fillStyle = tension > 0.65 ? "#fde047" : "#fda4af";
-      ctx.font = '700 10px "JetBrains Mono", monospace';
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(label, mx, my);
-    }
-
-    ctx.restore();
-  }
-}
-
 function drawDownedReviveRing(
   ctx: CanvasRenderingContext2D,
   player: CreatureEntity,
@@ -1261,7 +803,7 @@ function drawArenaToys(
         ctx.fill();
       }
     } else {
-      // ANCHOR_PYLON — hexagonal conductive abyssal mooring pillar for Bio-Anchor swings & cover
+      // ANCHOR_PYLON — hexagonal conductive abyssal mooring pillar for Grapple reels & cover
       const flash = toy.flashTicks > 0;
       const r = toy.radius;
       const pulse = 0.65 + Math.sin(timeSec * 3.8 + toy.pulsePhase) * 0.25;
@@ -1312,57 +854,6 @@ function drawArenaToys(
   }
 }
 
-function drawInkClouds(
-  ctx: CanvasRenderingContext2D,
-  clouds: readonly InkCloudEntity[],
-  timeSec: number
-): void {
-  for (let i = 0; i < clouds.length; i++) {
-    const cloud = clouds[i];
-    const fade = Math.max(0.12, Math.min(1, cloud.ticksRemaining / 45));
-    const pulse = 1 + Math.sin(timeSec * 3.4 + cloud.id) * 0.03;
-    const r = cloud.radius * pulse;
-
-    ctx.save();
-    ctx.translate(cloud.x, cloud.y);
-    ctx.globalAlpha = fade;
-
-    // Deep abyssal violet-indigo fluid plume with radial falloff
-    const plumeGrad = ctx.createRadialGradient(0, 0, r * 0.14, 0, 0, r);
-      plumeGrad.addColorStop(0, "rgba(49, 18, 92, 0.68)");
-      plumeGrad.addColorStop(0.58, "rgba(88, 28, 135, 0.44)");
-      plumeGrad.addColorStop(0.86, "rgba(59, 7, 100, 0.18)");
-      plumeGrad.addColorStop(1, "rgba(30, 27, 75, 0)");
-    ctx.fillStyle = plumeGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Organic drifting billowing lobes
-    for (let l = 0; l < 5; l++) {
-      const a = (l / 5) * Math.PI * 2 + timeSec * 0.32 + cloud.id;
-      const dist = r * 0.44;
-      const lr = r * (0.42 + (l % 2) * 0.09);
-      ctx.fillStyle = "rgba(126, 34, 206, 0.18)";
-      ctx.beginPath();
-      ctx.arc(Math.cos(a) * dist, Math.sin(a) * dist, lr, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Subtle swirling drag perimeter ring
-    ctx.strokeStyle = "rgba(168, 85, 247, 0.34)";
-    ctx.lineWidth = 1.8;
-    ctx.setLineDash([14, 14]);
-    ctx.rotate(timeSec * 0.45);
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    ctx.restore();
-  }
-}
-
 function drawElectricArcs(
   ctx: CanvasRenderingContext2D,
   arcs: readonly ElectricArcVisual[],
@@ -1381,7 +872,7 @@ function drawElectricArcs(
     const nx = -uy;
     const ny = ux;
     const segments = Math.max(5, Math.min(14, Math.floor(dist / 22)));
-    const jitterAmp = a.kind === "TRIPWIRE" ? 6.5 : 11;
+    const jitterAmp = 11;
     const flickerSeed = Math.floor(timeSec * 40) + a.id * 17;
 
     const ptsX: number[] = [];
@@ -1404,7 +895,7 @@ function drawElectricArcs(
     // Outer electric violet-indigo bloom
     ctx.globalAlpha = alpha * 0.42;
     ctx.strokeStyle = a.kind === "TETHER" ? "#a5b4fc" : "#818cf8";
-    ctx.lineWidth = a.kind === "TRIPWIRE" ? 6.5 : 9.5;
+    ctx.lineWidth = 9.5;
     ctx.beginPath();
     ctx.moveTo(ptsX[0], ptsY[0]);
     for (let s = 1; s <= segments; s++) ctx.lineTo(ptsX[s], ptsY[s]);
@@ -1413,7 +904,7 @@ function drawElectricArcs(
     // Bright cyan-white arc core
     ctx.globalAlpha = alpha * 0.96;
     ctx.strokeStyle = "#e0e7ff";
-    ctx.lineWidth = a.kind === "TRIPWIRE" ? 1.8 : 2.5;
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(ptsX[0], ptsY[0]);
     for (let s = 1; s <= segments; s++) ctx.lineTo(ptsX[s], ptsY[s]);
@@ -1543,7 +1034,7 @@ function drawCreature(
   ctx: CanvasRenderingContext2D,
   creature: CreatureEntity,
   timeSec: number,
-  isTestDrive: boolean,
+  hideHpBar: boolean,
   isLocal = creature.isPlayer,
   isAlly = false
 ): void {
@@ -1612,20 +1103,26 @@ function drawCreature(
     ctx.restore();
   }
 
-  // 0d. Voltaic Hydro-Disrupt crackling soft-CC halo
-  if (creature.hydroDisruptTicks > 0) {
-    const pulse = 0.68 + Math.sin(timeSec * 32 + creature.id) * 0.28;
-    const ringR = Math.max(creature.coreRadius + 12, creature.boundingRadius + 5);
+  // 0d. Ink Cloak: the next hit is negated
+  if (creature.cloakTicks > 0) {
+    const cloakR = Math.max(creature.coreRadius + 16, creature.boundingRadius + 6);
+    const fading = creature.cloakTicks < 40 ? 0.55 + Math.sin(timeSec * 26) * 0.35 : 1;
     ctx.save();
     ctx.translate(creature.x, creature.y);
-    ctx.strokeStyle = `rgba(129, 140, 248, ${pulse.toFixed(2)})`;
+    ctx.globalAlpha = fading;
+    ctx.fillStyle = "rgba(76, 29, 149, 0.34)";
+    ctx.strokeStyle = "#c084fc";
     ctx.lineWidth = 2.6;
-    ctx.setLineDash([7, 7]);
-    ctx.rotate(timeSec * 4.8);
     ctx.beginPath();
-    ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+    for (let k = 0; k <= 48; k++) {
+      const a = (k / 48) * Math.PI * 2;
+      const wave = cloakR + Math.sin(a * 6 + timeSec * 5) * 3.5;
+      if (k === 0) ctx.moveTo(Math.cos(a) * wave, Math.sin(a) * wave);
+      else ctx.lineTo(Math.cos(a) * wave, Math.sin(a) * wave);
+    }
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
-    ctx.setLineDash([]);
     ctx.restore();
   }
 
@@ -1785,41 +1282,18 @@ function drawCreature(
     ctx.restore();
   }
 
-  // 1a. Smooth Tapered Organic Root-Collar Seams linking parent -> child branching nodes
-  const organByNodeId = new Map<string, MountedOrganState>();
-  for (let i = 0; i < creature.organs.length; i++) {
-    organByNodeId.set(creature.organs[i].node.nodeId, creature.organs[i]);
-  }
-  for (let i = 0; i < creature.organs.length; i++) {
-    const org = creature.organs[i];
-    let px = creature.x;
-    let py = creature.y;
-    let pRadius = creature.coreRadius;
-    let parentColor = creature.color;
-    if (org.node.parentId === "CORE" && org.node.mountSegment === "TAIL" && plan.hasArticulatedTail) {
-      px = creature.tailWorldX;
-      py = creature.tailWorldY;
-      pRadius = plan.tailRadius ?? creature.coreRadius * 0.65;
-    } else if (org.node.parentId !== "CORE") {
-      const parent = organByNodeId.get(org.node.parentId);
-      if (parent) {
-        px = parent.worldX;
-        py = parent.worldY;
-        pRadius = parent.radius;
-        parentColor = ORGAN_SPECS[parent.node.organId].accentColor;
-      }
-    }
+  // 1a. Root collars joining each organ to the body
+  for (const org of creature.organs) {
     drawOrganicRootCollar(
       ctx,
-      px,
-      py,
-      pRadius,
+      creature.x,
+      creature.y,
+      creature.coreRadius,
       org.worldX,
       org.worldY,
       org.radius,
-      parentColor,
-      ORGAN_SPECS[org.node.organId].accentColor,
-      org.node.depth
+      creature.color,
+      ORGAN_SPECS[org.node.organId].accentColor
     );
   }
 
@@ -2063,86 +1537,57 @@ function drawCreature(
     ctx.restore();
   }
 
-  // BASTION Active Frontal Aegis Shield Arc & Hold-to-Charge Siege Bull-Rush Prow Gauge
-  if (
-    creature.coreBodyPlan === "BASTION" &&
-    (creature.braceTicks > 0 || creature.dashActiveTicks > 0 || creature.dashChargeTicks > 0)
-  ) {
-    const isPerfectWindow =
-      creature.dashActiveTicks > 0 ||
-      (creature.braceTicks > 0 &&
-        creature.braceElapsedTicks <= (plan.perfectBraceWindowTicks ?? 16)) ||
-      (creature.dashChargeTicks > 0 &&
-        creature.dashChargeTicks <= (plan.perfectBraceWindowTicks ?? 16));
-    const shieldR = r + 18;
-    const halfArc = SIM_CONFIG.bastionBraceFrontArcRad * 0.5;
+  // Raised guard: bright while a perfect parry is possible, thinner for a good one, dull when held
+  const guard = getGuardParams(creature);
+  if (guard && (creature.guardTicks > 0 || creature.guardLockoutTicks > 0)) {
+    const up = creature.guardTicks > 0;
+    const perfect = up && creature.guardTicks <= guard.perfectTicks;
+    const good = up && creature.guardTicks <= guard.goodTicks;
+    const half = guard.frontArcRad * 0.5;
     ctx.save();
-    ctx.strokeStyle = isPerfectWindow ? "#fef08a" : "#f59e0b";
-    ctx.lineWidth = isPerfectWindow ? 7.5 : 5.5;
     ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.arc(0, 0, shieldR, -halfArc, halfArc);
-    ctx.stroke();
-
-    ctx.strokeStyle = isPerfectWindow
-      ? "rgba(255, 255, 255, 0.92)"
-      : "rgba(254, 243, 199, 0.65)";
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.arc(0, 0, shieldR + 4, -halfArc * 0.88, halfArc * 0.88);
-    ctx.stroke();
-
-    // Hold-to-charge Siege Ram fill gauge + extending forward spearhead
-    if (creature.dashChargeTicks > 0) {
-      const span = Math.max(1, SIM_CONFIG.bastionChargeMaxTicks - SIM_CONFIG.bastionChargeTapCutoffTicks);
-      const cf =
-        creature.dashChargeTicks <= SIM_CONFIG.bastionChargeTapCutoffTicks
-          ? 0
-          : Math.min(1, (creature.dashChargeTicks - SIM_CONFIG.bastionChargeTapCutoffTicks) / span);
-      const gaugeR = shieldR + 10;
-
-      // Subtle charge track
-      ctx.strokeStyle = "rgba(245, 158, 11, 0.28)";
-      ctx.lineWidth = 4.2;
+    if (up) {
+      ctx.strokeStyle = perfect ? "#ffffff" : good ? "#fdba74" : "rgba(148, 163, 184, 0.85)";
+      ctx.lineWidth = perfect ? 8 : good ? 6 : 4;
       ctx.beginPath();
-      ctx.arc(0, 0, gaugeR, -halfArc, halfArc);
+      ctx.arc(0, 0, r + 18, -half, half);
       ctx.stroke();
-
-      // Golden-white charge arc filling symmetrically from the nose outward
-      if (cf > 0.01) {
-        const fillHalf = halfArc * cf;
-        ctx.strokeStyle = cf >= 0.95 ? "#ffffff" : "#fde047";
-        ctx.lineWidth = 5.2 + cf * 2.5;
+      if (perfect) {
+        ctx.strokeStyle = "rgba(251, 146, 60, 0.6)";
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(0, 0, gaugeR, -fillHalf, fillHalf);
+        ctx.arc(0, 0, r + 25, -half * 0.9, half * 0.9);
         ctx.stroke();
-
-        // Forward aiming Siege Ram chevron extending ahead of Bastion's prow
-        const tipX = gaugeR + 12 + cf * 32;
-        const baseX = gaugeR + 2;
-        const wingY = 9 + cf * 8;
-        ctx.fillStyle = cf >= 0.95 ? "rgba(255, 251, 235, 0.92)" : "rgba(251, 191, 36, 0.72)";
-        ctx.beginPath();
-        ctx.moveTo(tipX, 0);
-        ctx.lineTo(baseX, -wingY);
-        ctx.lineTo(baseX + 6, 0);
-        ctx.lineTo(baseX, wingY);
-        ctx.closePath();
-        ctx.fill();
       }
-    } else if (creature.dashActiveTicks > 0 && creature.dashActiveChargeFrac >= 0.08) {
-      // Blazing Siege Bull-Rush prow shock-cone during active charged rush
-      const cf = creature.dashActiveChargeFrac;
-      const tipX = shieldR + 22 + cf * 26;
-      const wingY = 16 + cf * 14;
-      ctx.strokeStyle = "#fffbeb";
-      ctx.lineWidth = 3.6 + cf * 2.4;
+    } else {
+      // Whiffed: a broken arc closes as the lockout runs out
+      const left = creature.guardLockoutTicks / guard.whiffLockoutTicks;
+      ctx.strokeStyle = "rgba(251, 113, 133, 0.75)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([7, 9]);
       ctx.beginPath();
-      ctx.moveTo(shieldR - 4, -wingY);
-      ctx.lineTo(tipX, 0);
-      ctx.lineTo(shieldR - 4, wingY);
+      ctx.arc(0, 0, r + 18, -half * left, half * left);
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  // Piercing Lunge: the lance grows with the charge, and leads the lunge itself
+  if (creature.lungeChargeTicks > 0 || creature.lungeActive) {
+    const charge = creature.lungeActive
+      ? Math.max(0.35, creature.lungePower)
+      : Math.min(1, creature.lungeChargeTicks / ORGAN_SPECS.PIERCING_LUNGE.lungeChargeTicks!);
+    const tip = r + 22 + charge * 44;
+    const wing = 7 + charge * 7;
+    ctx.save();
+    ctx.fillStyle = charge >= 1 || creature.lungeActive ? "rgba(255, 255, 255, 0.92)" : "rgba(103, 232, 249, 0.6)";
+    ctx.beginPath();
+    ctx.moveTo(tip, 0);
+    ctx.lineTo(r + 6, -wing);
+    ctx.lineTo(r + 13, 0);
+    ctx.lineTo(r + 6, wing);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   }
 
@@ -2218,7 +1663,7 @@ function drawCreature(
   ctx.restore();
 
   // 4. Compact overhead HP bar (positioned cleanly above core)
-  if (!isTestDrive) {
+  if (!hideHpBar) {
     const hpFrac = Math.max(0, Math.min(1, creature.hp / creature.maxHp));
     const barW = 58;
     const barH = 5.5;
@@ -2229,6 +1674,13 @@ function drawCreature(
     ctx.beginPath();
     ctx.roundRect(bx - 1.5, by - 1.5, barW + 3, barH + 3, 3);
     ctx.fill();
+
+    // Grey: lost HP that dealing damage still wins back
+    if (creature.rallyHp > 0) {
+      const rallyFrac = Math.min(1, (creature.hp + creature.rallyHp) / creature.maxHp);
+      ctx.fillStyle = "rgba(203, 213, 225, 0.72)";
+      ctx.fillRect(bx, by, barW * rallyFrac, barH);
+    }
 
     ctx.fillStyle = creature.downed
       ? "#f43f5e"
@@ -2259,8 +1711,7 @@ function drawOrganicRootCollar(
   cy: number,
   childRadius: number,
   parentColor: string,
-  childColor: string,
-  depth: OrganDepth
+  childColor: string
 ): void {
   const dx = cx - px;
   const dy = cy - py;
@@ -2313,7 +1764,7 @@ function drawOrganicRootCollar(
 
   // Dark contoured membrane edges
   ctx.strokeStyle = "rgba(4, 12, 20, 0.72)";
-  ctx.lineWidth = depth === 1 ? 1.5 : 1.1;
+  ctx.lineWidth = 1.5;
   ctx.stroke();
 
   // Subtle wet translucent rim highlight along upper tendon wall
@@ -2331,7 +1782,7 @@ function drawOrganicRootCollar(
 
   // Bioluminescent central nerve filament bridging parent into organ
   ctx.strokeStyle = hexToRgba(childColor, 0.52);
-  ctx.lineWidth = depth === 1 ? 1.8 : 1.3;
+  ctx.lineWidth = 1.8;
   ctx.lineCap = "round";
   ctx.beginPath();
   ctx.moveTo(sx, sy);
@@ -2409,7 +1860,7 @@ function drawMountedOrgan(
     case "JET_FLAGELLA": {
       // Translucent siphon bell + 3 layered animated undulating cilia strands
       const thrustActive =
-        Math.abs(creature.lastThrottle) > 0.08 || creature.lastBoost || isFlashing;
+        Math.abs(creature.lastThrottle) > 0.08 || creature.dashActiveTicks > 0 || isFlashing;
       const freq = thrustActive ? 25 : 9;
       const amp = thrustActive ? 7.4 : 3.2;
 
@@ -2479,7 +1930,7 @@ function drawMountedOrgan(
       // Enamel ivory serrated lance blade
       const bladeGrad = ctx.createLinearGradient(-6, -8, 23, 8);
       if (isFlashing) {
-        bladeGrad.addColorStop(0, "#fef9c3");
+        bladeGrad.addColorStop(0, "#ffedd5");
         bladeGrad.addColorStop(1, "#ffffff");
       } else {
         bladeGrad.addColorStop(0, "#cbd5e1");
@@ -2549,7 +2000,7 @@ function drawMountedOrgan(
       break;
     }
 
-    case "HARPOON_TENDRIL": {
+    case "GRAPPLE": {
       // Coiled muscular bio-winch pod with wound sinew rings + barbed teal spearhead
       const ready = organ.cooldownTicks === 0;
       const breath = 1 + Math.sin(timeSec * 5.2 + index) * 0.04;
@@ -2659,7 +2110,7 @@ function drawMountedOrgan(
 
       // Glowing gullet cavity between mandibles
       const throatGlow = ctx.createRadialGradient(3, 0, 1, 3, 0, r * 0.45);
-      throatGlow.addColorStop(0, "#fef08a");
+      throatGlow.addColorStop(0, "#fed7aa");
       throatGlow.addColorStop(0.5, "rgba(251, 113, 133, 0.75)");
       throatGlow.addColorStop(1, "rgba(136, 19, 55, 0)");
       ctx.fillStyle = throatGlow;
@@ -2705,7 +2156,7 @@ function drawMountedOrgan(
       const br = r * pulse;
 
       const grad = ctx.createRadialGradient(0, -2, 2, 1, 0, br);
-      grad.addColorStop(0, "#fef9c3");
+      grad.addColorStop(0, "#ffedd5");
       grad.addColorStop(0.32, "#fb923c");
       grad.addColorStop(0.65, "#dc2626");
       grad.addColorStop(1, "#7f1d1d");
@@ -2719,7 +2170,7 @@ function drawMountedOrgan(
       ctx.stroke();
 
       // Pulsing branched plasma veins
-      ctx.strokeStyle = "rgba(254, 240, 138, 0.82)";
+      ctx.strokeStyle = "rgba(254, 215, 170, 0.82)";
       ctx.lineWidth = 1.3;
       ctx.lineCap = "round";
       ctx.beginPath();
@@ -2795,45 +2246,28 @@ function drawMountedOrgan(
       break;
     }
 
-    case "BIO_ANCHOR": {
-      // Heavy Abyssal Terrain Grapnel — armored teal drum + 3-pronged articulated hook claw
+    case "PIERCING_LUNGE": {
+      // Folded lance: a long keel blade with two swept fins
       const ready = organ.cooldownTicks === 0;
-      const podGrad = ctx.createRadialGradient(-3, -3, 1, -2, 0, r * 0.9);
-      podGrad.addColorStop(0, "#115e59");
-      podGrad.addColorStop(0.65, "#0f766e");
-      podGrad.addColorStop(1, "#042f2e");
-      ctx.fillStyle = podGrad;
-      ctx.strokeStyle = isFlashing ? "#ffffff" : "#5eead4";
-      ctx.lineWidth = 2.0;
+      ctx.fillStyle = isFlashing ? "#ffffff" : ready ? spec.accentColor : "#334155";
+      ctx.strokeStyle = "#e0f2fe";
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(-2, 0, r * 0.8, 0, Math.PI * 2);
+      ctx.moveTo(r + 13, 0);
+      ctx.lineTo(1, -5);
+      ctx.lineTo(-6, -r * 0.95);
+      ctx.lineTo(-r * 0.7, -3);
+      ctx.lineTo(-r * 0.7, 3);
+      ctx.lineTo(-6, r * 0.95);
+      ctx.lineTo(1, 5);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
-
-      // Reinforced spool ring
-      ctx.strokeStyle = "rgba(153, 246, 228, 0.5)";
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = "rgba(4, 11, 18, 0.55)";
       ctx.beginPath();
-      ctx.arc(-2, 0, r * 0.44, 0, Math.PI * 2);
+      ctx.moveTo(-r * 0.5, 0);
+      ctx.lineTo(r + 7, 0);
       ctx.stroke();
-
-      // Triple curved anchor grapnel flukes (+X forward)
-      ctx.strokeStyle = isFlashing ? "#ffffff" : ready ? "#99f6e4" : "#2dd4bf";
-      ctx.lineWidth = 2.4;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(2, 0);
-      ctx.lineTo(17, 0);
-      ctx.moveTo(15, 0);
-      ctx.quadraticCurveTo(13, -7, 7, -8.5);
-      ctx.moveTo(15, 0);
-      ctx.quadraticCurveTo(13, 7, 7, 8.5);
-      ctx.stroke();
-
-      ctx.fillStyle = ready ? "#f0fdfa" : "#5eead4";
-      ctx.beginPath();
-      ctx.arc(17.5, 0, 2.2, 0, Math.PI * 2);
-      ctx.fill();
       break;
     }
 
@@ -2890,13 +2324,13 @@ function drawMountedOrgan(
       break;
     }
 
-    case "INK_VENT": {
+    case "INK_CLOAK": {
       // Pressurized Abyssal Cuttlefish Ink Gland — bulbous violet sac + twin exhaust nozzles
       const ready = organ.cooldownTicks === 0;
       const squeeze = isFlashing ? 0.82 : 1 + Math.sin(timeSec * 5.8 + index) * 0.05;
       ctx.scale(squeeze, 1 / Math.sqrt(squeeze));
 
-      // Twin rear-flared violet ink vent nozzles (+X outward)
+      // Twin rear-flared violet ink nozzles (+X outward)
       ctx.fillStyle = "#3b0764";
       ctx.strokeStyle = ready ? "#d8b4fe" : "#7e22ce";
       ctx.lineWidth = 1.5;
@@ -2966,57 +2400,6 @@ function drawMountedOrgan(
     ctx.stroke();
   }
 
-  // STATE 2c: Heavy weapon charge-glow telegraph sightline & contracting muzzle halo
-  if (organ.telegraphTicks && organ.telegraphTicks > 0) {
-    const maxT = Math.max(1, organ.telegraphMaxTicks ?? SIM_CONFIG.heavyWeaponTelegraphTicks);
-    const prog = Math.max(0, Math.min(1, 1 - organ.telegraphTicks / maxT));
-    const chargeColor =
-      organ.node.organId === "HARPOON_TENDRIL" ? "#2dd4bf" : "#fb923c";
-
-    ctx.save();
-    ctx.rotate(organ.worldAngle);
-
-    // Long luminous aiming sight-ray along muzzle (+X in organ-local space)
-    const rayLen = 210 + prog * 70;
-    const rayGrad = ctx.createLinearGradient(r, 0, r + rayLen, 0);
-    rayGrad.addColorStop(0, hexToRgba(chargeColor, 0.72 + prog * 0.25));
-    rayGrad.addColorStop(0.65, hexToRgba(chargeColor, 0.36 + prog * 0.22));
-    rayGrad.addColorStop(1, hexToRgba(chargeColor, 0));
-
-    // Soft outer beam
-    ctx.strokeStyle = rayGrad;
-    ctx.lineWidth = 5.5 + prog * 4;
-    ctx.beginPath();
-    ctx.moveTo(r, 0);
-    ctx.lineTo(r + rayLen, 0);
-    ctx.stroke();
-
-    // Crisp dashed white-hot aiming core
-    ctx.strokeStyle = hexToRgba("#ffffff", 0.55 + prog * 0.4);
-    ctx.lineWidth = 1.8 + prog * 1.2;
-    ctx.setLineDash([12, 8]);
-    ctx.beginPath();
-    ctx.moveTo(r + 2, 0);
-    ctx.lineTo(r + rayLen * 0.92, 0);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Contracting outer lock-on ring + glowing muzzle core
-    const haloR = r * (2.25 - prog * 1.15);
-    ctx.strokeStyle = hexToRgba(chargeColor, 0.65 + prog * 0.35);
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    ctx.arc(r * 0.75, 0, haloR, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.fillStyle = hexToRgba("#ffffff", 0.55 + prog * 0.45);
-    ctx.beginPath();
-    ctx.arc(r * 0.9, 0, 3.5 + prog * 4.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-  }
-
   ctx.restore();
 }
 
@@ -3029,8 +2412,7 @@ function drawProjectiles(
     const p = snapshot.projectiles[i];
     const angle = Math.atan2(p.vy, p.vx);
 
-    if (p.kind === "HARPOON" || p.kind === "ANCHOR_HOOK") {
-      const isAnchor = p.kind === "ANCHOR_HOOK";
+    if (p.kind === "GRAPPLE_HOOK") {
       const owner = snapshot.creatures.find((c) => c.id === p.ownerCreatureId);
       if (owner && owner.alive) {
         const org = owner.organs.find(
@@ -3039,16 +2421,16 @@ function drawProjectiles(
         const ox = org ? org.worldX : owner.x;
         const oy = org ? org.worldY : owner.y;
         ctx.save();
-        ctx.strokeStyle = isAnchor ? "rgba(20, 184, 166, 0.34)" : "rgba(45, 212, 191, 0.28)";
-        ctx.lineWidth = isAnchor ? 7 : 6;
+        ctx.strokeStyle = "rgba(45, 212, 191, 0.28)";
+        ctx.lineWidth = 6;
         ctx.beginPath();
         ctx.moveTo(ox, oy);
         ctx.lineTo(p.x, p.y);
         ctx.stroke();
 
-        ctx.strokeStyle = isAnchor ? "rgba(153, 246, 228, 0.92)" : "rgba(94, 234, 212, 0.85)";
-        ctx.lineWidth = isAnchor ? 2.5 : 2.1;
-        ctx.setLineDash(isAnchor ? [8, 4] : [6, 4]);
+        ctx.strokeStyle = "rgba(94, 234, 212, 0.85)";
+        ctx.lineWidth = 2.1;
+        ctx.setLineDash([6, 4]);
         ctx.beginPath();
         ctx.moveTo(ox, oy);
         ctx.lineTo(p.x, p.y);
@@ -3059,36 +2441,17 @@ function drawProjectiles(
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(angle);
-      if (isAnchor) {
-        // Heavy 3-pronged terrain grapnel hook
-        ctx.strokeStyle = "#99f6e4";
-        ctx.lineWidth = 2.8;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(-6, 0);
-        ctx.lineTo(13, 0);
-        ctx.moveTo(10, 0);
-        ctx.quadraticCurveTo(8, -8, 1, -10);
-        ctx.moveTo(10, 0);
-        ctx.quadraticCurveTo(8, 8, 1, 10);
-        ctx.stroke();
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.arc(12.5, 0, 2.8, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.fillStyle = "#5eead4";
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(14.5, 0);
-        ctx.lineTo(-4.5, -7);
-        ctx.lineTo(-1, 0);
-        ctx.lineTo(-4.5, 7);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
+      ctx.fillStyle = "#5eead4";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(14.5, 0);
+      ctx.lineTo(-4.5, -7);
+      ctx.lineTo(-1, 0);
+      ctx.lineTo(-4.5, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
       ctx.restore();
     } else {
       // Dripping luminous ACID_GLOB
@@ -3262,7 +2625,7 @@ function drawOffscreenPointers(
 }
 
 /**
- * Renders a standalone animated silhouette of any freeform branching CreatureBlueprint.
+ * Renders a standalone animated silhouette of any CreatureBlueprint.
  */
 export function renderBlueprintPreviewCanvas(
   ctx: CanvasRenderingContext2D,
@@ -3299,6 +2662,8 @@ export function renderBlueprintPreviewCanvas(
       disabledTicks: 0,
       flashTicks: 0,
       tipSpeed: 0,
+      triggerHeld: false,
+      actionTicks: 0,
       voltaicCharge: node.organId === "VOLTAIC_NODE" ? 65 : 0,
     };
   });
@@ -3342,16 +2707,19 @@ export function renderBlueprintPreviewCanvas(
     dashDirY: 0,
     dashTargetSpeed: 0,
     dashWasPressed: false,
-    dashChargeTicks: 0,
-    dashChargeMaxTicks: SIM_CONFIG.bastionChargeMaxTicks,
-    dashActiveChargeFrac: 0,
-    dashRamHitDone: false,
     iframeTicks: 0,
     dashStrikeTicks: 0,
-    braceTicks: 0,
-    braceElapsedTicks: 0,
+    guardTicks: 0,
+    guardBlocked: false,
+    guardLockoutTicks: 0,
+    guardWasPressed: false,
+    rallyHp: 0,
+    rallyTicks: 0,
+    cloakTicks: 0,
+    lungeChargeTicks: 0,
+    lungeActive: false,
+    lungePower: 0,
     recentBlastHitTicks: 0,
-    hydroDisruptTicks: 0,
     tailAngleOffset: 0,
     tailAngularVelocity: 0,
     tailWorldX: plan.hasArticulatedTail ? -(plan.tailOffset ?? 44) : 0,
@@ -3363,7 +2731,6 @@ export function renderBlueprintPreviewCanvas(
     downed: false,
     inAbyssalCurrent: false,
     lastThrottle: 0.5,
-    lastBoost: false,
   };
 
   const span = Math.max(150, maxReach * 2.25);

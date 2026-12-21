@@ -1,7 +1,14 @@
-/** Resolves boss moves against players: hit shapes, braces and dodges, grabs and their escapes. */
+/** Resolves boss moves against players: hit shapes, parries and dodges, grabs and their escapes. */
 import { CORE_BODY_PLANS, SIM_CONFIG } from "../config.ts";
 import { ARENA_MAPS } from "./maps.ts";
+import { evaluateGuard, getGuardParams } from "./guard.ts";
 import { findFacingPart } from "./organs.ts";
+import {
+  announceGoodParry,
+  announceHeldGuard,
+  explainMissedParry,
+  resolvePerfectParry,
+} from "./parry.ts";
 import { applyForceAtWorldPoint, applyImpulseAtWorldPoint, wrapAngleRad } from "./physics.ts";
 import type { BossMoveSpec, ControlInput, CreatureEntity } from "./types.ts";
 import { isMoveWeakenedByBreakable } from "./bossController.ts";
@@ -177,93 +184,15 @@ export function resolveBossMoveHits(
 
     sim.bossMoveHitPlayerIds.add(target.id);
 
-    // 1. Bastion Frontal Shield-Surge / Brace Parry & Block
     const targetPlan = CORE_BODY_PLANS[target.coreBodyPlan];
-    if (
-      targetPlan.dashVariant === "BASTION_BRACE" &&
-      (target.braceTicks > 0 || target.dashActiveTicks > 0 || target.dashChargeTicks > 0)
-    ) {
-      const angleToBoss = Math.atan2(boss.y - target.y, boss.x - target.x);
-      const angleToSrc = Math.atan2(hitSrcY - target.y, hitSrcX - target.x);
-      const frontDiff = Math.min(
-        Math.abs(wrapAngleRad(angleToBoss - target.angle)),
-        Math.abs(wrapAngleRad(angleToSrc - target.angle))
-      );
-      if (frontDiff <= SIM_CONFIG.bastionBraceFrontArcRad * 0.5) {
-        const isPerfect =
-          target.dashActiveTicks > 0 ||
-          (target.braceTicks > 0 && target.braceElapsedTicks <= targetPlan.perfectBraceWindowTicks) ||
-          (target.dashChargeTicks > 0 && target.dashChargeTicks <= targetPlan.perfectBraceWindowTicks);
-        if (isPerfect) {
-          const bonusMult = 1 + (target.perfectBraceBonus ?? 0);
-          const isRealBoss = sim.bossState?.bossId !== "TRAINING_DUMMY";
-          let dimMult = 1.0;
-          if (isRealBoss) {
-            // Rolling 10s diminishing returns + per-move stagger cap so co-op Bastion cannot chain-stagger!
-            const windowStart = sim.tick - SIM_CONFIG.bastionPerfectBraceWindowTicks;
-            sim.bossPerfectBraceRecentTicks = sim.bossPerfectBraceRecentTicks.filter((tk) => tk >= windowStart);
-            const dimTable = SIM_CONFIG.bastionPerfectBraceDiminishMults;
-            dimMult = dimTable[Math.min(sim.bossPerfectBraceRecentTicks.length, dimTable.length - 1)];
-            sim.bossPerfectBraceRecentTicks.push(sim.tick);
-          }
-          const rawStagger = move.staggerOnPerfectBrace * bonusMult * (target.staggerMult ?? 1) * dimMult;
-          const moveCap = move.staggerOnPerfectBrace * SIM_CONFIG.bastionPerfectBracePerMoveCapMult;
-          const staggerGain = isRealBoss
-            ? Math.max(0, Math.min(rawStagger, moveCap - sim.bossMoveBraceStaggerAwarded))
-            : rawStagger;
-          sim.bossMoveBraceStaggerAwarded += staggerGain;
-          const stats = sim.matchStats.get(target.id);
-          if (stats) {
-            stats.perfectBraces++;
-            stats.staggerDealt += staggerGain;
-          }
-          if (staggerGain > 0) {
-            sim.applyBossStagger(boss, staggerGain, target.x, target.y);
-          }
-          sim.applyDamage(
-            boss,
-            SIM_CONFIG.bastionPerfectBraceCounterDmg * bonusMult * (target.damageMult ?? 1),
-            { kind: "CORE", organIndex: null, organId: null },
-            target.x,
-            target.y,
-            target,
-            false
-          );
-          if (target.dashCharges < target.dashMaxCharges) {
-            target.dashRechargeTicks = Math.max(
-              1,
-              Math.round(target.dashRechargeTicks * (1 - SIM_CONFIG.bastionPerfectBraceCdRefundFrac))
-            );
-          }
-          sim.hitStopTicks = Math.max(sim.hitStopTicks, 3);
-          sim.emitCue(
-            "PERFECT_BRACE",
-            target.x,
-            target.y,
-            1.4,
-            target.coreRadius + 42,
-            "#facc15",
-            "PERFECT BRACE!",
-            target.id,
-            boss.id
-          );
-        } else {
-          sim.applyBossStagger(boss, 12, target.x, target.y);
-          sim.hitStopTicks = Math.max(sim.hitStopTicks, 2);
-          sim.emitCue(
-            "BRACE_BLOCK",
-            target.x,
-            target.y,
-            1.05,
-            target.coreRadius + 26,
-            "#f59e0b",
-            "BRACED!",
-            target.id,
-            boss.id
-          );
-        }
-        continue;
-      }
+
+    // 1. Guard: the hit can come from the boss or from where its effect lands
+    const guardResult = move.parryable
+      ? evaluateGuard(target, [boss, { x: hitSrcX, y: hitSrcY }])
+      : null;
+    if (guardResult === "PERFECT") {
+      resolvePerfectParry(sim, target, boss, move.staggerOnPerfectParry);
+      continue;
     }
 
     // 2. Universal Dash i-frames -> Evade!
@@ -284,8 +213,24 @@ export function resolveBossMoveHits(
       continue;
     }
 
-    // 3. Land the hit (and record in rewind buffer for guest 150ms dodge forgiveness)
-    const rawDamage = move.damageFrac * target.maxHp * dmgScale * coopDmgMult;
+    if (sim.tryCloakNegate(target, boss)) continue;
+
+    // 3. Land the hit, reduced by a good parry or a held guard
+    const guardParams = guardResult ? getGuardParams(target) : null;
+    let guardDamageMult = 1;
+    let guardKnockbackMult = 1;
+    if (guardParams && guardResult === "GOOD") {
+      guardDamageMult = 1 - guardParams.goodDamageReduction;
+      guardKnockbackMult = 0;
+      announceGoodParry(sim, target, boss);
+    } else if (guardParams) {
+      guardDamageMult = 1 - guardParams.heldDamageReduction;
+      guardKnockbackMult = 0.5;
+      announceHeldGuard(sim, target, boss);
+    } else {
+      explainMissedParry(sim, target, boss, move.parryable);
+    }
+    const rawDamage = move.damageFrac * target.maxHp * dmgScale * coopDmgMult * guardDamageMult;
     const hitPart = findFacingPart(target, hitSrcX, hitSrcY);
     const preDowned = target.downed;
     const applied = sim.applyDamage(
@@ -297,19 +242,20 @@ export function resolveBossMoveHits(
       boss,
       move.shape === "TARGET_ZONE"
     );
+    if (guardResult === "GOOD") sim.grantRally(target, applied);
 
     const kdx = target.x - hitSrcX;
     const kdy = target.y - hitSrcY;
     const kdist = Math.hypot(kdx, kdy);
     const nx = kdist > 4 ? kdx / kdist : dist > 1e-4 ? dx / dist : Math.cos(sim.bossLockedAngle);
     const ny = kdist > 4 ? kdy / kdist : dist > 1e-4 ? dy / dist : Math.sin(sim.bossLockedAngle);
-    const kbSpeed = suppressKnockback ? 0 : move.knockbackSpeed * targetPlan.bossKnockbackTakenMult;
+    const kbSpeed = suppressKnockback ? 0 : move.knockbackSpeed * targetPlan.bossKnockbackTakenMult * guardKnockbackMult;
     const kbImpulse = target.totalMass * kbSpeed;
     if (kbImpulse > 0) {
       applyImpulseAtWorldPoint(target, nx * kbImpulse, ny * kbImpulse, target.x, target.y);
     }
 
-    if (target.isRemoteGuest) {
+    if (target.isRemoteGuest && !guardResult) {
       sim.recentBossHitsByPlayerId.set(target.id, {
         tick: sim.tick,
         hitHostTimeMs: sim.currentHostTimeMs,
@@ -318,11 +264,12 @@ export function resolveBossMoveHits(
         wasDownedByHit: !preDowned && target.downed,
         kbVxDelta: nx * kbSpeed,
         kbVyDelta: ny * kbSpeed,
+        perfectParryStagger: move.parryable ? move.staggerOnPerfectParry : undefined,
       });
     }
 
     // Signature Grab Tether (Crusher Grab pin+crush+throw OR Abyssal Harpoon reel)
-    if (move.isGrabTether && !target.downed) {
+    if (move.isGrabTether && !target.downed && guardResult !== "GOOD") {
       sim.bossGrabTethers = sim.bossGrabTethers.filter((g) => g.targetCreatureId !== target.id);
       const startDist = Math.max(95, dist);
       const isCrush = Boolean(move.isCrushGrab);
@@ -341,13 +288,13 @@ export function resolveBossMoveHits(
         pullBreakProgress: 0,
       });
       sim.emitCue(
-        "HARPOON_LATCH",
+        "GRAPPLE_LATCH",
         target.x,
         target.y,
         1.25,
         undefined,
         "#f43f5e",
-        isCrush ? "PINNED! DASH OR PULL FREE" : "GRABBED! DASH OR PULL FREE",
+        isCrush ? `PINNED! ${escapeHint(target)}` : `GRABBED! ${escapeHint(target)}`,
         boss.id,
         target.id
       );
@@ -368,6 +315,13 @@ export function resolveBossMoveHits(
   }
 }
 
+/** Stagger from perfectly parrying a crush tick. */
+const GRAB_ESCAPE_STAGGER = 24;
+
+function escapeHint(target: CreatureEntity): string {
+  return getGuardParams(target) ? "PARRY THE CRUSH OR STEP" : "DASH OR PULL FREE";
+}
+
 export function stepBossGrabTethers(sim: ArenaSimulation, inputsByCreatureId: Map<number, ControlInput>): void {
   if (sim.bossGrabTethers.length === 0) return;
   const next: BossGrabTether[] = [];
@@ -384,30 +338,10 @@ export function stepBossGrabTethers(sim: ArenaSimulation, inputsByCreatureId: Ma
       continue;
     }
 
-    // Dash breaks Boss Grab Tether immediately! (Bastion Shield-Burst also breaks immediately on press)
-    const bastionBurstEscape =
-      target.coreBodyPlan === "BASTION" && target.dashChargeTicks > 0 && target.dashCharges > 0;
-    if (target.dashActiveTicks > 0 || bastionBurstEscape) {
-      if (bastionBurstEscape) {
-        target.dashChargeTicks = 0;
-        target.dashCharges = Math.max(0, target.dashCharges - 1);
-        const plan = CORE_BODY_PLANS[target.coreBodyPlan];
-        target.dashRechargeTicks = Math.max(
-          target.dashRechargeTicks,
-          Math.round(plan.dashCooldownTicks * (target.dashCooldownMult ?? 1))
-        );
-        target.iframeTicks = Math.max(target.iframeTicks, 12);
-        const awayX = target.x - boss.x;
-        const awayY = target.y - boss.y;
-        const ad = Math.hypot(awayX, awayY) || 1;
-        applyImpulseAtWorldPoint(
-          target,
-          (awayX / ad) * target.totalMass * 340,
-          (awayY / ad) * target.totalMass * 340,
-          target.x,
-          target.y
-        );
-      }
+    // A dash, step or lunge breaks any grab. A tether that only pulls also breaks on a fresh guard press.
+    const guardBreaksPull = !gt.isCrushGrab && target.guardTicks === 1;
+    if (target.dashActiveTicks > 0 || guardBreaksPull) {
+      if (guardBreaksPull) target.guardBlocked = true;
       sim.emitCue(
         "DASH_EVADE",
         target.x,
@@ -531,6 +465,24 @@ export function stepBossGrabTethers(sim: ArenaSimulation, inputsByCreatureId: Ma
       // Escalating crush ticks while pinned
       gt.crushTickTimer = (gt.crushTickTimer ?? 22) - 1;
       if (gt.crushTickTimer <= 0) {
+        // Parrying a crush tick pries the claw open
+        const parry = evaluateGuard(target, [boss]);
+        if (parry === "PERFECT" || parry === "GOOD") {
+          if (parry === "PERFECT") {
+            resolvePerfectParry(sim, target, boss, GRAB_ESCAPE_STAGGER);
+          } else {
+            announceGoodParry(sim, target, boss);
+          }
+          applyImpulseAtWorldPoint(
+            target,
+            (-dx / dist) * target.totalMass * 260,
+            (-dy / dist) * target.totalMass * 260,
+            target.x,
+            target.y
+          );
+          sim.emitCue("CALLOUT", target.x, target.y, 1.1, undefined, "#34d399", "BROKE FREE!", target.id, boss.id);
+          continue;
+        }
         gt.crushTickTimer = 24;
         const cnt = gt.crushTickCount ?? 0;
         gt.crushTickCount = cnt + 1;
@@ -563,8 +515,10 @@ export function stepBossGrabTethers(sim: ArenaSimulation, inputsByCreatureId: Ma
         id: `boss_grab_${gt.id}`,
         bossCreatureId: boss.id,
         moveId: "boss_grab_tether",
-        moveName: "CRUSHING! DASH OR PULL FREE",
+        moveName: `CRUSHING! ${escapeHint(target)}`,
         answer: "BREAK_LINE",
+        parryable: true,
+        parryWindowOpen: (gt.crushTickTimer ?? 22) <= CORE_BODY_PLANS.BASTION.guard!.perfectTicks,
         stage: "ACTIVE",
         progress: timeFrac,
         shape: "TETHER",
@@ -617,6 +571,7 @@ export function stepBossGrabTethers(sim: ArenaSimulation, inputsByCreatureId: Ma
       moveId: "boss_grab_tether",
       moveName: "BREAK TETHER!",
       answer: "BREAK_LINE",
+      parryable: Boolean(gt.isCrushGrab),
       stage: "ACTIVE",
       progress: 1 - gt.ticksRemaining / gt.maxTicks,
       shape: "TETHER",

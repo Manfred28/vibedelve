@@ -3,6 +3,8 @@ import { SIM_CONFIG } from "../config.ts";
 import { stepBossKinematicTranslate, wrapAngleRad } from "./physics.ts";
 import type { BossMoveSpec, BossTelegraph, CreatureEntity } from "./types.ts";
 import { resolveBossMoveHits } from "./bossHits.ts";
+import { getTelegraphStyle } from "./telegraphStyle.ts";
+import { updateParryWindow } from "./parry.ts";
 import { DIFFICULTY_ORDER } from "./bosses/registry.ts";
 import type { ArenaSimulation } from "./engine.ts";
 
@@ -226,7 +228,7 @@ export function startBossMove(sim: ArenaSimulation, move: BossMoveSpec): void {
       ? move.hardTellTicks ??
         Math.max(SIM_CONFIG.bossMinTellNormalTicks, Math.round(move.tellTicks * 0.88))
       : move.tellTicks;
-  sim.bossMoveBraceStaggerAwarded = 0;
+  sim.moveParryStaggerAwarded = 0;
 
   if (move.id === sim.bossLastMoveId) {
     sim.bossConsecutiveMoveCount++;
@@ -377,11 +379,13 @@ export function startBossMove(sim: ArenaSimulation, move: BossMoveSpec): void {
     move.shape === "TARGET_ZONE" ? sim.bossLockedTargetY : boss.y,
     1.05,
     move.radius,
-    move.answer === "DASH_THROUGH" ? "#38bdf8" : "#ea580c",
+    getTelegraphStyle(move).color,
     move.name,
     boss.id
   );
 }
+
+const NO_HITS: ReadonlySet<number> = new Set();
 
 function buildBossTelegraphs(
   sim: ArenaSimulation,
@@ -404,6 +408,7 @@ function buildBossTelegraphs(
         moveId: move.id,
         moveName: `${move.name} (SPREAD)`,
         answer: "SPREAD",
+        parryable: move.parryable,
         stage,
         progress,
         shape: "TARGET_ZONE",
@@ -423,6 +428,7 @@ function buildBossTelegraphs(
         moveId: move.id,
         moveName: move.name,
         answer: "MOVE_OUT",
+        parryable: move.parryable,
         stage,
         progress,
         shape: isBossCircle ? "CIRCLE" : "TARGET_ZONE",
@@ -445,6 +451,7 @@ function buildBossTelegraphs(
         moveId: move.id,
         moveName: `${move.name} (STACK)`,
         answer: "STACK",
+        parryable: move.parryable,
         stage,
         progress,
         shape: "TARGET_ZONE",
@@ -466,6 +473,7 @@ function buildBossTelegraphs(
       moveId: move.id,
       moveName: idx === 0 ? move.name : "",
       answer: move.answer,
+      parryable: move.parryable,
       stage,
       progress,
       shape: "TARGET_ZONE",
@@ -501,6 +509,7 @@ function buildBossTelegraphs(
       moveId: move.id,
       moveName: move.name,
       answer: move.answer,
+      parryable: move.parryable,
       stage,
       progress,
       shape: move.shape,
@@ -821,8 +830,9 @@ export function stepBossAI(sim: ArenaSimulation): void {
       }
     }
 
+    const parryWindowOpen = updateParryWindow(sim, boss, activeMove, bs.stageTicksRemaining, NO_HITS);
     const tgs = buildBossTelegraphs(sim, boss, activeMove, "TELL", progress, activeMove.innerRadius ?? 90);
-    for (const tg of tgs) sim.telegraphs.push(tg);
+    for (const tg of tgs) sim.telegraphs.push({ ...tg, parryWindowOpen });
 
     bs.stageTicksRemaining--;
     if (bs.stageTicksRemaining <= 0) {
@@ -948,8 +958,10 @@ export function stepBossAI(sim: ArenaSimulation): void {
       }
     }
 
+    const ticksToActive = activeMove.shape === "RING" ? -elapsed : 0;
+    const parryWindowOpen = updateParryWindow(sim, boss, activeMove, ticksToActive, sim.bossMoveHitPlayerIds);
     const tgs = buildBossTelegraphs(sim, boss, activeMove, "ACTIVE", progress, currentRadius);
-    for (const tg of tgs) sim.telegraphs.push(tg);
+    for (const tg of tgs) sim.telegraphs.push({ ...tg, parryWindowOpen });
 
     resolveBossMoveHits(sim, boss, activeMove, currentRadius);
 

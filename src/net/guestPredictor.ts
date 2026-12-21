@@ -8,7 +8,9 @@ import {
   triggerCreatureDash,
   wrapAngleRad,
 } from "../sim/physics.ts";
-import { ORGAN_PLUGINS } from "../sim/organs.ts";
+import { stepCreatureGuard } from "../sim/guard.ts";
+import { isSlotHeld } from "../sim/loadout.ts";
+import { ORGAN_PLUGINS, stepPiercingLunge } from "../sim/organs.ts";
 import type {
   ArenaToyEntity,
   ControlInput,
@@ -119,7 +121,7 @@ export class HostGuestInputQueue {
 
 /**
  * Client-Side Prediction (Option B) for Co-op Guests:
- * - Predicts ONLY the local guest's own creature (movement, dash, and kinematic organ transforms).
+ * - Predicts ONLY the local guest's own creature (movement, dash, guard, Piercing Lunge, and organ transforms).
  * - Boss, host player, minor enemies, projectiles, and telegraphs remain smoothly interpolated
  *   from authoritative host snapshots.
  * - On host snapshot reconciliation, re-simulates unacked inputs from the host's authoritative
@@ -134,6 +136,9 @@ export class GuestSelfPredictor {
   private predicted: CreatureEntity;
   private inputBuffer: BufferedGuestInput[] = [];
   private nextSeq = 1;
+  /** Last input the host confirmed: the button state that replayed inputs start from. */
+  private ackedInput: ControlInput | null = null;
+  private enemies: readonly CreatureEntity[] = [];
 
   // Smooth visual reconciliation blend offset (decays to 0 over ~100ms)
   private blendOffsetX = 0;
@@ -179,36 +184,24 @@ export class GuestSelfPredictor {
   private stepSingleCreature(body: CreatureEntity, input: ControlInput): void {
     if (!body.alive) return;
     body.wobblePhase += 0.14;
-    const plan = CORE_BODY_PLANS[body.coreBodyPlan];
+    for (const org of body.organs) {
+      if (org.cooldownTicks > 0) org.cooldownTicks--;
+      if (org.disabledTicks > 0) org.disabledTicks--;
+    }
 
     if (!body.downed) {
       const dashJustPressed = input.dash && !body.dashWasPressed;
       body.dashWasPressed = input.dash;
 
-      if (plan.dashVariant === "BASTION_BRACE") {
-        if (dashJustPressed && body.dashCharges > 0 && body.dashActiveTicks === 0 && body.dashChargeTicks === 0) {
-          body.dashChargeTicks = 1;
-          body.dashChargeMaxTicks = SIM_CONFIG.bastionChargeMaxTicks;
-        } else if (body.dashChargeTicks > 0) {
-          if (input.dash && body.dashChargeTicks < SIM_CONFIG.bastionChargeAutoReleaseTicks) {
-            body.dashChargeTicks++;
-          } else {
-            const rawSpan = Math.max(
-              1,
-              SIM_CONFIG.bastionChargeMaxTicks - SIM_CONFIG.bastionChargeTapCutoffTicks
-            );
-            const cf =
-              body.dashChargeTicks <= SIM_CONFIG.bastionChargeTapCutoffTicks
-                ? 0
-                : Math.min(1, (body.dashChargeTicks - SIM_CONFIG.bastionChargeTapCutoffTicks) / rawSpan);
-            body.dashChargeTicks = 0;
-            triggerCreatureDash(body, input, cf);
-          }
-        }
-      } else if (dashJustPressed) {
-        triggerCreatureDash(body, input);
-      }
+      // Same order as the host: dash, guard, dash timers, then organs
+      if (dashJustPressed) triggerCreatureDash(body, input);
+      stepCreatureGuard(body, input.altFire);
       stepCreatureDashTimers(body);
+      for (const org of body.organs) {
+        if (org.node.organId !== "PIERCING_LUNGE") continue;
+        const held = isSlotHeld(body.coreBodyPlan, org.node.nodeId, input);
+        stepPiercingLunge(body, org, held, input, this.enemies);
+      }
     }
 
     stepPhysicsSubsteps({
@@ -286,12 +279,16 @@ export class GuestSelfPredictor {
 
     if (hostSnapshot.ackGuestInputSeq !== undefined && hostSnapshot.ackGuestInputSeq > 0) {
       const ackSeq = hostSnapshot.ackGuestInputSeq;
+      this.ackedInput =
+        this.inputBuffer.find((entry) => entry.seq === ackSeq)?.input ?? this.ackedInput;
       this.inputBuffer = this.inputBuffer.filter((entry) => entry.seq > ackSeq);
     } else {
       // Fallback only if snapshot lacks sequence ack
       const ackCutoffMs = hostApproxReceiptTimeMs - Math.max(16, estimatedRttMs * 0.5);
       this.inputBuffer = this.inputBuffer.filter((entry) => entry.clientTimeMs > ackCutoffMs);
     }
+
+    this.enemies = hostSnapshot.creatures.filter((c) => !c.isPlayer && c.alive);
 
     // Clone authoritative host state for local guest creature and replay unacked inputs
     const replayed: CreatureEntity = {
@@ -312,7 +309,13 @@ export class GuestSelfPredictor {
       dashCharges: auth.dashCharges,
       dashActiveTicks: auth.dashActiveTicks,
       iframeTicks: auth.iframeTicks,
-      braceTicks: auth.braceTicks,
+      dashWasPressed: this.ackedInput?.dash ?? false,
+      guardTicks: auth.guardTicks,
+      guardBlocked: auth.guardBlocked,
+      guardLockoutTicks: auth.guardLockoutTicks,
+      guardWasPressed: this.ackedInput?.altFire ?? false,
+      lungeChargeTicks: auth.lungeChargeTicks,
+      lungeActive: auth.lungeActive,
       hitFlashTicks: auth.hitFlashTicks,
       tailAngleOffset: auth.tailAngleOffset,
       organs: this.predicted.organs.map((o, idx) => ({
@@ -374,17 +377,12 @@ export class GuestSelfPredictor {
       ...interpolatedHostSnapshot,
       creatures: interpolatedHostSnapshot.creatures.map((c) => {
         if (c.id !== this.creatureId) return c;
-        const organs = c.organs.map((o) => {
-          const isTail = plan.hasArticulatedTail && o.node.mountSegment === "TAIL";
-          const useC = isTail ? cosT : cos;
-          const useS = isTail ? sinT : sin;
-          return {
-            ...o,
-            worldX: px + (o.localX * useC - o.localY * useS),
-            worldY: py + (o.localX * useS + o.localY * useC),
-            worldAngle: (isTail ? tailAng : pAngle) + o.node.mountAngleRad,
-          };
-        });
+        const organs = c.organs.map((o) => ({
+          ...o,
+          worldX: px + (o.localX * cos - o.localY * sin),
+          worldY: py + (o.localX * sin + o.localY * cos),
+          worldAngle: pAngle + o.node.mountAngleRad,
+        }));
         return {
           ...c,
           x: px,
@@ -394,9 +392,14 @@ export class GuestSelfPredictor {
           angle: pAngle,
           dashCharges: this.predicted.dashCharges,
           dashActiveTicks: this.predicted.dashActiveTicks,
-          dashChargeTicks: this.predicted.dashChargeTicks,
+          dashMaxCharges: this.predicted.dashMaxCharges,
+          dashRechargeTicks: this.predicted.dashRechargeTicks,
+          dashMaxRechargeTicks: this.predicted.dashMaxRechargeTicks,
           iframeTicks: Math.max(c.iframeTicks, this.predicted.iframeTicks),
-          braceTicks: Math.max(c.braceTicks, this.predicted.braceTicks),
+          guardTicks: this.predicted.guardTicks,
+          guardLockoutTicks: this.predicted.guardLockoutTicks,
+          lungeChargeTicks: this.predicted.lungeChargeTicks,
+          lungeActive: this.predicted.lungeActive,
           tailAngleOffset: this.predicted.tailAngleOffset,
           tailWorldX: plan.hasArticulatedTail ? px - cosT * plan.tailOffset : px,
           tailWorldY: plan.hasArticulatedTail ? py - sinT * plan.tailOffset : py,

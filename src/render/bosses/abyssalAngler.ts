@@ -38,7 +38,7 @@ export function drawAbyssalAnglerBoss(
     ctx.arc(0, 0, r + 18, 0, Math.PI * 2);
     ctx.stroke();
     if (stagFrac > 0.005 || isStaggered) {
-      ctx.strokeStyle = isStaggered ? "#facc15" : "#818cf8";
+      ctx.strokeStyle = isStaggered ? "#f59e0b" : "#818cf8";
       ctx.lineWidth = isStaggered ? 6 : 4.2;
       ctx.beginPath();
       ctx.arc(0, 0, r + 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (isStaggered ? 1 : stagFrac));
@@ -109,13 +109,13 @@ export function drawAbyssalAnglerBoss(
   const weakHalf = (bossState?.rearWeakArcRad ?? 1.92) * 0.5;
   const pulse = 0.72 + Math.sin(timeSec * 6.4) * 0.28;
   ctx.save();
-  ctx.fillStyle = isStaggered ? "rgba(250, 204, 21, 0.4)" : "rgba(56, 189, 248, 0.34)";
+  ctx.fillStyle = isStaggered ? "rgba(245, 158, 11, 0.4)" : "rgba(56, 189, 248, 0.34)";
   ctx.beginPath();
   ctx.moveTo(-r * 0.3, 0);
   ctx.arc(0, 0, r * 0.88, Math.PI - weakHalf * 0.72, Math.PI + weakHalf * 0.72);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = isStaggered ? "#facc15" : "#38bdf8";
+  ctx.strokeStyle = isStaggered ? "#f59e0b" : "#38bdf8";
   ctx.lineWidth = isStaggered ? 9 : 7;
   ctx.lineCap = "round";
   ctx.globalAlpha = isStaggered ? 0.95 : 0.82 * pulse;
@@ -141,7 +141,7 @@ export function drawAbyssalAnglerBoss(
 
   // Hollow Abyssal Eyes
   for (const side of [-1, 1]) {
-    ctx.fillStyle = isStaggered ? "#facc15" : "#a5b4fc";
+    ctx.fillStyle = isStaggered ? "#f59e0b" : "#a5b4fc";
     ctx.beginPath();
     ctx.arc(r * 0.45, side * 24, 7.5, 0, Math.PI * 2);
     ctx.fill();

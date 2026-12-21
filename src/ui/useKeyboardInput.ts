@@ -6,11 +6,11 @@ export interface ActiveKeysState {
   down: boolean;
   left: boolean;
   right: boolean;
-  rotLeft: boolean;
-  rotRight: boolean;
   dash: boolean;
-  boost: boolean;
   fire: boolean;
+  altFire: boolean;
+  slotQ: boolean;
+  slotE: boolean;
 }
 
 const EMPTY_KEYS: ActiveKeysState = {
@@ -18,11 +18,11 @@ const EMPTY_KEYS: ActiveKeysState = {
   down: false,
   left: false,
   right: false,
-  rotLeft: false,
-  rotRight: false,
   dash: false,
-  boost: false,
   fire: false,
+  altFire: false,
+  slotQ: false,
+  slotE: false,
 };
 
 function makeEmptyInput(scheme: ControlScheme): ControlInput {
@@ -32,20 +32,22 @@ function makeEmptyInput(scheme: ControlScheme): ControlInput {
     throttle: 0,
     turn: 0,
     dash: false,
-    boost: false,
     firePrimary: false,
+    altFire: false,
+    slotQ: false,
+    slotE: false,
     hasAimTarget: false,
     scheme,
   };
 }
 
 /**
- * Tactile Mouse-Aim + WASD / Tank / Pure-Keyboard input tracker for Abyssal Hunter:
- * - Space or Shift: Universal Dash (triggers class variant + i-frames)
- * - Right-Click (RMB) / K / X: Utility / defensive organs (Bumper Sac shockwave, Ink Vent)
- * - Left-Click (LMB) / J / Z: Primary active organs (Spitter, Harpoon, Blister, Bio-Anchor, Voltaic)
- * - W/A/S/D or Arrows: Precision 8-way swim (or Forward/Turn in Tank mode)
- * - Q / E: Manual rotation override
+ * Keyboard and mouse state as a ControlInput:
+ * - W/A/S/D or arrows: swim (forward and turn in Tank mode)
+ * - Space or Shift: dash or step
+ * - Left-click / J / Z: weapon slot
+ * - Right-click / K / X: guard and parry on Bastion, ability slot on Lancer
+ * - Q, E: the class's other two active slots
  */
 export function useKeyboardInput(
   enabled: boolean,
@@ -79,10 +81,10 @@ export function useKeyboardInput(
     const down = p.has("KeyS") || p.has("ArrowDown");
     const left = p.has("KeyA") || p.has("ArrowLeft");
     const right = p.has("KeyD") || p.has("ArrowRight");
-    const rotLeft = p.has("KeyQ");
-    const rotRight = p.has("KeyE");
+    const slotQ = p.has("KeyQ");
+    const slotE = p.has("KeyE");
     const dash = p.has("Space") || p.has("ShiftLeft") || p.has("ShiftRight");
-    const keyUtility = p.has("KeyK") || p.has("KeyX");
+    const keyAlt = p.has("KeyK") || p.has("KeyX");
     const keyFire = p.has("KeyJ") || p.has("KeyZ");
 
     const isTank = scheme === "TANK";
@@ -95,12 +97,10 @@ export function useKeyboardInput(
     }
 
     const throttle = isTank ? (up ? 1 : 0) - (down ? 1 : 0) : 0;
-    const turn = isTank
-      ? (right || rotRight ? 1 : 0) - (left || rotLeft ? 1 : 0)
-      : (rotRight ? 1 : 0) - (rotLeft ? 1 : 0);
+    const turn = isTank ? (right ? 1 : 0) - (left ? 1 : 0) : 0;
 
     const useMouseButtons = scheme === "MOUSE_AIM" || isTank;
-    const boost = keyUtility || (useMouseButtons && m.rmb);
+    const altFire = keyAlt || (useMouseButtons && m.rmb);
     const fire = keyFire || (useMouseButtons && m.lmb);
 
     inputRef.current = {
@@ -109,11 +109,13 @@ export function useKeyboardInput(
       throttle,
       turn,
       dash,
-      boost,
       firePrimary: fire,
+      altFire,
+      slotQ,
+      slotE,
       aimWorldX: m.aimWorldX,
       aimWorldY: m.aimWorldY,
-      hasAimTarget: scheme === "MOUSE_AIM" && m.hasAimTarget,
+      hasAimTarget: scheme !== "KEYBOARD" && m.hasAimTarget,
       scheme,
     };
 
@@ -123,15 +125,15 @@ export function useKeyboardInput(
         prev.down === down &&
         prev.left === left &&
         prev.right === right &&
-        prev.rotLeft === rotLeft &&
-        prev.rotRight === rotRight &&
         prev.dash === dash &&
-        prev.boost === boost &&
-        prev.fire === fire
+        prev.fire === fire &&
+        prev.altFire === altFire &&
+        prev.slotQ === slotQ &&
+        prev.slotE === slotE
       ) {
         return prev;
       }
-      return { up, down, left, right, rotLeft, rotRight, dash, boost, fire };
+      return { up, down, left, right, dash, fire, altFire, slotQ, slotE };
     });
   }, [scheme]);
 
@@ -141,7 +143,7 @@ export function useKeyboardInput(
     mouseRef.current.hasAimTarget = true;
     inputRef.current.aimWorldX = worldX;
     inputRef.current.aimWorldY = worldY;
-    if (inputRef.current.scheme === "MOUSE_AIM") {
+    if (inputRef.current.scheme !== "KEYBOARD") {
       inputRef.current.hasAimTarget = true;
     }
   }, []);

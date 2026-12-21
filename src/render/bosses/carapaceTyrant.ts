@@ -138,7 +138,7 @@ export function drawCarapaceTyrantBoss(
     ctx.arc(0, 0, r + 18, 0, Math.PI * 2);
     ctx.stroke();
     if (stagFrac > 0.005 || isStaggered) {
-      ctx.strokeStyle = isStaggered ? "#facc15" : "#fbbf24";
+      ctx.strokeStyle = "#f59e0b";
       ctx.lineWidth = isStaggered ? 6.5 : 4.2;
       ctx.beginPath();
       ctx.arc(0, 0, r + 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (isStaggered ? 1 : stagFrac));
@@ -391,10 +391,10 @@ export function drawCarapaceTyrantBoss(
     const bellyGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, r * 1.02);
     if (boss.hitFlashTicks > 0) {
       bellyGrad.addColorStop(0, "#ffffff");
-      bellyGrad.addColorStop(1, "#fef08a");
+      bellyGrad.addColorStop(1, "#fed7aa");
     } else {
-      bellyGrad.addColorStop(0, "#fef9c3");
-      bellyGrad.addColorStop(0.55, "#facc15");
+      bellyGrad.addColorStop(0, "#ffedd5");
+      bellyGrad.addColorStop(0.55, "#f59e0b");
       bellyGrad.addColorStop(0.88, "#b45309");
       bellyGrad.addColorStop(1, "#451a03");
     }
@@ -421,7 +421,7 @@ export function drawCarapaceTyrantBoss(
     ctx.lineTo(r * 0.68, 0);
     ctx.stroke();
 
-    ctx.strokeStyle = "#fde047";
+    ctx.strokeStyle = "#fb923c";
     ctx.lineWidth = 5.5;
     ctx.beginPath();
     ctx.ellipse(0, 0, r * 0.98, r * 0.9, 0, 0, Math.PI * 2);
@@ -476,7 +476,7 @@ export function drawCarapaceTyrantBoss(
     const frontHalf = Math.PI - weakHalf - 0.1;
     ctx.save();
     ctx.strokeStyle = isCracked
-      ? "#fde047"
+      ? "#fb923c"
       : platesShed
       ? "#fb923c"
       : "#d97706";
@@ -490,7 +490,7 @@ export function drawCarapaceTyrantBoss(
     ctx.setLineDash([]);
 
     if (isCracked) {
-      ctx.strokeStyle = "#fde047";
+      ctx.strokeStyle = "#fb923c";
       ctx.lineWidth = 3.0;
       ctx.beginPath();
       ctx.moveTo(r * 0.18, -r * 0.48);
@@ -626,7 +626,7 @@ export function drawCarapaceTyrantBoss(
 
         // Luminous blade/grip telegraph aura on the Crusher Claw itself
         if (isTell && (isClawSweep || isCrusherGrab)) {
-          c.strokeStyle = isCrusherGrab ? "#fb7185" : "#fde047";
+          c.strokeStyle = isCrusherGrab ? "#fb7185" : "#fb923c";
           c.lineWidth = 3.5;
           c.beginPath();
           c.arc(br * 0.35, 0, br * (0.95 + tellProgress * 0.25), -0.9, 0.9);
@@ -688,7 +688,7 @@ export function drawCarapaceTyrantBoss(
       const a = timeSec * 6.5 + (s * Math.PI * 2) / 3;
       const sx = Math.cos(a) * 32;
       const sy = Math.sin(a) * 18;
-      ctx.fillStyle = "#fde047";
+      ctx.fillStyle = "#fb923c";
       ctx.strokeStyle = "#78350f";
       ctx.lineWidth = 1.5;
       ctx.beginPath();

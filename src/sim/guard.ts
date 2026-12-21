@@ -1,0 +1,107 @@
+/**
+ * Bastion's guard: the timers behind parry, whiff and rally.
+ * This file only touches one creature's own state, so the guest predictor can run it too.
+ * What a parry does to the attacker lives in parry.ts.
+ */
+import { CORE_BODY_PLANS, ORGAN_SPECS, type GuardSpec } from "../config.ts";
+import { wrapAngleRad } from "./angles.ts";
+import type { CoreBodyPlanId, CreatureEntity, OrganNode } from "./types.ts";
+
+export type ParryResult = "PERFECT" | "GOOD" | "HELD";
+
+/** The body's innate guard timing, changed by the equipped guard organ. */
+export function getGuardParams(body: CreatureEntity): GuardSpec | null {
+  if (body.isBoss || body.minorEnemyKind) return null;
+  return getBuildGuardParams(body.coreBodyPlan, body.organs.map((o) => o.node));
+}
+
+export function getBuildGuardParams(
+  bodyPlan: CoreBodyPlanId,
+  organs: readonly OrganNode[]
+): GuardSpec | null {
+  const base = CORE_BODY_PLANS[bodyPlan].guard;
+  const organ = organs.find((o) => ORGAN_SPECS[o.organId].slot === "GUARD");
+  if (!base || !organ) return base;
+  const spec = ORGAN_SPECS[organ.organId];
+  const rank = organ.rank ?? 1;
+  const reduction =
+    (spec.guardReductionBonus ?? 0) + (rank - 1) * 0.05 + (organ.isApex ? 0.05 : 0);
+  return {
+    ...base,
+    goodTicks: base.goodTicks + (spec.guardGoodTicksBonus ?? 0) + (rank === 3 ? 3 : 0),
+    goodDamageReduction: Math.min(0.85, base.goodDamageReduction + reduction),
+    heldDamageReduction: Math.min(0.6, base.heldDamageReduction + reduction),
+  };
+}
+
+/**
+ * Advances the guard by one tick. A press raises it; a tap keeps it up through the good window;
+ * holding keeps it up as a weaker block. Lowering a guard that stopped nothing is a whiff.
+ */
+export function stepCreatureGuard(
+  body: CreatureEntity,
+  held: boolean
+): "RAISED" | "WHIFFED" | null {
+  const params = getGuardParams(body);
+  const justPressed = held && !body.guardWasPressed;
+  body.guardWasPressed = held;
+  if (body.guardLockoutTicks > 0) body.guardLockoutTicks--;
+  if (!params) return null;
+
+  if (body.guardTicks > 0) {
+    body.guardTicks++;
+    const stillUp = body.dashActiveTicks === 0 && (held || body.guardTicks <= params.goodTicks);
+    if (stillUp) return null;
+    return lowerGuard(body, params) ? "WHIFFED" : null;
+  }
+
+  if (justPressed && body.guardLockoutTicks === 0 && body.dashActiveTicks === 0) {
+    body.guardTicks = 1;
+    body.guardBlocked = false;
+    return "RAISED";
+  }
+  return null;
+}
+
+/** Returns true when the guard stopped nothing, which starts the whiff lockout. */
+function lowerGuard(body: CreatureEntity, params: GuardSpec): boolean {
+  const whiffed = !body.guardBlocked;
+  body.guardTicks = 0;
+  body.guardBlocked = false;
+  if (whiffed) body.guardLockoutTicks = params.whiffLockoutTicks;
+  return whiffed;
+}
+
+/** What the current guard does to a parryable hit from a point, or null if it does not cover it. */
+export function evaluateGuard(
+  body: CreatureEntity,
+  sources: ReadonlyArray<{ x: number; y: number }>
+): ParryResult | null {
+  const params = getGuardParams(body);
+  if (!params || body.guardTicks <= 0) return null;
+  const covered = sources.some(
+    (s) =>
+      Math.abs(wrapAngleRad(Math.atan2(s.y - body.y, s.x - body.x) - body.angle)) <=
+      params.frontArcRad * 0.5
+  );
+  if (!covered) return null;
+  if (body.guardTicks <= params.perfectTicks) return "PERFECT";
+  if (body.guardTicks <= params.goodTicks) return "GOOD";
+  return "HELD";
+}
+
+/** A perfect or good parry ends the guard with no lockout, so the next attack can be parried too. */
+export function consumeGuard(body: CreatureEntity, result: ParryResult): void {
+  body.guardBlocked = true;
+  if (result !== "HELD") body.guardTicks = 0;
+}
+
+export function addRally(body: CreatureEntity, lostHp: number, windowTicks: number): void {
+  body.rallyHp = Math.min(body.maxHp - body.hp, body.rallyHp + lostHp);
+  body.rallyTicks = windowTicks;
+}
+
+export function stepRally(body: CreatureEntity): void {
+  if (body.rallyTicks > 0) body.rallyTicks--;
+  if (body.rallyTicks <= 0) body.rallyHp = 0;
+}

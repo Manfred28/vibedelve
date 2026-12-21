@@ -1,10 +1,38 @@
 import type {
   BossId,
   CoreBodyPlanId,
-  OrganDepth,
   OrganId,
-  OrganSizeClass,
+  SlotBinding,
+  SlotType,
 } from "./sim/types.ts";
+
+/** A fixed organ mount on a body's outline. */
+export interface HardpointSpec {
+  slotId: string;
+  type: SlotType;
+  label: string;
+  /** The button that uses this slot. */
+  binding: SlotBinding;
+  /** Where on the outline the organ sits, in degrees from the front. */
+  attachDeg: number;
+  /** Which way it faces, in degrees from the front. */
+  facingDeg: number;
+}
+
+/** Innate parry timing. Guard organs change it (see getGuardParams in src/sim/guard.ts). */
+export interface GuardSpec {
+  frontArcRad: number;
+  /** A hit this many ticks or fewer after the press is a perfect parry. */
+  perfectTicks: number;
+  /** ...and this many or fewer is a good parry. A tapped guard also stays up this long. */
+  goodTicks: number;
+  goodDamageReduction: number;
+  /** Damage reduction for a guard held past the good window. */
+  heldDamageReduction: number;
+  /** After a guard that stopped nothing. */
+  whiffLockoutTicks: number;
+  moveSpeedMult: number;
+}
 
 export interface CoreBodyPlanSpec {
   id: CoreBodyPlanId;
@@ -20,11 +48,9 @@ export interface CoreBodyPlanSpec {
   maxHp: number;
   turnTorqueMult: number;
   cruiseMult: number;
-  biomassBudget: number;
   accentColor: string;
+  hardpoints: readonly HardpointSpec[];
   // Chassis-specific mechanical traits
-  maxSmallDepth: OrganDepth;
-  maxMediumDepth: OrganDepth;
   lateralGripMult: number;
   rearArmorArcRad: number;       // Total arc around Math.PI (rear) protected by built-in carapace
   rearArmorDR: number;           // Damage reduction fraction on rear core shell hits
@@ -33,16 +59,17 @@ export interface CoreBodyPlanSpec {
   tailOffset: number;            // Rest distance behind front core center
   meleeDamageMult: number;
   bossKnockbackTakenMult: number;
-  // Universal Dash variant config
+  /** Extra damage at full speed (0.08 = +8%), scaling up from momentumMinSpeed. */
+  momentumDamageBonus: number;
+  // Dash
   dashMaxCharges: number;
   dashDistancePx: number;
   dashDurationTicks: number;
   dashIframeTicks: number;
   dashCooldownTicks: number;
-  dashVariant: "LANCER_LUNGE" | "BASTION_BRACE";
-  braceDurationTicks: number;
-  perfectBraceWindowTicks: number;
   dashStrikeWindowTicks: number;
+  /** Parry and guard; null for bodies that cannot guard. */
+  guard: GuardSpec | null;
 }
 
 export interface OrganSpec {
@@ -50,20 +77,19 @@ export interface OrganSpec {
   name: string;
   shortLabel: string;
   bossPool: Exclude<BossId, "TRAINING_DUMMY">; // Exclusive single-boss drop pool
-  sizeClass: OrganSizeClass;
-  maxDepth: OrganDepth;
+  slot: SlotType;
   role: string;
   keybindHint: string;
   description: string;
   rankPhysicalDesc: readonly [string, string]; // [Rank 2 upgrade, Rank 3 upgrade]
   apexTraitDesc: string;
   accentColor: string;
-  biomassCost: number;
   mass: number;
   radius: number;
   restitution: number;
   cooldownTicks: number;
-  staggerMult?: number;
+  /** Damage multiplier against breakable boss parts (default 1). */
+  partDamageMult?: number;
   // Optional organ-specific parameters
   continuousThrust?: number;
   dashDistanceBonusFrac?: number;
@@ -75,45 +101,42 @@ export interface OrganSpec {
   bumperBlastImpulse?: number;
   bumperBlastDamage?: number;
   bumperBlastStagger?: number;
-  harpoonSpeed?: number;
-  harpoonRangeTicks?: number;
-  harpoonTetherTicks?: number;
-  harpoonRestLength?: number;
-  harpoonStiffness?: number;
-  harpoonDamping?: number;
+  grappleSpeed?: number;
+  grappleRangeTicks?: number;
+  grappleTetherTicks?: number;
+  grappleStiffness?: number;
+  grappleDamping?: number;
+  lungeMinDistancePx?: number;
+  lungeMaxDistancePx?: number;
+  lungeChargeTicks?: number;
+  lungeMinDamage?: number;
+  lungeMaxDamage?: number;
+  lungeMinStagger?: number;
+  lungeMaxStagger?: number;
   spitterGlobSpeed?: number;
   spitterGlobRadius?: number;
   spitterGlobDamage?: number;
   spitterGlobKnockback?: number;
   spitterGlobTicks?: number;
   spitterRecoilImpulse?: number;
+  spitterStagger?: number;
   grinderDamagePerHit?: number;
   grinderStaggerPerHit?: number;
-  grinderSnareImpulse?: number;
+  grinderClampImpulse?: number;
   grinderTickCooldown?: number;
-  blisterTriggerSpeed?: number;
   blisterExplosionRadius?: number;
   blisterExplosionImpulse?: number;
   blisterSelfRecoilImpulse?: number;
   blisterExplosionDamage?: number;
   blisterExplosionStagger?: number;
   blisterRegrowTicks?: number;
-  chitinDamageReduction?: number;
-  anchorSpeed?: number;
-  anchorRangeTicks?: number;
-  anchorTetherTicks?: number;
-  anchorRestLength?: number;
-  anchorStiffness?: number;
-  anchorDamping?: number;
+  guardGoodTicksBonus?: number;
+  guardReductionBonus?: number;
   voltaicZapRange?: number;
   voltaicZapDamage?: number;
   voltaicZapStagger?: number;
-  voltaicTripwireDamage?: number;
   voltaicMinChargeToFire?: number;
-  voltaicHydroDisruptTicks?: number;
-  inkCloudRadius?: number;
-  inkCloudDurationTicks?: number;
-  inkVentRecoilImpulse?: number;
+  cloakTicks?: number;
 }
 
 export interface EssenceStatConfig {
@@ -182,22 +205,24 @@ export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
   LANCER: {
     id: "LANCER",
     name: "Lancer",
-    roleTitle: "Agile Melee & Stagger",
-    traitName: "Pendulum Whipfoil",
-    traitShort: "Articulated rear lobe adds whip speed · Depth-4 Small tips",
-    dashSummary: "2 charges · Long lunge (~220px) · Dash-end melee hits add bonus stagger",
-    weakness: "Low Core HP — must dodge telegraphed blows",
-    tagline:
-      "Twin-lobed predator whose articulated tail whips through turns to build devastating melee speed and stagger.",
+    roleTitle: "Fast Duelist",
+    traitName: "Momentum",
+    traitShort: "2-charge long dash · Dash-strike stagger · Up to +8% damage at speed",
+    dashSummary: "2 charges · Long dash (~220px) · Hitting out of a dash adds bonus stagger",
+    weakness: "Low Core HP and no guard: dodge everything",
+    tagline: "Twin-lobed predator that flanks, bursts and gets out.",
     radius: 23,
     mass: 9.0,
     maxHp: 190,
     turnTorqueMult: 1.38,
     cruiseMult: 1.16,
-    biomassBudget: 18,
     accentColor: "#38bdf8",
-    maxSmallDepth: 4,
-    maxMediumDepth: 2,
+    hardpoints: [
+      { slotId: "weapon", type: "WEAPON", label: "Weapon", binding: "LMB", attachDeg: 0, facingDeg: 0 },
+      { slotId: "mobility1", type: "MOBILITY", label: "Mobility 1", binding: "Q", attachDeg: -122, facingDeg: 180 },
+      { slotId: "mobility2", type: "MOBILITY", label: "Mobility 2", binding: "E", attachDeg: 122, facingDeg: 180 },
+      { slotId: "ability1", type: "ABILITY", label: "Ability", binding: "RMB", attachDeg: 62, facingDeg: 62 },
+    ],
     lateralGripMult: 1.18,
     rearArmorArcRad: 0,
     rearArmorDR: 0,
@@ -206,52 +231,61 @@ export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
     tailOffset: 42,
     meleeDamageMult: 0.85,
     bossKnockbackTakenMult: 1.0,
+    momentumDamageBonus: 0.08,
     dashMaxCharges: 2,
     dashDistancePx: 220,
     dashDurationTicks: 11, // 0.183s
     dashIframeTicks: 9,    // 0.150s
-    dashCooldownTicks: 150, // 2.50s base (~2.08s w/ 2 Jets)
-    dashVariant: "LANCER_LUNGE",
-    braceDurationTicks: 0,
-    perfectBraceWindowTicks: 0,
+    dashCooldownTicks: 150, // 2.50s base (2.30s with one Jet)
     dashStrikeWindowTicks: 22,
+    guard: null,
   },
   BASTION: {
     id: "BASTION",
     name: "Bastion",
-    roleTitle: "Siege Juggernaut & Parry Tank",
-    traitName: "Fortress Carapace",
-    traitShort: "Rear 150° shell (-55% dmg) · +20% heavy melee · Depth-3 Mediums",
-    dashSummary: "Tap Space: quick Shield-Brace parry · Hold Space: charge Siege Bull-Rush (huge armor-piercing ram damage, longer CD)",
-    weakness: "Longer cooldown after fully charged Bull-Rush; flanking moves test shield angle",
-    tagline:
-      "Armored dreadnought that parries frontal boss blows with tap-Brace or charges Space to smash straight through armored fronts.",
+    roleTitle: "Parrying Fortress",
+    traitName: "Parry & Rally",
+    traitShort: "Parry yellow attacks · Win back lost HP by hitting back · Rear shell -55% damage",
+    dashSummary: "1 charge · Short step (~90px) with brief invulnerability",
+    weakness: "Slow. Orange attacks cannot be parried: step or walk out of them",
+    tagline: "Armored dreadnought that holds the front, parries and punishes.",
     radius: 35,
     mass: 18.0,
     maxHp: 320,
     turnTorqueMult: 0.88,
     cruiseMult: 0.90,
-    biomassBudget: 18,
     accentColor: "#f59e0b",
-    maxSmallDepth: 3,
-    maxMediumDepth: 3,
+    // The rear 150° shell carries no mounts
+    hardpoints: [
+      { slotId: "weapon", type: "WEAPON", label: "Weapon", binding: "LMB", attachDeg: 0, facingDeg: 0 },
+      { slotId: "guard", type: "GUARD", label: "Guard", binding: "RMB", attachDeg: -56, facingDeg: -56 },
+      { slotId: "ability1", type: "ABILITY", label: "Ability 1", binding: "Q", attachDeg: 56, facingDeg: 56 },
+      { slotId: "ability2", type: "ABILITY", label: "Ability 2", binding: "E", attachDeg: 100, facingDeg: 100 },
+    ],
     lateralGripMult: 1.12,
     rearArmorArcRad: (150 * Math.PI) / 180,
     rearArmorDR: 0.55,
     hasArticulatedTail: false,
     tailRadius: 0,
     tailOffset: 0,
-    meleeDamageMult: 1.20,
+    meleeDamageMult: 1.00,
     bossKnockbackTakenMult: 0.45,
+    momentumDamageBonus: 0,
     dashMaxCharges: 1,
-    dashDistancePx: 145,
-    dashDurationTicks: 8,  // 0.133s (scales up to 13 ticks at full charge)
+    dashDistancePx: 90,
+    dashDurationTicks: 7,  // 0.117s
     dashIframeTicks: 9,    // 0.150s
-    dashCooldownTicks: 132, // 2.20s tap (~1.85s w/ 2 Jets) -> up to 2.0x at full charge
-    dashVariant: "BASTION_BRACE",
-    braceDurationTicks: 36,      // 0.60s movable Shield-March + knockback immunity
-    perfectBraceWindowTicks: 16, // 0.267s generous frontal parry window (+ dash-in ticks)
+    dashCooldownTicks: 90, // 1.50s
     dashStrikeWindowTicks: 0,
+    guard: {
+      frontArcRad: (165 * Math.PI) / 180,
+      perfectTicks: 11,          // ~180ms
+      goodTicks: 27,             // 450ms
+      goodDamageReduction: 0.50,
+      heldDamageReduction: 0.25,
+      whiffLockoutTicks: 24,     // 0.4s
+      moveSpeedMult: 0.40,
+    },
   },
 };
 
@@ -268,12 +302,8 @@ export const SIM_CONFIG = {
   subDt: 1 / 240,
   contactIterations: 3,
 
-  // Freeform Branching Anatomy & Fixed Biomass Budget
-  fixedBiomassBudget: 18,
-  maxBranchDepth: 4,
-  maxOrgansPerCreature: 16,
-  organOverlapFactor: 0.85,
-  organSnapEmbedFactor: 0.72,
+  // Organ mounts
+  organEmbedFactor: 0.72,
   lancerTailMaxAngleRad: (58 * Math.PI) / 180,
   lancerTailSpringK: 44,
   lancerTailDamping: 6.8,
@@ -289,7 +319,6 @@ export const SIM_CONFIG = {
   coreForwardForce: 14200,
   coreReverseForce: 11000,
   coreSteerTorque: 195000,
-  manualWhipSteerMult: 2.35,
   mouseAimNaturalFreq: 15.6,
   mouseAimDampingRatio: 0.84,
   maxMouseTurnTorque: 920000,
@@ -306,34 +335,38 @@ export const SIM_CONFIG = {
   directionalAutoFaceKd: 42000,
   directionalAutoFaceSpinFadeStart: 3.6,
   directionalAutoFaceSpinFadeEnd: 7.0,
-  spinJetAngleThresholdRad: (45 * Math.PI) / 180,
-  spinJetNetTorqueThreshold: 26000,
 
   // Universal Dash Defaults & Jet Scaling
   dashJetDistanceBonusCap: 0.30,   // Up to +30% dash distance from Jets
   dashJetCooldownReduceCap: 0.24,  // Up to -24% dash cooldown from Jets
   dashExitResidualSpeedFrac: 0.26, // Crisp exit settle without dead-stop stutter
   lancerDashStrikeBonusStagger: 28,
-  bastionBraceFrontArcRad: (165 * Math.PI) / 180,
-  bastionBraceMoveSpeedMult: 0.62, // Movable Shield-March while Braced (never self-stunned!)
-  bastionPerfectBraceCounterDmg: 38,
-  bastionPerfectBraceCdRefundFrac: 0.62,
-  bastionPerfectBraceWindowTicks: 600,   // 10s rolling window for Perfect Brace stagger diminishing returns
-  bastionPerfectBraceDiminishMults: [1.0, 0.50, 0.25, 0.12] as readonly number[],
-  bastionPerfectBracePerMoveCapMult: 1.15, // Max stagger per boss move from Perfect Braces (prevents co-op chain-stagger)
-  // Bastion Hold-to-Charge Siege Bull-Rush (longer charge = way more damage & reach, longer CD)
-  bastionChargeTapCutoffTicks: 8,        // <= 0.13s counts as crisp quick tap (no CD penalty)
-  bastionChargeMaxTicks: 66,             // 1.10s for 100% Siege Charge
-  bastionChargeAutoReleaseTicks: 96,     // 1.60s auto-launch safety
-  bastionChargeMoveSpeedMult: 0.48,      // Armored crouch-advance while charging
-  bastionChargeMaxDistancePx: 315,       // Full charge Bull-Rush distance (base 145px -> 315px)
-  bastionChargeMaxDurationTicks: 13,     // 0.217s full-charge rush
-  bastionChargeMaxCooldownMult: 2.0,     // 1.0x tap CD -> 2.0x full-charge CD
-  bastionSiegeRamMinDamage: 42,          // Bonus impact damage on charged boss ram
-  bastionSiegeRamMaxDamage: 168,
-  bastionSiegeRamMinStagger: 18,
-  bastionSiegeRamMaxStagger: 56,
-  bastionSiegeRamArmorPierceFrac: 0.65,  // Pierces 65% of boss front armor shell!
+  momentumMinSpeed: 260,
+  momentumFullSpeed: 480,
+
+  // Bastion parry and rally
+  perfectParryDiminishWindowTicks: 600,   // 10s rolling window for perfect-parry stagger diminishing returns
+  perfectParryDiminishMults: [1.0, 0.50, 0.25, 0.12] as readonly number[],
+  perfectParryPerMoveCapMult: 1.15,       // Max stagger per boss move from perfect parries (two Bastions)
+  goodParryStagger: 12,
+  unarmedCounterDamage: 20,
+  rallyWindowTicks: 180,                  // 3s to win back HP lost through a good parry
+  rallyHealPerDamage: 0.60,               // HP won back per point of damage dealt
+  parryPopupMissTicks: 60,                // Training: presses this early or late are reported as a miss
+
+  // Piercing Lunge
+  lungeChargeMoveSpeedMult: 0.60,
+  lungeDurationTicks: 13,
+  lungeExitMarginPx: 26,                  // Clearance behind an enemy the lunge passes through
+  lungeArmorPierceFrac: 0.65,
+
+  // Weapon counters after a perfect parry
+  counterSpikeDamage: 44,
+  counterSpikeArmorPierceFrac: 0.65,
+  counterGrinderDamage: 30,
+  counterGrinderArmorCrack: 80,           // Added straight to a front-armor crack meter
+  counterSpitterDamage: 36,
+  counterSpitterReachPx: 190,
 
   // Positional slop correction (Baumgarte-style)
   positionSlop: 0.2,
@@ -375,7 +408,11 @@ export const SIM_CONFIG = {
   spikeBaseRawDamageCap: 40,
   spikeTotalRawDamageCap: 48,
   spikeContactCooldownTicks: 16,
-  heavyWeaponTelegraphTicks: 6,
+  spikeThrustReachPx: 30,
+  spikeThrustMinSpeed: 260,       // A thrust hits at least as hard as a strike at this speed
+  spikeThrustCooldownTicks: 36,
+  spikeThrustAnimTicks: 9,        // The visible part of the thrust, at the start of its recharge
+  grinderClampReachPx: 26,
 
   // Difficulty Scaling (single source of truth for engine, UI, and docs)
   // Combines meaningful damage, faster cadence, combo follow-ups, and calibrated HP (not pure HP sponges!)
@@ -412,19 +449,13 @@ export const SIM_CONFIG = {
   dropSecondaryPerBreakChance: 0.10,
   dropApexBaseChance: 0.04,
   dropApexPerBreakChance: 0.02,
-  hostDodgeRewindCapMs: 150,
+  hostDodgeRewindCapMs: 150,   // Guest dashes and parries
   guestReconcileBlendMs: 100,
   guestReconcileSnapPx: 160,
 
-  voltaicHydroDisruptThrustMult: 0.8,
-  voltaicTripwireMaxDist: 175,
-  voltaicTripwireCooldownTicks: 22,
-  inkCloudProjectileDragRate: 5.5,
-  inkCloudProjectileDeflectAccel: 240,
-  inkCloudMaxPerCreature: 2,
-  anchorLatchReelImpulse: 2800,
-  anchorReleaseSlingshotImpulse: 3800,
-  anchorEnemyDiveImpulse: 2000,
+  grappleTerrainReelImpulse: 2800,
+  grappleReleaseSlingshotImpulse: 3800,
+  grappleAllyPullImpulse: 5200,
 } as const;
 
 export function getOrganRankRadiusMult(organId: OrganId, rank: 1 | 2 | 3 = 1): number {
@@ -433,8 +464,6 @@ export function getOrganRankRadiusMult(organId: OrganId, rank: 1 | 2 | 3 = 1): n
   switch (organId) {
     case "BONE_SPIKE":
       return 1 + 0.18 * step; // 1.18x / 1.36x longer & thicker lance
-    case "CHITIN_PLATE":
-      return 1 + 0.16 * step; // 1.16x / 1.32x wider carapace shield
     case "GRINDER_MAW":
       return 1 + 0.14 * step; // 1.14x / 1.28x wider jaw hitbox
     default:
@@ -443,106 +472,97 @@ export function getOrganRankRadiusMult(organId: OrganId, rank: 1 | 2 | 3 = 1): n
 }
 
 export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
-  // === Boss 1: Carapace Tyrant Pool (4) ===
+  // === Carapace Tyrant ===
   BONE_SPIKE: {
     id: "BONE_SPIKE",
     name: "Bone Spike",
     shortLabel: "Spike",
     bossPool: "CARAPACE_TYRANT",
-    sizeClass: "SMALL",
-    maxDepth: 3,
-    role: "Melee Lance & Stagger",
-    keybindHint: "Passive / Whip Contact",
+    slot: "WEAPON",
+    role: "Burst Melee",
+    keybindHint: "Contact · LMB thrust",
     description:
-      "High-DPS calcified horn that scales with tip speed. Primary stagger builder on Lancer whips and close-range boss weak-point punishes.",
+      "Calcified horn that hits harder the faster you move. Ram it in, or press the weapon button to thrust for extra reach. Perfect parry: a riposte thrust that pierces armor.",
     rankPhysicalDesc: [
-      "R2: +18% physical lance size & reach",
-      "R3: +36% lance size & faster strike cadence",
+      "R2: +18% longer spike",
+      "R3: +36% longer spike & faster strikes",
     ],
-    apexTraitDesc: "Apex: -15% strike CD & +20% stagger impact",
+    apexTraitDesc: "Apex: -15% strike CD & +20% stagger",
     accentColor: "#f8fafc",
-    biomassCost: 2,
     mass: 2.2,
     radius: 11,
     restitution: 0.4,
     cooldownTicks: 14,
-    staggerMult: 1.25,
     spikeBaseDamage: 9.8,
     spikeSpeedScale: 0.036,
     spikeStaggerBase: 9.5,
   },
   CHITIN_PLATE: {
     id: "CHITIN_PLATE",
-    name: "Chitin Bulwark",
-    shortLabel: "Bulwark",
+    name: "Chitin Plate",
+    shortLabel: "Plate",
     bossPool: "CARAPACE_TYRANT",
-    sizeClass: "LARGE",
-    maxDepth: 1,
-    role: "Frontal Armor Shield (D1)",
-    keybindHint: "Passive Damage Reduction",
+    slot: "GUARD",
+    role: "Baseline Guard",
+    keybindHint: "RMB guard & parry",
     description:
-      "Invulnerable Depth-1 carapace plate that cuts incoming Core HP damage by 65% whenever boss blows or projectiles strike the shielded side.",
+      "Carapace guard that makes parrying forgiving: a longer good-parry window and more damage stopped by good parries and held guards.",
     rankPhysicalDesc: [
-      "R2: +16% wider shield arc & 72% damage block",
-      "R3: +32% wider shield arc & 78% damage block",
+      "R2: good parries and held guards stop 5% more damage",
+      "R3: good parries and held guards stop 10% more damage & +50ms good window",
     ],
-    apexTraitDesc: "Apex: +5% bonus block reduction",
+    apexTraitDesc: "Apex: stops a further 5% damage",
     accentColor: "#94a3b8",
-    biomassCost: 4,
     mass: 6.5,
-    radius: 23,
+    radius: 17,
     restitution: 0.2,
     cooldownTicks: 0,
-    chitinDamageReduction: 0.65,
+    guardGoodTicksBonus: 6,
+    guardReductionBonus: 0.12,
   },
-  GRINDER_MAW: {
-    id: "GRINDER_MAW",
-    name: "Grinder Maw",
-    shortLabel: "Maw",
+  BUMPER_SAC: {
+    id: "BUMPER_SAC",
+    name: "Bumper Sac",
+    shortLabel: "Bumper",
     bossPool: "CARAPACE_TYRANT",
-    sizeClass: "LARGE",
-    maxDepth: 1,
-    role: "Heavy Shredder & Armor Crack",
-    keybindHint: "Passive Close Contact",
+    slot: "ABILITY",
+    role: "Stagger Shockwave",
+    keybindHint: "Ability button",
     description:
-      "Colossal Depth-1 mandible cluster delivering sustained melee DPS and bonus stagger/armor-cracking power against armored boss shells.",
+      "Pressurized bladder that fires a short-range shockwave: heavy stagger on a boss, throws minor enemies back, and bumps an ally clear of danger.",
     rankPhysicalDesc: [
-      "R2: +14% wider mandible hitbox & faster chew",
-      "R3: +28% wider mandible hitbox & rapid shred",
+      "R2: +20% shockwave radius & +12% push",
+      "R3: +40% shockwave radius & +24% push",
     ],
-    apexTraitDesc: "Apex: -15% chew CD & +20% stagger shred",
-    accentColor: "#fb7185",
-    biomassCost: 4,
-    mass: 5.5,
-    radius: 21,
-    restitution: 0.25,
-    cooldownTicks: 12,
-    staggerMult: 1.3,
-    grinderDamagePerHit: 12.2,
-    grinderStaggerPerHit: 8.5,
-    grinderSnareImpulse: 600,
-    grinderTickCooldown: 12,
+    apexTraitDesc: "Apex: -15% CD & +20% stagger",
+    accentColor: "#f59e0b",
+    mass: 2.6,
+    radius: 14,
+    restitution: 0.95,
+    cooldownTicks: 360,
+    bumperBlastRadius: 195,
+    bumperBlastImpulse: 8800,
+    bumperBlastDamage: 20,
+    bumperBlastStagger: 30,
   },
 
-  // === Boss 2: Siege Siphon Pool (4) ===
+  // === Siege Siphon ===
   JET_FLAGELLA: {
     id: "JET_FLAGELLA",
     name: "Jet Flagella",
     shortLabel: "Jet",
     bossPool: "SIEGE_SIPHON",
-    sizeClass: "SMALL",
-    maxDepth: 3,
-    role: "Thrust & Dash Upgrade",
-    keybindHint: "WASD / Space-Shift Dash",
+    slot: "MOBILITY",
+    role: "Dash Upgrade",
+    keybindHint: "Passive",
     description:
-      "Directional thruster that boosts swim acceleration and upgrades your universal Dash (+10% distance, -8% cooldown per Jet, up to 3 stacks).",
+      "Thruster that adds swim acceleration and upgrades your dash (+10% distance, -8% recharge time each). You can equip two.",
     rankPhysicalDesc: [
-      "R2: +15% swim thrust & +3% extra dash reach",
+      "R2: +15% swim thrust & +3% dash reach",
       "R3: +30% swim thrust, +6% dash reach & -3% dash CD",
     ],
-    apexTraitDesc: "Apex: +12% burst thrust & -4% bonus dash CD",
+    apexTraitDesc: "Apex: +12% burst thrust & -4% dash CD",
     accentColor: "#38bdf8",
-    biomassCost: 2,
     mass: 1.5,
     radius: 10.5,
     restitution: 0.35,
@@ -551,220 +571,197 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     dashDistanceBonusFrac: 0.10,
     dashCooldownReduceFrac: 0.08,
   },
+  PIERCING_LUNGE: {
+    id: "PIERCING_LUNGE",
+    name: "Piercing Lunge",
+    shortLabel: "Lunge",
+    bossPool: "SIEGE_SIPHON",
+    slot: "MOBILITY",
+    role: "Charged Pass-Through",
+    keybindHint: "Hold Q / E, release",
+    description:
+      "Hold to charge, release to drive straight through the boss and end up behind it. Longer charges go farther and hit harder. It does not make you invulnerable.",
+    rankPhysicalDesc: [
+      "R2: +12% lunge distance",
+      "R3: +24% lunge distance",
+    ],
+    apexTraitDesc: "Apex: -15% CD & +20% stagger",
+    accentColor: "#fb923c",
+    mass: 2.6,
+    radius: 12,
+    restitution: 0.3,
+    cooldownTicks: 420,
+    lungeMinDistancePx: 180,
+    lungeMaxDistancePx: 400,
+    lungeChargeTicks: 42,
+    lungeMinDamage: 24,
+    lungeMaxDamage: 80,
+    lungeMinStagger: 10,
+    lungeMaxStagger: 32,
+  },
   RECOIL_SPITTER: {
     id: "RECOIL_SPITTER",
     name: "Recoil Spitter",
     shortLabel: "Spitter",
     bossPool: "SIEGE_SIPHON",
-    sizeClass: "MEDIUM",
-    maxDepth: 2,
+    slot: "WEAPON",
     role: "Ranged Part-Breaker",
-    keybindHint: "LMB / J Fire",
+    keybindHint: "LMB, aims at cursor",
     description:
-      "Fires focused acid globs with crisp recoil (~75% of melee DPS). Excels at breaking distant oversized boss organs and hitting exposed weak points safely.",
+      "Fires acid globs at the cursor with real recoil. About 60% of melee damage, but +50% to breakable parts, from any distance. Perfect parry: a point-blank blast.",
     rankPhysicalDesc: [
       "R2: +20% larger glob & pierces +1 target",
-      "R3: Twin-spread salvo (fires 2 angled piercing globs)",
+      "R3: Twin shot (2 angled piercing globs)",
     ],
-    apexTraitDesc: "Apex: -15% fire CD & +20% stagger/part-break",
+    apexTraitDesc: "Apex: -15% fire CD & +20% stagger",
     accentColor: "#a3e635",
-    biomassCost: 3,
     mass: 2.4,
     radius: 13,
     restitution: 0.35,
     cooldownTicks: 32,
+    partDamageMult: 1.5,
     spitterGlobSpeed: 740,
     spitterGlobRadius: 9,
     spitterGlobDamage: 14.5,
     spitterGlobKnockback: 1800,
     spitterGlobTicks: 68,
     spitterRecoilImpulse: 2200,
+    spitterStagger: 4,
   },
   VOLATILE_BLISTER: {
     id: "VOLATILE_BLISTER",
     name: "Volatile Blister",
     shortLabel: "Blister",
     bossPool: "SIEGE_SIPHON",
-    sizeClass: "MEDIUM",
-    maxDepth: 2,
-    role: "Burst Stagger Charge",
-    keybindHint: "LMB / Hard Contact",
+    slot: "ABILITY",
+    role: "Cooldown Burst",
+    keybindHint: "Ability button",
     description:
-      "Detonates on command or heavy impact for high burst damage and stagger against bosses and minor waves, then regrows automatically after 6s.",
+      "Detonates on command for a big burst of damage around you, then regrows.",
     rankPhysicalDesc: [
       "R2: +18% blast radius & -1s regrow time",
       "R3: +36% blast radius & -2s regrow time",
     ],
-    apexTraitDesc: "Apex: -15% regrow CD & +20% blast stagger",
+    apexTraitDesc: "Apex: -15% regrow time & +20% stagger",
     accentColor: "#ef4444",
-    biomassCost: 2,
     mass: 2.0,
     radius: 13,
     restitution: 0.4,
     cooldownTicks: 24,
-    blisterTriggerSpeed: 210,
     blisterExplosionRadius: 185,
     blisterExplosionImpulse: 7400,
     blisterSelfRecoilImpulse: 2400,
-    blisterExplosionDamage: 26,
+    blisterExplosionDamage: 60,
     blisterExplosionStagger: 22,
-    blisterRegrowTicks: 6 * 60,
-  },
-  BIO_ANCHOR: {
-    id: "BIO_ANCHOR",
-    name: "Bio-Anchor",
-    shortLabel: "Anchor",
-    bossPool: "SIEGE_SIPHON",
-    sizeClass: "MEDIUM",
-    maxDepth: 2,
-    role: "Pylon Grapple & Brace",
-    keybindHint: "LMB Latch / Dash Release",
-    description:
-      "Latches onto arena pylons, rocks, or the rim to zip rapidly across boss arenas and brace against recoil or knockback pulls.",
-    rankPhysicalDesc: [
-      "R2: +20% grapple range & +12% zip impulse",
-      "R3: +40% grapple range & +24% zip impulse",
-    ],
-    apexTraitDesc: "Apex: -15% hook CD & +20% reel momentum",
-    accentColor: "#14b8a6",
-    biomassCost: 3,
-    mass: 2.3,
-    radius: 13,
-    restitution: 0.35,
-    cooldownTicks: 54,
-    anchorSpeed: 1260,
-    anchorRangeTicks: 54,
-    anchorTetherTicks: 210,
-    anchorRestLength: 135,
-    anchorStiffness: 170,
-    anchorDamping: 10.0,
+    blisterRegrowTicks: 8 * 60,
   },
 
-  // === Boss 3: Abyssal Angler Pool (4) ===
-  HARPOON_TENDRIL: {
-    id: "HARPOON_TENDRIL",
-    name: "Harpoon Tendril",
-    shortLabel: "Harpoon",
+  // === Abyssal Angler ===
+  GRINDER_MAW: {
+    id: "GRINDER_MAW",
+    name: "Grinder Maw",
+    shortLabel: "Maw",
     bossPool: "ABYSSAL_ANGLER",
-    sizeClass: "MEDIUM",
-    maxDepth: 2,
-    role: "Gap-Closer & Ally Rescue",
-    keybindHint: "LMB / J Fire",
+    slot: "WEAPON",
+    role: "Sustained Shredder",
+    keybindHint: "Contact · Hold LMB to clamp",
     description:
-      "Fires an elastic bio-tether that reels you rapidly into boss punish windows, drags minor enemies, or pulls a trapped co-op partner free.",
+      "Heavy mandibles that chew for as long as they stay in contact and wear armor down. Hold the weapon button to clamp on. Perfect parry: a bite that cracks armor.",
     rankPhysicalDesc: [
-      "R2: +18% harpoon range & +20% reel pull",
-      "R3: +36% harpoon range & +40% reel pull",
+      "R2: +14% wider jaws & faster chew",
+      "R3: +28% wider jaws & rapid shred",
     ],
-    apexTraitDesc: "Apex: -15% harpoon CD & +20% impact stagger",
+    apexTraitDesc: "Apex: -15% chew CD & +20% stagger",
+    accentColor: "#fb7185",
+    mass: 5.5,
+    radius: 21,
+    restitution: 0.25,
+    cooldownTicks: 12,
+    partDamageMult: 1.25,
+    grinderDamagePerHit: 12.2,
+    grinderStaggerPerHit: 8.5,
+    grinderClampImpulse: 600,
+    grinderTickCooldown: 12,
+  },
+  GRAPPLE: {
+    id: "GRAPPLE",
+    name: "Grapple",
+    shortLabel: "Grapple",
+    bossPool: "ABYSSAL_ANGLER",
+    slot: "MOBILITY",
+    role: "Gap-Closer & Rescue",
+    keybindHint: "Q / E, aims at cursor",
+    description:
+      "Cursor-aimed hook. On a boss it reels you in, on rocks and the rim it zips you across the arena, on an ally it pulls them out of danger. Press again or dash to let go.",
+    rankPhysicalDesc: [
+      "R2: +20% range & +15% reel strength",
+      "R3: +40% range & +30% reel strength",
+    ],
+    apexTraitDesc: "Apex: -15% CD",
     accentColor: "#2dd4bf",
-    biomassCost: 3,
     mass: 2.3,
     radius: 13,
     restitution: 0.35,
-    cooldownTicks: 92,
-    harpoonSpeed: 980,
-    harpoonRangeTicks: 46,
-    harpoonTetherTicks: 140,
-    harpoonRestLength: 88,
-    harpoonStiffness: 96,
-    harpoonDamping: 8.0,
+    cooldownTicks: 240,
+    grappleSpeed: 1200,
+    grappleRangeTicks: 40,
+    grappleTetherTicks: 120,
+    grappleStiffness: 130,
+    grappleDamping: 9.0,
   },
   VOLTAIC_NODE: {
     id: "VOLTAIC_NODE",
     name: "Voltaic Node",
     shortLabel: "Voltaic",
     bossPool: "ABYSSAL_ANGLER",
-    sizeClass: "SMALL",
-    maxDepth: 3,
-    role: "Arc Discharge & Stagger",
-    keybindHint: "Passive Wire / LMB",
+    slot: "ABILITY",
+    role: "Momentum Bolt",
+    keybindHint: "Ability button when charged",
     description:
-      "Kinetic bio-capacitor charging from movement and dashes. Links twin nodes with a live arc wire and discharges stagger bolts into nearby foes.",
+      "Charges while you move fast, then discharges a bolt into the nearest enemy. The fuller the charge, the harder it hits.",
     rankPhysicalDesc: [
-      "R2: +22% arc range & +20% faster charge rate",
-      "R3: +44% arc range & chains lightning to a 2nd target",
+      "R2: +22% range & +20% faster charge",
+      "R3: +44% range & chains to a 2nd target",
     ],
-    apexTraitDesc: "Apex: -15% discharge CD & +20% shock stagger",
+    apexTraitDesc: "Apex: -15% CD & +20% stagger",
     accentColor: "#818cf8",
-    biomassCost: 2,
     mass: 1.6,
     radius: 10.5,
     restitution: 0.35,
-    cooldownTicks: 50,
-    voltaicZapRange: 185,
-    voltaicZapDamage: 12,
-    voltaicZapStagger: 10,
-    voltaicTripwireDamage: 9,
+    cooldownTicks: 60,
+    voltaicZapRange: 280,
+    voltaicZapDamage: 46,
+    voltaicZapStagger: 16,
     voltaicMinChargeToFire: 50,
-    voltaicHydroDisruptTicks: 45,
   },
-  INK_VENT: {
-    id: "INK_VENT",
-    name: "Ink Vent",
-    shortLabel: "Ink Vent",
+  INK_CLOAK: {
+    id: "INK_CLOAK",
+    name: "Ink Cloak",
+    shortLabel: "Cloak",
     bossPool: "ABYSSAL_ANGLER",
-    sizeClass: "MEDIUM",
-    maxDepth: 2,
-    role: "Projectile Slow & Ally Shield",
-    keybindHint: "RMB Utility",
+    slot: "ABILITY",
+    role: "Negate One Hit",
+    keybindHint: "Ability button",
     description:
-      "Vents a 4.5s Ink Cloud with a quick evasion kick. Boss projectiles entering the cloud slow heavily and veer aside, shielding you and allies.",
+      "Wraps you in ink for 1.5s: the next hit in that time is negated completely. Long cooldown.",
     rankPhysicalDesc: [
-      "R2: +22% larger Ink Cloud & +1s duration",
-      "R3: +44% larger Ink Cloud & +2s duration",
+      "R2: +0.25s cloak & -2s CD",
+      "R3: +0.5s cloak & -4s CD",
     ],
-    apexTraitDesc: "Apex: -15% vent CD & +20% plume blast stagger",
+    apexTraitDesc: "Apex: -15% CD",
     accentColor: "#a855f7",
-    biomassCost: 3,
     mass: 2.1,
     radius: 13,
     restitution: 0.4,
-    cooldownTicks: 108,
-    inkCloudRadius: 132,
-    inkCloudDurationTicks: 270,
-    inkVentRecoilImpulse: 2800,
-  },
-  BUMPER_SAC: {
-    id: "BUMPER_SAC",
-    name: "Bumper Sac",
-    shortLabel: "Bumper",
-    bossPool: "ABYSSAL_ANGLER",
-    sizeClass: "MEDIUM",
-    maxDepth: 2,
-    role: "Repulse Wave & Ally Clear",
-    keybindHint: "RMB Utility",
-    description:
-      "Pressurized bladder that fires a radial repulse shockwave on RMB—scattering minor waves, staggering bosses up close, and bumping allies clear of danger.",
-    rankPhysicalDesc: [
-      "R2: +20% shockwave radius & +12% impulse",
-      "R3: +40% shockwave radius & +24% impulse",
-    ],
-    apexTraitDesc: "Apex: -15% shockwave CD & +20% wave stagger",
-    accentColor: "#f59e0b",
-    biomassCost: 3,
-    mass: 2.6,
-    radius: 14,
-    restitution: 0.95,
-    cooldownTicks: 90,
-    bumperBlastRadius: 195,
-    bumperBlastImpulse: 8800,
-    bumperBlastDamage: 16,
-    bumperBlastStagger: 14,
+    cooldownTicks: 20 * 60,
+    cloakTicks: 90,
   },
 };
 
-export const ALL_ORGAN_IDS: readonly OrganId[] = [
-  "BONE_SPIKE",
-  "CHITIN_PLATE",
-  "GRINDER_MAW",
-  "JET_FLAGELLA",
-  "RECOIL_SPITTER",
-  "VOLATILE_BLISTER",
-  "BIO_ANCHOR",
-  "HARPOON_TENDRIL",
-  "VOLTAIC_NODE",
-  "INK_VENT",
-  "BUMPER_SAC",
-];
+export const ALL_ORGAN_IDS: readonly OrganId[] = Object.keys(ORGAN_SPECS) as OrganId[];
 
+/** Organs a class may equip more than once. Everything else is limited to one copy per build. */
+export const STACKABLE_ORGAN_IDS: ReadonlySet<OrganId> = new Set<OrganId>(["JET_FLAGELLA"]);
+
+/** Dropped by the very first Normal clear, so the first boss always opens a new slot. */
+export const FIRST_CLEAR_GUARANTEED_ORGAN: OrganId = "BUMPER_SAC";

@@ -2,7 +2,7 @@
 
 One entry per organ, kept current with the code. Numbers live in `ORGAN_SPECS` and `SIM_CONFIG` (`src/config.ts`); this file records identity and intent.
 
-**Status:** this is the V2 roster. Until roadmap phase 2 lands, the code still runs free placement on a Biomass budget.
+**Status:** slots and every organ below are in the game, except **Crusher Maul** and **Thorn Buckler** (not built, no roadmap phase yet). Crafting sources arrive in phase 4; today each organ drops whole from one boss.
 
 ## Slot model
 

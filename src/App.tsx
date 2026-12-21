@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { SIM_CONFIG } from "./config.ts";
 import { soundEngine } from "./audio/soundEngine.ts";
 import { HostGuestInputQueue } from "./net/guestPredictor.ts";
 import { NET_LATENCY_PRESETS } from "./net/latencySim.ts";
@@ -9,7 +8,7 @@ import {
   clearInviteParamsFromUrl,
   generatePeerId,
   parseInviteFromUrl,
-  sanitizeBlueprintForBudget,
+  sanitizePeerBlueprint,
   unpackControlInput,
   type LobbyMember,
   type MatchSpawnEntry,
@@ -28,7 +27,7 @@ import {
   savePlayerProfile,
   selectClassSkill,
 } from "./sim/progression.ts";
-import { createStarterBlueprint } from "./sim/starters.ts";
+import { createStarterBlueprint } from "./sim/loadout.ts";
 import type {
   BossDifficulty,
   BossId,
@@ -124,7 +123,6 @@ export function App() {
   const [roomConfig, setRoomConfig] = useState<RoomConfig>({
     mode: "COOP_HUNT",
     maxSlots: 2,
-    biomassBudget: SIM_CONFIG.fixedBiomassBudget,
     bossId: "CARAPACE_TYRANT",
     difficulty: "NORMAL",
   });
@@ -202,7 +200,6 @@ export function App() {
       const initialConfig: RoomConfig = {
         mode: "COOP_HUNT",
         maxSlots: 2,
-        biomassBudget: SIM_CONFIG.fixedBiomassBudget,
         bossId:
           profileRef.current.selectedBossId === "TRAINING_DUMMY"
             ? "CARAPACE_TYRANT"
@@ -232,9 +229,8 @@ export function App() {
         onMessage: (msg: NetMessage, fromPeerId: string) => {
           if (msg.type === "hello") {
             if (isHost) {
-              const safeBp = sanitizeBlueprintForBudget(
+              const safeBp = sanitizePeerBlueprint(
                 msg.blueprint,
-                SIM_CONFIG.fixedBiomassBudget,
                 PLAYER_COLORS[1]
               );
               setCoopMembers((prev) => {
@@ -280,9 +276,8 @@ export function App() {
             }
           } else if (msg.type === "blueprintSync") {
             if (isHost) {
-              const safeBp = sanitizeBlueprintForBudget(
+              const safeBp = sanitizePeerBlueprint(
                 msg.blueprint,
-                SIM_CONFIG.fixedBiomassBudget,
                 PLAYER_COLORS[1]
               );
               setCoopMembers((prev) => {

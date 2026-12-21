@@ -95,7 +95,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
                 Mouse-Aim
               </div>
               <span className="text-[11px] text-slate-400 leading-snug">
-                8-way WASD, cursor whips tails
+                8-way WASD, organs aim at the cursor
               </span>
             </button>
             <button
@@ -111,7 +111,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
                 Tank
               </div>
               <span className="text-[11px] text-slate-400 leading-snug">
-                W swims forward along facing, A/D turn
+                W swims forward, A/D turn, cursor aims
               </span>
             </button>
             <button
@@ -127,7 +127,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
                 Keyboard
               </div>
               <span className="text-[11px] text-slate-400 leading-snug">
-                8-way WASD + auto-aim, Q/E turn
+                8-way WASD, faces the boss, J weapon, K right-click
               </span>
             </button>
           </div>

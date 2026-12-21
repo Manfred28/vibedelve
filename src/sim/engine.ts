@@ -5,14 +5,15 @@ import { ARENA_MAPS } from "./maps.ts";
 import {
   findFacingPart,
   isAngleInRearArmorArc,
+  getLungeHit,
   ORGAN_PLUGINS,
+  scaleOrganCooldown,
   type OrganHookContext,
 } from "./organs.ts";
 import {
   advanceProjectilePositions,
   applyBossTurnTowards,
   applyCoreControlForces,
-  applyFluidDragToProjectile,
   applyImpulseAtWorldPoint,
   applyMinorEnemySteeringForces,
   bounceProjectileOffToy,
@@ -26,7 +27,10 @@ import {
   wrapAngleRad,
 } from "./physics.ts";
 import { SeededPRNG } from "./prng.ts";
-import { getEffectiveOrganPowerMult } from "./progression.ts";
+import { addRally, evaluateGuard, stepCreatureGuard, stepRally } from "./guard.ts";
+import { isSlotHeld } from "./loadout.ts";
+import { getEffectiveOrganPowerMult } from "./organPower.ts";
+import { noteGuardPress, resolvePerfectParry } from "./parry.ts";
 import { startBossMove, stepBossAI } from "./bossController.ts";
 import { stepBossGrabTethers } from "./bossHits.ts";
 import { stepMinorEnemiesAI } from "./minorEnemyController.ts";
@@ -47,7 +51,6 @@ import type {
   CreatureEntity,
   CreatureMatchStats,
   ElectricArcVisual,
-  InkCloudEntity,
   MinorEnemyKind,
   MountedOrganState,
   OrganId,
@@ -81,8 +84,10 @@ export const NEUTRAL_INPUT: ControlInput = {
   throttle: 0,
   turn: 0,
   dash: false,
-  boost: false,
   firePrimary: false,
+  altFire: false,
+  slotQ: false,
+  slotE: false,
   scheme: "MOUSE_AIM",
 };
 
@@ -123,6 +128,8 @@ export interface RecentPlayerBossHit {
   wasDownedByHit: boolean;
   kbVxDelta: number;
   kbVyDelta: number;
+  /** Set when the move could have been parried: the stagger a perfect parry would have dealt. */
+  perfectParryStagger?: number;
 }
 
 function createEmptyMatchStats(): CreatureMatchStats {
@@ -133,7 +140,8 @@ function createEmptyMatchStats(): CreatureMatchStats {
     staggerDealt: 0,
     dashesUsed: 0,
     perfectDodges: 0,
-    perfectBraces: 0,
+    perfectParries: 0,
+    goodParries: 0,
     biggestHit: 0,
     damageByOrgan: {},
   };
@@ -169,7 +177,6 @@ export class ArenaSimulation {
   private currentStartRadius: number;
   /** @internal */ creatures: CreatureEntity[] = [];
   /** @internal */ arenaToys: ArenaToyEntity[] = [];
-  private inkClouds: InkCloudEntity[] = [];
   /** @internal */ electricArcs: ElectricArcVisual[] = [];
   private projectiles: ProjectileEntity[] = [];
   private tethers: TetherConstraint[] = [];
@@ -202,15 +209,19 @@ export class ArenaSimulation {
   /** @internal */ bossMovesSinceSignature = 0;
   /** @internal */ bossTicksSincePartHit = 9999;
   /** @internal */ bossCounterPivotSideSign = 1;
-  /** @internal */ bossPerfectBraceRecentTicks: number[] = [];
-  /** @internal */ bossMoveBraceStaggerAwarded = 0;
+  /** @internal */ recentPerfectParryTicks: number[] = [];
+  /** @internal */ moveParryStaggerAwarded = 0;
+  /** @internal Attackers whose perfect-parry window is currently open. */ openParryWindows = new Set<number>();
+  /** @internal */ lastGuardPressTick = new Map<number, number>();
+  /** @internal */ lastMissedParryHit = new Map<number, { tick: number; attackerId: number }>();
+  /** Enemies already struck by each player's current Piercing Lunge. */
+  private lungeHitIds = new Map<number, Set<number>>();
   /** @internal */ bossComboFollowUpId: string | null = null;
   /** @internal */ bossComboCooldownTicks = 0;
   /** @internal */ queuedBossMoveId: string | null = null;
   /** @internal */ threatByPlayerId = new Map<number, number>();
   /** @internal */ threatStickyTargetId: number | null = null;
   /** @internal */ threatStickyTicks = 0;
-  private voltaicTripwireCooldowns = new Map<string, number>();
   private rimHazardCooldownByPlayerId = new Map<number, number>();
 
   // Host 150ms-capped dodge rewind buffer for guest late-arriving dash i-frames
@@ -320,6 +331,10 @@ export class ArenaSimulation {
 
   /** @internal */ getActiveBossSpec(): BossSpec {
     return BOSS_SPECS[this.bossId] ?? BOSS_SPECS.TRAINING_DUMMY;
+  }
+
+  /** @internal */ isTraining(): boolean {
+    return this.bossId === "TRAINING_DUMMY";
   }
 
   /** @internal */ getPlayerCount(): number {
@@ -469,8 +484,8 @@ export class ArenaSimulation {
     this.bossMovesSinceSignature = 0;
     this.bossTicksSincePartHit = 9999;
     this.bossCounterPivotSideSign = 1;
-    this.bossPerfectBraceRecentTicks = [];
-    this.bossMoveBraceStaggerAwarded = 0;
+    this.recentPerfectParryTicks = [];
+    this.moveParryStaggerAwarded = 0;
     this.bossComboFollowUpId = null;
     this.bossComboCooldownTicks = 0;
     this.bossState = {
@@ -622,7 +637,6 @@ export class ArenaSimulation {
     this.projectiles = [];
     this.tethers = [];
     this.bossGrabTethers = [];
-    this.inkClouds = [];
     this.electricArcs = [];
     this.telegraphs = [];
     this.bossMoveHitPlayerIds.clear();
@@ -670,6 +684,10 @@ export class ArenaSimulation {
       targetCreatureId,
       organId,
     });
+  }
+
+  /** @internal */ tagLastCueParryLead(leadMs: number): void {
+    this.cues[this.cues.length - 1].parryLeadMs = Math.round(leadMs);
   }
 
   /** @internal */ applyBossStagger(boss: CreatureEntity, amount: number, wx: number, wy: number): void {
@@ -766,7 +784,9 @@ export class ArenaSimulation {
     // Never allow friendly fire between players
     if (attacker && attacker.isPlayer && target.isPlayer) return 0;
 
-    let dmg = rawDamage;
+    if (this.tryCloakNegate(target, attacker)) return 0;
+
+    let dmg = rawDamage * this.getMomentumDamageMult(attacker);
     let effectiveStagger = staggerAmount;
 
     // AoE consecutive blast dampening
@@ -791,8 +811,7 @@ export class ArenaSimulation {
       const isCrackedFront = this.bossState.frontArmorCrackedTicks > 0;
       if (hitBreakable) {
         this.bossTicksSincePartHit = 0;
-        const basePartBreakMult =
-          sourceOrganId === "RECOIL_SPITTER" || sourceOrganId === "GRINDER_MAW" ? 1.55 : 1.0;
+        const basePartBreakMult = sourceOrganId ? (ORGAN_SPECS[sourceOrganId].partDamageMult ?? 1) : 1;
         // Cracked front armor exposes the Crusher Claw for +55% bonus part-break damage!
         const partBreakMult = basePartBreakMult * (isCrackedFront ? 1.55 : 1.0);
         this.applyDamageToBossBreakable(target, hitBreakable, dmg * partBreakMult, attacker);
@@ -869,33 +888,10 @@ export class ArenaSimulation {
           effectiveStagger *= 0.45 + 0.55 * pierce;
           // Accumulate front-armor crack meter for Carapace Tyrant (weighted toward heavy/piercing blows, decays if idle)
           if (this.bossState.frontArmorCrackThreshold > 0) {
-            this.bossState.ticksSinceFrontArmorHit = 0;
             const isHeavyHit =
-              rawDamage >= 22 ||
-              pierce > 0.25 ||
-              sourceOrganId === "GRINDER_MAW" ||
-              sourceOrganId === "VOLATILE_BLISTER";
+              rawDamage >= 22 || pierce > 0.25 || sourceOrganId === "GRINDER_MAW";
             const crackWeight = isHeavyHit ? 1.05 + pierce * 0.65 : 0.45;
-            this.bossState.frontArmorDamage += rawDamage * crackWeight;
-            if (this.bossState.frontArmorDamage >= this.bossState.frontArmorCrackThreshold) {
-              this.bossState.frontArmorDamage = 0;
-              const spec = this.getActiveBossSpec();
-              this.bossState.frontArmorCrackedTicks = spec.frontArmorCrackDurationTicks ?? 390;
-              const crackedMult = spec.frontArmorCrackedDamageMult ?? 1.0;
-              this.applyBossStagger(target, 28, sourceX, sourceY);
-              this.hitStopTicks = Math.max(this.hitStopTicks, 3);
-              this.emitCue(
-                "ARMOR_CRACK",
-                target.x,
-                target.y,
-                1.35,
-                target.coreRadius + 48,
-                "#fbbf24",
-                crackedMult > 1.2 ? `SHELL CRACKED! ${crackedMult.toFixed(2)}x!` : "SHELL CRACKED!",
-                attacker?.id,
-                target.id
-              );
-            }
+            this.addFrontArmorDamage(target, rawDamage * crackWeight, sourceX, sourceY, attacker);
           }
           dmg *= effShellMult;
         }
@@ -919,48 +915,23 @@ export class ArenaSimulation {
         }
       }
     } else if (target.isPlayer) {
-      // Player defensive modifiers: Chitin Plate shield & Bastion rear 150° shell
-      const hookCtx = this.createOrganHookContext();
-      if (hitPart.kind === "ORGAN" && hitPart.organIndex !== null) {
-        const hitOrg = target.organs[hitPart.organIndex];
-        if (hitOrg && hitOrg.disabledTicks <= 0) {
-          const plugin = ORGAN_PLUGINS[hitOrg.node.organId];
-          if (plugin?.modifyIncomingDamage) {
-            dmg = plugin.modifyIncomingDamage(hookCtx, target, hitOrg, dmg, sourceX, sourceY);
-          }
-        }
-      } else {
-        const incomingAngleWorld = Math.atan2(sourceY - target.y, sourceX - target.x);
-        const incomingLocalAngle = wrapAngleRad(incomingAngleWorld - target.angle);
-        let shielded = false;
-        for (let i = 0; i < target.organs.length; i++) {
-          const org = target.organs[i];
-          if (org.node.organId !== "CHITIN_PLATE" || org.disabledTicks > 0) continue;
-          const orgLocalAng = Math.atan2(org.localY, org.localX);
-          if (Math.abs(wrapAngleRad(incomingLocalAngle - orgLocalAng)) <= 0.72) {
-            const plugin = ORGAN_PLUGINS.CHITIN_PLATE;
-            if (plugin?.modifyIncomingDamage) {
-              dmg = plugin.modifyIncomingDamage(hookCtx, target, org, dmg, sourceX, sourceY);
-              shielded = true;
-              break;
-            }
-          }
-        }
-        if (!shielded && isAngleInRearArmorArc(incomingLocalAngle, target.coreBodyPlan)) {
-          const plan = CORE_BODY_PLANS[target.coreBodyPlan];
-          dmg *= 1 - plan.rearArmorDR;
-          this.emitCue(
-            "SHELL_DEFLECT",
-            target.x,
-            target.y,
-            0.95,
-            undefined,
-            "#f59e0b",
-            "SHELL -55%",
-            attacker?.id,
-            target.id
-          );
-        }
+      const incomingLocalAngle = wrapAngleRad(
+        Math.atan2(sourceY - target.y, sourceX - target.x) - target.angle
+      );
+      if (isAngleInRearArmorArc(incomingLocalAngle, target.coreBodyPlan)) {
+        const { rearArmorDR } = CORE_BODY_PLANS[target.coreBodyPlan];
+        dmg *= 1 - rearArmorDR;
+        this.emitCue(
+          "SHELL_DEFLECT",
+          target.x,
+          target.y,
+          0.95,
+          undefined,
+          "#f59e0b",
+          `SHELL -${Math.round(rearArmorDR * 100)}%`,
+          attacker?.id,
+          target.id
+        );
       }
     }
 
@@ -991,6 +962,7 @@ export class ArenaSimulation {
     if (target.isBoss && effectiveStagger > 0) {
       this.applyBossStagger(target, effectiveStagger, sourceX, sourceY);
     }
+    if (attacker?.isPlayer) this.healFromRally(attacker, applied);
 
     // Handle 0 HP transitions
     if (target.hp <= 0) {
@@ -1026,8 +998,11 @@ export class ArenaSimulation {
         target.downed = true;
         target.hp = 0;
         target.dashActiveTicks = 0;
-        target.dashChargeTicks = 0;
-        target.braceTicks = 0;
+        target.lungeActive = false;
+        target.lungeChargeTicks = 0;
+        target.guardTicks = 0;
+        target.rallyHp = 0;
+        target.cloakTicks = 0;
         target.reviveProgressTicks = 0;
         this.bossGrabTethers = this.bossGrabTethers.filter((g) => g.targetCreatureId !== target.id);
         this.emitCue(
@@ -1070,6 +1045,77 @@ export class ArenaSimulation {
     return applied;
   }
 
+  /** Ink Cloak: uses up an active cloak to negate a hit. */
+  /** @internal */ tryCloakNegate(target: CreatureEntity, attacker?: CreatureEntity): boolean {
+    if (!target.isPlayer || target.cloakTicks <= 0) return false;
+    target.cloakTicks = 0;
+    this.emitCue(
+      "CLOAK_NEGATE",
+      target.x,
+      target.y,
+      1.15,
+      target.coreRadius + 40,
+      ORGAN_SPECS.INK_CLOAK.accentColor,
+      "NEGATED!",
+      target.id,
+      attacker?.id,
+      "INK_CLOAK"
+    );
+    return true;
+  }
+
+  private getMomentumDamageMult(attacker?: CreatureEntity): number {
+    if (!attacker?.isPlayer) return 1;
+    const bonus = CORE_BODY_PLANS[attacker.coreBodyPlan].momentumDamageBonus;
+    const speed = Math.hypot(attacker.vx, attacker.vy);
+    const { momentumMinSpeed: min, momentumFullSpeed: full } = SIM_CONFIG;
+    return 1 + bonus * Math.max(0, Math.min(1, (speed - min) / (full - min)));
+  }
+
+  /** @internal */ grantRally(player: CreatureEntity, lostHp: number): void {
+    if (!player.downed) addRally(player, lostHp, SIM_CONFIG.rallyWindowTicks);
+  }
+
+  private healFromRally(player: CreatureEntity, damageDealt: number): void {
+    if (player.rallyHp <= 0) return;
+    const amount = Math.min(player.rallyHp, damageDealt * SIM_CONFIG.rallyHealPerDamage);
+    player.rallyHp -= amount;
+    this.healCreature(player, amount);
+    this.emitCue("RALLY_HEAL", player.x, player.y, 0.7, undefined, "#34d399", undefined, player.id, player.id);
+  }
+
+  /** Fills the front-armor crack meter and cracks the armor when it is full. */
+  private addFrontArmorDamage(
+    boss: CreatureEntity,
+    amount: number,
+    sourceX: number,
+    sourceY: number,
+    attacker?: CreatureEntity
+  ): void {
+    const bs = this.bossState;
+    if (!bs || bs.frontArmorCrackThreshold <= 0 || bs.frontArmorCrackedTicks > 0) return;
+    bs.ticksSinceFrontArmorHit = 0;
+    bs.frontArmorDamage += amount;
+    if (bs.frontArmorDamage < bs.frontArmorCrackThreshold) return;
+    bs.frontArmorDamage = 0;
+    const spec = this.getActiveBossSpec();
+    bs.frontArmorCrackedTicks = spec.frontArmorCrackDurationTicks ?? 390;
+    const crackedMult = spec.frontArmorCrackedDamageMult ?? 1.0;
+    this.applyBossStagger(boss, 28, sourceX, sourceY);
+    this.hitStopTicks = Math.max(this.hitStopTicks, 3);
+    this.emitCue(
+      "ARMOR_CRACK",
+      boss.x,
+      boss.y,
+      1.35,
+      boss.coreRadius + 48,
+      "#fbbf24",
+      crackedMult > 1.2 ? `SHELL CRACKED! ${crackedMult.toFixed(2)}x!` : "SHELL CRACKED!",
+      attacker?.id,
+      boss.id
+    );
+  }
+
   private healCreature(target: CreatureEntity, amount: number): void {
     if (!target.alive || target.downed || amount <= 0) return;
     const before = target.hp;
@@ -1081,14 +1127,15 @@ export class ArenaSimulation {
     }
   }
 
-  private createOrganHookContext(): OrganHookContext {
+  /** @internal */ createOrganHookContext(): OrganHookContext {
     return {
       creatures: this.creatures,
-      arenaToys: this.arenaToys,
-      tethers: this.tethers,
-      applyDamage: (t, dmg, part, sx, sy, atk, isAoE, orgId, stag) =>
-        this.applyDamage(t, dmg, part, sx, sy, atk, isAoE, orgId, stag),
-      applyBossStagger: (boss, amt, wx, wy) => this.applyBossStagger(boss, amt, wx, wy),
+      bossBreakables: this.bossState?.breakables ?? [],
+      applyDamage: (t, dmg, part, sx, sy, atk, isAoE, orgId, stag, pierce) =>
+        this.applyDamage(t, dmg, part, sx, sy, atk, isAoE, orgId, stag, pierce),
+      crackFrontArmor: (target, amount, attacker) => {
+        if (target.isBoss) this.addFrontArmorDamage(target, amount, attacker.x, attacker.y, attacker);
+      },
       applyKnockback: (target, ix, iy, wx, wy) => {
         if (!target.immovable) {
           applyImpulseAtWorldPoint(target, ix, iy, wx, wy);
@@ -1105,73 +1152,19 @@ export class ArenaSimulation {
       requestHitStop: (ticks) => {
         if (ticks > this.hitStopTicks) this.hitStopTicks = ticks;
       },
-      spawnInkCloud: (owner, x, y, radius, durationTicks) => {
-        const ownClouds = this.inkClouds.filter((c) => c.ownerCreatureId === owner.id);
-        if (ownClouds.length >= SIM_CONFIG.inkCloudMaxPerCreature) {
-          const oldest = ownClouds[0];
-          const idx = this.inkClouds.indexOf(oldest);
-          if (idx >= 0) this.inkClouds.splice(idx, 1);
-        }
-        this.inkClouds.push({
-          id: this.nextEntityId++,
-          ownerCreatureId: owner.id,
-          x,
-          y,
-          radius,
-          ticksRemaining: durationTicks,
-          maxTicks: durationTicks,
-        });
-      },
-      triggerVoltaicDischarge: (owner, organ, opts) =>
-        this.triggerVoltaicDischarge(owner, organ, opts),
-      hasActiveTerrainAnchor: (creatureId) =>
-        this.tethers.some(
-          (t) =>
-            t.sourceCreatureId === creatureId &&
-            t.ticksRemaining > 0 &&
-            (t.anchorWorldX !== undefined || (t.targetToyId !== undefined && t.targetToyId > 0))
-        ),
-      releaseTerrainAnchors: (creatureId) => {
-        let released = false;
-        const owner = this.creatures.find((c) => c.id === creatureId);
-        this.tethers = this.tethers.filter((t) => {
-          const isAnchor =
-            t.sourceCreatureId === creatureId &&
-            (t.anchorWorldX !== undefined || (t.targetToyId !== undefined && t.targetToyId > 0));
-          if (isAnchor && owner) {
-            released = true;
-            const speed = Math.hypot(owner.vx, owner.vy);
-            if (speed > 40) {
-              const ux = owner.vx / speed;
-              const uy = owner.vy / speed;
-              const anchorOrg = owner.organs.find((o) => o.node.nodeId === t.sourceNodeId);
-              const rank = anchorOrg?.node.rank ?? 1;
-              const rankSlingshotMult = rank === 3 ? 1.24 : rank === 2 ? 1.12 : 1.0;
-              applyImpulseAtWorldPoint(
-                owner,
-                ux * SIM_CONFIG.anchorReleaseSlingshotImpulse * rankSlingshotMult,
-                uy * SIM_CONFIG.anchorReleaseSlingshotImpulse * rankSlingshotMult,
-                owner.x,
-                owner.y
-              );
-            }
-          }
-          return !isAnchor;
-        });
-        return released;
-      },
+      triggerVoltaicDischarge: (owner, organ) => this.triggerVoltaicDischarge(owner, organ),
+      releaseGrapple: (owner) => this.releaseGrapple(owner),
     };
   }
 
   private triggerVoltaicDischarge(
     owner: CreatureEntity,
-    organ: MountedOrganState,
-    opts: { free?: boolean } = {}
+    organ: MountedOrganState
   ): boolean {
     const spec = ORGAN_SPECS.VOLTAIC_NODE;
     const rank = organ.node.rank ?? 1;
     const rangeMult = rank === 3 ? 1.44 : rank === 2 ? 1.22 : 1.0;
-    const range = (spec.voltaicZapRange ?? 185) * rangeMult;
+    const range = (spec.voltaicZapRange ?? 280) * rangeMult;
     const candidates: Array<{ target: CreatureEntity; dist: number }> = [];
 
     for (const other of this.creatures) {
@@ -1192,20 +1185,14 @@ export class ArenaSimulation {
       organ.node.ilvl,
       organ.node.isApex
     );
-    const apexCdMult = organ.node.isApex ? SIM_CONFIG.apexCooldownMult : 1.0;
     const apexStagMult = organ.node.isApex ? 1 + SIM_CONFIG.apexStaggerBonus : 1.0;
-    const dmg = (spec.voltaicZapDamage ?? 12) * organMult * (owner.damageMult ?? 1);
+    const chargeFrac = (organ.voltaicCharge ?? 0) / 100;
+    const dmg = (spec.voltaicZapDamage ?? 46) * chargeFrac * organMult * (owner.damageMult ?? 1);
     const stag =
-      (spec.voltaicZapStagger ?? 10) * organMult * (owner.staggerMult ?? 1) * apexStagMult;
-    if (!opts.free) {
-      const cd = Math.max(
-        10,
-        Math.round(spec.cooldownTicks * (owner.organCooldownMult ?? 1) * apexCdMult)
-      );
-      organ.cooldownTicks = cd;
-      organ.maxCooldownTicks = cd;
-      organ.voltaicCharge = Math.max(0, (organ.voltaicCharge ?? 0) - 50);
-    }
+      (spec.voltaicZapStagger ?? 16) * chargeFrac * organMult * (owner.staggerMult ?? 1) * apexStagMult;
+    organ.cooldownTicks = scaleOrganCooldown(owner, organ, spec.cooldownTicks, 10);
+    organ.maxCooldownTicks = organ.cooldownTicks;
+    organ.voltaicCharge = 0;
     organ.flashTicks = 12;
 
     const hitPart = findFacingPart(bestTarget, organ.worldX, organ.worldY);
@@ -1295,12 +1282,15 @@ export class ArenaSimulation {
   }
 
   /**
-   * Host-side 150ms-capped dodge rewind (remote co-op guest ONLY):
-   * Honors a late-arriving guest dash ONLY if the guest's clock-corrected dash press timestamp
-   * occurred BEFORE the telegraphed hit landed on the host (within SIM_CONFIG.hostDodgeRewindCapMs).
-   * Never applies to solo or host players, and rejects dashes pressed after the hit landed.
+   * Host-side rewind for the remote co-op guest only, capped at SIM_CONFIG.hostDodgeRewindCapMs.
+   * Undoes a hit when the guest's clock-corrected dash or parry press came BEFORE it landed.
+   * Presses after the hit, and the host's own presses, never qualify.
    */
-  private tryHonorGuestDodgeRewind(player: CreatureEntity, input: ControlInput): boolean {
+  private tryHonorGuestRewind(
+    player: CreatureEntity,
+    input: ControlInput,
+    kind: "DODGE" | "PARRY"
+  ): boolean {
     if (!player.isRemoteGuest) return false;
     if (input.clientTimestampMs === undefined || !Number.isFinite(input.clientTimestampMs)) {
       return false;
@@ -1315,7 +1305,13 @@ export class ArenaSimulation {
       return false;
     }
 
-    // Convert guest dash timestamp into host clock space and verify dash was pressed BEFORE hit
+    const attacker = this.creatures.find((c) => c.id === rec.bossId);
+    if (kind === "PARRY") {
+      if (rec.perfectParryStagger === undefined || !attacker?.alive) return false;
+      if (evaluateGuard(player, [attacker]) === null) return false;
+    }
+
+    // Convert the press into host clock space and verify it came before the hit
     const guestDashHostTimeMs = input.clientTimestampMs + this.guestClockOffsetMs;
     const leadBeforeHitMs = rec.hitHostTimeMs - guestDashHostTimeMs;
     if (leadBeforeHitMs < 0 || leadBeforeHitMs > SIM_CONFIG.hostDodgeRewindCapMs) {
@@ -1346,9 +1342,13 @@ export class ArenaSimulation {
     const stats = this.matchStats.get(player.id);
     if (stats) {
       stats.damageTaken = Math.max(0, stats.damageTaken - rec.damageApplied);
-      stats.perfectDodges++;
+      if (kind === "DODGE") stats.perfectDodges++;
     }
     this.recentBossHitsByPlayerId.delete(player.id);
+    if (kind === "PARRY" && attacker) {
+      resolvePerfectParry(this, player, attacker, rec.perfectParryStagger!, leadBeforeHitMs);
+      return true;
+    }
     this.emitCue(
       "DASH_EVADE",
       player.x,
@@ -1569,28 +1569,13 @@ export class ArenaSimulation {
       p.ticksRemaining--;
       if (p.ticksRemaining <= 0) continue;
 
-      for (const cloud of this.inkClouds) {
-        if (cloud.ownerCreatureId === p.ownerCreatureId) continue;
-        const cd = Math.hypot(p.x - cloud.x, p.y - cloud.y);
-        if (cd <= cloud.radius) {
-          applyFluidDragToProjectile(
-            p,
-            SIM_CONFIG.inkCloudProjectileDragRate,
-            SIM_CONFIG.inkCloudProjectileDeflectAccel,
-            cloud.x,
-            cloud.y,
-            dt
-          );
-        }
-      }
-
       const owner = this.creatures.find((c) => c.id === p.ownerCreatureId);
       let consumed = false;
 
       const distCenter = Math.hypot(p.x, p.y);
       if (distCenter >= this.arenaRadius - 6) {
-        if (p.kind === "ANCHOR_HOOK" && owner && owner.alive && p.sourceNodeId) {
-          this.latchAnchorToPoint(owner, p.sourceNodeId, p.x, p.y, "RIM");
+        if (p.kind === "GRAPPLE_HOOK" && owner?.alive && p.sourceNodeId) {
+          this.latchGrappleToTerrain(owner, p.sourceNodeId, p.x, p.y);
         }
         continue;
       }
@@ -1601,8 +1586,8 @@ export class ArenaSimulation {
         const dy = p.y - toy.y;
         const minDist = p.radius + toy.radius;
         if (dx * dx + dy * dy <= minDist * minDist) {
-          if (p.kind === "ANCHOR_HOOK" && owner && owner.alive && p.sourceNodeId) {
-            this.latchAnchorToToy(owner, p.sourceNodeId, toy);
+          if (p.kind === "GRAPPLE_HOOK" && owner?.alive && p.sourceNodeId) {
+            this.latchGrappleToTerrain(owner, p.sourceNodeId, toy.x, toy.y, toy);
             consumed = true;
           } else {
             const d = Math.hypot(dx, dy) || 1;
@@ -1617,10 +1602,10 @@ export class ArenaSimulation {
       for (const target of this.creatures) {
         if (!target.alive || target.id === p.ownerCreatureId) continue;
         if (owner && owner.isPlayer && target.isPlayer) {
-          if (p.kind === "HARPOON" && p.sourceNodeId) {
+          if (p.kind === "GRAPPLE_HOOK" && p.sourceNodeId) {
             const d = Math.hypot(p.x - target.x, p.y - target.y);
             if (d <= p.radius + target.coreRadius) {
-              this.createHarpoonTether(owner, p.sourceNodeId, target);
+              this.latchGrappleToCreature(owner, p.sourceNodeId, target);
               consumed = true;
               break;
             }
@@ -1663,42 +1648,9 @@ export class ArenaSimulation {
             : undefined;
         const apexStagMult = srcOrgan?.node.isApex ? 1 + SIM_CONFIG.apexStaggerBonus : 1.0;
 
-        if (p.kind === "HARPOON" && owner && p.sourceNodeId) {
-          this.createHarpoonTether(owner, p.sourceNodeId, target);
-          this.applyDamage(
-            target,
-            p.damage,
-            hitPart,
-            p.x,
-            p.y,
-            owner,
-            false,
-            "HARPOON_TENDRIL",
-            6 * apexStagMult * (owner.staggerMult ?? 1)
-          );
-          consumed = true;
-          break;
-        }
-
-        if (p.kind === "ANCHOR_HOOK" && owner) {
-          this.applyDamage(
-            target,
-            p.damage,
-            hitPart,
-            p.x,
-            p.y,
-            owner,
-            false,
-            "BIO_ANCHOR",
-            5 * apexStagMult * (owner.staggerMult ?? 1)
-          );
-          applyImpulseAtWorldPoint(
-            owner,
-            nx * SIM_CONFIG.anchorEnemyDiveImpulse,
-            ny * SIM_CONFIG.anchorEnemyDiveImpulse,
-            owner.x,
-            owner.y
-          );
+        if (p.kind === "GRAPPLE_HOOK" && owner && p.sourceNodeId) {
+          this.latchGrappleToCreature(owner, p.sourceNodeId, target);
+          this.applyDamage(target, p.damage, hitPart, p.x, p.y, owner, false, "GRAPPLE", 4);
           consumed = true;
           break;
         }
@@ -1712,7 +1664,7 @@ export class ArenaSimulation {
           owner,
           false,
           "RECOIL_SPITTER",
-          4 * apexStagMult * (owner?.staggerMult ?? 1)
+          (ORGAN_SPECS.RECOIL_SPITTER.spitterStagger ?? 4) * apexStagMult * (owner?.staggerMult ?? 1)
         );
         if (!target.immovable) {
           applyImpulseAtWorldPoint(target, nx * p.knockback, ny * p.knockback, p.x, p.y);
@@ -1744,204 +1696,172 @@ export class ArenaSimulation {
     this.projectiles = remaining;
   }
 
-  private createHarpoonTether(
+  private getGrappleReelMult(owner: CreatureEntity, sourceNodeId: string): number {
+    const rank = owner.organs.find((o) => o.node.nodeId === sourceNodeId)?.node.rank ?? 1;
+    return 1 + (rank - 1) * 0.15;
+  }
+
+  /** Bosses reel the owner in, minor enemies are dragged, and allies are pulled to the owner. */
+  private latchGrappleToCreature(
     owner: CreatureEntity,
     sourceNodeId: string,
     target: CreatureEntity
   ): void {
-    const spec = ORGAN_SPECS.HARPOON_TENDRIL;
-    const srcOrg = owner.organs.find((o) => o.node.nodeId === sourceNodeId);
-    const rank = srcOrg?.node.rank ?? 1;
-    const rankStiffMult = rank === 3 ? 1.4 : rank === 2 ? 1.2 : 1.0;
-    this.tethers.push({
-      id: this.nextEntityId++,
-      sourceCreatureId: owner.id,
-      sourceNodeId,
-      targetCreatureId: target.id,
-      restLength: spec.harpoonRestLength ?? 88,
-      stiffness: (spec.harpoonStiffness ?? 96) * rankStiffMult,
-      damping: spec.harpoonDamping ?? 8.0,
-      ticksRemaining: spec.harpoonTetherTicks ?? 140,
-    });
+    const spec = ORGAN_SPECS.GRAPPLE;
+    const reel = this.getGrappleReelMult(owner, sourceNodeId);
+    this.tethers = this.tethers.filter((t) => t.sourceCreatureId !== owner.id);
+    if (target.isPlayer) {
+      // One firm pull: enough to drag an ally out of a zone, and it breaks a boss grab
+      const dx = owner.x - target.x;
+      const dy = owner.y - target.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const pull = SIM_CONFIG.grappleAllyPullImpulse * reel * (target.totalMass / 13);
+      applyImpulseAtWorldPoint(target, (dx / d) * pull, (dy / d) * pull, target.x, target.y);
+      this.bossGrabTethers = this.bossGrabTethers.filter((g) => g.targetCreatureId !== target.id);
+    } else {
+      this.tethers.push({
+        id: this.nextEntityId++,
+        sourceCreatureId: owner.id,
+        sourceNodeId,
+        targetCreatureId: target.id,
+        restLength: target.coreRadius + owner.boundingRadius + 12,
+        stiffness: (spec.grappleStiffness ?? 130) * reel,
+        damping: spec.grappleDamping ?? 9,
+        ticksRemaining: spec.grappleTetherTicks ?? 120,
+      });
+    }
     this.emitCue(
-      "HARPOON_LATCH",
+      "GRAPPLE_LATCH",
       target.x,
       target.y,
       1.0,
       undefined,
-      "#2dd4bf",
-      "LATCHED!",
+      spec.accentColor,
+      target.isPlayer ? "PULLED!" : undefined,
       owner.id,
       target.id,
-      "HARPOON_TENDRIL"
+      "GRAPPLE"
     );
   }
 
-  private latchAnchorToToy(
-    owner: CreatureEntity,
-    sourceNodeId: string,
-    toy: ArenaToyEntity
-  ): void {
-    const spec = ORGAN_SPECS.BIO_ANCHOR;
-    this.tethers = this.tethers.filter(
-      (t) => !(t.sourceCreatureId === owner.id && (t.targetToyId || t.anchorWorldX !== undefined))
-    );
-    this.tethers.push({
-      id: this.nextEntityId++,
-      sourceCreatureId: owner.id,
-      sourceNodeId,
-      targetCreatureId: 0,
-      targetToyId: toy.id,
-      anchorKind: "ROCK",
-      restLength: spec.anchorRestLength ?? 135,
-      stiffness: spec.anchorStiffness ?? 170,
-      damping: spec.anchorDamping ?? 10,
-      ticksRemaining: spec.anchorTetherTicks ?? 210,
-    });
-    const srcOrg = owner.organs.find((o) => o.node.nodeId === sourceNodeId);
-    const rank = srcOrg?.node.rank ?? 1;
-    const rankReelMult = rank === 3 ? 1.24 : rank === 2 ? 1.12 : 1.0;
-    const dx = toy.x - owner.x;
-    const dy = toy.y - owner.y;
-    const d = Math.hypot(dx, dy) || 1;
-    applyImpulseAtWorldPoint(
-      owner,
-      (dx / d) * SIM_CONFIG.anchorLatchReelImpulse * rankReelMult,
-      (dy / d) * SIM_CONFIG.anchorLatchReelImpulse * rankReelMult,
-      owner.x,
-      owner.y
-    );
-    toy.flashTicks = 12;
-    this.emitCue("ANCHOR_LATCH", toy.x, toy.y, 1.0, undefined, "#14b8a6", "ANCHORED!", owner.id);
-  }
-
-  private latchAnchorToPoint(
+  /** Zips the owner toward a rock, a pylon or a point on the rim. */
+  private latchGrappleToTerrain(
     owner: CreatureEntity,
     sourceNodeId: string,
     wx: number,
     wy: number,
-    kind: "ROCK" | "RIM"
+    toy?: ArenaToyEntity
   ): void {
-    const spec = ORGAN_SPECS.BIO_ANCHOR;
-    this.tethers = this.tethers.filter(
-      (t) => !(t.sourceCreatureId === owner.id && (t.targetToyId || t.anchorWorldX !== undefined))
-    );
+    const spec = ORGAN_SPECS.GRAPPLE;
+    const reel = this.getGrappleReelMult(owner, sourceNodeId);
+    this.tethers = this.tethers.filter((t) => t.sourceCreatureId !== owner.id);
     this.tethers.push({
       id: this.nextEntityId++,
       sourceCreatureId: owner.id,
       sourceNodeId,
       targetCreatureId: 0,
-      anchorWorldX: wx,
-      anchorWorldY: wy,
-      anchorKind: kind,
-      restLength: spec.anchorRestLength ?? 135,
-      stiffness: spec.anchorStiffness ?? 170,
-      damping: spec.anchorDamping ?? 10,
-      ticksRemaining: spec.anchorTetherTicks ?? 210,
+      ...(toy
+        ? { targetToyId: toy.id, anchorKind: "ROCK" as const }
+        : { anchorWorldX: wx, anchorWorldY: wy, anchorKind: "RIM" as const }),
+      restLength: (toy?.radius ?? 40) + owner.boundingRadius + 16,
+      stiffness: (spec.grappleStiffness ?? 130) * reel,
+      damping: spec.grappleDamping ?? 9,
+      ticksRemaining: spec.grappleTetherTicks ?? 120,
     });
-    this.emitCue("ANCHOR_LATCH", wx, wy, 0.9, undefined, "#14b8a6", "ANCHORED!", owner.id);
+    const dx = wx - owner.x;
+    const dy = wy - owner.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const pull = SIM_CONFIG.grappleTerrainReelImpulse * reel;
+    applyImpulseAtWorldPoint(owner, (dx / d) * pull, (dy / d) * pull, owner.x, owner.y);
+    if (toy) toy.flashTicks = 12;
+    this.emitCue("GRAPPLE_LATCH", wx, wy, 1.0, undefined, spec.accentColor, undefined, owner.id, undefined, "GRAPPLE");
   }
 
-  private stepTethers(): void {
-    const activeTethers: TetherConstraint[] = [];
-    for (const t of this.tethers) {
-      t.ticksRemaining--;
-      if (t.ticksRemaining <= 0) continue;
+  /** Lets go. Leaving a terrain zip early keeps the speed as a slingshot. */
+  private releaseGrapple(owner: CreatureEntity): boolean {
+    const tether = this.tethers.find((t) => t.sourceCreatureId === owner.id);
+    if (!tether) return false;
+    this.tethers = this.tethers.filter((t) => t.sourceCreatureId !== owner.id);
+    const speed = Math.hypot(owner.vx, owner.vy);
+    if (tether.targetCreatureId === 0 && speed > 40) {
+      const kick =
+        SIM_CONFIG.grappleReleaseSlingshotImpulse *
+        this.getGrappleReelMult(owner, tether.sourceNodeId);
+      applyImpulseAtWorldPoint(
+        owner,
+        (owner.vx / speed) * kick,
+        (owner.vy / speed) * kick,
+        owner.x,
+        owner.y
+      );
+    }
+    return true;
+  }
 
+  /** A grapple also ends when it expires, loses its target, or has reeled all the way in. */
+  private stepTethers(): void {
+    this.tethers = this.tethers.filter((t) => {
+      t.ticksRemaining--;
       const source = this.creatures.find((c) => c.id === t.sourceCreatureId);
+      if (t.ticksRemaining <= 0 || !source?.alive || source.downed) return false;
       const target =
         t.targetCreatureId > 0
-          ? this.creatures.find((c) => c.id === t.targetCreatureId)
-          : undefined;
-      if (!source || !source.alive) continue;
-      if (t.targetCreatureId > 0 && (!target || !target.alive)) continue;
-
-      activeTethers.push(t);
-    }
-    this.tethers = activeTethers;
+          ? this.creatures.find((c) => c.id === t.targetCreatureId && c.alive)
+          : t.targetToyId
+            ? this.arenaToys.find((toy) => toy.id === t.targetToyId)
+            : { x: t.anchorWorldX ?? source.x, y: t.anchorWorldY ?? source.y };
+      return target ? Math.hypot(target.x - source.x, target.y - source.y) > t.restLength : false;
+    });
   }
 
-  private stepInkClouds(): void {
-    const nextClouds: InkCloudEntity[] = [];
-    for (const cloud of this.inkClouds) {
-      cloud.ticksRemaining--;
-      if (cloud.ticksRemaining > 0) nextClouds.push(cloud);
-    }
-    this.inkClouds = nextClouds;
-
+  private stepElectricArcs(): void {
     this.electricArcs = this.electricArcs.filter((a) => {
       a.ticksRemaining--;
       return a.ticksRemaining > 0;
     });
   }
 
-  private stepVoltaicTripwires(): void {
-    for (const [k, cd] of this.voltaicTripwireCooldowns.entries()) {
-      if (cd > 1) this.voltaicTripwireCooldowns.set(k, cd - 1);
-      else this.voltaicTripwireCooldowns.delete(k);
-    }
-
-    for (const owner of this.creatures) {
-      if (!owner.alive || owner.downed) continue;
-      const nodes = owner.organs.filter(
-        (o) => o.node.organId === "VOLTAIC_NODE" && o.disabledTicks <= 0
-      );
-      if (nodes.length < 2) continue;
-
-      for (let a = 0; a < nodes.length; a++) {
-        for (let b = a + 1; b < nodes.length; b++) {
-          const nA = nodes[a];
-          const nB = nodes[b];
-          const segLen = Math.hypot(nB.worldX - nA.worldX, nB.worldY - nA.worldY);
-          if (segLen > SIM_CONFIG.voltaicTripwireMaxDist || segLen < 8) continue;
-
-          if (this.tick % 3 === 0) {
-            this.electricArcs.push({
-              id: this.nextEntityId++,
-              sourceCreatureId: owner.id,
-              x1: nA.worldX,
-              y1: nA.worldY,
-              x2: nB.worldX,
-              y2: nB.worldY,
-              kind: "TRIPWIRE",
-              ticksRemaining: 3,
-              color: "#818cf8",
-            });
-          }
-
-          for (const enemy of this.creatures) {
-            if (!enemy.alive || enemy.id === owner.id) continue;
-            if (owner.isPlayer && enemy.isPlayer) continue;
-            const key = `${owner.id}_${nA.node.nodeId}_${nB.node.nodeId}_${enemy.id}`;
-            if (this.voltaicTripwireCooldowns.has(key)) continue;
-
-            const abx = nB.worldX - nA.worldX;
-            const aby = nB.worldY - nA.worldY;
-            const t = Math.max(
-              0,
-              Math.min(1, ((enemy.x - nA.worldX) * abx + (enemy.y - nA.worldY) * aby) / (segLen * segLen))
-            );
-            const cx = nA.worldX + abx * t;
-            const cy = nA.worldY + aby * t;
-            const dist = Math.hypot(enemy.x - cx, enemy.y - cy);
-            if (dist <= enemy.coreRadius + 6) {
-              this.voltaicTripwireCooldowns.set(key, SIM_CONFIG.voltaicTripwireCooldownTicks);
-              const hitPart = findFacingPart(enemy, cx, cy);
-              this.applyDamage(
-                enemy,
-                (ORGAN_SPECS.VOLTAIC_NODE.voltaicTripwireDamage ?? 9) * (owner.damageMult ?? 1),
-                hitPart,
-                cx,
-                cy,
-                owner,
-                false,
-                "VOLTAIC_NODE",
-                6
-              );
-              this.emitCue("VOLTAIC_ZAP", cx, cy, 0.8, undefined, "#818cf8", undefined, owner.id, enemy.id);
-            }
-          }
-        }
+  /** A Piercing Lunge hits each enemy it passes through once. */
+  private stepLungeHits(): void {
+    for (const c of this.creatures) {
+      if (!c.isPlayer || !c.lungeActive) {
+        this.lungeHitIds.delete(c.id);
+        continue;
+      }
+      const organ = c.organs.find((o) => o.node.organId === "PIERCING_LUNGE");
+      if (!organ) continue;
+      const hitIds = this.lungeHitIds.get(c.id) ?? new Set<number>();
+      this.lungeHitIds.set(c.id, hitIds);
+      for (const enemy of this.creatures) {
+        if (enemy.isPlayer || !enemy.alive || hitIds.has(enemy.id)) continue;
+        if (Math.hypot(enemy.x - c.x, enemy.y - c.y) > enemy.coreRadius + c.coreRadius + 10) continue;
+        hitIds.add(enemy.id);
+        const { damage, stagger } = getLungeHit(c, organ);
+        this.applyDamage(
+          enemy,
+          damage,
+          { kind: "CORE", organIndex: null, organId: null },
+          c.x,
+          c.y,
+          c,
+          false,
+          "PIERCING_LUNGE",
+          stagger,
+          SIM_CONFIG.lungeArmorPierceFrac
+        );
+        this.hitStopTicks = Math.max(this.hitStopTicks, 3);
+        this.emitCue(
+          "LUNGE_HIT",
+          c.x,
+          c.y,
+          1.1 + c.lungePower * 0.4,
+          c.coreRadius + 36,
+          ORGAN_SPECS.PIERCING_LUNGE.accentColor,
+          "PIERCED!",
+          c.id,
+          enemy.id,
+          "PIERCING_LUNGE"
+        );
       }
     }
   }
@@ -1957,7 +1877,7 @@ export class ArenaSimulation {
         const orgA = bodyA.organs[ev.partA.organIndex];
         if (orgA && orgA.disabledTicks <= 0) {
           const plugin = ORGAN_PLUGINS[orgA.node.organId];
-          plugin?.onContact?.(hookCtx, bodyA, orgA, bodyB, ev.partB, ev, ev.normalX, ev.normalY);
+          plugin?.onContact?.(hookCtx, bodyA, orgA, bodyB, ev.partB, ev);
         }
       }
 
@@ -1965,59 +1885,7 @@ export class ArenaSimulation {
         const orgB = bodyB.organs[ev.partB.organIndex];
         if (orgB && orgB.disabledTicks <= 0) {
           const plugin = ORGAN_PLUGINS[orgB.node.organId];
-          plugin?.onContact?.(hookCtx, bodyB, orgB, bodyA, ev.partA, ev, -ev.normalX, -ev.normalY);
-        }
-      }
-
-      // Bastion Charged Siege Bull-Rush impact on Boss / Enemy
-      const pairs: Array<[CreatureEntity, CreatureEntity, ContactPartRef]> = [
-        [bodyA, bodyB, ev.partB],
-        [bodyB, bodyA, ev.partA],
-      ];
-      for (const [rammer, victim, victimPart] of pairs) {
-        if (
-          rammer.isPlayer &&
-          !rammer.downed &&
-          !victim.isPlayer &&
-          rammer.coreBodyPlan === "BASTION" &&
-          rammer.dashActiveTicks > 0 &&
-          rammer.dashActiveChargeFrac >= 0.08 &&
-          !rammer.dashRamHitDone
-        ) {
-          rammer.dashRamHitDone = true;
-          const cf = rammer.dashActiveChargeFrac;
-          const ramDamage =
-            (SIM_CONFIG.bastionSiegeRamMinDamage +
-              (SIM_CONFIG.bastionSiegeRamMaxDamage - SIM_CONFIG.bastionSiegeRamMinDamage) * cf) *
-            (rammer.damageMult ?? 1);
-          const ramStagger =
-            (SIM_CONFIG.bastionSiegeRamMinStagger +
-              (SIM_CONFIG.bastionSiegeRamMaxStagger - SIM_CONFIG.bastionSiegeRamMinStagger) * cf) *
-            (rammer.staggerMult ?? 1);
-          this.applyDamage(
-            victim,
-            ramDamage,
-            victimPart,
-            ev.worldX,
-            ev.worldY,
-            rammer,
-            false,
-            undefined,
-            ramStagger,
-            SIM_CONFIG.bastionSiegeRamArmorPierceFrac
-          );
-          this.hitStopTicks = Math.max(this.hitStopTicks, cf >= 0.6 ? 4 : 3);
-          this.emitCue(
-            "PERFECT_BRACE",
-            ev.worldX,
-            ev.worldY,
-            1.1 + cf * 0.5,
-            rammer.coreRadius + 38 + cf * 28,
-            "#f59e0b",
-            cf >= 0.7 ? "SIEGE RAM!" : "RAM!",
-            rammer.id,
-            victim.id
-          );
+          plugin?.onContact?.(hookCtx, bodyB, orgB, bodyA, ev.partA, ev);
         }
       }
 
@@ -2069,7 +1937,8 @@ export class ArenaSimulation {
       if (!c.alive) continue;
       if (c.hitFlashTicks > 0) c.hitFlashTicks--;
       if (c.recentBlastHitTicks > 0) c.recentBlastHitTicks--;
-      if (c.hydroDisruptTicks > 0) c.hydroDisruptTicks--;
+      if (c.cloakTicks > 0) c.cloakTicks--;
+      stepRally(c);
       c.wobblePhase += 0.14;
 
       const plan = CORE_BODY_PLANS[c.coreBodyPlan];
@@ -2078,6 +1947,7 @@ export class ArenaSimulation {
         const org = c.organs[oi];
         if (org.flashTicks > 0) org.flashTicks--;
         if (org.readyPulseTicks > 0) org.readyPulseTicks--;
+        if (org.actionTicks > 0) org.actionTicks--;
         if (org.cooldownTicks > 0) {
           org.cooldownTicks--;
           if (org.cooldownTicks === 0 && org.maxCooldownTicks >= 20) {
@@ -2096,107 +1966,44 @@ export class ArenaSimulation {
 
       const input = inputsByCreatureId.get(c.id) ?? NEUTRAL_INPUT;
       c.lastThrottle = input.throttle;
-      c.lastBoost = input.boost;
 
-      // Dash trigger (Space / Shift) — with host 150ms dodge rewind forgiveness for late-arriving guest dashes
-      if (c.isPlayer && !c.downed) {
+      // Dash and guard. A press that arrives late from the remote guest may rewind a hit, even one
+      // that just downed them.
+      if (c.isPlayer) {
         const dashJustPressed = input.dash && !c.dashWasPressed;
+        const guardJustPressed = input.altFire && !c.guardWasPressed;
         c.dashWasPressed = input.dash;
 
-        if (dashJustPressed && input.clientTimestampMs) {
-          c.lastDashClientTimestampMs = input.clientTimestampMs;
+        if (c.downed && dashJustPressed) this.tryHonorGuestRewind(c, input, "DODGE");
+        if (!c.downed && dashJustPressed && triggerCreatureDash(c, input)) {
+          this.tryHonorGuestRewind(c, input, "DODGE");
+          const stats = this.matchStats.get(c.id);
+          if (stats) stats.dashesUsed++;
+          this.emitCue("DASH_TRIGGER", c.x, c.y, 1.0, c.coreRadius + 18, plan.accentColor, undefined, c.id);
         }
 
-        if (plan.dashVariant === "BASTION_BRACE") {
-          if (dashJustPressed && c.dashCharges > 0 && c.dashActiveTicks === 0 && c.dashChargeTicks === 0) {
-            c.dashChargeTicks = 1;
-            c.dashChargeMaxTicks = SIM_CONFIG.bastionChargeMaxTicks;
-            if (c.isRemoteGuest && input.clientTimestampMs !== undefined) {
-              this.tryHonorGuestDodgeRewind(c, input);
-            }
-          } else if (c.dashChargeTicks > 0) {
-            if (input.dash && c.dashChargeTicks < SIM_CONFIG.bastionChargeAutoReleaseTicks) {
-              c.dashChargeTicks++;
-            } else {
-              const rawSpan = Math.max(
-                1,
-                SIM_CONFIG.bastionChargeMaxTicks - SIM_CONFIG.bastionChargeTapCutoffTicks
-              );
-              const chargeFrac =
-                c.dashChargeTicks <= SIM_CONFIG.bastionChargeTapCutoffTicks
-                  ? 0
-                  : Math.min(1, (c.dashChargeTicks - SIM_CONFIG.bastionChargeTapCutoffTicks) / rawSpan);
-              c.dashChargeTicks = 0;
-              if (triggerCreatureDash(c, input, chargeFrac)) {
-                const stats = this.matchStats.get(c.id);
-                if (stats) stats.dashesUsed++;
-                this.emitCue(
-                  "DASH_TRIGGER",
-                  c.x,
-                  c.y,
-                  1.0 + chargeFrac * 0.5,
-                  c.coreRadius + 18 + chargeFrac * 24,
-                  plan.accentColor,
-                  chargeFrac >= 0.7 ? "BULL RUSH!" : undefined,
-                  c.id
-                );
-              }
-            }
+        if (!c.downed || (guardJustPressed && c.isRemoteGuest)) {
+          const guardEvent = stepCreatureGuard(c, input.altFire);
+          if (guardEvent === "RAISED" && !this.tryHonorGuestRewind(c, input, "PARRY") && !c.downed) {
+            noteGuardPress(this, c);
+            this.emitCue("GUARD_START", c.x, c.y, 0.7, c.coreRadius + 20, "#cbd5e1", undefined, c.id);
+          } else if (guardEvent === "WHIFFED") {
+            this.emitCue("PARRY_WHIFF", c.x, c.y - c.coreRadius - 14, 0.7, undefined, "#94a3b8", "WHIFF", c.id);
           }
-        } else if (dashJustPressed) {
-          if (triggerCreatureDash(c, input)) {
-            if (c.isRemoteGuest && input.clientTimestampMs !== undefined) {
-              this.tryHonorGuestDodgeRewind(c, input);
-            }
-            const stats = this.matchStats.get(c.id);
-            if (stats) stats.dashesUsed++;
-            this.emitCue(
-              "DASH_TRIGGER",
-              c.x,
-              c.y,
-              1.0,
-              c.coreRadius + 18,
-              plan.accentColor,
-              undefined,
-              c.id
-            );
-          }
+          if (c.downed) c.guardTicks = 0;
         }
-
-        const { enteredBrace } = stepCreatureDashTimers(c);
-        if (enteredBrace) {
-          this.emitCue(
-            "BRACE_START",
-            c.x,
-            c.y,
-            1.0,
-            c.coreRadius + 28,
-            "#f59e0b",
-            "BRACE!",
-            c.id
-          );
-        }
-      } else if (
-        c.isPlayer &&
-        c.isRemoteGuest &&
-        c.downed &&
-        input.dash &&
-        !c.dashWasPressed &&
-        input.clientTimestampMs !== undefined
-      ) {
-        // Even if a hit just downed the remote guest within the 150ms rewind window, honor the dodge!
-        c.dashWasPressed = input.dash;
-        if (this.tryHonorGuestDodgeRewind(c, input)) {
-          triggerCreatureDash(c, input);
-        }
+        if (!c.downed) stepCreatureDashTimers(c);
       }
 
-      if (!c.isBoss && !c.minorEnemyKind && !c.downed) {
-        for (let oi = 0; oi < c.organs.length; oi++) {
-          const org = c.organs[oi];
+      if (c.isPlayer && !c.downed) {
+        for (const org of c.organs) {
+          const slotIsWeapon = ORGAN_SPECS[org.node.organId].slot === "WEAPON";
+          const held =
+            isSlotHeld(c.coreBodyPlan, org.node.nodeId, input) && !(slotIsWeapon && c.guardTicks > 0);
+          const trigger = { held, pressed: held && !org.triggerHeld };
+          org.triggerHeld = held;
           if (org.disabledTicks > 0) continue;
-          const plugin = ORGAN_PLUGINS[org.node.organId];
-          plugin?.onTickActive?.(hookCtx, c, org, oi, input, false, false);
+          ORGAN_PLUGINS[org.node.organId]?.onTickActive?.(hookCtx, c, org, trigger, input);
         }
       }
     }
@@ -2308,12 +2115,12 @@ export class ArenaSimulation {
       this.maxPenetrationSeen = stepResult.maxPenetration;
     }
 
-    // 4. Process physics contacts, projectiles, tethers, ink clouds & tripwires
+    // 4. Process physics contacts, lunges, projectiles and tethers
     this.processContacts(stepResult.contacts, hookCtx);
+    this.stepLungeHits();
     this.stepProjectiles();
     this.stepTethers();
-    this.stepInkClouds();
-    this.stepVoltaicTripwires();
+    this.stepElectricArcs();
 
     for (const toy of this.arenaToys) {
       if (toy.flashTicks > 0) toy.flashTicks--;
@@ -2355,7 +2162,6 @@ export class ArenaSimulation {
         organs: c.organs.map((o) => ({ ...o, node: { ...o.node } })),
       })),
       arenaToys: this.arenaToys.map((t) => ({ ...t })),
-      inkClouds: this.inkClouds.map((ic) => ({ ...ic })),
       electricArcs: this.electricArcs.map((ea) => ({ ...ea })),
       projectiles: this.projectiles.map((p) => ({ ...p })),
       tethers: this.tethers.map((t) => ({ ...t })),

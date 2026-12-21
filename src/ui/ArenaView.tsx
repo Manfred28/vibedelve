@@ -8,11 +8,12 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Shield,
   SlidersHorizontal,
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { ALL_CORE_BODY_PLAN_IDS, CORE_BODY_PLANS, SIM_CONFIG } from "../config.ts";
+import { ALL_CORE_BODY_PLAN_IDS, CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { soundEngine } from "../audio/soundEngine.ts";
 import { GuestSelfPredictor } from "../net/guestPredictor.ts";
 import type { P2PNetworkManager } from "../net/network.ts";
@@ -32,21 +33,38 @@ import { ParticlePool } from "../render/particles.ts";
 import { BOSS_SPECS } from "../sim/bosses/registry.ts";
 import { TRAINING_DUMMY_SPEC } from "../sim/bosses/trainingDummy.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
+import { getGuardParams } from "../sim/guard.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
 import { createArenaToyEntity } from "../sim/physics.ts";
+import { getTelegraphStyle } from "../sim/telegraphStyle.ts";
 import type {
   BossBreakableState,
   BossDifficulty,
   BossId,
+  BossMoveAnswer,
   ControlInput,
   ControlScheme,
   CoreBodyPlanId,
   CreatureBlueprint,
+  CreatureEntity,
+  OrganId,
   PlayerModifiers,
   RunPhase,
   SimSnapshot,
+  TelegraphShape,
 } from "../sim/types.ts";
+import { OrganIcon } from "./OrganIcons.tsx";
+import { BINDING_LABELS } from "./slotLabels.ts";
 import { useKeyboardInput } from "./useKeyboardInput.ts";
+
+const SHAPE_LABELS: Readonly<Record<TelegraphShape, string>> = {
+  CONE: "Sweep",
+  CIRCLE: "Slam",
+  LINE: "Lance",
+  RING: "Pulse",
+  TARGET_ZONE: "Zone",
+  TETHER: "Grab",
+};
 
 export interface CoopHuntSession {
   role: "HOST" | "GUEST";
@@ -95,6 +113,38 @@ interface HudBreakableItem {
   regrowTicksRemaining: number;
 }
 
+interface HudSlot {
+  slotId: string;
+  key: string;
+  organId: OrganId | null;
+  name: string;
+  /** 0..1, 1 = ready (or fully charged for Voltaic Node). */
+  readyFrac: number;
+}
+
+/** Recharge of one slot, for the HUD buttons. */
+function getSlotReadyFrac(p: CreatureEntity, slotId: string): number {
+  const organ = p.organs.find((o) => o.node.nodeId === slotId);
+  if (!organ) return 0;
+  const spec = ORGAN_SPECS[organ.node.organId];
+  if (organ.node.organId === "VOLTAIC_NODE" && organ.cooldownTicks === 0) {
+    return (organ.voltaicCharge ?? 0) / 100;
+  }
+  if (organ.disabledTicks > 0) return 1 - organ.disabledTicks / (spec.blisterRegrowTicks ?? 360);
+  if (organ.node.organId === "BONE_SPIKE") {
+    return 1 - Math.min(1, organ.actionTicks / SIM_CONFIG.spikeThrustCooldownTicks);
+  }
+  return organ.maxCooldownTicks > 0 ? 1 - organ.cooldownTicks / organ.maxCooldownTicks : 1;
+}
+
+function getGuardState(p: CreatureEntity): HudSnapshot["guardState"] {
+  const guard = getGuardParams(p);
+  if (!guard) return null;
+  if (p.guardLockoutTicks > 0) return "LOCKED";
+  if (p.guardTicks === 0) return null;
+  return p.guardTicks <= guard.perfectTicks ? "PERFECT" : p.guardTicks <= guard.goodTicks ? "GOOD" : "HELD";
+}
+
 interface HudSnapshot {
   runPhase: RunPhase;
   waveBannerLabel: string | null;
@@ -114,10 +164,11 @@ interface HudSnapshot {
   dashCharges: number;
   dashMaxCharges: number;
   dashRechargeFrac: number;
-  dashChargePct: number;
   iframeActive: boolean;
-  braceActive: boolean;
-  bracePerfectWindow: boolean;
+  playerRallyHp: number;
+  guardState: "PERFECT" | "GOOD" | "HELD" | "LOCKED" | null;
+  cloaked: boolean;
+  slots: HudSlot[];
   dashStrikeActive: boolean;
   bossPresent: boolean;
   bossName: string;
@@ -131,14 +182,17 @@ interface HudSnapshot {
   bossState: string;
   bossBreakables: HudBreakableItem[];
   activeMoveName: string | null;
-  activeMoveAnswer: string | null;
+  activeMoveAnswer: BossMoveAnswer | null;
+  activeMoveParryable: boolean;
   bossAutoCycle: boolean;
   elapsedSec: number;
   lastStopMs: number | null;
   lastStopPx: number | null;
   lastDashPx: number | null;
   evadeCount: number;
-  perfectBraceCount: number;
+  perfectParryCount: number;
+  goodParryCount: number;
+  lastParryNote: string | null;
 }
 
 export const ArenaView: React.FC<ArenaViewProps> = ({
@@ -199,10 +253,11 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
     dashCharges: CORE_BODY_PLANS[activeBody].dashMaxCharges,
     dashMaxCharges: CORE_BODY_PLANS[activeBody].dashMaxCharges,
     dashRechargeFrac: 1,
-    dashChargePct: 0,
     iframeActive: false,
-    braceActive: false,
-    bracePerfectWindow: false,
+    playerRallyHp: 0,
+    guardState: null,
+    cloaked: false,
+    slots: [],
     dashStrikeActive: false,
     bossPresent: isTraining,
     bossName: bossSpec.name,
@@ -217,13 +272,16 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
     bossBreakables: [],
     activeMoveName: null,
     activeMoveAnswer: null,
+    activeMoveParryable: false,
     bossAutoCycle: true,
     elapsedSec: 0,
     lastStopMs: null,
     lastStopPx: null,
     lastDashPx: null,
     evadeCount: 0,
-    perfectBraceCount: 0,
+    perfectParryCount: 0,
+    goodParryCount: 0,
+    lastParryNote: null,
   }));
 
   const metricsRef = useRef({
@@ -238,7 +296,9 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
     lastStopPx: null as number | null,
     lastDashPx: null as number | null,
     evadeCount: 0,
-    perfectBraceCount: 0,
+    perfectParryCount: 0,
+    goodParryCount: 0,
+    lastParryNote: null as string | null,
   });
 
   const { inputRef, setMouseWorldAim, setMouseButtons, clearMouseButtons } = useKeyboardInput(
@@ -367,7 +427,14 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
 
       for (const cue of snap.cues) {
         if (cue.kind === "DASH_EVADE") m.evadeCount++;
-        if (cue.kind === "PERFECT_BRACE") m.perfectBraceCount++;
+        // Parry cues name the parrying hunter as their source
+        if (cue.sourceCreatureId === playerId) {
+          if (cue.kind === "PARRY_PERFECT") m.perfectParryCount++;
+          if (cue.kind === "PARRY_GOOD") m.goodParryCount++;
+          if (cue.kind === "PARRY_PERFECT" || cue.kind === "PARRY_GOOD" || cue.kind === "PARRY_MISS") {
+            m.lastParryNote = cue.label ?? null;
+          }
+        }
         if (
           cue.kind === "BOSS_MOVE_HIT" ||
           cue.kind === "BOSS_STAGGER" ||
@@ -439,7 +506,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
         if (!allowPause) {
           acc += dt;
           while (acc >= SIM_CONFIG.dt) {
-            // Host and solo players NEVER stamp clientTimestampMs (dodge rewind is remote-guest only!)
+            // Host and solo players NEVER stamp clientTimestampMs (dodge and parry rewind is for remote guests only)
             const localInput: ControlInput = {
               ...(inputRef.current ?? NEUTRAL_INPUT),
               clientTimestampMs: undefined,
@@ -558,20 +625,6 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
 
           if (p) {
             const plan = CORE_BODY_PLANS[p.coreBodyPlan];
-            const chargeSpan = Math.max(
-              1,
-              SIM_CONFIG.bastionChargeMaxTicks - SIM_CONFIG.bastionChargeTapCutoffTicks
-            );
-            const dashChargePct =
-              p.dashChargeTicks <= SIM_CONFIG.bastionChargeTapCutoffTicks
-                ? 0
-                : Math.min(
-                    100,
-                    Math.round(
-                      ((p.dashChargeTicks - SIM_CONFIG.bastionChargeTapCutoffTicks) / chargeSpan) *
-                        100
-                    )
-                  );
             const breakables: HudBreakableItem[] = (bossState?.breakables ?? []).map(
               (b: BossBreakableState) => ({
                 id: b.id,
@@ -614,13 +667,23 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                 p.dashCharges >= p.dashMaxCharges
                   ? 1
                   : 1 - p.dashRechargeTicks / Math.max(1, p.dashMaxRechargeTicks),
-              dashChargePct,
               iframeActive: p.iframeTicks > 0,
-              braceActive: p.braceTicks > 0,
-              bracePerfectWindow:
-                p.coreBodyPlan === "BASTION" &&
-                (p.dashActiveTicks > 0 ||
-                  (p.braceTicks > 0 && p.braceElapsedTicks <= plan.perfectBraceWindowTicks)),
+              playerRallyHp: p.rallyHp,
+              guardState: getGuardState(p),
+              cloaked: p.cloakTicks > 0,
+              slots: plan.hardpoints.map((h) => {
+                const organId = p.organs.find((o) => o.node.nodeId === h.slotId)?.node.organId ?? null;
+                const isGuard = h.type === "GUARD";
+                return {
+                  slotId: h.slotId,
+                  key: BINDING_LABELS[h.binding],
+                  organId,
+                  name: organId ? ORGAN_SPECS[organId].shortLabel : isGuard ? "Guard" : "Empty",
+                  readyFrac: isGuard
+                    ? 1 - p.guardLockoutTicks / Math.max(1, plan.guard?.whiffLockoutTicks ?? 1)
+                    : getSlotReadyFrac(p, h.slotId),
+                };
+              }),
               dashStrikeActive: p.dashStrikeTicks > 0,
               bossPresent: Boolean(bossCreature && bossState),
               bossName: bossState?.name ?? bossSpec.name,
@@ -635,13 +698,16 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               bossBreakables: breakables,
               activeMoveName: bossState?.activeMoveName ?? activeMove?.name ?? null,
               activeMoveAnswer: bossState?.activeMoveAnswer ?? activeMove?.answer ?? null,
+              activeMoveParryable: Boolean(activeMove?.parryable),
               bossAutoCycle: bossState?.autoCycleMoves ?? true,
               elapsedSec: renderSnap.tick / SIM_CONFIG.tickRate,
               lastStopMs: m.lastStopMs,
               lastStopPx: m.lastStopPx,
               lastDashPx: m.lastDashPx,
               evadeCount: m.evadeCount,
-              perfectBraceCount: m.perfectBraceCount,
+              perfectParryCount: m.perfectParryCount,
+              goodParryCount: m.goodParryCount,
+              lastParryNote: m.lastParryNote,
             });
           }
         }
@@ -690,7 +756,9 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
     soundEngine.unlock();
     simRef.current?.resetTrainingArena();
     metricsRef.current.evadeCount = 0;
-    metricsRef.current.perfectBraceCount = 0;
+    metricsRef.current.perfectParryCount = 0;
+    metricsRef.current.goodParryCount = 0;
+    metricsRef.current.lastParryNote = null;
     metricsRef.current.lastStopMs = null;
     metricsRef.current.lastStopPx = null;
     metricsRef.current.lastDashPx = null;
@@ -709,6 +777,16 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
     0,
     Math.min(100, (hud.allyHp / Math.max(1, hud.allyMaxHp)) * 100)
   );
+
+  const rallyPct = Math.max(
+    0,
+    Math.min(100 - playerHpPct, (hud.playerRallyHp / Math.max(1, hud.playerMaxHp)) * 100)
+  );
+  const moveStyle = getTelegraphStyle({
+    parryable: hud.activeMoveParryable,
+    answer: hud.activeMoveAnswer ?? "MOVE_OUT",
+  });
+  const isBastion = hud.playerBody === "BASTION";
 
   const mins = Math.floor(hud.elapsedSec / 60);
   const secs = Math.floor(hud.elapsedSec % 60);
@@ -824,7 +902,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               <div className="flex-1 h-1.5 rounded-full bg-[#040b12]/90 border border-slate-800 overflow-hidden">
                 <div
                   className={`h-full transition-all duration-75 ${
-                    hud.bossState === "STAGGERED" ? "bg-yellow-300" : "bg-amber-400"
+                    hud.bossState === "STAGGERED" ? "bg-orange-300" : "bg-amber-400"
                   }`}
                   style={{ width: `${bossStaggerPct}%` }}
                 />
@@ -874,24 +952,17 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               </div>
             ) : (hud.bossState === "TELL" || hud.bossState === "ACTIVE") && hud.activeMoveName ? (
               <div
-                className={`mt-1 px-3 py-1 rounded-md border font-display font-bold text-xs tracking-wider uppercase backdrop-blur-sm ${
-                  hud.activeMoveAnswer === "DASH_THROUGH"
-                    ? "bg-sky-500/20 border-sky-300/70 text-sky-100"
-                    : hud.activeMoveAnswer === "STACK"
-                    ? "bg-emerald-500/20 border-emerald-300/70 text-emerald-100"
-                    : "bg-orange-500/25 border-orange-300/70 text-orange-100"
-                }`}
+                className="mt-1 px-3 py-1 rounded-md border bg-[#040b12]/85 text-slate-50 font-display font-bold text-xs tracking-wide flex items-center gap-2"
+                style={{
+                  borderColor: moveStyle.color,
+                  borderStyle: moveStyle.dashedBorder ? "dashed" : "solid",
+                }}
               >
-                {hud.activeMoveName} ·{" "}
-                {hud.activeMoveAnswer === "DASH_THROUGH"
-                  ? "DASH THROUGH"
-                  : hud.activeMoveAnswer === "STACK"
-                  ? "STACK TOGETHER"
-                  : hud.activeMoveAnswer === "SPREAD"
-                  ? "SPREAD APART"
-                  : hud.activeMoveAnswer === "BREAK_TETHER"
-                  ? "DASH AWAY TO BREAK"
-                  : "MOVE OUT / BRACE"}
+                {moveStyle.meaning === "PARRYABLE" && (
+                  <Shield className="w-3.5 h-3.5" style={{ color: moveStyle.color }} />
+                )}
+                {hud.activeMoveName}
+                <span style={{ color: moveStyle.color }}>{moveStyle.label}</span>
               </div>
             ) : null}
           </>
@@ -994,17 +1065,19 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
             </span>
           </div>
 
-          <div className="w-full h-2.5 rounded-full bg-slate-950 border border-slate-800 overflow-hidden">
+          {/* The grey part is lost HP that dealing damage still wins back */}
+          <div className="w-full h-2.5 rounded-full bg-slate-950 border border-slate-800 overflow-hidden flex">
             <div
               className={`h-full transition-all duration-75 ${
                 hud.playerDowned ? "bg-rose-400" : "bg-cyan-400"
               }`}
               style={{ width: `${playerHpPct}%` }}
             />
+            <div className="h-full bg-slate-300/70" style={{ width: `${rallyPct}%` }} />
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-mono text-slate-400">DASH (SPACE/SHIFT)</span>
+            <span className="text-[11px] font-mono text-slate-400">{isBastion ? "STEP" : "DASH"} (SPACE)</span>
             <div className="flex items-center gap-1.5">
               {Array.from({ length: hud.dashMaxCharges }).map((_, i) => {
                 const filled = i < hud.dashCharges;
@@ -1026,19 +1099,51 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
-            <span>
-              LMB Fire · RMB Util
-              {!coopSession && !isTraining ? ` · ${hud.selfRevivesRemaining} Rev` : ""}
-            </span>
-            {hud.dashChargePct > 0 ? (
-              <span className="text-amber-300 font-bold tabular-nums">
-                RAM {hud.dashChargePct}%
+          <div className="grid grid-cols-4 gap-1.5">
+            {hud.slots.map((slot) => {
+              const ready = slot.readyFrac >= 1;
+              return (
+                <div
+                  key={slot.slotId}
+                  className={`relative h-14 rounded-lg border overflow-hidden flex flex-col items-center justify-center gap-0.5 ${
+                    ready ? "border-cyan-400/60 bg-slate-900" : "border-slate-700 bg-slate-950"
+                  }`}
+                >
+                  {!ready && (
+                    <div
+                      className="absolute inset-x-0 bottom-0 bg-cyan-500/20"
+                      style={{ height: `${slot.readyFrac * 100}%` }}
+                    />
+                  )}
+                  {slot.organId ? (
+                    <OrganIcon organId={slot.organId} className={`relative w-5 h-5 ${ready ? "" : "opacity-50"}`} />
+                  ) : (
+                    <span className="relative text-[10px] text-slate-500">{slot.name}</span>
+                  )}
+                  <span className="relative font-mono text-[10px] font-bold text-slate-200">{slot.key}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 min-h-4">
+            <span>{!coopSession && !isTraining ? `Self-revives: ${hud.selfRevivesRemaining}` : ""}</span>
+            {hud.guardState ? (
+              <span
+                className={
+                  hud.guardState === "LOCKED"
+                    ? "text-rose-300 font-bold"
+                    : hud.guardState === "PERFECT"
+                      ? "text-white font-bold"
+                      : hud.guardState === "GOOD"
+                        ? "text-orange-300 font-bold"
+                        : "text-slate-300"
+                }
+              >
+                {{ PERFECT: "PERFECT WINDOW", GOOD: "GOOD WINDOW", HELD: "GUARD HELD", LOCKED: "MISSED, GUARD DOWN" }[hud.guardState]}
               </span>
-            ) : hud.bracePerfectWindow ? (
-              <span className="text-yellow-300 font-bold">PERFECT BRACE</span>
-            ) : hud.braceActive ? (
-              <span className="text-amber-300 font-semibold">BRACING</span>
+            ) : hud.cloaked ? (
+              <span className="text-violet-300 font-semibold">CLOAKED</span>
             ) : hud.iframeActive ? (
               <span className="text-sky-300 font-semibold">I-FRAMES</span>
             ) : hud.dashStrikeActive ? (
@@ -1065,7 +1170,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
 
           {calibrationOpen && (
             <div className="px-3.5 pb-3.5 pt-1 border-t border-slate-800/80 flex flex-col gap-2.5">
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-2 gap-1.5">
                 {ALL_CORE_BODY_PLAN_IDS.map((planId) => {
                   const active = hud.playerBody === planId;
                   return (
@@ -1084,26 +1189,30 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                 })}
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5">
-                <button
-                  onClick={() => handleTriggerMove("dummy_sweeping_slam")}
-                  className="py-1.5 px-1.5 rounded-lg bg-orange-500/15 hover:bg-orange-500/25 border border-orange-400/40 text-orange-200 text-[10px] font-semibold transition-colors cursor-pointer"
-                >
-                  Sweep Slam
-                </button>
-                <button
-                  onClick={() => handleTriggerMove("dummy_pulse_ring")}
-                  className="py-1.5 px-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-200 text-[10px] font-semibold transition-colors cursor-pointer"
-                >
-                  Pulse Ring
-                </button>
-                <button
-                  onClick={() => handleTriggerMove("dummy_target_barrage")}
-                  className="py-1.5 px-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 text-[10px] font-semibold transition-colors cursor-pointer"
-                >
-                  Barrage
-                </button>
-              </div>
+              {([true, false] as const).map((parryable) => (
+                <div key={String(parryable)} className="flex flex-col gap-1">
+                  <span className="text-[11px] text-slate-400">
+                    {parryable ? "Parryable attacks" : "Unparryable attacks"}
+                  </span>
+                  <div className="grid grid-cols-5 gap-1">
+                    {TRAINING_DUMMY_SPEC.moves
+                      .filter((move) => move.parryable === parryable)
+                      .map((move) => {
+                        const style = getTelegraphStyle(move);
+                        return (
+                          <button
+                            key={move.id}
+                            onClick={() => handleTriggerMove(move.id)}
+                            className="py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border text-slate-100 text-[11px] font-semibold transition-colors cursor-pointer"
+                            style={{ borderColor: style.color, borderStyle: style.dashedBorder ? "dashed" : "solid" }}
+                          >
+                            {SHAPE_LABELS[move.shape]}
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              ))}
 
               <div className="flex items-center gap-1.5">
                 <button
@@ -1133,8 +1242,15 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               </div>
               <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-400">
                 <span>Evades: {hud.evadeCount}</span>
-                <span>Perfect Braces: {hud.perfectBraceCount}</span>
+                <span>
+                  Parries: {hud.perfectParryCount} perfect, {hud.goodParryCount} good
+                </span>
               </div>
+              {hud.lastParryNote && (
+                <div className="text-[11px] font-mono tabular-nums text-slate-300">
+                  Last parry: {hud.lastParryNote}
+                </div>
+              )}
             </div>
           )}
         </div>

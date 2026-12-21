@@ -1,7 +1,5 @@
 export type CoreBodyPlanId = "LANCER" | "BASTION";
 
-export type OrganSizeClass = "SMALL" | "MEDIUM" | "LARGE";
-
 export type BossId =
   | "TRAINING_DUMMY"
   | "CARAPACE_TYRANT"
@@ -25,33 +23,34 @@ export type BossMoveStage = "IDLE" | "TELL" | "ACTIVE" | "RECOVERY" | "STAGGERED
 export type TelegraphShape = "CONE" | "CIRCLE" | "RING" | "LINE" | "TETHER" | "TARGET_ZONE";
 
 export type OrganId =
-  | "JET_FLAGELLA"     // Directional thrust + upgrades universal Dash distance & cooldown
-  | "BONE_SPIKE"       // Velocity-scaled melee lance & high stagger builder
-  | "BUMPER_SAC"       // Elastic repulse shockwave (clears minor foes, knocks allies clear of danger)
-  | "HARPOON_TENDRIL"  // Active tether: pulls minor enemies/boss parts or rescues tethered allies
-  | "RECOIL_SPITTER"   // Acid glob launcher with real recoil; ideal for distant boss breakables
-  | "GRINDER_MAW"      // Heavy close-range jaw: sustained melee DPS & armor shred
-  | "VOLATILE_BLISTER" // High-stagger radial blast on LMB or hard hit (self-regrows)
-  | "CHITIN_PLATE"     // Large Depth-1 armor shield: cuts incoming Core HP damage by 65% on struck arc
-  | "BIO_ANCHOR"       // Terrain/pylon hook for rapid slingshot repositioning & recoil bracing
-  | "VOLTAIC_NODE"     // Kinetic capacitor: links twin nodes into shock arcs & builds bonus stagger
-  | "INK_VENT";        // Fluid siphon: slows boss projectiles and shields nearby allies
+  | "BONE_SPIKE"       // Weapon: burst melee scaled by speed
+  | "GRINDER_MAW"      // Weapon: sustained melee while attached; cracks armor
+  | "RECOIL_SPITTER"   // Weapon: cursor-aimed ranged attack; breaks parts
+  | "JET_FLAGELLA"     // Mobility: dash distance and recharge
+  | "PIERCING_LUNGE"   // Mobility: hold to charge, drive through the boss
+  | "GRAPPLE"          // Mobility: cursor-aimed hook for bosses, terrain and allies
+  | "CHITIN_PLATE"     // Guard: wider good parry window, stronger reduction
+  | "BUMPER_SAC"       // Ability: short-range shockwave
+  | "VOLATILE_BLISTER" // Ability: cooldown burst damage
+  | "VOLTAIC_NODE"     // Ability: charges while moving fast, then discharges a bolt
+  | "INK_CLOAK";       // Ability: negates the next hit
 
-export type OrganDepth = 1 | 2 | 3 | 4;
+export type SlotType = "WEAPON" | "MOBILITY" | "GUARD" | "ABILITY";
+
+/** The button that uses a slot. */
+export type SlotBinding = "LMB" | "RMB" | "Q" | "E";
 
 export type OrganRank = 1 | 2 | 3;
 
 export type OrganIlvl = 1 | 2 | 3;
 
+/** An organ equipped on a hardpoint. Position and facing always come from the hardpoint. */
 export interface OrganNode {
-  nodeId: string;           // Stable deterministic ID (e.g. "n1", "n2")
-  parentId: "CORE" | string;// Attached to CORE or another OrganNode
+  nodeId: string;           // Slot id of the hardpoint (CORE_BODY_PLANS[body].hardpoints)
   organId: OrganId;
   localX: number;           // Position in creature local space (relative to Core center)
   localY: number;
-  mountAngleRad: number;    // Outward/aim orientation in creature local space
-  depth: OrganDepth;        // 1 = on Core, 2..3 = branches (4 for Lancer small tips)
-  mountSegment?: "CORE" | "TAIL"; // Lancer articulated rear pendulum lobe mount
+  mountAngleRad: number;    // Facing in creature local space
   rank?: OrganRank;         // 1..3 (default 1)
   ilvl?: OrganIlvl;         // 1..3 (default 1)
   isApex?: boolean;         // Nightmare Apex variant
@@ -62,7 +61,7 @@ export interface CreatureBlueprint {
   name: string;
   color: string;                 // Bioluminescent accent hue
   coreBodyPlan: CoreBodyPlanId;
-  organs: OrganNode[];           // Freeform branching organ tree
+  organs: OrganNode[];           // At most one organ per hardpoint
 }
 
 export type ControlScheme = "MOUSE_AIM" | "KEYBOARD" | "TANK";
@@ -71,12 +70,14 @@ export interface ControlInput {
   moveX: number;          // -1..1 world-space horizontal intent (WASD)
   moveY: number;          // -1..1 world-space vertical intent (WASD)
   throttle: number;       // -1..1 forward/reverse throttle along facing (TANK mode)
-  turn: number;           // -1 (left) to +1 (right) (A/D in TANK, Q/E in KEYBOARD/MOUSE_AIM)
-  dash: boolean;          // Space or Shift: Universal Dash + class dash variant
-  boost: boolean;         // RMB: Utility / Defensive organs (Bumper Sac blast, Ink Vent)
-  firePrimary: boolean;   // LMB or J: Active weapons (Spitter, Harpoon, Blister, Anchor, Voltaic)
-  aimWorldX?: number;     // World-space mouse target X (MOUSE_AIM)
-  aimWorldY?: number;     // World-space mouse target Y (MOUSE_AIM)
+  turn: number;           // -1 (left) to +1 (right) (A/D in TANK)
+  dash: boolean;          // Space or Shift: Lancer dash, Bastion step
+  firePrimary: boolean;   // LMB or J: weapon slot
+  altFire: boolean;       // RMB or K: Bastion guard and parry, Lancer ability slot
+  slotQ: boolean;         // Q: Lancer mobility 1, Bastion ability 1
+  slotE: boolean;         // E: Lancer mobility 2, Bastion ability 2
+  aimWorldX?: number;     // World-space cursor X, in every scheme that has a cursor
+  aimWorldY?: number;     // World-space cursor Y
   hasAimTarget?: boolean; // True when mouse aim target is active
   scheme?: ControlScheme; // Defaults to "MOUSE_AIM"
   inputSeq?: number; // Monotonic per-tick guest input sequence number
@@ -99,9 +100,9 @@ export interface MountedOrganState {
   disabledTicks: number;        // Used for Volatile Blister self-regrow timer (never player limb loss!)
   flashTicks: number;
   tipSpeed: number;             // Tangential + linear world speed of organ (px/s) for whip trails
-  telegraphTicks?: number;      // Active heavy weapon charge countdown
-  telegraphMaxTicks?: number;   // Total charge duration
-  voltaicCharge?: number;       // 0..100 kinetic/impact charge level on VOLTAIC_NODE
+  triggerHeld: boolean;         // Last tick's button state, for press edges
+  actionTicks: number;          // Recharge of the weapon's button action (spike thrust, maw clamp)
+  voltaicCharge?: number;       // 0..100 charge level on VOLTAIC_NODE
 }
 
 export interface ContactPartRef {
@@ -191,16 +192,6 @@ export interface ArenaToyEntity {
   homeY: number;
 }
 
-export interface InkCloudEntity {
-  id: number;
-  ownerCreatureId: number;
-  x: number;
-  y: number;
-  radius: number;
-  ticksRemaining: number;
-  maxTicks: number;
-}
-
 export interface ElectricArcVisual {
   id: number;
   sourceCreatureId: number;
@@ -208,7 +199,7 @@ export interface ElectricArcVisual {
   y1: number;
   x2: number;
   y2: number;
-  kind: "TRIPWIRE" | "DISCHARGE" | "TETHER";
+  kind: "DISCHARGE" | "TETHER";
   ticksRemaining: number;
   color?: string;
 }
@@ -265,7 +256,9 @@ export interface BossMoveSpec {
   width?: number;
   damageFrac: number;        // 0.20..0.35 of expected player HP
   knockbackSpeed: number;    // Fixed readable knockback velocity impulse scale
-  staggerOnPerfectBrace: number;
+  /** Whether Bastion can parry this move. Its telegraph style is derived from this flag. */
+  parryable: boolean;
+  staggerOnPerfectParry: number;
   tiedBreakableId?: string;
   /** Counts toward the boss's guaranteed signature slot (BossSpec.signatureMoveInterval). */
   isSignature?: boolean;
@@ -355,6 +348,9 @@ export interface BossTelegraph {
   moveId: string;
   moveName: string;
   answer: BossMoveAnswer;
+  parryable: boolean;
+  /** True from the moment a base perfect parry would land until the hit resolves. */
+  parryWindowOpen?: boolean;
   stage: "TELL" | "ACTIVE";
   progress: number;          // 0..1 within current stage
   shape: TelegraphShape;
@@ -457,7 +453,7 @@ export interface CreatureEntity {
   hp: number;
   maxHp: number;
   organs: MountedOrganState[];
-  // Precision Dash, i-Frames, Brace, and Body Passives
+  // Precision dash, i-frames, guard and body passives
   dashCharges: number;
   dashMaxCharges: number;
   dashRechargeTicks: number;
@@ -468,14 +464,20 @@ export interface CreatureEntity {
   dashDirY: number;
   dashTargetSpeed: number;
   dashWasPressed: boolean;      // Edge-trigger latch for Space / Shift
-  dashChargeTicks: number;      // Bastion hold-to-charge Siege Bull-Rush hold timer
-  dashChargeMaxTicks: number;   // Max full-charge ticks for HUD/renderer gauge
-  dashActiveChargeFrac: number; // 0..1 charge fraction of currently executing Bastion dash
-  dashRamHitDone: boolean;      // Prevents double Siege Ram hit in one dash
   iframeTicks: number;          // Active invulnerability frames during dash
   dashStrikeTicks: number;      // Lancer bonus stagger window during/right after dash
-  braceTicks: number;           // Bastion knockback-immune frontal block duration
-  braceElapsedTicks: number;    // Tracks perfect-brace window
+  // Bastion guard, parry and rally
+  guardTicks: number;           // Ticks since the guard was raised (0 = guard down)
+  guardBlocked: boolean;        // The current guard has stopped at least one hit
+  guardLockoutTicks: number;    // Whiff lockout: no new guard until 0
+  guardWasPressed: boolean;     // Edge-trigger latch for the guard button
+  rallyHp: number;              // Lost HP that dealing damage wins back
+  rallyTicks: number;           // Time left to win it back
+  // Ink Cloak and Piercing Lunge
+  cloakTicks: number;           // The next hit within this time is negated
+  lungeChargeTicks: number;     // Piercing Lunge hold time (0 = not charging)
+  lungeActive: boolean;         // The current dash is a Piercing Lunge: passes through enemies
+  lungePower: number;           // 0..1 charge of the current lunge
   // Down & Revive state
   downed: boolean;
   reviveProgressTicks?: number;
@@ -483,7 +485,6 @@ export interface CreatureEntity {
   selfRevivesRemaining?: number;
   // Secondary combat states
   recentBlastHitTicks: number;
-  hydroDisruptTicks: number;
   tailAngleOffset: number;      // Lancer articulated rear pendulum lobe offset (rad)
   tailAngularVelocity: number;
   tailWorldX: number;
@@ -494,14 +495,13 @@ export interface CreatureEntity {
   alive: boolean;
   inAbyssalCurrent: boolean;
   lastThrottle: number;
-  lastBoost: boolean;
   // Meta stat multipliers baked onto player at run start
   damageMult?: number;
   staggerMult?: number;
   organCooldownMult?: number;
   dashCooldownMult?: number;
   thrustMult?: number;
-  perfectBraceBonus?: number;
+  perfectParryBonus?: number;
   // Host dodge rewind metadata
   lastDashClientTimestampMs?: number;
 }
@@ -523,8 +523,7 @@ export interface TetherConstraint {
 
 export type ProjectileKind =
   | "ACID_GLOB"
-  | "HARPOON"
-  | "ANCHOR_HOOK";
+  | "GRAPPLE_HOOK";
 
 export interface ProjectileEntity {
   id: number;
@@ -547,9 +546,15 @@ export type SimEventCueKind =
   | "COLLISION_THUD"
   | "DASH_TRIGGER"
   | "DASH_EVADE"
-  | "BRACE_START"
-  | "BRACE_BLOCK"
-  | "PERFECT_BRACE"
+  | "GUARD_START"
+  | "GUARD_BLOCK"
+  | "PARRY_WINDOW"
+  | "PARRY_GOOD"
+  | "PARRY_PERFECT"
+  | "PARRY_WHIFF"
+  | "PARRY_MISS"
+  | "PARRY_COUNTER"
+  | "RALLY_HEAL"
   | "BOSS_TELL"
   | "BOSS_MOVE_HIT"
   | "BOSS_STAGGER"
@@ -560,17 +565,16 @@ export type SimEventCueKind =
   | "BUMPER_BLAST"
   | "SPITTER_FIRE"
   | "ACID_HIT"
-  | "HARPOON_FIRE"
-  | "HARPOON_LATCH"
+  | "GRAPPLE_FIRE"
+  | "GRAPPLE_LATCH"
+  | "LUNGE_HIT"
   | "GRINDER_SHRED"
   | "BLISTER_EXPLODE"
   | "REEF_BOUNCE"
-  | "CHITIN_BLOCK"
   | "SHELL_DEFLECT"
-  | "ANCHOR_FIRE"
-  | "ANCHOR_LATCH"
   | "VOLTAIC_ZAP"
-  | "INK_VENT"
+  | "INK_CLOAK"
+  | "CLOAK_NEGATE"
   | "CREATURE_KO"
   | "BOSS_PART_BREAK"
   | "BOSS_PART_REGROW"
@@ -595,6 +599,8 @@ export interface SimEventCue {
   sourceCreatureId?: number;
   targetCreatureId?: number;
   organId?: OrganId;
+  /** How long before the hit the parry was pressed. Negative = pressed after it. */
+  parryLeadMs?: number;
 }
 
 export interface CreatureMatchStats {
@@ -604,7 +610,8 @@ export interface CreatureMatchStats {
   staggerDealt: number;
   dashesUsed: number;
   perfectDodges: number;
-  perfectBraces: number;
+  perfectParries: number;
+  goodParries: number;
   biggestHit: number;
   damageByOrgan: Partial<Record<OrganId, number>>;
 }
@@ -622,7 +629,6 @@ export interface SimSnapshot {
   waveBannerLabel: string;
   creatures: CreatureEntity[];
   arenaToys: ArenaToyEntity[];
-  inkClouds: InkCloudEntity[];
   electricArcs: ElectricArcVisual[];
   projectiles: ProjectileEntity[];
   tethers: TetherConstraint[];
@@ -682,7 +688,7 @@ export interface PlayerModifiers {
   staggerMult: number;
   organCooldownMult: number;
   extraDashCharges: number;
-  perfectBraceBonus: number;
+  perfectParryBonus: number;
   reviveSpeedMult: number;
 }
 

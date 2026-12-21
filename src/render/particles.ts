@@ -323,24 +323,6 @@ export class ParticlePool {
         });
       }
 
-      // Soft Hydro-Disrupt ambient electric static sparks
-      if (c.hydroDisruptTicks > 0 && snapshot.tick % 4 === 0) {
-        const ang = this.rand() * Math.PI * 2;
-        const r = c.coreRadius * (0.75 + this.rand() * 0.65);
-        this.spawn({
-          kind: "SPARK",
-          x: c.x + Math.cos(ang) * r,
-          y: c.y + Math.sin(ang) * r,
-          vx: (this.rand() - 0.5) * 110,
-          vy: (this.rand() - 0.5) * 110,
-          radius: 2.2,
-          maxLife: 0.2,
-          color: this.rand() > 0.4 ? "#818cf8" : "#e0e7ff",
-          alpha: 0.9,
-          drag: 0.86,
-        });
-      }
-
       for (let o = 0; o < c.organs.length; o++) {
         const org = c.organs[o];
         if (org.disabledTicks > 0) continue;
@@ -351,8 +333,7 @@ export class ParticlePool {
           const isWhipWeapon =
             org.node.organId === "BONE_SPIKE" ||
             org.node.organId === "BUMPER_SAC" ||
-            org.node.organId === "GRINDER_MAW" ||
-            org.node.depth >= 2;
+            org.node.organId === "GRINDER_MAW";
           if (isWhipWeapon && org.tipSpeed >= SIM_CONFIG.whipTrailSpeedThreshold) {
             const tipOffset =
               org.node.organId === "BONE_SPIKE" ? 18 : org.radius * 0.7;
@@ -364,7 +345,7 @@ export class ParticlePool {
                 color: org.node.organId === "BONE_SPIKE"
                   ? isLocal
                     ? "#67e8f9"
-                    : "#fde047"
+                    : "#fb923c"
                   : ORGAN_SPECS[org.node.organId].accentColor,
                 points: [],
                 lastSeenTick: snapshot.tick,
@@ -374,7 +355,7 @@ export class ParticlePool {
             trail.color = org.node.organId === "BONE_SPIKE"
               ? isLocal
                 ? "#67e8f9"
-                : "#fde047"
+                : "#fb923c"
               : ORGAN_SPECS[org.node.organId].accentColor;
             trail.lastSeenTick = snapshot.tick;
             trail.points.push({ x: tx, y: ty, speed: org.tipSpeed });
@@ -387,7 +368,7 @@ export class ParticlePool {
         // Jet Flagella plumes
         if (
           org.node.organId === "JET_FLAGELLA" &&
-          (Math.abs(c.lastThrottle) > 0.1 || c.lastBoost) &&
+          (Math.abs(c.lastThrottle) > 0.1 || c.dashActiveTicks > 0) &&
           snapshot.tick % 2 === 0
         ) {
           const nx = Math.cos(org.worldAngle);
@@ -464,19 +445,7 @@ export class ParticlePool {
 
   private handleCue(cue: SimEventCue): void {
     if (cue.label) {
-      // Routine firing/status cues are shown cleanly in the persistent HUD event feed;
-      // keep on-canvas popups crisp, attributed, and focused on impacts & high-drama moments.
-      const hudOnlyLabels =
-        cue.label === "BOMB LOB!" ||
-        cue.label === "SIEGE!" ||
-        cue.label === "BRACED!" ||
-        cue.label === "INK CLOUD!" ||
-        cue.label === "WHIRLPOOL!" ||
-        cue.label === "MEAT HOOK!" ||
-        cue.label === "ANCHORED!" ||
-        cue.label === "RIM ANCHOR!";
-
-      if (!hudOnlyLabels) {
+      {
         const dmgMatch = /^-(\d+)!?$/.exec(cue.label);
         const dmgVal = dmgMatch ? Number(dmgMatch[1]) : 0;
 
@@ -490,6 +459,8 @@ export class ParticlePool {
           anchorId !== undefined ? this.trackedCreatures.get(anchorId) : undefined;
 
         const displayText = cue.label;
+        // Parry results stay where the hit landed, so the player learns the timing there
+        const isParry = cue.kind.startsWith("PARRY_");
         const isBig =
           cue.label.includes("STAGGER") ||
           cue.label.includes("PERFECT") ||
@@ -507,7 +478,7 @@ export class ParticlePool {
           cue.color ?? "#f8fafc",
           isBig ? 1.14 : 0.98,
           {
-            anchorCreatureId: anchorId,
+            anchorCreatureId: isParry ? undefined : anchorId,
             borderColor: subjectMeta?.color,
             damageNumber: dmgVal,
             maxLife: dmgVal > 0 ? 1.15 : isBig ? 1.55 : 1.32,
@@ -619,11 +590,12 @@ export class ParticlePool {
         }
         break;
       }
-      case "BRACE_START":
-      case "BRACE_BLOCK":
-      case "PERFECT_BRACE": {
-        const isPerfect = cue.kind === "PERFECT_BRACE";
-        const col = isPerfect ? "#facc15" : "#f59e0b";
+      case "GUARD_BLOCK":
+      case "PARRY_GOOD":
+      case "PARRY_COUNTER":
+      case "PARRY_PERFECT": {
+        const isPerfect = cue.kind === "PARRY_PERFECT";
+        const col = cue.color ?? "#fdba74";
         this.spawn({
           kind: "RING",
           x: cue.x,
@@ -701,7 +673,7 @@ export class ParticlePool {
           radius: 24,
           maxRadius: rad,
           maxLife: 0.62,
-          color: "#facc15",
+          color: "#f59e0b",
           alpha: 1.0,
           drag: 1,
           lineWidth: 9,
@@ -717,7 +689,7 @@ export class ParticlePool {
             vy: Math.sin(a) * spd,
             radius: 3.4,
             maxLife: 0.48,
-            color: i % 2 === 0 ? "#fef08a" : "#38bdf8",
+            color: i % 2 === 0 ? "#fed7aa" : "#38bdf8",
             alpha: 0.98,
             drag: 0.9,
           });
@@ -737,7 +709,7 @@ export class ParticlePool {
             vy: Math.sin(a) * spd,
             radius: 2.6,
             maxLife: 0.3 + this.rand() * 0.18,
-            color: i % 2 === 0 ? "#fef08a" : "#ffffff",
+            color: i % 2 === 0 ? "#fed7aa" : "#ffffff",
             alpha: 0.98,
             drag: 0.88,
           });
@@ -848,7 +820,7 @@ export class ParticlePool {
         }
         break;
       }
-      case "HARPOON_LATCH": {
+      case "GRAPPLE_LATCH": {
         this.spawn({
           kind: "RING",
           x: cue.x,
@@ -910,7 +882,7 @@ export class ParticlePool {
           radius: 10,
           maxRadius: r * 0.72,
           maxLife: 0.36,
-          color: "#fef08a",
+          color: "#fed7aa",
           alpha: 0.95,
           drag: 1,
           lineWidth: 5.5,
@@ -926,62 +898,13 @@ export class ParticlePool {
             vy: Math.sin(a) * spd,
             radius: 3.5 + this.rand() * 4.5,
             maxLife: 0.4 + this.rand() * 0.25,
-            color: i % 3 === 0 ? "#fef08a" : primaryColor,
+            color: i % 3 === 0 ? "#fed7aa" : primaryColor,
             alpha: 0.98,
             drag: 0.9,
           });
         }
         break;
       }
-      case "CHITIN_BLOCK": {
-        // Metallic white-slate deflect ring + sharp diamond ricochet glint + angled sparks
-        this.spawn({
-          kind: "RING",
-          x: cue.x,
-          y: cue.y,
-          vx: 0,
-          vy: 0,
-          radius: 7,
-          maxRadius: 36,
-          maxLife: 0.22,
-          color: "#e2e8f0",
-          alpha: 0.88,
-          drag: 1,
-          lineWidth: 3.2,
-        });
-        this.spawn({
-          kind: "GLINT",
-          x: cue.x,
-          y: cue.y,
-          vx: 0,
-          vy: 0,
-          radius: 14,
-          maxRadius: 18,
-          maxLife: 0.18,
-          color: "#ffffff",
-          alpha: 0.96,
-          drag: 1,
-          lineWidth: 2.2,
-        });
-        for (let i = 0; i < 13; i++) {
-          const a = this.rand() * Math.PI * 2;
-          const spd = 135 + this.rand() * 220;
-          this.spawn({
-            kind: "SPARK",
-            x: cue.x,
-            y: cue.y,
-            vx: Math.cos(a) * spd,
-            vy: Math.sin(a) * spd,
-            radius: 2.3,
-            maxLife: 0.24 + this.rand() * 0.1,
-            color: i % 3 === 0 ? "#ffffff" : i % 3 === 1 ? "#cbd5e1" : "#94a3b8",
-            alpha: 0.96,
-            drag: 0.85,
-          });
-        }
-        break;
-      }
-
       case "MELEE_CRIT": {
         // High-energy golden sweet-spot whip-crit burst
         this.spawn({
@@ -993,7 +916,7 @@ export class ParticlePool {
           radius: 8,
           maxRadius: 44,
           maxLife: 0.24,
-          color: "#fde047",
+          color: "#fb923c",
           alpha: 0.92,
           drag: 1,
           lineWidth: 3.6,
@@ -1023,7 +946,7 @@ export class ParticlePool {
             vy: Math.sin(a) * spd,
             radius: 2.5,
             maxLife: 0.24 + this.rand() * 0.12,
-            color: i % 2 === 0 ? "#fde047" : "#ffffff",
+            color: i % 2 === 0 ? "#fb923c" : "#ffffff",
             alpha: 0.96,
             drag: 0.85,
           });
@@ -1110,41 +1033,6 @@ export class ParticlePool {
         }
         break;
       }
-      case "ANCHOR_FIRE":
-      case "ANCHOR_LATCH": {
-        const isLatch = cue.kind === "ANCHOR_LATCH";
-        this.spawn({
-          kind: "RING",
-          x: cue.x,
-          y: cue.y,
-          vx: 0,
-          vy: 0,
-          radius: 8,
-          maxRadius: isLatch ? 48 : 30,
-          maxLife: isLatch ? 0.34 : 0.22,
-          color: "#14b8a6",
-          alpha: 0.92,
-          drag: 1,
-          lineWidth: isLatch ? 4.8 : 3.2,
-        });
-        for (let i = 0; i < (isLatch ? 12 : 6); i++) {
-          const a = this.rand() * Math.PI * 2;
-          const spd = 90 + this.rand() * 170;
-          this.spawn({
-            kind: isLatch ? "SPARK" : "BUBBLE",
-            x: cue.x,
-            y: cue.y,
-            vx: Math.cos(a) * spd,
-            vy: Math.sin(a) * spd,
-            radius: 2.4,
-            maxLife: 0.28 + this.rand() * 0.14,
-            color: i % 2 === 0 ? "#99f6e4" : "#14b8a6",
-            alpha: 0.92,
-            drag: 0.89,
-          });
-        }
-        break;
-      }
       case "VOLTAIC_ZAP": {
         const col = cue.color ?? "#818cf8";
         this.spawn({
@@ -1179,7 +1067,8 @@ export class ParticlePool {
         }
         break;
       }
-      case "INK_VENT": {
+      case "CLOAK_NEGATE":
+      case "INK_CLOAK": {
         this.spawn({
           kind: "RING",
           x: cue.x,

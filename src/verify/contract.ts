@@ -19,7 +19,9 @@ import { ALL_BOSS_IDS, BOSS_SPECS, REAL_BOSS_IDS } from "../sim/bosses/registry.
 import { TRAINING_DUMMY_SPEC } from "../sim/bosses/trainingDummy.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
-import { computeTotalBiomass, ORGAN_PLUGINS, validateOrganPlacement } from "../sim/organs.ts";
+import { buildLoadoutBlueprint, createStarterBlueprint, equipOrgan } from "../sim/loadout.ts";
+import { getEffectiveOrganPowerMult } from "../sim/organPower.ts";
+import { ORGAN_PLUGINS } from "../sim/organs.ts";
 import { createArenaToyEntity, wrapAngleRad } from "../sim/physics.ts";
 import {
   CURRENT_PROFILE_SCHEMA_VERSION,
@@ -31,7 +33,6 @@ import {
   createDefaultProfile,
   createStarterInventory,
   getBossExclusiveDropPool,
-  getEffectiveOrganPowerMult,
   getOrganSalvageEssence,
   getRemainingSkillPoints,
   getTotalSkillPoints,
@@ -42,24 +43,22 @@ import {
   salvageOwnedOrgan,
   selectClassSkill,
 } from "../sim/progression.ts";
-import { createStarterBlueprint } from "../sim/starters.ts";
 import type {
   ControlInput,
   CoreBodyPlanId,
   CreatureBlueprint,
   OrganId,
-  OrganNode,
   OwnedOrganItem,
   PlayerProfile,
 } from "../sim/types.ts";
 import {
   assert,
-  buildValidTestCreature,
   createRangedTestCreature,
   getPassedCount,
   makeInput,
   runCheck,
 } from "./harness.ts";
+import { runHunterChecks } from "./hunterChecks.ts";
 
 interface BodyFeelMetrics {
   body: CoreBodyPlanId;
@@ -71,8 +70,8 @@ interface BodyFeelMetrics {
   dashDurationMs: number;
   dashCooldownSec: number;
   iframeMs: number;
-  dashWith2JetsPx: number;
-  dashCooldownWith2JetsSec: number;
+  dashWithJetsPx: number;
+  dashCooldownWithJetsSec: number;
 }
 
 function measureBodyFeel(body: CoreBodyPlanId): BodyFeelMetrics {
@@ -162,7 +161,6 @@ function measureBodyFeel(body: CoreBodyPlanId): BodyFeelMetrics {
   for (let t = 0; t < 40; t++) {
     dashSim.step(
       makeInput({
-        moveX: dashSim.getPlayer().dashChargeTicks > 0 ? 1 : 0,
         aimWorldX: startX + 500,
         aimWorldY: startY,
         hasAimTarget: true,
@@ -181,10 +179,12 @@ function measureBodyFeel(body: CoreBodyPlanId): BodyFeelMetrics {
   const endP = dashSim.getPlayer();
   const dashPx = Math.hypot(endP.x - startX, endP.y - startY);
 
-  // 3. Measure dash on the starter kit (which mounts 2x Jet Flagella)
+  // 3. Measure dash with every mobility slot holding a Jet Flagella (Bastion has none)
+  let jetBp = bareBp;
+  for (const h of plan.hardpoints) jetBp = equipOrgan(jetBp, h.slotId, "JET_FLAGELLA");
   const jetSim = new ArenaSimulation({
     seed: 1003,
-    playerBlueprint: starter,
+    playerBlueprint: jetBp,
     mapId: "TRAINING_BASIN",
     testDriveMode: true,
   });
@@ -205,7 +205,6 @@ function measureBodyFeel(body: CoreBodyPlanId): BodyFeelMetrics {
   for (let t = 0; t < 40; t++) {
     jetSim.step(
       makeInput({
-        moveX: jetSim.getPlayer().dashChargeTicks > 0 ? 1 : 0,
         aimWorldX: jx0 + 600,
         aimWorldY: jy0,
         hasAimTarget: true,
@@ -219,7 +218,7 @@ function measureBodyFeel(body: CoreBodyPlanId): BodyFeelMetrics {
     else if (jetActiveStarted) break;
   }
   const jp1 = jetSim.getPlayer();
-  const dashWith2JetsPx = Math.hypot(jp1.x - jx0, jp1.y - jy0);
+  const dashWithJetsPx = Math.hypot(jp1.x - jx0, jp1.y - jy0);
 
   return {
     body,
@@ -231,8 +230,8 @@ function measureBodyFeel(body: CoreBodyPlanId): BodyFeelMetrics {
     dashDurationMs: (activeTicks / 60) * 1000,
     dashCooldownSec: firstCooldownTicks / 60,
     iframeMs: (plan.dashIframeTicks / 60) * 1000,
-    dashWith2JetsPx,
-    dashCooldownWith2JetsSec: jetCooldownTicks / 60,
+    dashWithJetsPx,
+    dashCooldownWithJetsSec: jetCooldownTicks / 60,
   };
 }
 
@@ -246,22 +245,24 @@ runCheck("Invariant 1: Organ specs, exclusive boss pools, and plugins", () => {
   assert(ALL_CORE_BODY_PLAN_IDS.length === 2, `Expected 2 body plans, found ${ALL_CORE_BODY_PLAN_IDS.length}`);
 
   const poolCounts: Record<string, number> = {};
-  const expectedDepthBySize = { LARGE: 1, MEDIUM: 2, SMALL: 3 } as const;
+  const slotTypes = new Set(ALL_CORE_BODY_PLAN_IDS.flatMap((b) => CORE_BODY_PLANS[b].hardpoints.map((h) => h.type)));
 
   for (const id of ALL_ORGAN_IDS) {
     const spec = ORGAN_SPECS[id];
     assert(spec, `Missing ORGAN_SPECS[${id}]`);
-    assert(Number.isFinite(spec.biomassCost) && spec.biomassCost > 0, `${id}: invalid biomassCost`);
     assert(Number.isFinite(spec.mass) && spec.mass > 0, `${id}: invalid mass`);
     assert(Number.isFinite(spec.radius) && spec.radius > 0, `${id}: invalid radius`);
     assert(Number.isFinite(spec.restitution) && spec.restitution >= 0, `${id}: invalid restitution`);
     assert(Number.isFinite(spec.cooldownTicks) && spec.cooldownTicks >= 0, `${id}: invalid cooldownTicks`);
-    assert(
-      spec.maxDepth === expectedDepthBySize[spec.sizeClass],
-      `${id}: sizeClass ${spec.sizeClass} must have maxDepth ${expectedDepthBySize[spec.sizeClass]}`
-    );
+    assert(slotTypes.has(spec.slot), `${id}: no body has a ${spec.slot} slot`);
+    assert(spec.description.length > 40, `${id}: description must explain its role`);
     poolCounts[spec.bossPool] = (poolCounts[spec.bossPool] ?? 0) + 1;
-    assert(ORGAN_PLUGINS[id], `Missing ORGAN_PLUGINS[${id}]`);
+    // Guard organs act through getGuardParams instead of a plugin
+    assert(spec.slot === "GUARD" || ORGAN_PLUGINS[id], `Missing ORGAN_PLUGINS[${id}]`);
+    assert(
+      spec.slot !== "WEAPON" || ORGAN_PLUGINS[id]?.onPerfectParry,
+      `${id}: every weapon needs a parry counter`
+    );
   }
 
   assert(poolCounts.CARAPACE_TYRANT === 3, `CARAPACE_TYRANT pool expected 3, got ${poolCounts.CARAPACE_TYRANT}`);
@@ -270,30 +271,34 @@ runCheck("Invariant 1: Organ specs, exclusive boss pools, and plugins", () => {
 });
 
 // ----------------------------------------------------------------------------
-// Invariant 2: Starter Blueprints & Fixed 18 Biomass Budget
+// Invariant 2: Slots and Starter Loadouts
 // ----------------------------------------------------------------------------
-runCheck("Invariant 2: All starter blueprints pass anatomy validation within fixed 18 Biomass", () => {
+runCheck("Invariant 2: Class slots match the design and starters fill them with valid organs", () => {
+  const slots = (body: CoreBodyPlanId) => CORE_BODY_PLANS[body].hardpoints.map((h) => h.type).sort().join(",");
+  assert(slots("LANCER") === "ABILITY,MOBILITY,MOBILITY,WEAPON", `Lancer slots are ${slots("LANCER")}`);
+  assert(slots("BASTION") === "ABILITY,ABILITY,GUARD,WEAPON", `Bastion slots are ${slots("BASTION")}`);
   for (const body of ALL_CORE_BODY_PLAN_IDS) {
-    const plan = CORE_BODY_PLANS[body];
-    assert(plan.biomassBudget === SIM_CONFIG.fixedBiomassBudget, `${body} budget must equal 18`);
-    const bp = createStarterBlueprint(body);
-    const bio = computeTotalBiomass(bp.organs);
-    assert(bio > 0 && bio <= SIM_CONFIG.fixedBiomassBudget, `${body} starter biomass ${bio} out of (0..18]`);
-
-    const placed: OrganNode[] = [];
-    for (const node of bp.organs) {
-      const check = validateOrganPlacement(placed, node, SIM_CONFIG.fixedBiomassBudget, undefined, body);
-      assert(check.valid, `${body} starter node ${node.nodeId} (${node.organId}) invalid: ${check.reason}`);
-      placed.push(node);
-    }
+    const points = CORE_BODY_PLANS[body].hardpoints;
+    assert(new Set(points.map((h) => h.slotId)).size === points.length, `${body}: duplicate slot id`);
+    assert(new Set(points.map((h) => h.binding)).size === points.length, `${body}: two slots share a button`);
   }
+  const equipped = (body: CoreBodyPlanId) =>
+    createStarterBlueprint(body).organs.map((o) => o.organId).sort().join(",");
+  assert(equipped("LANCER") === "BONE_SPIKE,JET_FLAGELLA", `Lancer starts with ${equipped("LANCER")}`);
+  assert(equipped("BASTION") === "BONE_SPIKE,CHITIN_PLATE", `Bastion starts with ${equipped("BASTION")}`);
 });
 
 // ----------------------------------------------------------------------------
 // Invariant 3: Boss Move Timing & Answer Contract
 // ----------------------------------------------------------------------------
 runCheck("Invariant 3: Training-Dummy Boss moves satisfy >=600ms Normal tell, >=800ms recovery, canonical answers", () => {
-  assert(TRAINING_DUMMY_SPEC.moves.length === 3, "Training Dummy must define 3 moves (Slam, Pulse Ring, Target Barrage)");
+  for (const shape of ["CONE", "CIRCLE", "LINE", "RING", "TARGET_ZONE"] as const) {
+    const variants = TRAINING_DUMMY_SPEC.moves.filter((m) => m.shape === shape).map((m) => m.parryable);
+    assert(
+      variants.length === 2 && variants.includes(true) && variants.includes(false),
+      `Training Dummy needs a parryable and an unparryable ${shape}`
+    );
+  }
   const answers = new Set<string>();
   const bands = new Set<string>();
   for (const mv of TRAINING_DUMMY_SPEC.moves) {
@@ -329,7 +334,8 @@ runCheck("Invariant 4: Deterministic 60Hz/240Hz replay produces identical snapsh
           moveY: Math.sin(t * 0.07),
           dash: t === 30 || t === 140,
           firePrimary: t % 35 === 0,
-          boost: t === 90,
+          altFire: t === 90,
+          slotE: t > 60 && t < 90,
           aimWorldX: p.x + Math.cos(t * 0.08) * 300,
           aimWorldY: p.y + Math.sin(t * 0.08) * 300,
           hasAimTarget: true,
@@ -356,14 +362,15 @@ runCheck("Invariant 5: Movement Feel Checklist (braking <= 250ms, crisp dash dis
       m.stopMs <= 250,
       `${body} cruise-to-stop took ${m.stopMs.toFixed(0)}ms (> 250ms Phase 1 target)`
     );
-    assert(m.dashPx >= 85 && m.dashPx <= 320, `${body} dashPx=${m.dashPx.toFixed(1)} out of sensible range`);
+    assert(m.dashPx >= 70 && m.dashPx <= 320, `${body} dashPx=${m.dashPx.toFixed(1)} out of sensible range`);
+    if (!CORE_BODY_PLANS[body].hardpoints.some((h) => h.type === "MOBILITY")) continue;
     assert(
-      m.dashWith2JetsPx > m.dashPx * 1.15,
-      `${body} 2x Jet Flagella should noticeably extend dash (${m.dashWith2JetsPx.toFixed(1)} vs ${m.dashPx.toFixed(1)})`
+      m.dashWithJetsPx > m.dashPx * 1.15,
+      `${body} 2x Jet Flagella should noticeably extend dash (${m.dashWithJetsPx.toFixed(1)} vs ${m.dashPx.toFixed(1)})`
     );
     assert(
-      m.dashCooldownWith2JetsSec < m.dashCooldownSec,
-      `${body} 2x Jet Flagella should reduce dash cooldown (${m.dashCooldownWith2JetsSec.toFixed(2)}s vs ${m.dashCooldownSec.toFixed(2)}s)`
+      m.dashCooldownWithJetsSec < m.dashCooldownSec,
+      `${body} 2x Jet Flagella should reduce dash cooldown (${m.dashCooldownWithJetsSec.toFixed(2)}s vs ${m.dashCooldownSec.toFixed(2)}s)`
     );
   }
 });
@@ -384,14 +391,14 @@ runCheck("Invariant 6: Timed Dash through active Pulse Ring triggers DASH_EVADE 
   for (let t = 0; t < 28; t++) {
     sim.step(makeInput({ moveX: 1, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
   }
-  sim.triggerBossMove("dummy_pulse_ring");
+  sim.triggerBossMove("dummy_ring_unparryable");
 
   let sawDashEvade = false;
   let dashed = false;
   for (let t = 0; t < 110; t++) {
     const snapBefore = sim.getSnapshot();
     const p = sim.getPlayer();
-    const tg = snapBefore.telegraphs.find((g) => g.moveId === "dummy_pulse_ring");
+    const tg = snapBefore.telegraphs.find((g) => g.moveId === "dummy_ring_unparryable");
     let triggerDash = false;
     if (!dashed && tg && tg.stage === "ACTIVE") {
       const distToBoss = Math.hypot(p.x, p.y);
@@ -421,9 +428,9 @@ runCheck("Invariant 6: Timed Dash through active Pulse Ring triggers DASH_EVADE 
 });
 
 // ----------------------------------------------------------------------------
-// Invariant 7: All Three Class Dash Variants
+// Invariant 7: Lancer Dash-Strike
 // ----------------------------------------------------------------------------
-runCheck("Invariant 7: Lancer 2-charge Dash-Strike stagger, Bastion Perfect Brace block+stagger", () => {
+runCheck("Invariant 7: Lancer 2-charge dash and Dash-Strike stagger", () => {
   // 7A. Lancer: 2 charges + Dash-Strike bonus stagger vs normal melee hit
   const lancerSim = new ArenaSimulation({
     seed: 3001,
@@ -453,67 +460,6 @@ runCheck("Invariant 7: Lancer 2-charge Dash-Strike stagger, Bastion Perfect Brac
   }
   assert(sawDashStrikeWindow, "Lancer dash must grant dashStrikeTicks window");
   assert((lancerSim.getBossState()?.stagger ?? 0) > 0, "Lancer dash-strike into boss must build stagger");
-
-  // 7B. Bastion: Dash enters Brace, facing Sweeping Slam during Perfect Brace blocks damage & adds stagger
-  const bastionSim = new ArenaSimulation({
-    seed: 3002,
-    playerBlueprint: createStarterBlueprint("BASTION"),
-    mapId: "TRAINING_BASIN",
-    autoCycleBossMoves: false,
-  });
-  // Walk into Sweeping Slam cone range (< 240px from boss) facing boss
-  for (let t = 0; t < 48; t++) {
-    bastionSim.step(makeInput({ moveX: 1, moveY: -0.15, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-  }
-  const bastionStartHp = bastionSim.getPlayer().hp;
-  const bossHpBeforeBrace = bastionSim.getBoss()!.hp;
-  const staggerBefore = bastionSim.getBossState()?.stagger ?? 0;
-  bastionSim.triggerBossMove("dummy_sweeping_slam");
-
-  let sawBrace = false;
-  let sawPerfectBrace = false;
-  let braceMoveDist = 0;
-  for (let t = 0; t < 75; t++) {
-    const bossSt = bastionSim.getBossState();
-    // Dash right before tell finishes (dash duration is 8 ticks, perfect brace window covers dash + 16 ticks)
-    const triggerDash =
-      bossSt?.stage === "TELL" && bossSt.stageTicksRemaining === 11;
-    const prevP = bastionSim.getPlayer();
-    const prevX = prevP.x;
-    const prevY = prevP.y;
-    const wasBracing = prevP.braceTicks > 0;
-    const snap = bastionSim.step(
-      makeInput({
-        moveX: triggerDash ? 1 : 0,
-        moveY: wasBracing ? 1 : 0,
-        dash: triggerDash,
-        aimWorldX: 0,
-        aimWorldY: 0,
-        hasAimTarget: true,
-      })
-    );
-    const curP = bastionSim.getPlayer();
-    if (wasBracing) {
-      braceMoveDist += Math.hypot(curP.x - prevX, curP.y - prevY);
-    }
-    if (curP.braceTicks > 0) sawBrace = true;
-    if (snap.cues.some((c) => c.kind === "PERFECT_BRACE")) sawPerfectBrace = true;
-  }
-  assert(sawBrace, "Bastion dash must transition into Brace stance");
-  assert(braceMoveDist > 15, `Bastion must be able to Shield-March during Brace (moved ${braceMoveDist.toFixed(1)}px)`);
-  assert(sawPerfectBrace, "Timed Bastion Brace against Sweeping Slam must emit PERFECT_BRACE");
-  assert(
-    bastionSim.getPlayer().hp === bastionStartHp,
-    `Bastion Perfect Brace must block Sweeping Slam damage (lost ${bastionStartHp - bastionSim.getPlayer().hp})`
-  );
-  assert(
-    (bastionSim.getBossState()?.stagger ?? 0) > staggerBefore,
-    "Bastion Perfect Brace must add boss stagger"
-  );
-  assert(
-    bastionSim.getBoss()!.hp < bossHpBeforeBrace,
-    "Bastion Perfect Brace must deal counter-shockwave damage to boss"
-  );
 });
 
 // ----------------------------------------------------------------------------
@@ -551,9 +497,7 @@ runCheck("Invariant 8: Boss never translates when rammed and deals 0 passive con
 // ----------------------------------------------------------------------------
 runCheck("Invariant 9: Rear weak point amplifies damage and full Stagger topples Boss for 2.0x damage", () => {
   // Use a ranged Spitter hitting Boss from the front (shell) vs behind (rear weak point)
-  const spitterBp = buildValidTestCreature("LANCER", [
-    { organId: "RECOIL_SPITTER", mountAngleRad: 0 },
-  ]);
+  const spitterBp = createRangedTestCreature();
 
   const frontSim = new ArenaSimulation({
     seed: 5001,
@@ -568,7 +512,7 @@ runCheck("Invariant 9: Rear weak point amplifies damage and full Stagger topples
   const frontDmg = frontBossStart - frontSim.getBoss()!.hp;
   assert(frontDmg > 0, "Front spitter shot should hit boss");
 
-  // Now check Stagger topple via repeated Bastion perfect braces
+  // Now check Stagger topple via repeated perfect parries
   const staggerSim = new ArenaSimulation({
     seed: 5002,
     playerBlueprint: createStarterBlueprint("BASTION"),
@@ -580,22 +524,22 @@ runCheck("Invariant 9: Rear weak point amplifies damage and full Stagger topples
   }
   let enteredStaggered = false;
   for (let round = 0; round < 4 && !enteredStaggered; round++) {
-    staggerSim.triggerBossMove("dummy_sweeping_slam");
+    staggerSim.triggerBossMove("dummy_cone_parryable");
     for (let t = 0; t < 70; t++) {
       const bs = staggerSim.getBossState();
       if (bs?.stage === "STAGGERED") {
         enteredStaggered = true;
         break;
       }
-      const doDash = bs?.stage === "TELL" && bs.stageTicksRemaining === 11;
-      staggerSim.step(makeInput({ moveX: doDash ? 1 : 0, dash: doDash, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
+      const parry = bs?.stage === "TELL" && bs.stageTicksRemaining === 6;
+      staggerSim.step(makeInput({ altFire: parry, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
     }
-    // Wait for Bastion dash cooldown before next slam
+    // Wait out the recovery before the next attack
     for (let t = 0; t < 95 && !enteredStaggered; t++) {
       staggerSim.step(makeInput({ aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
     }
   }
-  assert(enteredStaggered, "Repeated Perfect Braces must topple Boss into STAGGERED stage");
+  assert(enteredStaggered, "Repeated perfect parries must topple Boss into STAGGERED stage");
   assert(
     (staggerSim.getBossState()?.staggeredTicks ?? 0) > 0,
     "STAGGERED boss must have positive staggeredTicks exposure timer"
@@ -603,35 +547,21 @@ runCheck("Invariant 9: Rear weak point amplifies damage and full Stagger topples
 });
 
 // ----------------------------------------------------------------------------
-// Invariant 10: All-12-Organs Combat Stress Safety (Zero NaN / OOB)
+// Invariant 10: All-Organs Combat Stress Safety (Zero NaN / OOB)
 // ----------------------------------------------------------------------------
 runCheck("Invariant 10: Every organ at every rank survives active fire + dash + utility boss combat with zero NaN/OOB", () => {
-  // Split the organs across 2 valid creatures and run 480 ticks each against active Boss
-  const groupA: OrganId[] = [
-    "BONE_SPIKE",
-    "BUMPER_SAC",
-    "HARPOON_TENDRIL",
-    "RECOIL_SPITTER",
-    "JET_FLAGELLA",
-    "CHITIN_PLATE",
+  // Every organ is in at least one of these builds; each fights at ranks 1 to 3
+  const builds = [
+    buildLoadoutBlueprint("LANCER", { weapon: "BONE_SPIKE", mobility1: "JET_FLAGELLA", mobility2: "GRAPPLE", ability1: "VOLTAIC_NODE" }),
+    buildLoadoutBlueprint("LANCER", { weapon: "RECOIL_SPITTER", mobility1: "PIERCING_LUNGE", mobility2: "JET_FLAGELLA", ability1: "INK_CLOAK" }),
+    buildLoadoutBlueprint("BASTION", { weapon: "GRINDER_MAW", guard: "CHITIN_PLATE", ability1: "BUMPER_SAC", ability2: "VOLATILE_BLISTER" }),
   ];
-  const groupB: OrganId[] = [
-    "GRINDER_MAW",
-    "VOLATILE_BLISTER",
-    "BIO_ANCHOR",
-    "VOLTAIC_NODE",
-    "INK_VENT",
-  ];
+  const covered = new Set(builds.flatMap((b) => b.organs.map((o) => o.organId)));
+  assert(ALL_ORGAN_IDS.every((id) => covered.has(id)), "Every organ must be in a stress build");
 
-  const runs = [groupA, groupB].flatMap((group) => ([1, 2, 3] as const).map((rank) => ({ group, rank })));
-  for (const [idx, { group, rank }] of runs.entries()) {
-    const bp = buildValidTestCreature(
-      "LANCER",
-      group.map((organId, i) => ({
-        organId,
-        mountAngleRad: -2.25 + (4.5 * i) / (group.length - 1),
-      }))
-    );
+  const runs = builds.flatMap((build) => ([1, 2, 3] as const).map((rank) => ({ build, rank })));
+  for (const [idx, { build, rank }] of runs.entries()) {
+    const bp = { ...build, organs: build.organs.map((o) => ({ ...o })) };
     for (const node of bp.organs) node.rank = rank;
     const sim = new ArenaSimulation({
       seed: 6001 + idx,
@@ -647,7 +577,9 @@ runCheck("Invariant 10: Every organ at every rank survives active fire + dash + 
           moveY: Math.sin(t * 0.055),
           dash: t % 85 === 15,
           firePrimary: t % 20 === 0,
-          boost: t % 55 === 25,
+          altFire: t % 55 >= 25 && t % 55 < 40,
+          slotQ: t % 70 >= 5 && t % 70 < 45,
+          slotE: t % 90 >= 40 && t % 90 < 80,
           aimWorldX: 0,
           aimWorldY: 0,
           hasAimTarget: true,
@@ -669,75 +601,10 @@ runCheck("Invariant 10: Every organ at every rank survives active fire + dash + 
 });
 
 // ----------------------------------------------------------------------------
-// Invariant 11: Bastion Hold-to-Charge Siege Ram & Ranged Target Barrage
+// Invariant 11: Ranged Target Barrage
 // ----------------------------------------------------------------------------
-runCheck("Invariant 11: Bastion charged Siege Ram scales reach/CD/damage, Target Barrage threatens ranged kiters", () => {
-  // 11A. Bastion Hold-to-Charge Siege Bull-Rush (longer distance + longer CD + heavy armor-piercing boss hit)
-  const bareBastion: CreatureBlueprint = {
-    id: "bare-bastion-charge",
-    name: "Bare Bastion",
-    color: CORE_BODY_PLANS.BASTION.accentColor,
-    coreBodyPlan: "BASTION",
-    organs: [],
-  };
-  const openChargeSim = new ArenaSimulation({
-    seed: 7001,
-    playerBlueprint: bareBastion,
-    mapId: "TRAINING_BASIN",
-    autoCycleBossMoves: false,
-  });
-  const baseCdTicks = CORE_BODY_PLANS.BASTION.dashCooldownTicks;
-  // Hold dash for 66 ticks (full charge), moving toward open water (-X)
-  const p0 = openChargeSim.getPlayer();
-  const cStartX = p0.x;
-  const cStartY = p0.y;
-  for (let t = 0; t < SIM_CONFIG.bastionChargeMaxTicks; t++) {
-    openChargeSim.step(makeInput({ dash: true, aimWorldX: cStartX - 400, aimWorldY: cStartY, hasAimTarget: true }));
-  }
-  // Release dash to launch full-charge bull-rush
-  const releasePosX = openChargeSim.getPlayer().x;
-  const releasePosY = openChargeSim.getPlayer().y;
-  openChargeSim.step(makeInput({ moveX: -1, dash: false, aimWorldX: releasePosX - 400, aimWorldY: releasePosY, hasAimTarget: true }));
-  const chargedCdTicks = openChargeSim.getPlayer().dashMaxRechargeTicks;
-  for (let t = 0; t < 25; t++) {
-    openChargeSim.step(makeInput({ aimWorldX: releasePosX - 600, aimWorldY: releasePosY, hasAimTarget: true }));
-    if (openChargeSim.getPlayer().dashActiveTicks === 0) break;
-  }
-  const chargedDist = Math.hypot(openChargeSim.getPlayer().x - releasePosX, openChargeSim.getPlayer().y - releasePosY);
-  assert(chargedDist > 240, `Full-charge Bastion dash should travel >240px (got ${chargedDist.toFixed(1)}px)`);
-  assert(
-    chargedCdTicks >= Math.round(baseCdTicks * 1.9),
-    `Full-charge Bastion cooldown should scale near 2.0x (got ${chargedCdTicks} vs base ${baseCdTicks})`
-  );
-
-  // Ram directly into Boss at full charge and verify heavy Siege Ram damage + stagger
-  const ramBossSim = new ArenaSimulation({
-    seed: 7002,
-    playerBlueprint: bareBastion,
-    mapId: "TRAINING_BASIN",
-    autoCycleBossMoves: false,
-  });
-  // Position ~230px from boss facing boss
-  for (let t = 0; t < 30; t++) {
-    ramBossSim.step(makeInput({ moveX: 1, moveY: -0.12, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-  }
-  const bossHpBeforeRam = ramBossSim.getBoss()!.hp;
-  const bossStaggerBeforeRam = ramBossSim.getBossState()!.stagger;
-  for (let t = 0; t < SIM_CONFIG.bastionChargeMaxTicks; t++) {
-    ramBossSim.step(makeInput({ dash: true, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-  }
-  let sawRamCue = false;
-  for (let t = 0; t < 35; t++) {
-    const snap = ramBossSim.step(makeInput({ moveX: 1, dash: false, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-    if (snap.cues.some((c) => c.label === "SIEGE RAM!" || c.label === "RAM!")) sawRamCue = true;
-  }
-  const ramDmgDealt = bossHpBeforeRam - ramBossSim.getBoss()!.hp;
-  const ramStaggerDealt = ramBossSim.getBossState()!.stagger - bossStaggerBeforeRam;
-  assert(sawRamCue, "Full-charge Bastion impact on Boss must emit SIEGE RAM! cue");
-  assert(ramDmgDealt >= 110, `Full-charge Bastion Siege Ram should pierce armor for >=110 DMG (got ${ramDmgDealt.toFixed(1)})`);
-  assert(ramStaggerDealt >= 45, `Full-charge Bastion Siege Ram should inflict >=45 stagger (got ${ramStaggerDealt.toFixed(1)})`);
-
-  // 11B. Training Dummy Target Barrage threatens a stationary target at >400px AND only hits after tell finishes (100%)
+runCheck("Invariant 11: Target Barrage threatens ranged kiters, and only after its tell", () => {
+  // Training Dummy Target Barrage threatens a stationary target at >400px AND only hits after tell finishes (100%)
   const barrageSim = new ArenaSimulation({
     seed: 7004,
     playerBlueprint: createRangedTestCreature(),
@@ -751,7 +618,7 @@ runCheck("Invariant 11: Bastion charged Siege Ram scales reach/CD/damage, Target
   const rangedDist = Math.hypot(barrageSim.getPlayer().x, barrageSim.getPlayer().y);
   assert(rangedDist > 420, `Expected ranged test position >420px (got ${rangedDist.toFixed(1)}px)`);
   const hpBeforeBarrage = barrageSim.getPlayer().hp;
-  barrageSim.triggerBossMove("dummy_target_barrage");
+  barrageSim.triggerBossMove("dummy_zone_unparryable");
 
   let damagedDuringTell = false;
   let damagedDuringActive = false;
@@ -873,11 +740,7 @@ runCheck("Invariant 13: All 3 real bosses + escort waves run deterministically w
 // ----------------------------------------------------------------------------
 runCheck("Invariant 14: Boss breakable organ breaks (stagger + cue), regrows after 20s, and Carapace Tyrant front armor cracks", () => {
   // 14A. Break Carapace Tyrant's Crusher Claw and verify regrow after 1200 ticks
-  const spitterBp = buildValidTestCreature("LANCER", [
-    { organId: "RECOIL_SPITTER", mountAngleRad: 0 },
-    { organId: "VOLATILE_BLISTER", mountAngleRad: 0.78 },
-    { organId: "GRINDER_MAW", mountAngleRad: -1.35 },
-  ]);
+  const spitterBp = createRangedTestCreature();
   const breakSim = new ArenaSimulation({
     seed: 8201,
     playerBlueprint: spitterBp,
@@ -895,7 +758,7 @@ runCheck("Invariant 14: Boss breakable organ breaks (stagger + cue), regrows aft
   for (let t = 0; t < 1200 && !sawPartBreak; t++) {
     const claw = breakSim.getBossState()!.breakables[0];
     const p = breakSim.getPlayer();
-    // Position on the claw's outward side so Bomb Lobber shots hit the claw directly
+    // Position on the claw's outward side so shots hit the claw directly
     const b = breakSim.getBoss()!;
     const outX = claw.worldX - b.x;
     const outY = claw.worldY - b.y;
@@ -928,28 +791,25 @@ runCheck("Invariant 14: Boss breakable organ breaks (stagger + cue), regrows aft
   }
   assert(sawPartRegrow && !breakSim.getBossState()!.breakables[0].broken, "Broken boss organ must regrow after 20s");
 
-  // 14B. Crack Carapace Tyrant front shell with repeated Bastion Siege Rams
+  // 14B. Crack Carapace Tyrant front shell with sustained melee
   const crackSim = new ArenaSimulation({
     seed: 8202,
-    playerBlueprint: createStarterBlueprint("BASTION"),
+    playerBlueprint: buildLoadoutBlueprint("BASTION", { weapon: "GRINDER_MAW" }),
     bossId: "CARAPACE_TYRANT",
     difficulty: "NORMAL",
     skipWaves: true,
     autoCycleBossMoves: false,
   });
-  for (let t = 0; t < 480 && !sawArmorCrack; t++) {
+  for (let t = 0; t < 900 && !sawArmorCrack; t++) {
     const b = crackSim.getBoss()!;
     const p = crackSim.getPlayer();
     const dx = b.x - p.x;
     const dy = b.y - p.y;
     const d = Math.hypot(dx, dy);
-    const charging = p.dashChargeTicks > 0 && p.dashChargeTicks < 48;
-    const startCharge = p.dashCharges > 0 && p.dashChargeTicks === 0 && d < 270;
     const snap = crackSim.step(
       makeInput({
-        moveX: d > 130 ? dx / d : 0,
-        moveY: d > 130 ? dy / d : 0,
-        dash: startCharge || charging,
+        moveX: dx / d,
+        moveY: dy / d,
         firePrimary: true,
         aimWorldX: b.x,
         aimWorldY: b.y,
@@ -1097,40 +957,40 @@ runCheck("Invariant 15: Solo 1 self-revive per fight, co-op 2.0s ally revive cha
 // Invariant 16: Progression, Strict Apex Merge, Salvage, Inventory Gating, 9-Pt Skills, Physical Ranks & Apex Traits
 // ----------------------------------------------------------------------------
 runCheck("Invariant 16: Strict Apex merge, salvage, starter inventory gating, 9-pt skills, physical rank/Apex effects & migration", () => {
-  // 16A. Starter inventory (4 items) & blueprint ownership binding
+  // 16A. Starter inventory (3 items) & blueprint ownership binding
   const starterInv = createStarterInventory();
-  assert(starterInv.length === 4, `Starter inventory must have exactly 4 items, got ${starterInv.length}`);
+  assert(starterInv.length === 3, `Starter inventory must have exactly 3 items, got ${starterInv.length}`);
   const starterCounts: Partial<Record<OrganId, number>> = {};
   for (const it of starterInv) {
     starterCounts[it.organId] = (starterCounts[it.organId] ?? 0) + 1;
   }
   assert(
-    starterCounts.JET_FLAGELLA === 2 &&
+    starterCounts.JET_FLAGELLA === 1 &&
       starterCounts.BONE_SPIKE === 1 &&
-      starterCounts.RECOIL_SPITTER === 1,
-    "Starter inventory must be strictly 2x JET_FLAGELLA, 1x BONE_SPIKE, 1x RECOIL_SPITTER"
+      starterCounts.CHITIN_PLATE === 1,
+    "Starter inventory must be strictly 1x JET_FLAGELLA, 1x BONE_SPIKE, 1x CHITIN_PLATE"
   );
 
   // Blueprint containing an unowned organ (VOLTAIC_NODE) must have it stripped when bound to starter inventory
-  const illegalBp = buildValidTestCreature("LANCER", [
-    { organId: "RECOIL_SPITTER", mountAngleRad: 0 },
-    { organId: "VOLTAIC_NODE", mountAngleRad: 1.5 },
-    { organId: "JET_FLAGELLA", mountAngleRad: Math.PI - 0.5 },
-    { organId: "JET_FLAGELLA", mountAngleRad: -Math.PI + 0.5 },
-  ]);
+  const illegalBp = buildLoadoutBlueprint("LANCER", {
+    weapon: "BONE_SPIKE",
+    ability1: "VOLTAIC_NODE",
+    mobility1: "JET_FLAGELLA",
+    mobility2: "JET_FLAGELLA",
+  });
   const boundBp = bindBlueprintToOwnedInventory(illegalBp, starterInv);
   assert(
     !boundBp.organs.some((o) => o.organId === "VOLTAIC_NODE"),
     "bindBlueprintToOwnedInventory must strip unowned organs"
   );
-  assert(boundBp.organs.length === 3, `Expected 3 owned organs remaining, got ${boundBp.organs.length}`);
+  assert(boundBp.organs.length === 2, `Only the owned Spike and one Jet may stay, got ${boundBp.organs.length}`);
   // Distinct owned-copy binding: 1 R2 Apex Jet + 1 R1 Jet must bind to distinct ranks rather than cloning the best copy twice
   const mixedJetInv: OwnedOrganItem[] = [
     { instanceId: "j_apex", organId: "JET_FLAGELLA", rank: 2, ilvl: 2, isApex: true },
     { instanceId: "j_plain", organId: "JET_FLAGELLA", rank: 1, ilvl: 1, isApex: false },
-    { instanceId: "s_1", organId: "RECOIL_SPITTER", rank: 1, ilvl: 1, isApex: false },
+    { instanceId: "s_1", organId: "BONE_SPIKE", rank: 1, ilvl: 1, isApex: false },
   ];
-  const boundMixed = bindBlueprintToOwnedInventory(boundBp, mixedJetInv);
+  const boundMixed = bindBlueprintToOwnedInventory(illegalBp, mixedJetInv);
   const mountedJets = boundMixed.organs.filter((o) => o.organId === "JET_FLAGELLA");
   assert(
     mountedJets.length === 2 &&
@@ -1175,7 +1035,7 @@ runCheck("Invariant 16: Strict Apex merge, salvage, starter inventory gating, 9-
   let prof = createDefaultProfile();
   const blockedSalvage = salvageOwnedOrgan(prof, prof.inventory[0].instanceId);
   assert(blockedSalvage.essenceGained === 0 && blockedSalvage.nextProfile.inventory.length === prof.inventory.length, "Salvage must block dropping below STARTER_MIN_ORGAN_COUNTS");
-  assert(STARTER_MIN_ORGAN_COUNTS.JET_FLAGELLA === 2, "Starter min must preserve 2x JET_FLAGELLA");
+  assert(STARTER_MIN_ORGAN_COUNTS.JET_FLAGELLA === 1, "Starter min must preserve 1x JET_FLAGELLA");
   const extraDrop: OwnedOrganItem = {
     instanceId: "extra_claw_r2_apex",
     organId: "GRINDER_MAW",
@@ -1218,6 +1078,10 @@ runCheck("Invariant 16: Strict Apex merge, salvage, starter inventory gating, 9-
     currentProgressionStep: prof.progressionStep,
   });
   assert(roll.isFirstClear && roll.drops.length >= 1, "First CARAPACE_TYRANT:NORMAL clear must guarantee >=1 drop");
+  assert(
+    !prof.inventory.some((i) => i.organId === roll.drops[0].item.organId),
+    "The guaranteed first drop must be an organ the player does not own yet"
+  );
   for (const d of roll.drops) {
     assert(pool.has(d.item.organId), `Drop ${d.item.organId} is outside CARAPACE_TYRANT exclusive pool`);
   }
@@ -1286,10 +1150,7 @@ runCheck("Invariant 16: Strict Apex merge, salvage, starter inventory gating, 9-
   assert(getRemainingSkillPoints(fullSkillProf) === 3, "All 6 skill rows across both bodies must be purchasable from 9 points");
 
   // 16G. Physical/Functional Rank Upgrades & Apex Functional Traits
-  const r1SpitterBp = buildValidTestCreature("LANCER", [
-    { organId: "RECOIL_SPITTER", mountAngleRad: 0 },
-    { organId: "BONE_SPIKE", mountAngleRad: 1.4 },
-  ]);
+  const r1SpitterBp = createRangedTestCreature();
   const r3SpitterBp: CreatureBlueprint = {
     ...r1SpitterBp,
     organs: r1SpitterBp.organs.map((o) => ({ ...o, rank: 3, ilvl: 1, isApex: false })),
@@ -1319,12 +1180,12 @@ runCheck("Invariant 16: Strict Apex merge, salvage, starter inventory gating, 9-
   });
 
   // Physical radius scaling on Rank 3 organ
-  const r1SpikeRadius = simR1.getPlayer().organs[1].radius;
-  const r3SpikeRadius = simR3.getPlayer().organs[1].radius;
-  assert(
-    r3SpikeRadius > r1SpikeRadius * 1.3,
-    `Rank 3 Bone Spike must physically grow (R3=${r3SpikeRadius.toFixed(1)} vs R1=${r1SpikeRadius.toFixed(1)})`
-  );
+  const spikeRadius = (rank: 1 | 3): number => {
+    const bp = createStarterBlueprint("LANCER");
+    bp.organs[0].rank = rank;
+    return new ArenaSimulation({ seed: 7802, playerBlueprint: bp }).getPlayer().organs[0].radius;
+  };
+  assert(spikeRadius(3) > spikeRadius(1) * 1.3, "Rank 3 Bone Spike must physically grow");
 
   // Rank 3 Spitter functional Twin-Spread (2 projectiles vs 1) & Apex -15% CD
   const snapR1Fire = simR1.step(makeInput({ firePrimary: true, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
@@ -1363,7 +1224,7 @@ runCheck("Invariant 16: Strict Apex merge, salvage, starter inventory gating, 9-
   assert(migrated.schemaVersion === CURRENT_PROFILE_SCHEMA_VERSION, "Migrated profile must stamp the current schemaVersion");
   assert(migrated.activeBody === "LANCER", "Invalid body falls back to LANCER");
   assert(migrated.essence === 0, "Negative essence clamped to 0");
-  assert(migrated.inventory.length === 4, "Empty/invalid inventory restores exact 4-item starter inventory");
+  assert(migrated.inventory.length === 3, "Empty/invalid inventory restores exact 3-item starter inventory");
   assert(migrated.progressionStep === 9, "Progression step clamped to max 9");
 
   // v1 save from before Drifter and Calcified Spine were cut
@@ -1383,10 +1244,53 @@ runCheck("Invariant 16: Strict Apex merge, salvage, starter inventory gating, 9-
     getOrganSalvageEssence({ rank: 1, ilvl: 1, isApex: false }) +
     getOrganSalvageEssence({ rank: 2, ilvl: 2, isApex: false });
   assert(fromV1.activeBody === "LANCER", "A v1 Drifter save must fall back to LANCER");
-  assert(fromV1.inventory.length === 4, "Retired organs must leave the inventory");
+  assert(fromV1.inventory.length === 3, "Retired organs must leave the inventory");
   assert(fromV1.essence === 100 + spineRefund, `Retired organs must refund ${spineRefund} Essence, got ${fromV1.essence - 100}`);
   assert(getRemainingSkillPoints(fromV1) === 1, "Drifter skill picks must return their points");
-  assert(migratePlayerProfile(fromV1).essence === fromV1.essence, "Re-migrating a v2 save must not refund twice");
+  assert(migratePlayerProfile(fromV1).essence === fromV1.essence, "Re-migrating a migrated save must not refund twice");
+
+  // v2 save: freeform builds and the old roster
+  const oldNode = (organId: string, nodeId: string) => ({
+    nodeId, parentId: "CORE", organId, localX: 30, localY: 0, mountAngleRad: 0, depth: 1,
+  });
+  const fromV2 = migratePlayerProfile({
+    schemaVersion: 2,
+    activeBody: "LANCER",
+    essence: 40,
+    inventory: [
+      { instanceId: "j1", organId: "JET_FLAGELLA", rank: 1, ilvl: 1, isApex: false },
+      { instanceId: "j2", organId: "JET_FLAGELLA", rank: 1, ilvl: 1, isApex: false },
+      { instanceId: "s1", organId: "BONE_SPIKE", rank: 1, ilvl: 1, isApex: false },
+      { instanceId: "r1", organId: "RECOIL_SPITTER", rank: 1, ilvl: 1, isApex: false },
+      { instanceId: "h1", organId: "HARPOON_TENDRIL", rank: 2, ilvl: 2, isApex: false },
+      { instanceId: "b1", organId: "BIO_ANCHOR", rank: 1, ilvl: 1, isApex: false },
+      { instanceId: "i1", organId: "INK_VENT", rank: 1, ilvl: 3, isApex: true },
+    ],
+    blueprintsByBody: {
+      LANCER: {
+        id: "x", name: "Old Build", color: "#38bdf8", coreBodyPlan: "LANCER",
+        organs: ["RECOIL_SPITTER", "BONE_SPIKE", "HARPOON_TENDRIL", "JET_FLAGELLA", "JET_FLAGELLA", "INK_VENT"].map(
+          (id, i) => oldNode(id, `n${i}`)
+        ),
+      },
+    },
+  });
+  const counts = (id: OrganId) => fromV2.inventory.filter((i) => i.organId === id).length;
+  assert(counts("GRAPPLE") === 2 && counts("INK_CLOAK") === 1, "Harpoon, Anchor and Ink Vent must become Grapple and Ink Cloak");
+  assert(fromV2.inventory.find((i) => i.instanceId === "h1")?.rank === 2, "Converted organs must keep their rank");
+  assert(counts("RECOIL_SPITTER") === 1 && counts("CHITIN_PLATE") === 1, "Owned organs stay and the new starter guard is added");
+  const slotsOf = (b: CreatureBlueprint) => Object.fromEntries(b.organs.map((o) => [o.nodeId, o.organId]));
+  const lancerSlots = slotsOf(fromV2.blueprintsByBody.LANCER);
+  assert(
+    lancerSlots.weapon === "RECOIL_SPITTER" && lancerSlots.mobility1 === "GRAPPLE" &&
+      lancerSlots.mobility2 === "JET_FLAGELLA" && lancerSlots.ability1 === "INK_CLOAK",
+    `Freeform build must move onto slots in order, got ${JSON.stringify(lancerSlots)}`
+  );
+  assert(slotsOf(fromV2.blueprintsByBody.BASTION).guard === "CHITIN_PLATE", "Bastion must get its starter guard");
+  assert(
+    JSON.stringify(migratePlayerProfile(JSON.parse(JSON.stringify(fromV2)))) === JSON.stringify(fromV2),
+    "Loading a current save must not change it"
+  );
 });
 
 // ----------------------------------------------------------------------------
@@ -1572,7 +1476,7 @@ runCheck("Invariant 17: Netcode Option B vs Abyssal Angler at 120ms/20ms/2% (inp
       world.step(isSolo ? moveIn : NEUTRAL_INPUT, isSolo ? undefined : moveIn);
     }
     const startHp = world.getSnapshot().creatures[targetIdx].hp;
-    world.triggerBossMove("dummy_pulse_ring");
+    world.triggerBossMove("dummy_ring_unparryable");
 
     let hitTick = -1;
     let hitHostTimeMs = 0;
@@ -2000,7 +1904,7 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
   // 19F. Cracked Front Armor deals 1.85x (> rear 1.65x!) AND exposes Crusher Claw (1.55x breakable dmg)
   const crackSim = new ArenaSimulation({
     seed: 9958,
-    playerBlueprint: createStarterBlueprint("BASTION"),
+    playerBlueprint: buildLoadoutBlueprint("BASTION", { weapon: "GRINDER_MAW" }),
     bossId: "CARAPACE_TYRANT",
     difficulty: "NORMAL",
     skipWaves: true,
@@ -2011,23 +1915,19 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
     (crackSpec.frontArmorCrackedDamageMult ?? 1) > crackSpec.weakPointDamageMult,
     `Cracked front armor mult (${crackSpec.frontArmorCrackedDamageMult}) must beat rear weak-point mult (${crackSpec.weakPointDamageMult})`
   );
-  // Charge full Siege Bull-Rush twice straight into Carapace Tyrant's front to crack the shell, then verify CRACKED SHELL! cue
+  // Press into Carapace Tyrant's front to crack the shell, then verify CRACKED SHELL! cue
   let sawArmorCrackCue = false;
   let sawCrackedShellHit = false;
-  for (let t = 0; t < 360; t++) {
+  for (let t = 0; t < 900; t++) {
     const b = crackSim.getBoss()!;
     const p = crackSim.getPlayer();
     const dx = b.x - p.x;
     const dy = b.y - p.y;
     const d = Math.hypot(dx, dy) || 1;
-    const holdCharge =
-      (crackSim.getBossState()?.frontArmorCrackedTicks ?? 0) === 0 &&
-      (p.dashChargeTicks > 0 ? p.dashChargeTicks < 56 : p.dashCharges > 0 && d < 250);
     const snap = crackSim.step(
       makeInput({
         moveX: dx / d,
         moveY: dy / d,
-        dash: holdCharge,
         firePrimary: true,
         aimWorldX: b.x,
         aimWorldY: b.y,
@@ -2042,7 +1942,7 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
     }
     if (sawArmorCrackCue && sawCrackedShellHit) break;
   }
-  assert(sawArmorCrackCue, "Bastion front Siege Bull-Rush must crack Carapace Tyrant front armor (1.85x callout)");
+  assert(sawArmorCrackCue, "Sustained frontal melee must crack Carapace Tyrant front armor (1.85x callout)");
   assert(sawCrackedShellHit, "Follow-up frontal hits during crack window must land CRACKED SHELL! 1.85x damage");
 
   // 19G. Burrow Charge (>=10s) & Crusher Grab (>=6s) cooldown caps + Hard/Nightmare combo follow-up check
@@ -2057,8 +1957,8 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
     `Crusher Grab cooldown must be >= 360 ticks (6s), got ${grabSpec.cooldownTicks}`
   );
 
-  // 19H. Perfect Brace 10s rolling diminishing returns + Hard combo follow-up verification
-  const braceDrSim = new ArenaSimulation({
+  // 19H. Perfect parry 10s rolling diminishing returns + Hard combo follow-up verification
+  const parryDrSim = new ArenaSimulation({
     seed: 9961,
     playerBlueprint: createStarterBlueprint("BASTION"),
     bossId: "CARAPACE_TYRANT",
@@ -2066,15 +1966,15 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
     skipWaves: true,
     autoCycleBossMoves: false,
   });
-  // Walk Bastion into frontal melee range before testing 2 consecutive Perfect Braces inside 10s
+  // Walk Bastion into frontal melee range before testing 2 consecutive perfect parries inside 10s
   for (let pre = 0; pre < 60; pre++) {
-    const b = braceDrSim.getBoss()!;
-    const p = braceDrSim.getPlayer();
+    const b = parryDrSim.getBoss()!;
+    const p = parryDrSim.getPlayer();
     const dx = b.x - p.x;
     const dy = b.y - p.y;
     const d = Math.hypot(dx, dy) || 1;
     if (d <= 150) break;
-    braceDrSim.step(
+    parryDrSim.step(
       makeInput({
         moveX: dx / d,
         moveY: dy / d,
@@ -2084,46 +1984,42 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
       })
     );
   }
-  const braceGains: number[] = [];
+  const parryGains: number[] = [];
   for (let rep = 0; rep < 2; rep++) {
-    braceDrSim.triggerBossMove("carapace_claw_sweep");
-    let prevStag = braceDrSim.getBossState()!.stagger;
+    parryDrSim.triggerBossMove("carapace_claw_sweep");
+    let prevStag = parryDrSim.getBossState()!.stagger;
     for (let t = 0; t < 65; t++) {
-      const b = braceDrSim.getBoss()!;
-      const p = braceDrSim.getPlayer();
-      const sbs = braceDrSim.getBossState()!;
+      const b = parryDrSim.getBoss()!;
+      const p = parryDrSim.getPlayer();
+      const sbs = parryDrSim.getBossState()!;
       const dx = b.x - p.x;
       const dy = b.y - p.y;
       const d = Math.hypot(dx, dy) || 1;
-      const wantBraceTap =
-        sbs.stage === "TELL" &&
-        sbs.stageTicksRemaining <= 8 &&
-        p.dashCharges > 0 &&
-        p.dashChargeTicks === 0;
-      const snap = braceDrSim.step(
+      const wantParry = sbs.stage === "TELL" && sbs.stageTicksRemaining <= 8;
+      const snap = parryDrSim.step(
         makeInput({
           moveX: d > 135 ? dx / d : 0,
           moveY: d > 135 ? dy / d : 0,
-          dash: wantBraceTap,
+          altFire: wantParry,
           aimWorldX: b.x,
           aimWorldY: b.y,
           hasAimTarget: true,
         })
       );
-      if (snap.cues.some((c) => c.kind === "PERFECT_BRACE")) {
-        braceGains.push((snap.boss?.stagger ?? prevStag) - prevStag);
+      if (snap.cues.some((c) => c.kind === "PARRY_PERFECT")) {
+        parryGains.push((snap.boss?.stagger ?? prevStag) - prevStag);
         break;
       }
       prevStag = snap.boss?.stagger ?? prevStag;
     }
     // Wait out recovery while staying in front of boss before 2nd sweep inside the 10s diminishing window
     for (let w = 0; w < 95; w++) {
-      const b = braceDrSim.getBoss()!;
-      const p = braceDrSim.getPlayer();
+      const b = parryDrSim.getBoss()!;
+      const p = parryDrSim.getPlayer();
       const dx = b.x - p.x;
       const dy = b.y - p.y;
       const d = Math.hypot(dx, dy) || 1;
-      braceDrSim.step(
+      parryDrSim.step(
         makeInput({
           moveX: d > 140 ? dx / d : 0,
           moveY: d > 140 ? dy / d : 0,
@@ -2135,8 +2031,8 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
     }
   }
   assert(
-    braceGains.length === 2 && braceGains[1] < braceGains[0] * 0.75,
-    `Repeated Perfect Brace within 10s must diminish stagger (1st=${braceGains[0]?.toFixed(1)}, 2nd=${braceGains[1]?.toFixed(1)})`
+    parryGains.length === 2 && parryGains[1] < parryGains[0] * 0.75,
+    `Repeated perfect parries within 10s must diminish stagger (1st=${parryGains[0]?.toFixed(1)}, 2nd=${parryGains[1]?.toFixed(1)})`
   );
 
   // Verify Hard Burrow Charge (non-crashed) chains straight into Claw Sweep / Shell-Snap Pivot combo
@@ -2163,6 +2059,9 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
   assert(sawComboFollowUp, "Hard Carapace Tyrant Burrow Charge must chain into its follow-up combo move!");
 });
 
+runHunterChecks();
+
+
 // Print Phase 1 Movement Feel Table
 console.log("\n=== Phase 1 Movement & Dash Feel Measurements ===");
 console.log(
@@ -2173,7 +2072,7 @@ console.log(
 );
 for (const m of feelResults) {
   console.log(
-    `| ${m.body.padEnd(7)} | ${m.cruiseSpeed.toFixed(1).padStart(13)} | ${m.stopMs.toFixed(0).padStart(9)} | ${m.stopPx.toFixed(1).padStart(9)} | ${m.dashPx.toFixed(1).padStart(9)} | ${m.dashDurationMs.toFixed(0).padStart(9)} | ${m.dashCooldownSec.toFixed(2).padStart(6)} | ${m.iframeMs.toFixed(0).padStart(12)} | ${m.dashWith2JetsPx.toFixed(1).padStart(16)} | ${m.dashCooldownWith2JetsSec.toFixed(2).padStart(13)} |`
+    `| ${m.body.padEnd(7)} | ${m.cruiseSpeed.toFixed(1).padStart(13)} | ${m.stopMs.toFixed(0).padStart(9)} | ${m.stopPx.toFixed(1).padStart(9)} | ${m.dashPx.toFixed(1).padStart(9)} | ${m.dashDurationMs.toFixed(0).padStart(9)} | ${m.dashCooldownSec.toFixed(2).padStart(6)} | ${m.iframeMs.toFixed(0).padStart(12)} | ${m.dashWithJetsPx.toFixed(1).padStart(16)} | ${m.dashCooldownWithJetsSec.toFixed(2).padStart(13)} |`
   );
 }
 

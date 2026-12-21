@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { SIM_CONFIG } from "../config.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
-import { createStarterBlueprint } from "../sim/starters.ts";
+import { createStarterBlueprint } from "../sim/loadout.ts";
 import { ParticlePool } from "../render/particles.ts";
 import { renderArenaSnapshot } from "../render/canvasRenderer.ts";
 import type { ControlInput } from "../sim/types.ts";
@@ -79,7 +79,7 @@ function renderTutorialScene(
       autoCycleBossMoves: false,
     });
     const playerId = sim.getPlayer().id;
-    sim.triggerBossMove("dummy_pulse_ring");
+    sim.triggerBossMove("dummy_ring_unparryable");
     for (let t = 0; t < 66; t++) {
       const p = sim.getPlayer();
       const snap = sim.step(
@@ -112,14 +112,14 @@ function renderTutorialScene(
       autoCycleBossMoves: false,
     });
     const playerId = sim.getPlayer().id;
-    sim.triggerBossMove("dummy_sweeping_slam");
+    sim.triggerBossMove("dummy_cone_parryable");
     for (let t = 0; t < 38; t++) {
       const p = sim.getPlayer();
       const snap = sim.step(
         makeInput({
           moveX: 0.7,
           moveY: -0.2,
-          dash: t === 30,
+          altFire: t === 34,
           ...aimAt(p.x, p.y, -0.1),
         })
       );

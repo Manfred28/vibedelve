@@ -4,6 +4,8 @@ import {
   SIM_CONFIG,
   getOrganRankRadiusMult,
 } from "../config.ts";
+import { wrapAngleRad } from "./angles.ts";
+import { getGuardParams } from "./guard.ts";
 import type {
   ArenaToyEntity,
   ArenaToyKind,
@@ -15,7 +17,6 @@ import type {
   CreatureEntity,
   MinorEnemyKind,
   MountedOrganState,
-  OrganNode,
   PhysicsStepOptions,
   PlayerModifiers,
   ProjectileEntity,
@@ -51,46 +52,10 @@ export interface PhysicsStepResult {
   maxPenetration: number;
 }
 
-export function wrapAngleRad(rad: number): number {
-  let a = rad;
-  while (a > Math.PI) a -= Math.PI * 2;
-  while (a < -Math.PI) a += Math.PI * 2;
-  return a;
-}
-
-/**
- * Returns true if a Jet Flagella node is angled >= 45° off its outward radial vector from the Core.
- */
-export function isSpinJetNode(
-  node: Pick<OrganNode, "organId" | "localX" | "localY" | "mountAngleRad">
-): boolean {
-  if (node.organId !== "JET_FLAGELLA") return false;
-  const dist = Math.hypot(node.localX, node.localY);
-  if (dist < 1e-4) return false;
-  const radialAngle = Math.atan2(node.localY, node.localX);
-  const offset = Math.abs(wrapAngleRad(node.mountAngleRad - radialAngle));
-  return offset >= SIM_CONFIG.spinJetAngleThresholdRad;
-}
-
-export function computeNetSpinJetTorque(body: CreatureEntity): number {
-  let netTorque = 0;
-  for (let i = 0; i < body.organs.length; i++) {
-    const org = body.organs[i];
-    if (org.disabledTicks > 0) continue;
-    if (!isSpinJetNode(org.node)) continue;
-    const thrustMag = ORGAN_SPECS.JET_FLAGELLA.continuousThrust ?? 2900;
-    const tx = -Math.cos(org.node.mountAngleRad) * thrustMag;
-    const ty = -Math.sin(org.node.mountAngleRad) * thrustMag;
-    netTorque += org.localX * ty - org.localY * tx;
-  }
-  return netTorque;
-}
+export { wrapAngleRad };
 
 export function getCreatureThrustMultiplier(body: CreatureEntity): number {
   let mult = body.thrustMult ?? 1;
-  if (body.hydroDisruptTicks > 0) {
-    mult *= SIM_CONFIG.voltaicHydroDisruptThrustMult;
-  }
   if (body.downed) {
     mult *= 0.34;
   }
@@ -171,7 +136,6 @@ export function createCreatureEntity(params: {
   const dashMaxCharges = plan.dashMaxCharges + extraDash;
 
   const organs: MountedOrganState[] = params.blueprint.organs
-    .slice(0, SIM_CONFIG.maxOrgansPerCreature)
     .map((node) => {
       const spec = ORGAN_SPECS[node.organId];
       const rank = node.rank ?? 1;
@@ -193,7 +157,9 @@ export function createCreatureEntity(params: {
         disabledTicks: 0,
         flashTicks: 0,
         tipSpeed: 0,
-        voltaicCharge: node.organId === "VOLTAIC_NODE" ? 35 : undefined,
+        triggerHeld: false,
+        actionTicks: 0,
+        voltaicCharge: node.organId === "VOLTAIC_NODE" ? 0 : undefined,
       };
     });
 
@@ -246,16 +212,19 @@ export function createCreatureEntity(params: {
     dashDirY: 0,
     dashTargetSpeed: 0,
     dashWasPressed: false,
-    dashChargeTicks: 0,
-    dashChargeMaxTicks: SIM_CONFIG.bastionChargeMaxTicks,
-    dashActiveChargeFrac: 0,
-    dashRamHitDone: false,
     iframeTicks: 0,
     dashStrikeTicks: 0,
-    braceTicks: 0,
-    braceElapsedTicks: 0,
+    guardTicks: 0,
+    guardBlocked: false,
+    guardLockoutTicks: 0,
+    guardWasPressed: false,
+    rallyHp: 0,
+    rallyTicks: 0,
+    cloakTicks: 0,
+    lungeChargeTicks: 0,
+    lungeActive: false,
+    lungePower: 0,
     recentBlastHitTicks: 0,
-    hydroDisruptTicks: 0,
     tailAngleOffset: 0,
     tailAngularVelocity: 0,
     tailWorldX: tailOffset > 0 ? params.x + Math.cos(tailAng) * tailOffset : params.x,
@@ -270,13 +239,12 @@ export function createCreatureEntity(params: {
     selfRevivesRemaining: params.selfRevives ?? 0,
     inAbyssalCurrent: false,
     lastThrottle: 0,
-    lastBoost: false,
     damageMult: mods?.damageMult ?? 1,
     staggerMult: mods?.staggerMult ?? 1,
     organCooldownMult: mods?.organCooldownMult ?? 1,
     dashCooldownMult: mods?.dashCooldownMult ?? 1,
     thrustMult: mods?.thrustMult ?? 1,
-    perfectBraceBonus: mods?.perfectBraceBonus ?? 0,
+    perfectParryBonus: mods?.perfectParryBonus ?? 0,
   };
 
   recomputeMassProperties(creature);
@@ -359,13 +327,8 @@ export function syncOrganWorldTransforms(body: CreatureEntity): void {
   const cos = Math.cos(body.angle);
   const sin = Math.sin(body.angle);
 
-  let tailCos = cos;
-  let tailSin = sin;
   if (hasTail) {
-    const segAngle = body.angle + body.tailAngleOffset;
-    tailCos = Math.cos(segAngle);
-    tailSin = Math.sin(segAngle);
-    const rearAngle = segAngle + Math.PI;
+    const rearAngle = body.angle + body.tailAngleOffset + Math.PI;
     body.tailWorldX = body.x + Math.cos(rearAngle) * plan.tailOffset;
     body.tailWorldY = body.y + Math.sin(rearAngle) * plan.tailOffset;
   } else {
@@ -375,20 +338,13 @@ export function syncOrganWorldTransforms(body: CreatureEntity): void {
 
   for (let i = 0; i < body.organs.length; i++) {
     const organ = body.organs[i];
-    const onTail = hasTail && organ.node.mountSegment === "TAIL";
-    const c = onTail ? tailCos : cos;
-    const s = onTail ? tailSin : sin;
-    const segAngle = onTail ? body.angle + body.tailAngleOffset : body.angle;
-    const omega = onTail
-      ? body.angularVelocity + body.tailAngularVelocity
-      : body.angularVelocity;
-    const rx = organ.localX * c - organ.localY * s;
-    const ry = organ.localX * s + organ.localY * c;
+    const rx = organ.localX * cos - organ.localY * sin;
+    const ry = organ.localX * sin + organ.localY * cos;
     organ.worldX = body.x + rx;
     organ.worldY = body.y + ry;
-    organ.worldAngle = segAngle + organ.node.mountAngleRad;
-    const vxPart = body.vx - omega * ry;
-    const vyPart = body.vy + omega * rx;
+    organ.worldAngle = body.angle + organ.node.mountAngleRad;
+    const vxPart = body.vx - body.angularVelocity * ry;
+    const vyPart = body.vy + body.angularVelocity * rx;
     organ.tipSpeed = Math.hypot(vxPart, vyPart);
   }
 }
@@ -449,26 +405,6 @@ export function applyForceToProjectile(
   }
 }
 
-export function applyFluidDragToProjectile(
-  proj: ProjectileEntity,
-  dragRate: number,
-  deflectAccel: number,
-  cloudX: number,
-  cloudY: number,
-  dt: number
-): void {
-  const damp = Math.exp(-dragRate * dt);
-  proj.vx *= damp;
-  proj.vy *= damp;
-  const dx = proj.x - cloudX;
-  const dy = proj.y - cloudY;
-  const dist = Math.hypot(dx, dy) || 1;
-  const tx = -dy / dist;
-  const ty = dx / dist;
-  proj.vx += tx * deflectAccel * dt;
-  proj.vy += ty * deflectAccel * dt;
-}
-
 export function bounceProjectileOffToy(
   proj: ProjectileEntity,
   toy: ArenaToyEntity,
@@ -486,123 +422,111 @@ export function bounceProjectileOffToy(
   proj.y = toy.y + ny * minDist;
 }
 
-/**
- * Triggers the universal Dash (and class dash variant) cleanly via physics impulse.
- * Returns true if the dash activated this tick.
- */
-export function triggerCreatureDash(
-  body: CreatureEntity,
-  input: ControlInput,
-  chargeFrac = 0
-): boolean {
-  if (!body.alive || body.downed || body.immovable) return false;
-  if (body.dashCharges <= 0 || body.dashActiveTicks > 0) return false;
-
-  const plan = CORE_BODY_PLANS[body.coreBodyPlan];
-  const baseParams = computeEffectiveDashParams(body);
-  const clampedCharge = plan.dashVariant === "BASTION_BRACE"
-    ? Math.max(0, Math.min(1, chargeFrac))
-    : 0;
-
-  // Bastion hold-to-charge scales distance, duration, and cooldown cleanly with chargeFrac
-  const jetDistScale = baseParams.distancePx / Math.max(1, plan.dashDistancePx);
-  const effectiveDistancePx =
-    plan.dashVariant === "BASTION_BRACE" && clampedCharge > 0
-      ? (plan.dashDistancePx +
-          (SIM_CONFIG.bastionChargeMaxDistancePx - plan.dashDistancePx) * clampedCharge) *
-        jetDistScale
-      : baseParams.distancePx;
-  const effectiveDurationTicks =
-    plan.dashVariant === "BASTION_BRACE" && clampedCharge > 0
-      ? Math.round(
-          baseParams.durationTicks +
-            (SIM_CONFIG.bastionChargeMaxDurationTicks - baseParams.durationTicks) * clampedCharge
-        )
-      : baseParams.durationTicks;
-  const effectiveCooldownTicks =
-    plan.dashVariant === "BASTION_BRACE" && clampedCharge > 0
-      ? Math.round(
-          baseParams.cooldownTicks *
-            (1 + (SIM_CONFIG.bastionChargeMaxCooldownMult - 1) * clampedCharge)
-        )
-      : baseParams.cooldownTicks;
-
-  // Determine crisp dash direction: movement input > mouse aim > facing angle
-  let dirX = Math.cos(body.angle);
-  let dirY = Math.sin(body.angle);
+/** Direction of a dash or lunge: movement keys, then the cursor in MOUSE_AIM, then facing. */
+function getDashDirection(body: CreatureEntity, input: ControlInput): { x: number; y: number } {
   const moveLen = Math.hypot(input.moveX, input.moveY);
-  if (moveLen > 0.08) {
-    dirX = input.moveX / moveLen;
-    dirY = input.moveY / moveLen;
-  } else if (
-    input.scheme === "MOUSE_AIM" &&
-    input.hasAimTarget &&
-    input.aimWorldX !== undefined &&
-    input.aimWorldY !== undefined
-  ) {
-    const adx = input.aimWorldX - body.x;
-    const ady = input.aimWorldY - body.y;
-    const adist = Math.hypot(adx, ady);
-    if (adist > SIM_CONFIG.mouseAimDeadzonePx) {
-      dirX = adx / adist;
-      dirY = ady / adist;
-    }
+  if (moveLen > 0.08) return { x: input.moveX / moveLen, y: input.moveY / moveLen };
+  if (input.scheme === "MOUSE_AIM") {
+    const aim = getAimAngle(body, body.x, body.y, input);
+    return { x: Math.cos(aim), y: Math.sin(aim) };
   }
+  return { x: Math.cos(body.angle), y: Math.sin(body.angle) };
+}
 
-  const durationSec = effectiveDurationTicks * SIM_CONFIG.dt;
+/** Angle from a point to the cursor in every scheme that has one; otherwise where the body faces. */
+export function getAimAngle(
+  body: CreatureEntity,
+  fromX: number,
+  fromY: number,
+  input: ControlInput
+): number {
+  if (input.hasAimTarget && input.aimWorldX !== undefined && input.aimWorldY !== undefined) {
+    const dx = input.aimWorldX - fromX;
+    const dy = input.aimWorldY - fromY;
+    if (Math.hypot(dx, dy) > SIM_CONFIG.mouseAimDeadzonePx) return Math.atan2(dy, dx);
+  }
+  return body.angle;
+}
+
+/** Replaces the current velocity with a burst along a direction that covers a distance. */
+function launchBurst(
+  body: CreatureEntity,
+  dir: { x: number; y: number },
+  distancePx: number,
+  durationTicks: number
+): void {
   const targetSpeed = Math.min(
     SIM_CONFIG.maxSpeed * 0.96,
-    effectiveDistancePx / Math.max(0.05, durationSec)
+    distancePx / Math.max(0.05, durationTicks * SIM_CONFIG.dt)
   );
-
-  // Cancel current linear velocity and launch crisply along dash vector via center-of-mass impulse
-  const dvx = dirX * targetSpeed - body.vx;
-  const dvy = dirY * targetSpeed - body.vy;
   applyImpulseAtWorldPoint(
     body,
-    dvx * body.totalMass,
-    dvy * body.totalMass,
+    (dir.x * targetSpeed - body.vx) * body.totalMass,
+    (dir.y * targetSpeed - body.vy) * body.totalMass,
     body.x,
     body.y
   );
+  body.dashActiveTicks = durationTicks;
+  body.dashTotalTicks = durationTicks;
+  body.dashDirX = dir.x;
+  body.dashDirY = dir.y;
+  body.dashTargetSpeed = targetSpeed;
+}
+
+/** Lancer dash or Bastion step. Returns true if it activated this tick. */
+export function triggerCreatureDash(body: CreatureEntity, input: ControlInput): boolean {
+  if (!body.alive || body.downed || body.immovable) return false;
+  if (body.dashCharges <= 0 || body.dashActiveTicks > 0) return false;
+
+  const params = computeEffectiveDashParams(body);
+  launchBurst(body, getDashDirection(body, input), params.distancePx, params.durationTicks);
 
   body.dashCharges -= 1;
-  body.dashMaxCharges = baseParams.maxCharges;
-  body.dashMaxRechargeTicks = effectiveCooldownTicks;
-  if (body.dashRechargeTicks <= 0) {
-    body.dashRechargeTicks = effectiveCooldownTicks;
-  }
-  body.dashActiveTicks = effectiveDurationTicks;
-  body.dashTotalTicks = effectiveDurationTicks;
-  body.dashDirX = dirX;
-  body.dashDirY = dirY;
-  body.dashTargetSpeed = targetSpeed;
-  body.dashChargeTicks = 0;
-  body.dashActiveChargeFrac = clampedCharge;
-  body.dashRamHitDone = false;
-  body.iframeTicks = Math.max(body.iframeTicks, baseParams.iframeTicks);
-  body.braceTicks = 0;
-  body.braceElapsedTicks = 0;
-
-  if (plan.dashVariant === "LANCER_LUNGE") {
-    body.dashStrikeTicks = plan.dashStrikeWindowTicks;
-  }
-
+  body.dashMaxCharges = params.maxCharges;
+  body.dashMaxRechargeTicks = params.cooldownTicks;
+  if (body.dashRechargeTicks <= 0) body.dashRechargeTicks = params.cooldownTicks;
+  body.iframeTicks = Math.max(body.iframeTicks, params.iframeTicks);
+  body.dashStrikeTicks = CORE_BODY_PLANS[body.coreBodyPlan].dashStrikeWindowTicks;
+  body.lungeChargeTicks = 0;
   return true;
 }
 
 /**
- * Advances dash timers, recharge, exit settle impulse, and Bastion Brace transition.
- * Returns { enteredBrace } so the engine can emit the Brace cue.
+ * Launches a Piercing Lunge toward the aim direction. The body passes through enemies until it ends;
+ * when an enemy is in the way the lunge runs long enough to come out behind it.
  */
-export function stepCreatureDashTimers(body: CreatureEntity): {
-  enteredBrace: boolean;
-} {
-  let enteredBrace = false;
-  const plan = CORE_BODY_PLANS[body.coreBodyPlan];
+export function launchPiercingLunge(
+  body: CreatureEntity,
+  input: ControlInput,
+  power: number,
+  distancePx: number,
+  enemies: readonly CreatureEntity[]
+): boolean {
+  if (!body.alive || body.downed || body.dashActiveTicks > 0) return false;
+  const aim = getAimAngle(body, body.x, body.y, input);
+  const dir = { x: Math.cos(aim), y: Math.sin(aim) };
+  let distance = distancePx;
+  for (const e of enemies) {
+    if (!e.alive || e.isPlayer) continue;
+    const dx = e.x - body.x;
+    const dy = e.y - body.y;
+    const along = dx * dir.x + dy * dir.y;
+    const perp = Math.abs(-dx * dir.y + dy * dir.x);
+    const reach = e.coreRadius + body.boundingRadius;
+    if (along <= 0 || perp >= reach || along - reach > distancePx) continue;
+    const exit = along + Math.sqrt(reach * reach - perp * perp) + SIM_CONFIG.lungeExitMarginPx;
+    distance = Math.max(distance, exit);
+  }
+  launchBurst(body, dir, distance, SIM_CONFIG.lungeDurationTicks);
+  body.lungeActive = true;
+  body.lungePower = power;
+  return true;
+}
+
+/** Advances dash timers and recharge, and settles the body when a dash or lunge ends. */
+export function stepCreatureDashTimers(body: CreatureEntity): void {
   const params = computeEffectiveDashParams(body);
   body.dashMaxCharges = params.maxCharges;
-  // Preserve charged cooldown max while a charged Bastion dash is recharging
   if (body.dashCharges >= body.dashMaxCharges) {
     body.dashMaxRechargeTicks = params.cooldownTicks;
   }
@@ -624,22 +548,9 @@ export function stepCreatureDashTimers(body: CreatureEntity): {
         body.x,
         body.y
       );
-
-      if (plan.dashVariant === "BASTION_BRACE") {
-        body.braceTicks = plan.braceDurationTicks;
-        body.braceElapsedTicks = 0;
-        enteredBrace = true;
-      }
-      body.dashActiveChargeFrac = 0;
-      body.dashRamHitDone = false;
+      body.lungeActive = false;
+      body.lungePower = 0;
     }
-  }
-
-  if (body.braceTicks > 0) {
-    body.braceTicks--;
-    body.braceElapsedTicks++;
-  } else {
-    body.braceElapsedTicks = 0;
   }
 
   if (body.dashCharges < body.dashMaxCharges) {
@@ -656,8 +567,6 @@ export function stepCreatureDashTimers(body: CreatureEntity): {
   } else {
     body.dashRechargeTicks = 0;
   }
-
-  return { enteredBrace };
 }
 
 /**
@@ -770,12 +679,11 @@ export function applyCoreControlForces(
     Math.min(2.2, Math.sqrt(body.momentOfInertia / 14000))
   );
 
-  // Bastion Charge / Brace: slow armored advance while charging (48%) or Bracing (62%) — never self-stuns!
-  const braceMoveMult =
-    body.dashChargeTicks > 0
-      ? SIM_CONFIG.bastionChargeMoveSpeedMult
-      : body.braceTicks > 0
-      ? SIM_CONFIG.bastionBraceMoveSpeedMult
+  const actionMoveMult =
+    body.guardTicks > 0
+      ? (getGuardParams(body)?.moveSpeedMult ?? 1)
+      : body.lungeChargeTicks > 0
+      ? SIM_CONFIG.lungeChargeMoveSpeedMult
       : 1.0;
 
   if (scheme === "TANK") {
@@ -786,7 +694,7 @@ export function applyCoreControlForces(
       const fxDir = Math.cos(body.angle);
       const fyDir = Math.sin(body.angle);
       const velForward = body.vx * fxDir + body.vy * fyDir;
-      const cruiseCap = SIM_CONFIG.directionalCoreCruiseSpeed * body.cruiseMult * thrustMult * braceMoveMult;
+      const cruiseCap = SIM_CONFIG.directionalCoreCruiseSpeed * body.cruiseMult * thrustMult * actionMoveMult;
       const cruiseTaper =
         throttle > 0
           ? velForward > cruiseCap
@@ -797,8 +705,8 @@ export function applyCoreControlForces(
           : 1;
       const baseMag =
         throttle > 0
-          ? throttle * SIM_CONFIG.coreForwardForce * 0.84 * body.cruiseMult * massAssist * cruiseTaper * braceMoveMult
-          : throttle * SIM_CONFIG.coreReverseForce * 0.84 * body.cruiseMult * massAssist * cruiseTaper * braceMoveMult;
+          ? throttle * SIM_CONFIG.coreForwardForce * 0.84 * body.cruiseMult * massAssist * cruiseTaper * actionMoveMult
+          : throttle * SIM_CONFIG.coreReverseForce * 0.84 * body.cruiseMult * massAssist * cruiseTaper * actionMoveMult;
       applyForceAtWorldPoint(body, fxDir * baseMag * thrustMult, fyDir * baseMag * thrustMult, body.x, body.y);
 
       if (dragEnabled) {
@@ -843,7 +751,7 @@ export function applyCoreControlForces(
     const uy = rawMy / moveLen;
 
     const velAlongMove = body.vx * ux + body.vy * uy;
-    const cruiseCap = SIM_CONFIG.directionalCoreCruiseSpeed * body.cruiseMult * thrustMult * braceMoveMult;
+    const cruiseCap = SIM_CONFIG.directionalCoreCruiseSpeed * body.cruiseMult * thrustMult * actionMoveMult;
     const cruiseTaper =
       velAlongMove <= cruiseCap * 0.78
         ? 1
@@ -862,7 +770,7 @@ export function applyCoreControlForces(
       reverseMult *
       body.cruiseMult *
       thrustMult *
-      braceMoveMult;
+      actionMoveMult;
     applyForceAtWorldPoint(body, ux * swimMag, uy * swimMag, body.x, body.y);
 
     if (dragEnabled && tractionWeight > 0) {
@@ -893,55 +801,31 @@ export function applyCoreControlForces(
     );
   }
 
-  // Rotational Control: Manual Q/E Whip-Spin override OR Mouse-Aim PD Torque OR Keyboard Auto-Aim
-  if (Math.abs(turn) >= 0.01) {
-    const targetWhipOmega = turn * 8.5 * Math.sqrt(body.turnTorqueMult);
-    const omegaHeadroom =
-      Math.sign(turn) === Math.sign(body.angularVelocity)
-        ? Math.max(0.15, 1 - Math.abs(body.angularVelocity) / Math.max(4, Math.abs(targetWhipOmega)))
-        : 1.25;
-    const tau =
-      turn *
-      SIM_CONFIG.coreSteerTorque *
-      SIM_CONFIG.manualWhipSteerMult *
-      omegaHeadroom *
-      body.turnTorqueMult *
-      inertiaScale;
-    applyTorque(body, tau);
-    return;
-  }
-
-  const netSpinTorque = Math.abs(computeNetSpinJetTorque(body));
-  const hasNetSpinJets = netSpinTorque >= SIM_CONFIG.spinJetNetTorqueThreshold;
-
+  // Facing: cursor in MOUSE_AIM, otherwise auto-face
   if (
     scheme === "MOUSE_AIM" &&
     input.hasAimTarget &&
     input.aimWorldX !== undefined &&
     input.aimWorldY !== undefined
   ) {
-    const spinJetActive = hasNetSpinJets && (moveLen > 0.05 || input.boost);
-    if (!spinJetActive) {
-      const dx = input.aimWorldX - body.x;
-      const dy = input.aimWorldY - body.y;
-      if (dx * dx + dy * dy > SIM_CONFIG.mouseAimDeadzonePx * SIM_CONFIG.mouseAimDeadzonePx) {
-        const desiredAngle = Math.atan2(dy, dx);
-        const angleErr = wrapAngleRad(desiredAngle - body.angle);
-        const wn = SIM_CONFIG.mouseAimNaturalFreq * Math.sqrt(body.turnTorqueMult);
-        const zeta = SIM_CONFIG.mouseAimDampingRatio;
-        const rawTau =
-          body.momentOfInertia *
-          (wn * wn * angleErr - 2 * zeta * wn * body.angularVelocity);
-        const maxTau = SIM_CONFIG.maxMouseTurnTorque * body.turnTorqueMult;
-        applyTorque(body, Math.max(-maxTau, Math.min(maxTau, rawTau)));
-      }
+    const dx = input.aimWorldX - body.x;
+    const dy = input.aimWorldY - body.y;
+    if (dx * dx + dy * dy > SIM_CONFIG.mouseAimDeadzonePx * SIM_CONFIG.mouseAimDeadzonePx) {
+      const desiredAngle = Math.atan2(dy, dx);
+      const angleErr = wrapAngleRad(desiredAngle - body.angle);
+      const wn = SIM_CONFIG.mouseAimNaturalFreq * Math.sqrt(body.turnTorqueMult);
+      const zeta = SIM_CONFIG.mouseAimDampingRatio;
+      const rawTau =
+        body.momentOfInertia * (wn * wn * angleErr - 2 * zeta * wn * body.angularVelocity);
+      const maxTau = SIM_CONFIG.maxMouseTurnTorque * body.turnTorqueMult;
+      applyTorque(body, Math.max(-maxTau, Math.min(maxTau, rawTau)));
     }
     return;
   }
 
   // KEYBOARD fallback: auto-face boss or movement direction
   const hasDesiredAngle = autoAimAngle !== undefined || moveLen > 0.05;
-  if (hasDesiredAngle && !hasNetSpinJets) {
+  if (hasDesiredAngle) {
     const absOmega = Math.abs(body.angularVelocity);
     const fadeStart = SIM_CONFIG.directionalAutoFaceSpinFadeStart;
     const fadeEnd = SIM_CONFIG.directionalAutoFaceSpinFadeEnd;
@@ -1308,6 +1192,8 @@ export function stepPhysicsSubsteps(params: {
 
           // Players in co-op pass softly past each other (no hard PvP collision)
           if (a.isPlayer && b.isPlayer) continue;
+          // A Piercing Lunge drives through enemies; its damage is resolved in the engine
+          if (a.lungeActive || b.lungeActive) continue;
 
           const dxBroad = b.x - a.x;
           const dyBroad = b.y - a.y;

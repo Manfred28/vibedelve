@@ -32,17 +32,20 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 
 ## 3. Player Bodies, Organs, Rank & Item Level Contract
 
-1. **Two Player Bodies:** `LANCER` (articulated whip melee + 2-charge stagger dash), `BASTION` (rear shell DR + tap-to-Brace parry / hold-to-charge Siege Bull-Rush). Fixed Biomass budget (`18`).
-2. **Player Organs Are Invulnerable:** Player organs never take limb HP damage, never sever, and never drop edible scrap. All incoming player damage goes to Core HP, with defensive organs (`CHITIN_PLATE`, Bastion rear shell) mitigating damage from hits that strike them.
-3. **Organ Registry & Size/Depth Alignment:**
-   - Every `OrganId` in `ALL_ORGAN_IDS` must define complete positive finite `biomassCost`, `mass`, and `radius`, non-negative `restitution` and `cooldownTicks`, and strict size-class ↔ depth alignment (`LARGE => 1`, `MEDIUM => 2`, `SMALL => 3`).
+1. **Two Player Bodies, fixed slots:** `LANCER` (2-charge long dash, momentum bonus; weapon, 2 mobility, 1 ability) and `BASTION` (rear shell, guard with parry and rally, short step; weapon, guard, 2 abilities). Slots, their buttons and mount points live in `CORE_BODY_PLANS[body].hardpoints`. There is no Biomass and no free placement.
+2. **Player Organs Are Invulnerable:** Player organs never take limb HP damage, never sever, and never drop edible scrap. All incoming player damage goes to Core HP, reduced only by Bastion's guard (improved by its guard organ) and rear shell. `INK_CLOAK` negates one whole hit.
+3. **Organ Registry:**
+   - Every `OrganId` declares exactly one `slot` type in `ORGAN_SPECS`, with positive finite `mass` and `radius` and non-negative `restitution` and `cooldownTicks`. A blueprint node only stores its slot id; `src/sim/loadout.ts` takes position and facing from the hardpoint.
+   - Aimed organs aim at the cursor, whatever their hardpoint.
+   - Only organs in `STACKABLE_ORGAN_IDS` may be equipped twice.
    - Every `OrganId` must belong to **exactly one** boss's exclusive drop pool (`ORGAN_SPECS[id].bossPool`, zero overlap).
    - Every `OrganId` must document its explicit PvE role in `ORGAN_SPECS[id].description`.
-   - New profiles start with a 4-item starter inventory (`2× JET_FLAGELLA`, `1× BONE_SPIKE`, `1× RECOIL_SPITTER`); Creature Lab gates placement to owned inventory copies and binds each placed node to a distinct owned item. Duplicate organs can be salvaged for Essence while protecting starter minimums.
+   - New profiles start with one `BONE_SPIKE`, `JET_FLAGELLA` and `CHITIN_PLATE`. Creature Lab only equips owned copies and binds each slot to a distinct owned item. Duplicate organs can be salvaged for Essence while protecting starter minimums.
 4. **Independent Rank & Item Level Axes:**
-   - **Rank (1–3):** Merged via `3× R1 → R2` (`1.18×`), `2× R2 → R3` (`1.38×`). Every organ gains distinct physical/functional upgrades at Rank 2 and Rank 3 while keeping placement valid under `validateOrganPlacement`. **Never changes Biomass cost.**
+   - **Rank (1–3):** Merged via `3× R1 → R2` (`1.18×`), `2× R2 → R3` (`1.38×`). Every organ gains distinct physical/functional upgrades at Rank 2 and Rank 3.
    - **Item Level (1–3):** Tied to difficulty (Normal = 1, Hard = 2, Nightmare = 3; `+12%` organ damage/strength per step above 1). **Merging requires the exact same organ, exact same item level, AND exact same Apex status** (Apex merges ONLY with Apex; Apex grants `+15%` power, `-15%` cooldown, `+20%` stagger/part-break, and a pulsing golden aura).
-5. **Persistence, Skills & Migrations:** Player profile lives in `localStorage` under a versioned schema with pure migration functions tested for every historical version. When an organ or body is cut, migration refunds it instead of silently dropping it. First-time clears across all 9 hunts grant 1 skill point each (`9` total, shared by both bodies).
+5. **Parry:** every damaging boss and minor-enemy move declares `parryable`, and its telegraph style is derived from it (`src/sim/telegraphStyle.ts`). Yellow `#F0E442` means parryable and is used for nothing else. Timing lives in `CORE_BODY_PLANS.BASTION.guard`; read it through `getGuardParams`.
+6. **Persistence, Skills & Migrations:** Player profile lives in `localStorage` under a versioned schema with pure migration functions tested for every historical version. When an organ or body is cut, migration refunds it instead of silently dropping it. First-time clears across all 9 hunts grant 1 skill point each (`9` total, shared by both bodies).
 
 ---
 

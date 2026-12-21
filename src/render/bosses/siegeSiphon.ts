@@ -38,7 +38,7 @@ export function drawSiegeSiphonBoss(
     ctx.arc(0, 0, r + 18, 0, Math.PI * 2);
     ctx.stroke();
     if (stagFrac > 0.005 || isStaggered) {
-      ctx.strokeStyle = isStaggered ? "#facc15" : "#fb923c";
+      ctx.strokeStyle = isStaggered ? "#f59e0b" : "#fb923c";
       ctx.lineWidth = isStaggered ? 6 : 4.2;
       ctx.beginPath();
       ctx.arc(0, 0, r + 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (isStaggered ? 1 : stagFrac));
@@ -96,13 +96,13 @@ export function drawSiegeSiphonBoss(
   const weakHalf = (bossState?.rearWeakArcRad ?? 1.88) * 0.5;
   const pulse = 0.72 + Math.sin(timeSec * 6.0) * 0.28;
   ctx.save();
-  ctx.fillStyle = isStaggered ? "rgba(250, 204, 21, 0.4)" : "rgba(56, 189, 248, 0.32)";
+  ctx.fillStyle = isStaggered ? "rgba(245, 158, 11, 0.4)" : "rgba(56, 189, 248, 0.32)";
   ctx.beginPath();
   ctx.moveTo(-r * 0.35, 0);
   ctx.arc(0, 0, r * 0.9, Math.PI - weakHalf * 0.75, Math.PI + weakHalf * 0.75);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = isStaggered ? "#facc15" : "#38bdf8";
+  ctx.strokeStyle = isStaggered ? "#f59e0b" : "#38bdf8";
   ctx.lineWidth = isStaggered ? 9 : 7;
   ctx.lineCap = "round";
   ctx.globalAlpha = isStaggered ? 0.95 : 0.8 * pulse;
@@ -113,7 +113,7 @@ export function drawSiegeSiphonBoss(
 
   // Central Furnace Bore (pulsing volcanic reactor)
   const boreR = isTell ? 20 + tellProgress * 10 : isActive ? 28 : 19;
-  const furnaceCol = isStaggered ? "#facc15" : isTell || isActive ? "#fde047" : "#fb923c";
+  const furnaceCol = isStaggered ? "#f59e0b" : isTell || isActive ? "#fb923c" : "#fb923c";
   ctx.fillStyle = `${furnaceCol}44`;
   ctx.beginPath();
   ctx.arc(4, 0, boreR * 1.45, 0, Math.PI * 2);

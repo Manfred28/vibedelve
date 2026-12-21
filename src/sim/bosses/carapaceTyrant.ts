@@ -41,7 +41,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     HARD: 195,
     NIGHTMARE: 255,
   },
-  // Boss 1 Normal faces 12-Biomass starters; Hard/Nightmare combine tighter tells, combo chains, 1.11x/1.14x dmg & 3-4m/4-5m HP targets
+  // Boss 1 Normal faces the starting loadout; Hard/Nightmare combine tighter tells, combo chains, 1.11x/1.14x dmg & 3-4m/4-5m HP targets
   difficultyHpMultOverride: {
     HARD: 5.05,
     NIGHTMARE: 11.8,
@@ -57,7 +57,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     {
       id: "carapace_crusher_claw",
       name: "Crusher Claw",
-      organDropId: "GRINDER_MAW",
+      organDropId: "BUMPER_SAC",
       localX: 60,
       localY: -72,
       radius: 46, // ~2.2x Grinder Maw's 21px radius (brief target: 2–3x player organ scale)
@@ -73,6 +73,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       id: "carapace_claw_sweep",
       name: "Claw Sweep",
       answer: "MOVE_OUT",
+      parryable: true,
       rangeBand: "CLOSE",
       sideRequirement: "FRONT",
       weight: 2.9,
@@ -87,7 +88,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       arcRad: (108 * Math.PI) / 180,
       damageFrac: 0.20,
       knockbackSpeed: 330,
-      staggerOnPerfectBrace: 36,
+      staggerOnPerfectParry: 36,
       isSignature: true,
       tiedBreakableId: "carapace_crusher_claw",
     },
@@ -95,6 +96,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       id: "carapace_crusher_grab",
       name: "Crusher Grab",
       answer: "BREAK_LINE",
+      parryable: true,
       rangeBand: "ANY",
       sideRequirement: "FRONT",
       weight: 3.0,
@@ -109,7 +111,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       width: 72,
       damageFrac: 0.16,       // Lower upfront hit; real threat is pin crush ticks + rim throw!
       knockbackSpeed: 0,      // Pins target into claw instead of knocking them away
-      staggerOnPerfectBrace: 40,
+      staggerOnPerfectParry: 40,
       isSignature: true,
       punishExposedFrontWeightMult: 2.2,
       tiedBreakableId: "carapace_crusher_claw",
@@ -120,6 +122,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       id: "carapace_rubble_spit",
       name: "Rubble Spit",
       answer: "MOVE_OUT",
+      parryable: false,
       rangeBand: "MID",
       sideRequirement: "ANY", // Lobs over its shell to punish ranged kiters from any flank!
       weight: 3.6,
@@ -133,7 +136,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       radius: 108,
       damageFrac: 0.17,
       knockbackSpeed: 270,
-      staggerOnPerfectBrace: 30,
+      staggerOnPerfectParry: 30,
       targetFarthest: true,
       isMultiBarrage: true,
       barrageCount: 1,        // Normal: 1 aimed boulder; Hard/NM: 2 velocity-leading boulders!
@@ -146,6 +149,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       id: "carapace_tail_slam",
       name: "Tail Slam",
       answer: "MOVE_OUT",
+      parryable: false,
       rangeBand: "CLOSE",
       sideRequirement: "REAR",
       minBehindTicks: 48,     // Punishes rear camping after ~0.8s
@@ -162,13 +166,14 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       arcRad: (128 * Math.PI) / 180,
       damageFrac: 0.20,
       knockbackSpeed: 340,
-      staggerOnPerfectBrace: 32,
+      staggerOnPerfectParry: 32,
       isRearAttack: true,
     },
     {
       id: "carapace_shell_snap",
       name: "Shell-Snap Pivot",
       answer: "MOVE_OUT",
+      parryable: false,
       rangeBand: "CLOSE",
       sideRequirement: "REAR",
       minBehindTicks: 44,     // Rear counter or immediate trigger after ~10% rear weak-point burst!
@@ -183,13 +188,14 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       radius: 205,
       damageFrac: 0.20,
       knockbackSpeed: 380,
-      staggerOnPerfectBrace: 34,
+      staggerOnPerfectParry: 34,
       isRearCounterPivot: true,
     },
     {
       id: "carapace_burrow_charge",
       name: "Burrow Charge",
       answer: "MOVE_OUT",
+      parryable: false,
       rangeBand: "FAR",
       sideRequirement: "ANY",
       weight: 3.4,
@@ -204,7 +210,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       width: 112,             // Exact ±56px hitbox matching drawn dirt lane
       damageFrac: 0.24,
       knockbackSpeed: 390,
-      staggerOnPerfectBrace: 46,
+      staggerOnPerfectParry: 46,
       targetFarthest: true,
       isChargeDash: true,
       isBurrowCharge: true,
@@ -217,6 +223,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       id: "carapace_shell_quake",
       name: "Shell Quake",
       answer: "DASH_THROUGH",
+      parryable: false,
       rangeBand: "ANY",
       sideRequirement: "ANY",
       weight: 2.8,
@@ -232,7 +239,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       ringWidth: 54,
       damageFrac: 0.24,
       knockbackSpeed: 320,
-      staggerOnPerfectBrace: 42,
+      staggerOnPerfectParry: 42,
       minPhase: 2,
       comboFollowUpMoveId: "carapace_trench_crush", // Nightmare P2: Shell Quake chains straight into Trench Crush!
       comboMinDifficulty: "NIGHTMARE",
@@ -241,6 +248,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       id: "carapace_trench_crush",
       name: "Trench Crush",
       answer: "SPREAD",
+      parryable: false,
       rangeBand: "ANY",
       sideRequirement: "ANY",
       weight: 2.2,
@@ -254,7 +262,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       radius: 126,
       damageFrac: 0.22,
       knockbackSpeed: 310,
-      staggerOnPerfectBrace: 35,
+      staggerOnPerfectParry: 35,
       minDifficulty: "HARD",
       coopMechanic: "SPREAD",
     },
