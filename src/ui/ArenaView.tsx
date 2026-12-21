@@ -115,7 +115,6 @@ interface HudSnapshot {
   dashMaxCharges: number;
   dashRechargeFrac: number;
   dashChargePct: number;
-  inResonanceWell: boolean;
   iframeActive: boolean;
   braceActive: boolean;
   bracePerfectWindow: boolean;
@@ -201,7 +200,6 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
     dashMaxCharges: CORE_BODY_PLANS[activeBody].dashMaxCharges,
     dashRechargeFrac: 1,
     dashChargePct: 0,
-    inResonanceWell: false,
     iframeActive: false,
     braceActive: false,
     bracePerfectWindow: false,
@@ -574,9 +572,6 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                         100
                     )
                   );
-            const inResonanceWell = renderSnap.resonanceWells.some(
-              (w) => Math.hypot(p.x - w.x, p.y - w.y) <= w.radius + p.coreRadius * 0.35
-            );
             const breakables: HudBreakableItem[] = (bossState?.breakables ?? []).map(
               (b: BossBreakableState) => ({
                 id: b.id,
@@ -620,7 +615,6 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                   ? 1
                   : 1 - p.dashRechargeTicks / Math.max(1, p.dashMaxRechargeTicks),
               dashChargePct,
-              inResonanceWell,
               iframeActive: p.iframeTicks > 0,
               braceActive: p.braceTicks > 0,
               bracePerfectWindow:
@@ -1041,8 +1035,6 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               <span className="text-amber-300 font-bold tabular-nums">
                 RAM {hud.dashChargePct}%
               </span>
-            ) : hud.inResonanceWell ? (
-              <span className="text-cyan-300 font-bold">WELL ACTIVE</span>
             ) : hud.bracePerfectWindow ? (
               <span className="text-yellow-300 font-bold">PERFECT BRACE</span>
             ) : hud.braceActive ? (

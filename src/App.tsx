@@ -32,7 +32,6 @@ import { createStarterBlueprint } from "./sim/starters.ts";
 import type {
   BossDifficulty,
   BossId,
-  ControlInput,
   ControlScheme,
   CoreBodyPlanId,
   CreatureBlueprint,
@@ -652,7 +651,6 @@ export function App() {
         const nextBlueprints: Record<CoreBodyPlanId, CreatureBlueprint> = {
           LANCER: bindBlueprintToOwnedInventory(prev.blueprintsByBody.LANCER, nextInventory),
           BASTION: bindBlueprintToOwnedInventory(prev.blueprintsByBody.BASTION, nextInventory),
-          DRIFTER: bindBlueprintToOwnedInventory(prev.blueprintsByBody.DRIFTER, nextInventory),
         };
         return {
           ...prev,

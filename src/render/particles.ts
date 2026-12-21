@@ -361,9 +361,7 @@ export class ParticlePool {
             let trail = this.whipTrails.get(key);
             if (!trail) {
               trail = {
-                color: org.superheated
-                  ? "#38bdf8"
-                  : org.node.organId === "BONE_SPIKE"
+                color: org.node.organId === "BONE_SPIKE"
                   ? isLocal
                     ? "#67e8f9"
                     : "#fde047"
@@ -373,9 +371,7 @@ export class ParticlePool {
               };
               this.whipTrails.set(key, trail);
             }
-            trail.color = org.superheated
-              ? "#38bdf8"
-              : org.node.organId === "BONE_SPIKE"
+            trail.color = org.node.organId === "BONE_SPIKE"
               ? isLocal
                 ? "#67e8f9"
                 : "#fde047"
@@ -386,22 +382,6 @@ export class ParticlePool {
               trail.points.shift();
             }
           }
-        }
-
-        // Superheated Lance blazing plasma trail
-        if (org.superheated && snapshot.tick % 2 === 0) {
-          this.spawn({
-            kind: "SPARK",
-            x: org.worldX + Math.cos(org.worldAngle) * 14,
-            y: org.worldY + Math.sin(org.worldAngle) * 14,
-            vx: -c.vx * 0.25 + (this.rand() - 0.5) * 80,
-            vy: -c.vy * 0.25 + (this.rand() - 0.5) * 80,
-            radius: 3,
-            maxLife: 0.26,
-            color: snapshot.tick % 4 === 0 ? "#ffffff" : "#38bdf8",
-            alpha: 0.95,
-            drag: 0.88,
-          });
         }
 
         // Jet Flagella plumes
@@ -676,23 +656,6 @@ export class ParticlePool {
         }
         break;
       }
-      case "DECOY_SPAWN": {
-        this.spawn({
-          kind: "RING",
-          x: cue.x,
-          y: cue.y,
-          vx: 0,
-          vy: 0,
-          radius: 10,
-          maxRadius: 56,
-          maxLife: 0.36,
-          color: "#22d3ee",
-          alpha: 0.88,
-          drag: 1,
-          lineWidth: 4.5,
-        });
-        break;
-      }
       case "BOSS_TELL": {
         this.spawn({
           kind: "INWARD_RING",
@@ -761,26 +724,8 @@ export class ParticlePool {
         }
         break;
       }
-      case "SPIKE_HIT":
-      case "SUPERHEATED_HIT": {
-        const isHot = cue.kind === "SUPERHEATED_HIT";
-        if (isHot) {
-          this.spawn({
-            kind: "RING",
-            x: cue.x,
-            y: cue.y,
-            vx: 0,
-            vy: 0,
-            radius: 10,
-            maxRadius: 72,
-            maxLife: 0.38,
-            color: "#38bdf8",
-            alpha: 0.95,
-            drag: 1,
-            lineWidth: 6.5,
-          });
-        }
-        const count = isHot ? 18 : 12;
+      case "SPIKE_HIT": {
+        const count = 12;
         for (let i = 0; i < count; i++) {
           const a = this.rand() * Math.PI * 2;
           const spd = 130 + this.rand() * 250 * Math.max(0.7, cue.intensity);
@@ -790,15 +735,9 @@ export class ParticlePool {
             y: cue.y,
             vx: Math.cos(a) * spd,
             vy: Math.sin(a) * spd,
-            radius: isHot ? 3.2 : 2.6,
+            radius: 2.6,
             maxLife: 0.3 + this.rand() * 0.18,
-            color: isHot
-              ? i % 2 === 0
-                ? "#38bdf8"
-                : "#ffffff"
-              : i % 2 === 0
-              ? "#fef08a"
-              : "#ffffff",
+            color: i % 2 === 0 ? "#fef08a" : "#ffffff",
             alpha: 0.98,
             drag: 0.88,
           });
@@ -840,9 +779,7 @@ export class ParticlePool {
         }
         break;
       }
-      case "BUMPER_BLAST":
-      case "SLINGSHOT_BLAST": {
-        const isWhip = cue.kind === "SLINGSHOT_BLAST";
+      case "BUMPER_BLAST": {
         const r = cue.radius ?? 175;
         this.spawn({
           kind: "RING",
@@ -853,7 +790,7 @@ export class ParticlePool {
           radius: 18,
           maxRadius: r,
           maxLife: 0.44,
-          color: isWhip ? "#fde047" : "#f59e0b",
+          color: "#f59e0b",
           alpha: 0.98,
           drag: 1,
           lineWidth: 8,
@@ -890,76 +827,9 @@ export class ParticlePool {
         }
         break;
       }
-      case "JET_BURST": {
-        this.spawn({
-          kind: "RING",
-          x: cue.x,
-          y: cue.y,
-          vx: 0,
-          vy: 0,
-          radius: 8,
-          maxRadius: 42,
-          maxLife: 0.3,
-          color: cue.color ?? "#38bdf8",
-          alpha: 0.85,
-          drag: 1,
-          lineWidth: 4.5,
-        });
-        for (let i = 0; i < 8; i++) {
-          const a = this.rand() * Math.PI * 2;
-          const spd = 90 + this.rand() * 160;
-          this.spawn({
-            kind: "BUBBLE",
-            x: cue.x,
-            y: cue.y,
-            vx: Math.cos(a) * spd,
-            vy: Math.sin(a) * spd,
-            radius: 2.8 + this.rand() * 3,
-            maxLife: 0.35,
-            color: cue.color ?? "#7dd3fc",
-            alpha: 0.88,
-            drag: 0.9,
-          });
-        }
-        break;
-      }
-      case "WEAPON_CHARGE": {
-        this.spawn({
-          kind: "RING",
-          x: cue.x,
-          y: cue.y,
-          vx: 0,
-          vy: 0,
-          radius: 18,
-          maxRadius: 4,
-          maxLife: 0.17,
-          color: cue.color ?? "#f97316",
-          alpha: 0.85,
-          drag: 1,
-          lineWidth: 2.6,
-        });
-        break;
-      }
       case "SPITTER_FIRE":
-      case "ACID_HIT":
-      case "SIEGE_HIT": {
+      case "ACID_HIT": {
         const count = cue.kind === "SPITTER_FIRE" ? 7 : 14;
-        if (cue.kind === "SIEGE_HIT") {
-          this.spawn({
-            kind: "RING",
-            x: cue.x,
-            y: cue.y,
-            vx: 0,
-            vy: 0,
-            radius: 10,
-            maxRadius: 56,
-            maxLife: 0.36,
-            color: "#a3e635",
-            alpha: 0.95,
-            drag: 1,
-            lineWidth: 5.5,
-          });
-        }
         for (let i = 0; i < count; i++) {
           const a = this.rand() * Math.PI * 2;
           const spd = 80 + this.rand() * 180;
@@ -1014,11 +884,9 @@ export class ParticlePool {
         }
         break;
       }
-      case "BLISTER_EXPLODE":
-      case "REACTIVE_BLAST":
-      case "BOMB_EXPLODE": {
+      case "BLISTER_EXPLODE": {
         const r = cue.radius ?? 185;
-        const primaryColor = cue.kind === "BOMB_EXPLODE" ? "#f97316" : "#ef4444";
+        const primaryColor = "#ef4444";
         this.spawn({
           kind: "RING",
           x: cue.x,
@@ -1158,41 +1026,6 @@ export class ParticlePool {
             color: i % 2 === 0 ? "#fde047" : "#ffffff",
             alpha: 0.96,
             drag: 0.85,
-          });
-        }
-        break;
-      }
-      case "FLESH_HIT": {
-        // Glossy bioluminescent ichor & amber droplets for fleshy limb/Core hits
-        const count = Math.min(13, Math.max(7, Math.round(6 + cue.intensity * 6)));
-        this.spawn({
-          kind: "RING",
-          x: cue.x,
-          y: cue.y,
-          vx: 0,
-          vy: 0,
-          radius: 5,
-          maxRadius: 28 + cue.intensity * 10,
-          maxLife: 0.24,
-          color: "#fbbf24",
-          alpha: 0.72,
-          drag: 1,
-          lineWidth: 2.8,
-        });
-        for (let i = 0; i < count; i++) {
-          const a = this.rand() * Math.PI * 2;
-          const spd = 75 + this.rand() * 170 * Math.max(0.7, cue.intensity);
-          this.spawn({
-            kind: i % 3 === 0 ? "BUBBLE" : "ICHOR",
-            x: cue.x,
-            y: cue.y,
-            vx: Math.cos(a) * spd,
-            vy: Math.sin(a) * spd,
-            radius: 2.6 + this.rand() * 2.9,
-            maxLife: 0.32 + this.rand() * 0.2,
-            color: i % 3 === 0 ? "#fbbf24" : i % 3 === 1 ? "#fb7185" : cue.color ?? "#fde047",
-            alpha: 0.94,
-            drag: 0.9,
           });
         }
         break;
@@ -1346,9 +1179,7 @@ export class ParticlePool {
         }
         break;
       }
-      case "INK_VENT":
-      case "INK_IGNITE": {
-        const isIgnite = cue.kind === "INK_IGNITE";
+      case "INK_VENT": {
         this.spawn({
           kind: "RING",
           x: cue.x,
@@ -1358,29 +1189,23 @@ export class ParticlePool {
           radius: 16,
           maxRadius: cue.radius ?? 120,
           maxLife: 0.44,
-          color: isIgnite ? "#e879f9" : "#a855f7",
-          alpha: isIgnite ? 0.95 : 0.72,
+          color: "#a855f7",
+          alpha: 0.72,
           drag: 1,
-          lineWidth: isIgnite ? 6.5 : 5,
+          lineWidth: 5,
         });
         for (let i = 0; i < 16; i++) {
           const a = this.rand() * Math.PI * 2;
           const spd = 70 + this.rand() * 165;
           this.spawn({
-            kind: isIgnite ? "SPARK" : "BUBBLE",
+            kind: "BUBBLE",
             x: cue.x,
             y: cue.y,
             vx: Math.cos(a) * spd,
             vy: Math.sin(a) * spd,
             radius: 3.2 + this.rand() * 3.8,
             maxLife: 0.42 + this.rand() * 0.2,
-            color: isIgnite
-              ? i % 2 === 0
-                ? "#fde047"
-                : "#e879f9"
-              : i % 2 === 0
-                ? "#c084fc"
-                : "#6b21a8",
+            color: i % 2 === 0 ? "#c084fc" : "#6b21a8",
             alpha: 0.86,
             drag: 0.91,
           });

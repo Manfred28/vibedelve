@@ -96,9 +96,3 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
     ],
   },
 };
-
-export const ALL_MINOR_ENEMY_KINDS: readonly MinorEnemyKind[] = [
-  "REEF_SCUTTLER",
-  "VENT_SPITTER",
-  "SPARK_EEL",
-];

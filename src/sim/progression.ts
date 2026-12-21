@@ -25,7 +25,10 @@ import type {
 } from "./types.ts";
 
 export const PROFILE_STORAGE_KEY = "abyssal_hunter_profile_v1";
-export const CURRENT_PROFILE_SCHEMA_VERSION = 1;
+export const CURRENT_PROFILE_SCHEMA_VERSION = 2;
+
+/** Organs removed from the roster. Migration refunds each owned copy at its salvage value. */
+const RETIRED_ORGAN_IDS: ReadonlySet<string> = new Set(["CALCIFIED_SPINE"]);
 
 export interface HuntStepDef {
   stepIndex: number;
@@ -147,56 +150,6 @@ export const CLASS_SKILL_TREES: Record<CoreBodyPlanId, readonly ClassSkillNode[]
       effectSummary: "+25% HP · +30% Revive",
     },
   ],
-  DRIFTER: [
-    {
-      id: "drifter_r1_well",
-      body: "DRIFTER",
-      row: 1,
-      name: "Harmonic Resonance",
-      description: "Resonance Well grants an additional +15% damage (+50% total).",
-      effectSummary: "+15% Well Bonus",
-    },
-    {
-      id: "drifter_r1_cadence",
-      body: "DRIFTER",
-      row: 1,
-      name: "Rapid Volley",
-      description: "Reduces all organ cooldowns by 16%.",
-      effectSummary: "-16% Organ CD",
-    },
-    {
-      id: "drifter_r2_revive",
-      body: "DRIFTER",
-      row: 2,
-      name: "Symbiotic Mend",
-      description: "+45% faster ally revive speed and +18% Core HP.",
-      effectSummary: "+45% Revive · +18% HP",
-    },
-    {
-      id: "drifter_r2_glide",
-      body: "DRIFTER",
-      row: 2,
-      name: "Pelagic Drift",
-      description: "-18% Dash cooldown and +10% swim thrust.",
-      effectSummary: "-18% Dash CD · +10% Thrust",
-    },
-    {
-      id: "drifter_r3_overdrive",
-      body: "DRIFTER",
-      row: 3,
-      name: "Apex Siphon",
-      description: "+20% organ damage and +20% stagger buildup.",
-      effectSummary: "+20% DMG · +20% Stagger",
-    },
-    {
-      id: "drifter_r3_dualwell",
-      body: "DRIFTER",
-      row: 3,
-      name: "Twin Current",
-      description: "+1 maximum Dash charge so you can reposition wells freely.",
-      effectSummary: "+1 Dash Charge",
-    },
-  ],
 };
 
 export function getDifficultyIlvl(difficulty: BossDifficulty): OrganIlvl {
@@ -245,7 +198,7 @@ function deterministicHashHex(seedStr: string): string {
 }
 
 export function getTotalSkillPoints(profile: PlayerProfile): number {
-  // Each of the 9 unique first clears grants 1 skill point (9 total across 3 bodies × 3 rows)
+  // Each of the 9 unique first clears grants 1 skill point (9 total shared by both bodies)
   return Math.min(9, profile.firstClears.length);
 }
 
@@ -259,10 +212,6 @@ export function getSpentSkillPoints(profile: PlayerProfile): number {
 
 export function getRemainingSkillPoints(profile: PlayerProfile): number {
   return Math.max(0, getTotalSkillPoints(profile) - getSpentSkillPoints(profile));
-}
-
-export function getAvailableSkillPoints(profile: PlayerProfile): number {
-  return getTotalSkillPoints(profile);
 }
 
 export function canSelectClassSkill(
@@ -407,7 +356,6 @@ export function createDefaultProfile(): PlayerProfile {
     blueprintsByBody: {
       LANCER: bindBlueprintToOwnedInventory(createStarterBlueprint("LANCER"), inventory),
       BASTION: bindBlueprintToOwnedInventory(createStarterBlueprint("BASTION"), inventory),
-      DRIFTER: bindBlueprintToOwnedInventory(createStarterBlueprint("DRIFTER"), inventory),
     },
     inventory,
     essence: 0,
@@ -424,7 +372,6 @@ export function createDefaultProfile(): PlayerProfile {
     selectedSkills: {
       LANCER: [],
       BASTION: [],
-      DRIFTER: [],
     },
     selectedBossId: "CARAPACE_TYRANT",
     selectedDifficulty: "NORMAL",
@@ -443,7 +390,7 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
   const obj = raw as Partial<PlayerProfile> & { schemaVersion?: number };
 
   const activeBody: CoreBodyPlanId =
-    obj.activeBody === "LANCER" || obj.activeBody === "BASTION" || obj.activeBody === "DRIFTER"
+    obj.activeBody === "LANCER" || obj.activeBody === "BASTION"
       ? obj.activeBody
       : defaults.activeBody;
 
@@ -465,6 +412,12 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
         }))
     : defaults.inventory;
 
+  // v1 -> v2: Drifter and Calcified Spine were cut. Drifter's builds and skill picks are dropped
+  // (freeing the points); retired organs are refunded as Essence.
+  const retiredOrganRefund = (Array.isArray(obj.inventory) ? obj.inventory : [])
+    .filter((item) => Boolean(item) && RETIRED_ORGAN_IDS.has(item.organId))
+    .reduce((sum, item) => sum + getOrganSalvageEssence(item), 0);
+
   const inventory = rawInventory.length > 0 ? rawInventory : defaults.inventory;
 
   const blueprintsByBody: Record<CoreBodyPlanId, CreatureBlueprint> = {
@@ -478,12 +431,6 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
       obj.blueprintsByBody?.BASTION && Array.isArray(obj.blueprintsByBody.BASTION.organs)
         ? { ...obj.blueprintsByBody.BASTION, coreBodyPlan: "BASTION" }
         : defaults.blueprintsByBody.BASTION,
-      inventory
-    ),
-    DRIFTER: bindBlueprintToOwnedInventory(
-      obj.blueprintsByBody?.DRIFTER && Array.isArray(obj.blueprintsByBody.DRIFTER.organs)
-        ? { ...obj.blueprintsByBody.DRIFTER, coreBodyPlan: "DRIFTER" }
-        : defaults.blueprintsByBody.DRIFTER,
       inventory
     ),
   };
@@ -507,7 +454,6 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
   const selectedSkills: Record<CoreBodyPlanId, string[]> = {
     LANCER: [],
     BASTION: [],
-    DRIFTER: [],
   };
   for (const body of ALL_CORE_BODY_PLAN_IDS) {
     const rawList = Array.isArray(obj.selectedSkills?.[body]) ? obj.selectedSkills[body] : [];
@@ -546,7 +492,7 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
     activeBody,
     blueprintsByBody,
     inventory,
-    essence: Math.max(0, Math.floor(Number(obj.essence ?? 0) || 0)),
+    essence: Math.max(0, Math.floor(Number(obj.essence ?? 0) || 0)) + retiredOrganRefund,
     essenceInvested,
     progressionStep,
     firstClears,
@@ -587,7 +533,6 @@ export function computePlayerModifiers(
   let staggerMult = 1 + evaluateEssenceBonus(ESSENCE_CURVE_CONFIG.staggerPower, e.staggerPower);
   let organCdReduce = evaluateEssenceBonus(ESSENCE_CURVE_CONFIG.organCooldown, e.organCooldown);
   let extraDashCharges = 0;
-  let wellBonusExtra = 0;
   let perfectBraceBonus = 0;
   let reviveSpeedMult = 1;
 
@@ -627,22 +572,6 @@ export function computePlayerModifiers(
     reviveSpeedMult += 0.3;
   }
 
-  if (chosen.has("drifter_r1_well")) wellBonusExtra += 0.15;
-  if (chosen.has("drifter_r1_cadence")) organCdReduce += 0.16;
-  if (chosen.has("drifter_r2_revive")) {
-    reviveSpeedMult += 0.45;
-    hpMult += 0.18;
-  }
-  if (chosen.has("drifter_r2_glide")) {
-    dashCdReduce += 0.18;
-    thrustMult += 0.1;
-  }
-  if (chosen.has("drifter_r3_overdrive")) {
-    damageMult += 0.2;
-    staggerMult += 0.2;
-  }
-  if (chosen.has("drifter_r3_dualwell")) extraDashCharges += 1;
-
   return {
     hpMult,
     damageMult,
@@ -651,7 +580,6 @@ export function computePlayerModifiers(
     staggerMult,
     organCooldownMult: Math.max(0.55, 1 - organCdReduce),
     extraDashCharges,
-    wellBonusExtra,
     perfectBraceBonus,
     reviveSpeedMult,
   };
@@ -742,7 +670,6 @@ export function salvageOwnedOrgan(
   const nextBlueprints: Record<CoreBodyPlanId, CreatureBlueprint> = {
     LANCER: bindBlueprintToOwnedInventory(profile.blueprintsByBody.LANCER, nextInventory),
     BASTION: bindBlueprintToOwnedInventory(profile.blueprintsByBody.BASTION, nextInventory),
-    DRIFTER: bindBlueprintToOwnedInventory(profile.blueprintsByBody.DRIFTER, nextInventory),
   };
   return {
     nextProfile: {
@@ -941,7 +868,6 @@ export function applyLootToProfile(
   const nextBlueprints: Record<CoreBodyPlanId, CreatureBlueprint> = {
     LANCER: bindBlueprintToOwnedInventory(profile.blueprintsByBody.LANCER, nextInventory),
     BASTION: bindBlueprintToOwnedInventory(profile.blueprintsByBody.BASTION, nextInventory),
-    DRIFTER: bindBlueprintToOwnedInventory(profile.blueprintsByBody.DRIFTER, nextInventory),
   };
 
   return {

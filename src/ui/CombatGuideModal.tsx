@@ -11,7 +11,7 @@ import {
   Anchor,
   Zap,
 } from "lucide-react";
-import { CORE_BODY_PLANS, SIM_CONFIG } from "../config.ts";
+import { ALL_ORGAN_IDS, CORE_BODY_PLANS, SIM_CONFIG } from "../config.ts";
 import { CARAPACE_TYRANT_SPEC } from "../sim/bosses/carapaceTyrant.ts";
 import { TRAINING_DUMMY_SPEC } from "../sim/bosses/trainingDummy.ts";
 import { TutorialShotCanvas, type TutorialShotId } from "./TutorialShotStage.tsx";
@@ -58,18 +58,16 @@ const GUIDE_ENTRIES: GuideEntry[] = [
   },
   {
     id: "three-bodies",
-    title: "Three Hunter Bodies",
+    title: "Two Hunter Bodies",
     category: "ROLES & DASH VARIANTS",
     icon: Shield,
     summary:
-      "Choose between Lancer (agile 2-charge flanker with Dash-Strike stagger), Bastion (heavy juggernaut with -55% rear shell, tap-to-parry Shield-Brace, and hold-to-charge Siege Bull-Rush that pierces boss armor at longer cooldown), and Drifter (ranged medusa blooming a +35% damage Resonance Well on arrival, with passive out-of-combat regen and fast ally revives).",
+      "Choose between Lancer (agile 2-charge flanker with Dash-Strike stagger) and Bastion (heavy juggernaut with -55% rear shell, tap-to-parry Shield-Brace, and hold-to-charge Siege Bull-Rush that pierces boss armor at longer cooldown).",
     lookFor:
-      "Bastion's glowing golden frontal shield and charging prow spearhead, Lancer's cyan Dash-Strike ring, and Drifter's cyan-violet Resonance Well aura at dash landing.",
+      "Bastion's glowing golden frontal shield and charging prow spearhead, and Lancer's cyan Dash-Strike ring.",
     howToUse:
-      "Flank rear weak points as Lancer, hold Space as Bastion to unleash armor-piercing Siege Rams or tap Space to Perfect Brace, or dash into safe firing water as Drifter to plant a +35% damage Resonance Well for you and your ally.",
-    stats: `Lancer ${CORE_BODY_PLANS.LANCER.dashMaxCharges} charges · Bastion Siege Ram ${SIM_CONFIG.bastionSiegeRamMinDamage}–${SIM_CONFIG.bastionSiegeRamMaxDamage} DMG · Drifter +${Math.round(
-      SIM_CONFIG.drifterResonanceWellDamageBonus * 100
-    )}% Well`,
+      "Flank rear weak points as Lancer, or hold Space as Bastion to unleash armor-piercing Siege Rams or tap Space to Perfect Brace.",
+    stats: `Lancer ${CORE_BODY_PLANS.LANCER.dashMaxCharges} charges · Bastion Siege Ram ${SIM_CONFIG.bastionSiegeRamMinDamage}–${SIM_CONFIG.bastionSiegeRamMaxDamage} DMG`,
   },
   {
     id: "boss-breakables",
@@ -129,16 +127,16 @@ const GUIDE_ENTRIES: GuideEntry[] = [
   },
   {
     id: "voltaic-ink",
-    title: "Synergies, Merging & Progression",
+    title: "Merging & Progression",
     category: "HUB META LOOP",
     icon: Zap,
     summary:
-      "Place owned organs adjacently (or across Calcified Spine / Drifter Core) to unlock 14 synergies. Merge 3× Rank 1 → Rank 2 and 2× Rank 2 → Rank 3 (same ilvl; Apex merges only with Apex) for physical/functional upgrades, salvage surplus organs for Essence, and unlock up to 9 Class Skills across all 3 bodies via first clears.",
+      "Merge 3× Rank 1 → Rank 2 and 2× Rank 2 → Rank 3 (same ilvl; Apex merges only with Apex) for physical/functional upgrades, salvage surplus organs for Essence, and unlock up to 9 Class Skills across both bodies via first clears.",
     lookFor:
-      "Glowing live synergy arcs in the Hub, physical organ growth at R2/R3, and golden pulsing APEX halos (-15% CD & +20% stagger).",
+      "Physical organ growth at R2/R3, and golden pulsing APEX halos (-15% CD & +20% stagger).",
     howToUse:
       "Clear Carapace Tyrant, Siege Siphon, and Abyssal Angler across Normal, Hard (ilvl 2), and Nightmare (ilvl 3 + Apex). Fire primary organs with LMB and utility organs with RMB.",
-    stats: `12 Organs · 14 Synergies · 9 First-Clear Skill Points`,
+    stats: `${ALL_ORGAN_IDS.length} Organs · 9 First-Clear Skill Points`,
   },
 ];
 

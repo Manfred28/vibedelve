@@ -33,7 +33,6 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
     HARD: 3.35,
     NIGHTMARE: 2.95,
   },
-  dropPool: ["HARPOON_TENDRIL", "VOLTAIC_NODE", "INK_VENT", "BUMPER_SAC"],
   waveCount: 2,
   minorEnemyKinds: ["SPARK_EEL", "VENT_SPITTER"],
   breakables: [

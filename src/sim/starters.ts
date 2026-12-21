@@ -5,10 +5,9 @@ import type { CoreBodyPlanId, CreatureBlueprint } from "./types.ts";
 const DEG = Math.PI / 180;
 
 /**
- * Creates the locked starting kit blueprint for each of the three player bodies:
+ * Creates the locked starting kit blueprint for each player body:
  * - LANCER:  2x Jet Flagella + 1x Bone Spike ("horn") — 6 Biomass
  * - BASTION: 2x Jet Flagella + 1x Bone Spike ("horn") — 6 Biomass
- * - DRIFTER: 2x Jet Flagella + 1x Recoil Spitter      — 7 Biomass
  */
 export function createStarterBlueprint(
   coreBodyPlan: CoreBodyPlanId = "LANCER",
@@ -51,71 +50,36 @@ export function createStarterBlueprint(
     };
   }
 
-  if (coreBodyPlan === "BASTION") {
-    // Respect Bastion's rear 150° shell lock (mounts stay within ±105° of front)
-    const horn = buildAttachedNode({
-      nodeId: "n1",
-      parent: "CORE",
-      organId: "BONE_SPIKE",
-      attachAngleRad: 0,
-      mountAngleRad: 0,
-      coreBodyPlan: "BASTION",
-    });
-    const jetL = buildAttachedNode({
-      nodeId: "n2",
-      parent: "CORE",
-      organId: "JET_FLAGELLA",
-      attachAngleRad: 94 * DEG,
-      mountAngleRad: 180 * DEG,
-      coreBodyPlan: "BASTION",
-    });
-    const jetR = buildAttachedNode({
-      nodeId: "n3",
-      parent: "CORE",
-      organId: "JET_FLAGELLA",
-      attachAngleRad: -94 * DEG,
-      mountAngleRad: 180 * DEG,
-      coreBodyPlan: "BASTION",
-    });
-    return {
-      id: opts?.id ?? "starter-bastion",
-      name: opts?.name ?? "Bastion",
-      color,
-      coreBodyPlan: "BASTION",
-      organs: [horn, jetL, jetR],
-    };
-  }
-
-  // DRIFTER: 2x Jet Flagella + 1x Recoil Spitter
-  const spitter = buildAttachedNode({
+  // Respect Bastion's rear 150° shell lock (mounts stay within ±105° of front)
+  const horn = buildAttachedNode({
     nodeId: "n1",
     parent: "CORE",
-    organId: "RECOIL_SPITTER",
+    organId: "BONE_SPIKE",
     attachAngleRad: 0,
     mountAngleRad: 0,
-    coreBodyPlan: "DRIFTER",
+    coreBodyPlan: "BASTION",
   });
   const jetL = buildAttachedNode({
     nodeId: "n2",
     parent: "CORE",
     organId: "JET_FLAGELLA",
-    attachAngleRad: 138 * DEG,
+    attachAngleRad: 94 * DEG,
     mountAngleRad: 180 * DEG,
-    coreBodyPlan: "DRIFTER",
+    coreBodyPlan: "BASTION",
   });
   const jetR = buildAttachedNode({
     nodeId: "n3",
     parent: "CORE",
     organId: "JET_FLAGELLA",
-    attachAngleRad: -138 * DEG,
+    attachAngleRad: -94 * DEG,
     mountAngleRad: 180 * DEG,
-    coreBodyPlan: "DRIFTER",
+    coreBodyPlan: "BASTION",
   });
   return {
-    id: opts?.id ?? "starter-drifter",
-    name: opts?.name ?? "Drifter",
+    id: opts?.id ?? "starter-bastion",
+    name: opts?.name ?? "Bastion",
     color,
-    coreBodyPlan: "DRIFTER",
-    organs: [spitter, jetL, jetR],
+    coreBodyPlan: "BASTION",
+    organs: [horn, jetL, jetR],
   };
 }

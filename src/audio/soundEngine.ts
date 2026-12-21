@@ -183,9 +183,6 @@ export class SoundEngine {
       case "PERFECT_BRACE":
         if (this.canTrigger(cue.kind, 0.1)) this.synthPerfectBraceGong(gainScale * 1.25);
         break;
-      case "DECOY_SPAWN":
-        if (this.canTrigger(cue.kind, 0.09)) this.synthInkVent(gainScale * 0.85);
-        break;
       case "BOSS_TELL":
         if (this.canTrigger(cue.kind, 0.18)) this.synthBossTell(gainScale * 0.9);
         break;
@@ -204,30 +201,16 @@ export class SoundEngine {
       case "SPIKE_HIT":
         if (this.canTrigger(cue.kind, 0.07)) this.synthSpikeClang(gainScale);
         break;
-      case "SUPERHEATED_HIT":
-        if (this.canTrigger(cue.kind, 0.07)) {
-          this.synthSpikeClang(gainScale * 1.15);
-          this.synthAcidSizzle(gainScale * 0.8);
-        }
-        break;
       case "BUMPER_BOING":
         if (this.canTrigger(cue.kind, 0.06)) this.synthBumperBoing(gainScale * 1.05);
         break;
       case "BUMPER_BLAST":
-      case "SLINGSHOT_BLAST":
         if (this.canTrigger(cue.kind, 0.09)) this.synthBumperBlast(gainScale * 1.1);
-        break;
-      case "JET_BURST":
-        if (this.canTrigger(cue.kind, 0.08)) this.synthJetWhoosh(gainScale);
-        break;
-      case "WEAPON_CHARGE":
-        if (this.canTrigger(cue.kind, 0.08)) this.synthWeaponCharge(gainScale * 0.72);
         break;
       case "SPITTER_FIRE":
         if (this.canTrigger(cue.kind, 0.07)) this.synthSpitterPop(gainScale);
         break;
       case "ACID_HIT":
-      case "SIEGE_HIT":
         if (this.canTrigger(cue.kind, 0.06)) this.synthAcidSizzle(gainScale);
         break;
       case "HARPOON_FIRE":
@@ -240,8 +223,6 @@ export class SoundEngine {
         if (this.canTrigger(cue.kind, 0.09)) this.synthGrinderBuzz(gainScale);
         break;
       case "BLISTER_EXPLODE":
-      case "REACTIVE_BLAST":
-      case "BOMB_EXPLODE":
         if (this.canTrigger(cue.kind, 0.1)) this.synthBlisterDrop(gainScale * 1.1);
         break;
       case "CHITIN_BLOCK":
@@ -252,9 +233,6 @@ export class SoundEngine {
           this.synthSpikeClang(gainScale * 1.25);
           this.synthFleshHit(gainScale * 0.72);
         }
-        break;
-      case "FLESH_HIT":
-        if (this.canTrigger(cue.kind, 0.07)) this.synthFleshHit(gainScale * 0.82);
         break;
       case "SHELL_DEFLECT":
         if (this.canTrigger(cue.kind, 0.06)) this.synthShellDeflect(gainScale);
@@ -270,9 +248,6 @@ export class SoundEngine {
         break;
       case "INK_VENT":
         if (this.canTrigger(cue.kind, 0.1)) this.synthInkVent(gainScale);
-        break;
-      case "INK_IGNITE":
-        if (this.canTrigger(cue.kind, 0.1)) this.synthWeaponCharge(gainScale * 1.05);
         break;
       case "CREATURE_KO":
         if (this.canTrigger(cue.kind, 0.25)) this.synthCreatureKO(gainScale);
@@ -466,40 +441,6 @@ export class SoundEngine {
       osc.connect(gain).connect(out);
       osc.start(t);
       osc.stop(t + 0.19);
-    });
-  }
-
-  private synthScrapEat(vol: number): void {
-    const ctx = this.ctx!;
-    const out = this.getOutput();
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(this.jitter(280, 0.05), now);
-    osc.frequency.exponentialRampToValueAtTime(this.jitter(590, 0.05), now + 0.09);
-    gain.gain.setValueAtTime(0.2 * vol, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-    osc.connect(gain).connect(out);
-    osc.start(now);
-    osc.stop(now + 0.13);
-  }
-
-  private synthBloomSpawn(vol: number): void {
-    const ctx = this.ctx!;
-    const out = this.getOutput();
-    const now = ctx.currentTime;
-    [330, 495].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      const t = now + i * 0.07;
-      osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.13 * vol, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-      osc.connect(gain).connect(out);
-      osc.start(t);
-      osc.stop(t + 0.36);
     });
   }
 
@@ -787,23 +728,6 @@ export class SoundEngine {
       src.start(now);
       src.stop(now + 0.09);
     }
-  }
-
-  private synthWeaponCharge(vol: number): void {
-    const ctx = this.ctx!;
-    const out = this.getOutput();
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(this.jitter(310, 0.06), now);
-    osc.frequency.exponentialRampToValueAtTime(this.jitter(760, 0.06), now + 0.15);
-    gain.gain.setValueAtTime(0.01, now);
-    gain.gain.linearRampToValueAtTime(0.12 * vol, now + 0.12);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
-    osc.connect(gain).connect(out);
-    osc.start(now);
-    osc.stop(now + 0.18);
   }
 
   private synthShellDeflect(vol: number): void {

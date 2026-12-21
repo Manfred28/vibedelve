@@ -6,10 +6,6 @@ import {
   isSpinJetNode,
   wrapAngleRad,
 } from "./physics.ts";
-import {
-  getSynergyPartnerNodeId,
-  nodeHasSynergy,
-} from "./synergies.ts";
 import { getEffectiveOrganPowerMult } from "./progression.ts";
 import type {
   ArenaToyEntity,
@@ -25,7 +21,6 @@ import type {
   OrganNode,
   ProjectileKind,
   SimEventCueKind,
-  SynergyId,
   TetherConstraint,
 } from "./types.ts";
 
@@ -56,7 +51,6 @@ export interface OrganHookContext {
     wx: number,
     wy: number
   ): void;
-  healCreature(target: CreatureEntity, amount: number): void;
   spawnProjectile(params: {
     ownerCreatureId: number;
     kind: ProjectileKind;
@@ -69,7 +63,6 @@ export interface OrganHookContext {
     damage: number;
     knockback: number;
     ticksRemaining: number;
-    explosionRadius?: number;
     pierceRemaining?: number;
   }): void;
   emitCue(
@@ -84,31 +77,18 @@ export interface OrganHookContext {
     targetCreatureId?: number,
     organId?: OrganId
   ): void;
-  recordSynergyProc(creatureId: number, synergyId: SynergyId): void;
   requestHitStop(ticks: number): void;
   spawnInkCloud(
     owner: CreatureEntity,
     x: number,
     y: number,
     radius: number,
-    durationTicks: number,
-    hasWhirlpool: boolean
+    durationTicks: number
   ): void;
-  igniteNearbyInkClouds(
-    owner: CreatureEntity,
-    x: number,
-    y: number,
-    searchRadius: number
-  ): boolean;
   triggerVoltaicDischarge(
     owner: CreatureEntity,
     organ: MountedOrganState,
-    opts?: {
-      free?: boolean;
-      targetX?: number;
-      targetY?: number;
-      fromFaraday?: boolean;
-    }
+    opts?: { free?: boolean }
   ): boolean;
   hasActiveTerrainAnchor(creatureId: number): boolean;
   releaseTerrainAnchors(creatureId: number): boolean;
@@ -501,96 +481,6 @@ export function buildAttachedNode(params: {
   };
 }
 
-export function rescaleBlueprintForCorePlan(
-  blueprint: CreatureBlueprint,
-  nextCorePlan: CoreBodyPlanId
-): CreatureBlueprint {
-  const nextPlan = CORE_BODY_PLANS[nextCorePlan];
-  const nextCoreR = nextPlan.radius;
-  const sorted = blueprint.organs.slice().sort((a, b) => a.depth - b.depth);
-  const transformById = new Map<
-    string,
-    { oldX: number; oldY: number; newX: number; newY: number; rotDelta: number; segment?: "CORE" | "TAIL" }
-  >();
-  const keptIds = new Set<string>();
-  const nextOrgans: OrganNode[] = [];
-
-  for (const node of sorted) {
-    const allowedDepth = getMaxDepthForOrgan(node.organId, nextCorePlan);
-    if (node.depth > allowedDepth) continue;
-    if (node.parentId !== "CORE" && !keptIds.has(node.parentId)) continue;
-
-    const candR = ORGAN_SPECS[node.organId].radius;
-    if (node.parentId === "CORE") {
-      const keepTail = nextPlan.hasArticulatedTail && node.mountSegment === "TAIL";
-      const anchorX = keepTail ? -nextPlan.tailOffset : 0;
-      const anchorR = keepTail ? nextPlan.tailRadius : nextCoreR;
-      const oldAng = Math.atan2(node.localY, node.localX - (node.mountSegment === "TAIL" ? -42 : 0));
-      let newAng = oldAng;
-      if (!keepTail && nextPlan.rearArmorArcRad > 0 && isAngleInRearArmorArc(oldAng, nextCorePlan)) {
-        const edgeLimit = Math.PI - nextPlan.rearArmorArcRad * 0.5 - 0.14;
-        newAng = oldAng >= 0 ? edgeLimit : -edgeLimit;
-      }
-      const rotDelta = wrapAngleRad(newAng - oldAng);
-      const targetDist = anchorR + candR * SIM_CONFIG.organSnapEmbedFactor;
-      const nx = Math.round((anchorX + Math.cos(newAng) * targetDist) * 10) / 10;
-      const ny = Math.round(Math.sin(newAng) * targetDist * 10) / 10;
-      const seg = keepTail ? ("TAIL" as const) : undefined;
-      transformById.set(node.nodeId, {
-        oldX: node.localX,
-        oldY: node.localY,
-        newX: nx,
-        newY: ny,
-        rotDelta,
-        segment: seg,
-      });
-      const updated: OrganNode = {
-        ...node,
-        localX: nx,
-        localY: ny,
-        mountAngleRad: wrapAngleRad(node.mountAngleRad + rotDelta),
-        mountSegment: seg,
-      };
-      if (!seg) delete updated.mountSegment;
-      keptIds.add(node.nodeId);
-      nextOrgans.push(updated);
-    } else {
-      const parentT = transformById.get(node.parentId);
-      if (!parentT) continue;
-      const relX = node.localX - parentT.oldX;
-      const relY = node.localY - parentT.oldY;
-      const cosD = Math.cos(parentT.rotDelta);
-      const sinD = Math.sin(parentT.rotDelta);
-      const nx = Math.round((parentT.newX + relX * cosD - relY * sinD) * 10) / 10;
-      const ny = Math.round((parentT.newY + relX * sinD + relY * cosD) * 10) / 10;
-      transformById.set(node.nodeId, {
-        oldX: node.localX,
-        oldY: node.localY,
-        newX: nx,
-        newY: ny,
-        rotDelta: parentT.rotDelta,
-        segment: parentT.segment,
-      });
-      const updated: OrganNode = {
-        ...node,
-        localX: nx,
-        localY: ny,
-        mountAngleRad: wrapAngleRad(node.mountAngleRad + parentT.rotDelta),
-        mountSegment: parentT.segment,
-      };
-      if (!parentT.segment) delete updated.mountSegment;
-      keptIds.add(node.nodeId);
-      nextOrgans.push(updated);
-    }
-  }
-
-  return {
-    ...blueprint,
-    coreBodyPlan: nextCorePlan,
-    organs: nextOrgans,
-  };
-}
-
 export function computeBlueprintPhysicsPreview(
   blueprint: CreatureBlueprint
 ): {
@@ -656,7 +546,7 @@ export function fireBumperBlast(
   ctx: OrganHookContext,
   creature: CreatureEntity,
   organ: MountedOrganState,
-  opts: { overcharged?: boolean; freeTrigger?: boolean } = {}
+  opts: { freeTrigger?: boolean } = {}
 ): void {
   const spec = ORGAN_SPECS.BUMPER_SAC;
   const rank = organ.node.rank ?? 1;
@@ -668,19 +558,15 @@ export function fireBumperBlast(
   const apexStagMult = isApex ? 1 + SIM_CONFIG.apexStaggerBonus : 1;
 
   const radius =
-    (spec.bumperBlastRadius ?? 195) * rankRadiusMult * (opts.overcharged ? 1.15 : 1);
+    (spec.bumperBlastRadius ?? 195) * rankRadiusMult;
   const impulse =
-    (spec.bumperBlastImpulse ?? 8800) *
-    rankImpulseMult *
-    (opts.overcharged ? SIM_CONFIG.synergySlingshotImpulseMult : 1);
+    (spec.bumperBlastImpulse ?? 8800) * rankImpulseMult;
   const damage =
     (spec.bumperBlastDamage ?? 16) *
-    (opts.overcharged ? 1.3 : 1) *
     organMult *
     (creature.damageMult ?? 1);
   const stagger =
     (spec.bumperBlastStagger ?? 14) *
-    (opts.overcharged ? 1.35 : 1) *
     organMult *
     apexStagMult *
     (creature.staggerMult ?? 1);
@@ -694,12 +580,6 @@ export function fireBumperBlast(
     organ.maxCooldownTicks = cd;
   }
   organ.flashTicks = 16;
-
-  // Pinball Thruster synergy: Bumper shock shaves 40% off current Dash recharge!
-  if (nodeHasSynergy(creature.activeSynergies, organ.node.nodeId, "PINBALL_THRUSTER")) {
-    creature.dashRechargeTicks = Math.floor(creature.dashRechargeTicks * 0.6);
-    ctx.recordSynergyProc(creature.id, "PINBALL_THRUSTER");
-  }
 
   for (let i = 0; i < ctx.creatures.length; i++) {
     const target = ctx.creatures[i];
@@ -742,13 +622,13 @@ export function fireBumperBlast(
   }
 
   ctx.emitCue(
-    opts.overcharged ? "SLINGSHOT_BLAST" : "BUMPER_BLAST",
+    "BUMPER_BLAST",
     organ.worldX,
     organ.worldY,
-    opts.overcharged ? 1.25 : 1.0,
+    1.0,
     radius,
-    opts.overcharged ? "#fde047" : "#f59e0b",
-    opts.overcharged ? "SLINGSHOT!" : undefined,
+    "#f59e0b",
+    undefined,
     creature.id,
     undefined,
     "BUMPER_SAC"
@@ -758,8 +638,7 @@ export function fireBumperBlast(
 export function triggerBlisterExplosion(
   ctx: OrganHookContext,
   creature: CreatureEntity,
-  organ: MountedOrganState,
-  opts: { fromReactive?: boolean; dirX?: number; dirY?: number } = {}
+  organ: MountedOrganState
 ): void {
   const spec = ORGAN_SPECS.VOLATILE_BLISTER;
   const rank = organ.node.rank ?? 1;
@@ -771,13 +650,9 @@ export function triggerBlisterExplosion(
   const apexStagMult = isApex ? 1 + SIM_CONFIG.apexStaggerBonus : 1;
 
   const radius = (spec.blisterExplosionRadius ?? 185) * rankRadiusMult;
-  const impulse = opts.fromReactive
-    ? SIM_CONFIG.synergyReactiveCarapaceImpulse
-    : spec.blisterExplosionImpulse ?? 7400;
+  const impulse = spec.blisterExplosionImpulse ?? 7400;
   const damage =
-    (opts.fromReactive
-      ? SIM_CONFIG.synergyReactiveCarapaceDamage
-      : spec.blisterExplosionDamage ?? 26) *
+    (spec.blisterExplosionDamage ?? 26) *
     organMult *
     (creature.damageMult ?? 1);
   const stagger =
@@ -786,23 +661,21 @@ export function triggerBlisterExplosion(
     apexStagMult *
     (creature.staggerMult ?? 1);
 
-  if (!opts.fromReactive) {
-    const cd = Math.max(
-      12,
-      Math.round(spec.cooldownTicks * (creature.organCooldownMult ?? 1) * apexCdMult)
-    );
-    const baseRegrow = Math.max(120, (spec.blisterRegrowTicks ?? 360) - rankRegrowReductionTicks);
-    organ.disabledTicks = Math.max(
-      90,
-      Math.round(baseRegrow * (creature.organCooldownMult ?? 1) * apexCdMult)
-    );
-    organ.cooldownTicks = cd;
-    organ.maxCooldownTicks = cd;
-    const recoil = spec.blisterSelfRecoilImpulse ?? 2400;
-    const rx = -Math.cos(organ.worldAngle);
-    const ry = -Math.sin(organ.worldAngle);
-    applyImpulseAtWorldPoint(creature, rx * recoil, ry * recoil, organ.worldX, organ.worldY);
-  }
+  const cd = Math.max(
+    12,
+    Math.round(spec.cooldownTicks * (creature.organCooldownMult ?? 1) * apexCdMult)
+  );
+  const baseRegrow = Math.max(120, (spec.blisterRegrowTicks ?? 360) - rankRegrowReductionTicks);
+  organ.disabledTicks = Math.max(
+    90,
+    Math.round(baseRegrow * (creature.organCooldownMult ?? 1) * apexCdMult)
+  );
+  organ.cooldownTicks = cd;
+  organ.maxCooldownTicks = cd;
+  const recoil = spec.blisterSelfRecoilImpulse ?? 2400;
+  const rx = -Math.cos(organ.worldAngle);
+  const ry = -Math.sin(organ.worldAngle);
+  applyImpulseAtWorldPoint(creature, rx * recoil, ry * recoil, organ.worldX, organ.worldY);
   organ.flashTicks = 18;
 
   for (let i = 0; i < ctx.creatures.length; i++) {
@@ -815,8 +688,8 @@ export function triggerBlisterExplosion(
     if (effDist > radius) continue;
 
     const falloff = Math.max(0.42, 1 - effDist / (radius * 1.15));
-    const nx = dist > 1e-5 ? dx / dist : opts.dirX ?? Math.cos(organ.worldAngle);
-    const ny = dist > 1e-5 ? dy / dist : opts.dirY ?? Math.sin(organ.worldAngle);
+    const nx = dist > 1e-5 ? dx / dist : Math.cos(organ.worldAngle);
+    const ny = dist > 1e-5 ? dy / dist : Math.sin(organ.worldAngle);
 
     if (target.isPlayer && creature.isPlayer) {
       // Ally explosion knockback still applies (zero friendly damage per brief!)
@@ -839,22 +712,15 @@ export function triggerBlisterExplosion(
     );
   }
 
-  // Depth-Charge Plume synergy: ignite nearby Ink Clouds
-  if (nodeHasSynergy(creature.activeSynergies, organ.node.nodeId, "DEPTH_CHARGE_PLUME")) {
-    if (ctx.igniteNearbyInkClouds(creature, organ.worldX, organ.worldY, radius + 120)) {
-      ctx.recordSynergyProc(creature.id, "DEPTH_CHARGE_PLUME");
-    }
-  }
-
   ctx.requestHitStop(SIM_CONFIG.blisterHitStopTicks);
   ctx.emitCue(
-    opts.fromReactive ? "REACTIVE_BLAST" : "BLISTER_EXPLODE",
+    "BLISTER_EXPLODE",
     organ.worldX,
     organ.worldY,
     1.25,
     radius,
-    opts.fromReactive ? "#f43f5e" : "#ef4444",
-    opts.fromReactive ? "COUNTER BLAST!" : "BOOM!",
+    "#ef4444",
+    "BOOM!",
     creature.id,
     undefined,
     "VOLATILE_BLISTER"
@@ -945,33 +811,6 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         dashStrikeProc = true;
       }
 
-      // Superheated Lance synergy
-      const isSuperheated =
-        nodeHasSynergy(self.activeSynergies, selfOrgan.node.nodeId, "SUPERHEATED_LANCE") &&
-        (self.dashActiveTicks > 0 || tipSpeed >= SIM_CONFIG.synergySuperheatedSpeedThreshold);
-      if (isSuperheated) {
-        rawDmg += SIM_CONFIG.synergySuperheatedBonusDamage;
-        stagger += SIM_CONFIG.synergySuperheatedBonusStagger;
-        ctx.recordSynergyProc(self.id, "SUPERHEATED_LANCE");
-      }
-
-      // Serrated Ripper synergy
-      if (nodeHasSynergy(self.activeSynergies, selfOrgan.node.nodeId, "SERRATED_RIPPER")) {
-        rawDmg += SIM_CONFIG.synergyRipperBonusDamage;
-        stagger += SIM_CONFIG.synergyRipperBonusStagger;
-        ctx.recordSynergyProc(self.id, "SERRATED_RIPPER");
-      }
-
-      // Pendulum Scythe synergy
-      if (
-        nodeHasSynergy(self.activeSynergies, selfOrgan.node.nodeId, "PENDULUM_SCYTHE") &&
-        ctx.hasActiveTerrainAnchor(self.id) &&
-        tipSpeed >= SIM_CONFIG.synergyPendulumMinSpeed
-      ) {
-        rawDmg *= SIM_CONFIG.synergyPendulumDamageMult;
-        ctx.recordSynergyProc(self.id, "PENDULUM_SCYTHE");
-      }
-
       rawDmg = Math.min(SIM_CONFIG.spikeTotalRawDamageCap, rawDmg);
       const organMult = getEffectiveOrganPowerMult(rank, selfOrgan.node.ilvl, isApex);
       const apexStagMult = isApex ? 1 + SIM_CONFIG.apexStaggerBonus : 1;
@@ -1013,20 +852,6 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
           undefined,
           "#38bdf8",
           "LANCE STAGGER!",
-          self.id,
-          other.id,
-          "BONE_SPIKE"
-        );
-      } else if (isSuperheated) {
-        ctx.requestHitStop(SIM_CONFIG.spikeHitStopTicks);
-        ctx.emitCue(
-          "SUPERHEATED_HIT",
-          event.worldX,
-          event.worldY,
-          1.15,
-          undefined,
-          "#38bdf8",
-          "SCORCH!",
           self.id,
           other.id,
           "BONE_SPIKE"
@@ -1080,18 +905,6 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         self.dashStrikeTicks = 0;
       }
 
-      // Meat Hook synergy: bonus shred & heal on tethered target
-      const hasMeatHook =
-        nodeHasSynergy(self.activeSynergies, selfOrgan.node.nodeId, "MEAT_HOOK") &&
-        ctx.tethers.some(
-          (t) => t.sourceCreatureId === self.id && t.targetCreatureId === other.id && t.ticksRemaining > 0
-        );
-      if (hasMeatHook) {
-        dmg += SIM_CONFIG.synergyMeatHookBonusShred;
-        ctx.healCreature(self, SIM_CONFIG.synergyMeatHookHealPerSec * (11 / 60));
-        ctx.recordSynergyProc(self.id, "MEAT_HOOK");
-      }
-
       const organMult = getEffectiveOrganPowerMult(rank, selfOrgan.node.ilvl, isApex);
       const apexStagMult = isApex ? 1 + SIM_CONFIG.apexStaggerBonus : 1;
       const apexCdMult = isApex ? SIM_CONFIG.apexCooldownMult : 1;
@@ -1141,42 +954,19 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
       const spec = ORGAN_SPECS.RECOIL_SPITTER;
       const rank = organ.node.rank ?? 1;
       const isApex = Boolean(organ.node.isApex);
-      const isBomb = nodeHasSynergy(creature.activeSynergies, organ.node.nodeId, "BOMB_LOBBER");
-      const isSiege = nodeHasSynergy(creature.activeSynergies, organ.node.nodeId, "SIEGE_MORTAR");
-      const isAnchored =
-        nodeHasSynergy(creature.activeSynergies, organ.node.nodeId, "ANCHORED_HOWITZER") &&
-        ctx.hasActiveTerrainAnchor(creature.id);
 
-      let speed = spec.spitterGlobSpeed ?? 740;
+      const speed = spec.spitterGlobSpeed ?? 740;
       let damage = spec.spitterGlobDamage ?? 10.5;
-      let recoil = spec.spitterRecoilImpulse ?? 2200;
+      const recoil = spec.spitterRecoilImpulse ?? 2200;
       let cd = spec.cooldownTicks;
-
-      if (isBomb) {
-        recoil *= SIM_CONFIG.synergyBombRecoilMult;
-        cd = Math.round(cd * SIM_CONFIG.synergyBombCooldownMult);
-        ctx.recordSynergyProc(creature.id, "BOMB_LOBBER");
-      } else if (isSiege) {
-        speed *= SIM_CONFIG.synergySiegeSpeedMult;
-        damage += SIM_CONFIG.synergySiegeBonusDamage;
-        recoil *= SIM_CONFIG.synergySiegeRecoilMult;
-        cd = Math.round(cd * SIM_CONFIG.synergySiegeCooldownMult);
-        ctx.recordSynergyProc(creature.id, "SIEGE_MORTAR");
-      }
-
-      if (isAnchored) {
-        speed *= SIM_CONFIG.synergyAnchoredSpeedMult;
-        recoil *= SIM_CONFIG.synergyAnchoredRecoilMult;
-        ctx.recordSynergyProc(creature.id, "ANCHORED_HOWITZER");
-      }
 
       const organMult = getEffectiveOrganPowerMult(rank, organ.node.ilvl, isApex);
       const apexCdMult = isApex ? SIM_CONFIG.apexCooldownMult : 1;
       damage *= organMult * (creature.damageMult ?? 1);
       cd = Math.max(8, Math.round(cd * (creature.organCooldownMult ?? 1) * apexCdMult));
 
-      const baseRadius = (isBomb ? 11.5 : spec.spitterGlobRadius ?? 9) * (rank >= 2 ? 1.2 : 1);
-      const basePierce = (isSiege ? 2 : 0) + (rank >= 2 ? 1 : 0);
+      const baseRadius = (spec.spitterGlobRadius ?? 9) * (rank >= 2 ? 1.2 : 1);
+      const basePierce = rank >= 2 ? 1 : 0;
       // Rank 3 functional upgrade: Twin-Spread Salvo (2 angled piercing globs!)
       const spreadAngles = rank === 3 ? [-0.115, 0.115] : [0];
       const perShotDmgMult = rank === 3 ? 0.68 : 1.0;
@@ -1187,7 +977,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         const sy = Math.sin(shotAng);
         ctx.spawnProjectile({
           ownerCreatureId: creature.id,
-          kind: isBomb ? "BOMB_GLOB" : isSiege ? "SIEGE_SLUG" : "ACID_GLOB",
+          kind: "ACID_GLOB",
           sourceNodeId: organ.node.nodeId,
           x: organ.worldX + sx * (organ.radius + 8),
           y: organ.worldY + sy * (organ.radius + 8),
@@ -1197,7 +987,6 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
           damage: damage * perShotDmgMult,
           knockback: spec.spitterGlobKnockback ?? 1800,
           ticksRemaining: spec.spitterGlobTicks ?? 68,
-          explosionRadius: isBomb ? SIM_CONFIG.synergyBombExplosionRadius : undefined,
           pierceRemaining: basePierce > 0 ? basePierce : undefined,
         });
       }
@@ -1215,7 +1004,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         organ.worldY + ny * organ.radius,
         0.75,
         undefined,
-        isBomb ? "#f97316" : "#a3e635",
+        "#a3e635",
         undefined,
         creature.id,
         undefined,
@@ -1284,12 +1073,8 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
       if (!forceFreeFire && (!input.boost || organ.cooldownTicks > 0)) return;
       fireBumperBlast(ctx, creature, organ, { freeTrigger: forceFreeFire });
     },
-    onContact(ctx, self, selfOrgan, other, _otherPart, event) {
+    onContact(ctx, self, _selfOrgan, other, _otherPart, event) {
       if (event.closingSpeed < 120) return;
-      if (nodeHasSynergy(self.activeSynergies, selfOrgan.node.nodeId, "PINBALL_THRUSTER")) {
-        self.dashRechargeTicks = Math.floor(self.dashRechargeTicks * 0.6);
-        ctx.recordSynergyProc(self.id, "PINBALL_THRUSTER");
-      }
       ctx.emitCue(
         "BUMPER_BOING",
         event.worldX,
@@ -1323,14 +1108,13 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
 
   CHITIN_PLATE: {
     id: "CHITIN_PLATE",
-    modifyIncomingDamage(ctx, self, selfOrgan, rawDamage, sourceX, sourceY) {
+    modifyIncomingDamage(ctx, self, selfOrgan, rawDamage) {
       const rank = selfOrgan.node.rank ?? 1;
       const isApex = Boolean(selfOrgan.node.isApex);
       const baseDr = ORGAN_SPECS.CHITIN_PLATE.chitinDamageReduction ?? 0.65;
       const rankBonus = rank === 3 ? 0.13 : rank === 2 ? 0.07 : 0; // 65% -> 72% -> 78%
       const apexBonus = isApex ? 0.05 : 0;
       const dr = Math.min(0.85, baseDr + rankBonus + apexBonus);
-      const apexCdMult = isApex ? SIM_CONFIG.apexCooldownMult : 1;
 
       selfOrgan.flashTicks = 10;
       ctx.emitCue(
@@ -1345,59 +1129,6 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         self.id,
         "CHITIN_PLATE"
       );
-
-      // Reactive Carapace synergy
-      if (
-        selfOrgan.synergyCooldownTicks <= 0 &&
-        nodeHasSynergy(self.activeSynergies, selfOrgan.node.nodeId, "REACTIVE_CARAPACE")
-      ) {
-        const partnerId = getSynergyPartnerNodeId(
-          self.activeSynergies,
-          selfOrgan.node.nodeId,
-          "REACTIVE_CARAPACE"
-        );
-        const blister = self.organs.find((o) => o.node.nodeId === partnerId);
-        if (blister) {
-          selfOrgan.synergyCooldownTicks = Math.round(
-            SIM_CONFIG.synergyReactiveCarapaceCooldownTicks * apexCdMult
-          );
-          const dx = sourceX - selfOrgan.worldX;
-          const dy = sourceY - selfOrgan.worldY;
-          const d = Math.hypot(dx, dy) || 1;
-          triggerBlisterExplosion(ctx, self, blister, {
-            fromReactive: true,
-            dirX: dx / d,
-            dirY: dy / d,
-          });
-          ctx.recordSynergyProc(self.id, "REACTIVE_CARAPACE");
-        }
-      }
-
-      // Faraday Shell synergy
-      if (
-        selfOrgan.synergyCooldownTicks <= 0 &&
-        nodeHasSynergy(self.activeSynergies, selfOrgan.node.nodeId, "FARADAY_SHELL")
-      ) {
-        const partnerId = getSynergyPartnerNodeId(
-          self.activeSynergies,
-          selfOrgan.node.nodeId,
-          "FARADAY_SHELL"
-        );
-        const volt = self.organs.find((o) => o.node.nodeId === partnerId);
-        if (volt) {
-          volt.voltaicCharge = Math.min(100, (volt.voltaicCharge ?? 0) + SIM_CONFIG.synergyFaradayChargeGain);
-          selfOrgan.synergyCooldownTicks = Math.round(
-            SIM_CONFIG.synergyFaradayCooldownTicks * apexCdMult
-          );
-          ctx.triggerVoltaicDischarge(self, volt, {
-            free: true,
-            targetX: sourceX,
-            targetY: sourceY,
-            fromFaraday: true,
-          });
-          ctx.recordSynergyProc(self.id, "FARADAY_SHELL");
-        }
-      }
 
       return rawDamage * (1 - dr);
     },
@@ -1493,23 +1224,13 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
 
       const cloudRadius = (spec.inkCloudRadius ?? 132) * rankRadiusMult;
       const cloudDuration = (spec.inkCloudDurationTicks ?? 270) + rankDurationExtra;
-      const hasWhirlpool = nodeHasSynergy(
-        creature.activeSynergies,
-        organ.node.nodeId,
-        "WHIRLPOOL_GULLET"
-      );
       ctx.spawnInkCloud(
         creature,
         organ.worldX,
         organ.worldY,
         cloudRadius,
-        cloudDuration,
-        hasWhirlpool
+        cloudDuration
       );
-      if (hasWhirlpool) {
-        ctx.recordSynergyProc(creature.id, "WHIRLPOOL_GULLET");
-      }
-
       const recoil = spec.inkVentRecoilImpulse ?? 2800;
       const nx = -Math.cos(organ.worldAngle);
       const ny = -Math.sin(organ.worldAngle);

@@ -4,7 +4,6 @@ import type {
   OrganDepth,
   OrganId,
   OrganSizeClass,
-  SynergyId,
 } from "./sim/types.ts";
 
 export interface CoreBodyPlanSpec {
@@ -27,9 +26,6 @@ export interface CoreBodyPlanSpec {
   maxSmallDepth: OrganDepth;
   maxMediumDepth: OrganDepth;
   lateralGripMult: number;
-  coreIsConduit: boolean;
-  reviveSpeedMult: number;
-  outOfCombatRegenPerSec: number;
   rearArmorArcRad: number;       // Total arc around Math.PI (rear) protected by built-in carapace
   rearArmorDR: number;           // Damage reduction fraction on rear core shell hits
   hasArticulatedTail: boolean;   // True for Lancer coupled pendulum rear lobe
@@ -43,11 +39,10 @@ export interface CoreBodyPlanSpec {
   dashDurationTicks: number;
   dashIframeTicks: number;
   dashCooldownTicks: number;
-  dashVariant: "LANCER_LUNGE" | "BASTION_BRACE" | "DRIFTER_WELL";
+  dashVariant: "LANCER_LUNGE" | "BASTION_BRACE";
   braceDurationTicks: number;
   perfectBraceWindowTicks: number;
   dashStrikeWindowTicks: number;
-  decoyDurationTicks: number;
 }
 
 export interface OrganSpec {
@@ -119,17 +114,6 @@ export interface OrganSpec {
   inkCloudRadius?: number;
   inkCloudDurationTicks?: number;
   inkVentRecoilImpulse?: number;
-}
-
-export interface SynergySpec {
-  id: SynergyId;
-  name: string;
-  organA: OrganId;
-  organB: OrganId;
-  color: string;
-  plainEffect: string;
-  shortRule: string;
-  description: string;
 }
 
 export interface EssenceStatConfig {
@@ -215,9 +199,6 @@ export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
     maxSmallDepth: 4,
     maxMediumDepth: 2,
     lateralGripMult: 1.18,
-    coreIsConduit: false,
-    reviveSpeedMult: 1.0,
-    outOfCombatRegenPerSec: 0,
     rearArmorArcRad: 0,
     rearArmorDR: 0,
     hasArticulatedTail: true,
@@ -234,7 +215,6 @@ export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
     braceDurationTicks: 0,
     perfectBraceWindowTicks: 0,
     dashStrikeWindowTicks: 22,
-    decoyDurationTicks: 0,
   },
   BASTION: {
     id: "BASTION",
@@ -256,9 +236,6 @@ export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
     maxSmallDepth: 3,
     maxMediumDepth: 3,
     lateralGripMult: 1.12,
-    coreIsConduit: false,
-    reviveSpeedMult: 1.0,
-    outOfCombatRegenPerSec: 0,
     rearArmorArcRad: (150 * Math.PI) / 180,
     rearArmorDR: 0.55,
     hasArticulatedTail: false,
@@ -275,55 +252,12 @@ export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
     braceDurationTicks: 36,      // 0.60s movable Shield-March + knockback immunity
     perfectBraceWindowTicks: 16, // 0.267s generous frontal parry window (+ dash-in ticks)
     dashStrikeWindowTicks: 0,
-    decoyDurationTicks: 0,
-  },
-  DRIFTER: {
-    id: "DRIFTER",
-    name: "Drifter",
-    roleTitle: "Ranged & Resonance Support",
-    traitName: "Neural Membrane",
-    traitShort: "Core links nearby D1 organs · Faster revives · Out-of-combat HP regen",
-    dashSummary: "Slip (~165px) leaving a 4.5s Resonance Well (+35% DMG) where you land",
-    weakness: "Weak melee & light hull — standing in your Well invites targeted boss AoEs",
-    tagline:
-      "Symbiotic ranged specialist whose dash blooms a +35% damage Resonance Well at arrival for you and your ally.",
-    radius: 28,
-    mass: 10.5,
-    maxHp: 225,
-    turnTorqueMult: 1.08,
-    cruiseMult: 1.03,
-    biomassBudget: 18,
-    accentColor: "#22d3ee",
-    maxSmallDepth: 3,
-    maxMediumDepth: 2,
-    lateralGripMult: 1.14,
-    coreIsConduit: true,
-    reviveSpeedMult: 1.5,
-    outOfCombatRegenPerSec: 5.5,
-    rearArmorArcRad: 0,
-    rearArmorDR: 0,
-    hasArticulatedTail: false,
-    tailRadius: 0,
-    tailOffset: 0,
-    meleeDamageMult: 0.72,
-    bossKnockbackTakenMult: 1.12,
-    dashMaxCharges: 1,
-    dashDistancePx: 165,
-    dashDurationTicks: 10, // 0.167s
-    dashIframeTicks: 9,    // 0.150s
-    dashCooldownTicks: 156, // 2.60s base (~2.17s w/ 2 Jets)
-    dashVariant: "DRIFTER_WELL",
-    braceDurationTicks: 0,
-    perfectBraceWindowTicks: 0,
-    dashStrikeWindowTicks: 0,
-    decoyDurationTicks: 0,
   },
 };
 
 export const ALL_CORE_BODY_PLAN_IDS: readonly CoreBodyPlanId[] = [
   "LANCER",
   "BASTION",
-  "DRIFTER",
 ];
 
 export const SIM_CONFIG = {
@@ -340,8 +274,6 @@ export const SIM_CONFIG = {
   maxOrgansPerCreature: 16,
   organOverlapFactor: 0.85,
   organSnapEmbedFactor: 0.72,
-  organProximitySynergyPad: 12,
-  drifterCoreConduitMaxAngleRad: (95 * Math.PI) / 180,
   lancerTailMaxAngleRad: (58 * Math.PI) / 180,
   lancerTailSpringK: 44,
   lancerTailDamping: 6.8,
@@ -378,10 +310,6 @@ export const SIM_CONFIG = {
   spinJetNetTorqueThreshold: 26000,
 
   // Universal Dash Defaults & Jet Scaling
-  universalDashDistancePx: 180,
-  universalDashDurationTicks: 11,  // 0.183s
-  universalDashIframeTicks: 9,     // 0.150s
-  universalDashCooldownTicks: 144, // 2.40s tactical dodge CD (WASD is primary movement)
   dashJetDistanceBonusCap: 0.30,   // Up to +30% dash distance from Jets
   dashJetCooldownReduceCap: 0.24,  // Up to -24% dash cooldown from Jets
   dashExitResidualSpeedFrac: 0.26, // Crisp exit settle without dead-stop stutter
@@ -406,11 +334,6 @@ export const SIM_CONFIG = {
   bastionSiegeRamMinStagger: 18,
   bastionSiegeRamMaxStagger: 56,
   bastionSiegeRamArmorPierceFrac: 0.65,  // Pierces 65% of boss front armor shell!
-  // Drifter Arrival Resonance Well (+35% damage while standing in landing AoE)
-  drifterResonanceWellRadius: 125,
-  drifterResonanceWellDurationTicks: 270, // 4.5s
-  drifterResonanceWellDamageBonus: 0.35,  // +35% damage dealt inside Well
-  drifterOutOfCombatDelayTicks: 3.5 * 60,
 
   // Positional slop correction (Baumgarte-style)
   positionSlop: 0.2,
@@ -423,7 +346,6 @@ export const SIM_CONFIG = {
 
   // Arena Geometry (Clean Basin, Soft Outer Current)
   arenaRadius: 920,
-  abyssalCurrentStart: 820,
   abyssalCurrentStiffness: 65,
   abyssalHardWallStiffness: 210,
   testDriveArenaRadius: 290,
@@ -445,8 +367,6 @@ export const SIM_CONFIG = {
   // Combat & Melee / Ranged Balance
   aoeBlastDampenWindowTicks: 16,
   aoeBlastDampenFactor: 0.45,
-  heavyImpactHitStopThreshold: 235,
-  heavyImpactHitStopTicks: 2,
   blisterHitStopTicks: 3,
   spikeHitStopTicks: 2,
   spikeSpinBonusMinOmega: 1.2,
@@ -496,52 +416,15 @@ export const SIM_CONFIG = {
   guestReconcileBlendMs: 100,
   guestReconcileSnapPx: 160,
 
-  // Synergy Constants
-  synergyBombExplosionRadius: 125,
-  synergyBombExplosionImpulse: 3400,
-  synergyBombExplosionDamage: 14,
-  synergyBombRecoilMult: 1.2,
-  synergyBombCooldownMult: 1.22,
-  synergySuperheatedSpeedThreshold: 290,
-  synergySuperheatedBonusDamage: 10,
-  synergySuperheatedBonusStagger: 8,
-  synergySlingshotRange: 175,
-  synergySlingshotCooldownTicks: 90,
-  synergySlingshotImpulseMult: 1.35,
-  synergyReactiveCarapaceCooldownTicks: 120,
-  synergyReactiveCarapaceImpulse: 6400,
-  synergyReactiveCarapaceDamage: 22,
-  synergyMeatHookHealPerSec: 8,
-  synergyMeatHookBonusShred: 3,
-  synergyPinballTriggerSpeed: 120,
-  synergyPinballSpinImpulse: 1800,
-  synergyRipperBonusDamage: 6,
-  synergyRipperBonusStagger: 5,
-  synergySiegeSpeedMult: 1.2,
-  synergySiegeRecoilMult: 0.45,
-  synergySiegeBonusDamage: 4,
-  synergySiegeCooldownMult: 1.25,
   voltaicHydroDisruptThrustMult: 0.8,
   voltaicTripwireMaxDist: 175,
   voltaicTripwireCooldownTicks: 22,
   inkCloudProjectileDragRate: 5.5,
   inkCloudProjectileDeflectAccel: 240,
   inkCloudMaxPerCreature: 2,
-  synergyPendulumDamageMult: 1.4,
-  synergyPendulumMinSpeed: 155,
-  synergyAnchoredRecoilMult: 0.28,
-  synergyAnchoredSpeedMult: 1.25,
   anchorLatchReelImpulse: 2800,
   anchorReleaseSlingshotImpulse: 3800,
   anchorEnemyDiveImpulse: 2000,
-  synergyTeslaTetherPulseTicks: 18,
-  synergyTeslaTetherDamage: 5,
-  synergyFaradayChargeGain: 45,
-  synergyFaradayCooldownTicks: 65,
-  synergyDepthChargeFuseTicks: 22,
-  synergyDepthChargeDamage: 22,
-  synergyDepthChargeImpulse: 4800,
-  synergyWhirlpoolPullForce: 2200,
 } as const;
 
 export function getOrganRankRadiusMult(organId: OrganId, rank: 1 | 2 | 3 = 1): number {
@@ -554,45 +437,13 @@ export function getOrganRankRadiusMult(organId: OrganId, rank: 1 | 2 | 3 = 1): n
       return 1 + 0.16 * step; // 1.16x / 1.32x wider carapace shield
     case "GRINDER_MAW":
       return 1 + 0.14 * step; // 1.14x / 1.28x wider jaw hitbox
-    case "CALCIFIED_SPINE":
-      return 1 + 0.14 * step; // 1.14x / 1.28x extended reach
     default:
       return 1 + 0.08 * step; // Subtle physical growth on utility/ranged organs
   }
 }
 
-export function getOrganRankMassMult(organId: OrganId, rank: 1 | 2 | 3 = 1): number {
-  if (organId === "CALCIFIED_SPINE") {
-    return rank === 3 ? 0.70 : rank === 2 ? 0.85 : 1.0; // Hollowed calcified bone is lighter
-  }
-  return 1.0;
-}
-
 export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
   // === Boss 1: Carapace Tyrant Pool (4) ===
-  CALCIFIED_SPINE: {
-    id: "CALCIFIED_SPINE",
-    name: "Calcified Spine",
-    shortLabel: "Spine",
-    bossPool: "CARAPACE_TYRANT",
-    sizeClass: "SMALL",
-    maxDepth: 3,
-    role: "Structural Conduit (1-Hop)",
-    keybindHint: "Passive Conduit",
-    description:
-      "Lightweight bone extension that amplifies melee whip reach and bridges 1-hop synergies between attached organs.",
-    rankPhysicalDesc: [
-      "R2: +14% physical reach & -15% bone mass",
-      "R3: +28% physical reach & -30% bone mass",
-    ],
-    apexTraitDesc: "Apex: +15% conduit resonance & +20% connected stagger transfer",
-    accentColor: "#cbd5e1",
-    biomassCost: 1,
-    mass: 1.2,
-    radius: 10,
-    restitution: 0.35,
-    cooldownTicks: 0,
-  },
   BONE_SPIKE: {
     id: "BONE_SPIKE",
     name: "Bone Spike",
@@ -635,7 +486,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
       "R2: +16% wider shield arc & 72% damage block",
       "R3: +32% wider shield arc & 78% damage block",
     ],
-    apexTraitDesc: "Apex: +5% bonus block & -15% synergy counter CD",
+    apexTraitDesc: "Apex: +5% bonus block reduction",
     accentColor: "#94a3b8",
     biomassCost: 4,
     mass: 6.5,
@@ -904,7 +755,6 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
 };
 
 export const ALL_ORGAN_IDS: readonly OrganId[] = [
-  "CALCIFIED_SPINE",
   "BONE_SPIKE",
   "CHITIN_PLATE",
   "GRINDER_MAW",
@@ -918,163 +768,3 @@ export const ALL_ORGAN_IDS: readonly OrganId[] = [
   "BUMPER_SAC",
 ];
 
-export const SYNERGY_SPECS: Record<SynergyId, SynergySpec> = {
-  BOMB_LOBBER: {
-    id: "BOMB_LOBBER",
-    name: "Bomb Lobber",
-    organA: "VOLATILE_BLISTER",
-    organB: "RECOIL_SPITTER",
-    color: "#f97316",
-    plainEffect: "Acid shots explode into a stagger AoE blast",
-    shortRule: "Explosive AoE globs + bonus boss part splash",
-    description:
-      "Linked Blister infuses Recoil Spitter shots into explosive charges that detonate for AoE splash damage and stagger.",
-  },
-  SUPERHEATED_LANCE: {
-    id: "SUPERHEATED_LANCE",
-    name: "Superheated Lance",
-    organA: "JET_FLAGELLA",
-    organB: "BONE_SPIKE",
-    color: "#38bdf8",
-    plainEffect: "High-speed or dashing spikes ignite with plasma",
-    shortRule: "+10 scorch damage & +8 stagger while dashing/fast",
-    description:
-      "During Dash or above 290 px/s, the linked Bone Spike ignites with plasma for bonus scorch damage and stagger.",
-  },
-  SLINGSHOT_WHIP: {
-    id: "SLINGSHOT_WHIP",
-    name: "Slingshot Whip",
-    organA: "HARPOON_TENDRIL",
-    organB: "BUMPER_SAC",
-    color: "#fbbf24",
-    plainEffect: "Reeling into range triggers a free shockwave blast",
-    shortRule: "Auto-fires overcharged Bumper blast on tethered targets",
-    description:
-      "When a harpooned target enters Bumper range, the linked Bumper Sac fires a free overcharged stagger shockwave.",
-  },
-  REACTIVE_CARAPACE: {
-    id: "REACTIVE_CARAPACE",
-    name: "Reactive Carapace",
-    organA: "CHITIN_PLATE",
-    organB: "VOLATILE_BLISTER",
-    color: "#f43f5e",
-    plainEffect: "Blocking triggers an outward counter-blast",
-    shortRule: "Blocking on Bulwark triggers zero-recoil counter-blast",
-    description:
-      "Mitigating a hit on Chitin Bulwark unleashes an outward blast from the linked Blister with zero self-recoil.",
-  },
-  MEAT_HOOK: {
-    id: "MEAT_HOOK",
-    name: "Meat Hook",
-    organA: "GRINDER_MAW",
-    organB: "HARPOON_TENDRIL",
-    color: "#fb7185",
-    plainEffect: "Tethered foes take extra shred and heal you",
-    shortRule: "Bonus Maw shred & +8 HP/s leech while tethered",
-    description:
-      "Contacting a harpooned enemy with Grinder Maw inflicts bonus shred damage and restores 8 Core HP per second.",
-  },
-  PINBALL_THRUSTER: {
-    id: "PINBALL_THRUSTER",
-    name: "Pinball Thruster",
-    organA: "JET_FLAGELLA",
-    organB: "BUMPER_SAC",
-    color: "#fde047",
-    plainEffect: "Bumper shocks speed up Dash recovery",
-    shortRule: "Bumper impacts trim active Dash recharge by 40%",
-    description:
-      "High-energy Bumper Sac rebounds or shockwaves instantly shave 40% off your current Dash recharge timer.",
-  },
-  SERRATED_RIPPER: {
-    id: "SERRATED_RIPPER",
-    name: "Serrated Ripper",
-    organA: "BONE_SPIKE",
-    organB: "GRINDER_MAW",
-    color: "#e879f9",
-    plainEffect: "Spike hits carve bonus bleed & stagger",
-    shortRule: "Spike strikes add +6 shred damage & +5 stagger",
-    description:
-      "Bone Spike impacts next to Grinder Maw tear deeper into exposed boss weak points for bonus shred and stagger.",
-  },
-  SIEGE_MORTAR: {
-    id: "SIEGE_MORTAR",
-    name: "Siege Mortar",
-    organA: "RECOIL_SPITTER",
-    organB: "CHITIN_PLATE",
-    color: "#a3e635",
-    plainEffect: "Fires a piercing high-velocity slug with braced recoil",
-    shortRule: "Piercing slug (+4 dmg) while Bulwark braces 55% recoil",
-    description:
-      "Spitter launches a faster piercing slug that punches through minor enemies while Bulwark absorbs 55% of recoil.",
-  },
-  PENDULUM_SCYTHE: {
-    id: "PENDULUM_SCYTHE",
-    name: "Pendulum Scythe",
-    organA: "BIO_ANCHOR",
-    organB: "BONE_SPIKE",
-    color: "#2dd4bf",
-    plainEffect: "Swinging on a pylon anchor supercharges spike hits",
-    shortRule: "+40% spike damage while anchored above 155 px/s",
-    description:
-      "While Bio-Anchor is latched to terrain and swinging rapidly, the linked Bone Spike ignites for +40% melee damage.",
-  },
-  ANCHORED_HOWITZER: {
-    id: "ANCHORED_HOWITZER",
-    name: "Anchored Howitzer",
-    organA: "BIO_ANCHOR",
-    organB: "RECOIL_SPITTER",
-    color: "#34d399",
-    plainEffect: "Anchoring steadies recoil for faster long-range fire",
-    shortRule: "-72% recoil & +25% shot speed while anchored",
-    description:
-      "While braced on terrain via Bio-Anchor, linked Recoil Spitters suffer 72% less recoil and fire 25% faster shots.",
-  },
-  TESLA_TETHER: {
-    id: "TESLA_TETHER",
-    name: "Tesla Tether",
-    organA: "VOLTAIC_NODE",
-    organB: "HARPOON_TENDRIL",
-    color: "#818cf8",
-    plainEffect: "Electrifies your harpoon line with shock pulses",
-    shortRule: "Electrifies Harpoon tether for periodic shock damage",
-    description:
-      "Linked Voltaic Node channels periodic shock damage through an active Harpoon line.",
-  },
-  FARADAY_SHELL: {
-    id: "FARADAY_SHELL",
-    name: "Faraday Shell",
-    organA: "VOLTAIC_NODE",
-    organB: "CHITIN_PLATE",
-    color: "#60a5fa",
-    plainEffect: "Blocks charge Voltaic and counter-zap",
-    shortRule: "Bulwark hits charge Voltaic +45% & fire an arc bolt",
-    description:
-      "Mitigating a blow on Chitin Bulwark supercharges the linked Voltaic Node and fires an instant counter-arc.",
-  },
-  DEPTH_CHARGE_PLUME: {
-    id: "DEPTH_CHARGE_PLUME",
-    name: "Depth-Charge Plume",
-    organA: "INK_VENT",
-    organB: "VOLATILE_BLISTER",
-    color: "#e879f9",
-    plainEffect: "Blister blasts ignite ink clouds into shockwaves",
-    shortRule: "Blister blasts ignite Ink Clouds into delayed shockwaves",
-    description:
-      "Triggering Volatile Blister near an Ink Cloud ignites the plume after 0.36s for a wide secondary shockwave.",
-  },
-  WHIRLPOOL_GULLET: {
-    id: "WHIRLPOOL_GULLET",
-    name: "Whirlpool Gullet",
-    organA: "INK_VENT",
-    organB: "GRINDER_MAW",
-    color: "#c084fc",
-    plainEffect: "Ink clouds swirl minor foes into your jaws",
-    shortRule: "Ink Clouds form a gentle vortex pulling minor prey inward",
-    description:
-      "Ink Clouds vented near Grinder Maw swirl inward, pulling minor enemies into melee range.",
-  },
-};
-
-export const ALL_SYNERGY_IDS: readonly SynergyId[] = Object.keys(
-  SYNERGY_SPECS
-) as SynergyId[];

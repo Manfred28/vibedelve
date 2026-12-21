@@ -19,21 +19,6 @@ export const OrganIcon: React.FC<OrganIconProps> = ({
   const color = ORGAN_SPECS[organId].accentColor;
 
   switch (organId) {
-    case "CALCIFIED_SPINE":
-      return (
-        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" className={className}>
-          <path
-            d="M9.5 4.5L15 8L22.5 10.5V17.5L15 20L9.5 23.5L5.5 18.5V9.5L9.5 4.5Z"
-            fill="#475569"
-            stroke="#cbd5e1"
-            strokeWidth="1.4"
-            strokeLinejoin="round"
-          />
-          <ellipse cx="14" cy="14" rx="7.2" ry="5.6" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1.1" />
-          <circle cx="14" cy="14" r="3.4" fill="#38bdf8" opacity="0.88" />
-          <circle cx="14" cy="14" r="1.4" fill="#f0f9ff" />
-        </svg>
-      );
     case "JET_FLAGELLA":
       return (
         <svg width={size} height={size} viewBox="0 0 28 28" fill="none" className={className}>
@@ -191,7 +176,7 @@ interface CoreBodyPlanIconProps {
 }
 
 /**
- * Distinct living-organism Core silhouette icons matching Lancer, Bastion, and Drifter in Canvas 2D.
+ * Distinct living-organism Core silhouette icons matching Lancer and Bastion in Canvas 2D.
  */
 export const CoreBodyPlanIcon: React.FC<CoreBodyPlanIconProps> = ({
   planId,
@@ -242,8 +227,7 @@ export const CoreBodyPlanIcon: React.FC<CoreBodyPlanIconProps> = ({
     );
   }
 
-  if (planId === "BASTION") {
-    return (
+  return (
       <svg width={size} height={size} viewBox="0 0 64 64" fill="none" className={className}>
         {/* Chambered 150-degree rear armor shell */}
         <path
@@ -274,23 +258,4 @@ export const CoreBodyPlanIcon: React.FC<CoreBodyPlanIconProps> = ({
         <circle cx="44.7" cy="38" r="1.9" fill="#fef3c7" />
       </svg>
     );
-  }
-
-  // DRIFTER
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" className={className}>
-      <circle cx="32" cy="32" r="20" fill="#0c2638" stroke={color} strokeWidth="2.2" />
-      <circle cx="32" cy="32" r="15.5" stroke="#ffffff" strokeOpacity="0.32" strokeWidth="1.1" />
-      {/* Internal neural conduit vacuoles & glowing nucleus */}
-      <circle cx="24" cy="24" r="3.4" fill={color} fillOpacity="0.24" stroke="#ffffff" strokeOpacity="0.28" strokeWidth="0.9" />
-      <circle cx="26" cy="40" r="2.8" fill={color} fillOpacity="0.24" stroke="#ffffff" strokeOpacity="0.28" strokeWidth="0.9" />
-      <circle cx="28" cy="32" r="6.8" fill={color} fillOpacity="0.42" />
-      <ellipse cx="26" cy="23" rx="7" ry="3.2" transform="rotate(-24 26 23)" fill="#ffffff" fillOpacity="0.18" />
-      {/* Directional eyes */}
-      <circle cx="41" cy="26.5" r="3.4" fill="#020617" />
-      <circle cx="41.6" cy="26.5" r="1.9" fill="#bae6fd" />
-      <circle cx="41" cy="37.5" r="3.4" fill="#020617" />
-      <circle cx="41.6" cy="37.5" r="1.9" fill="#bae6fd" />
-    </svg>
-  );
 };

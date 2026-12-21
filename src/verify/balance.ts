@@ -1,0 +1,200 @@
+/**
+ * Balance matrix: headless bot fights across class, boss, tier and mode, run in parallel processes.
+ *
+ * Every cell is measured and printed. Only cells with a `gate` can fail the run. Cells without one
+ * describe content that the V2 design rebuilds; give them a gate when that content is retuned.
+ */
+import { fork } from "node:child_process";
+import { availableParallelism } from "node:os";
+import { fileURLToPath } from "node:url";
+import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
+import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
+import { createStarterBlueprint } from "../sim/starters.ts";
+import type { BossDifficulty, BossId } from "../sim/types.ts";
+import { runBotTrial, type BotTrialParams, type BotTrialResult } from "./bots.ts";
+
+const TUNING_SEEDS = [9501, 9517, 9533, 9551, 9577, 9593, 9611, 9629, 9647, 9661];
+/** Never tune against these. If you do, replace them with fresh seeds. */
+const HOLDOUT_SEEDS = [81013, 81197, 81373, 81551, 81727, 81919, 82103, 82279, 82469, 82657];
+const REALISTIC_DELAY_TICKS = 15; // 250ms
+
+const CLASSES = ["LANCER", "BASTION"] as const;
+const DIFFICULTIES = ["NORMAL", "HARD", "NIGHTMARE"] as const satisfies readonly BossDifficulty[];
+const MAX_FIGHT_SEC: Record<BossDifficulty, number> = { NORMAL: 285, HARD: 320, NIGHTMARE: 390 };
+
+interface Gate {
+  minWins?: number;
+  maxWins?: number;
+  bossSec?: readonly [min: number, max: number];
+}
+
+interface Cell {
+  label: string;
+  params: Omit<BotTrialParams, "seed">;
+  seeds: readonly number[];
+  gate?: Gate;
+}
+
+function buildCells(): Cell[] {
+  const cells: Cell[] = [];
+  for (const [set, seeds] of [["tuning", TUNING_SEEDS], ["holdout", HOLDOUT_SEEDS]] as const) {
+    for (const [bot, delay] of [["realistic", REALISTIC_DELAY_TICKS], ["expert", 0]] as const) {
+      for (const body of CLASSES) {
+        cells.push({
+          label: `CRAB NORMAL starter ${body} ${bot} (${set})`,
+          params: {
+            bossId: "CARAPACE_TYRANT",
+            difficulty: "NORMAL",
+            mode: "SOLO",
+            tier: "STARTER",
+            body,
+            maxSec: MAX_FIGHT_SEC.NORMAL,
+            realisticDelayTicks: delay,
+          },
+          seeds,
+          gate: { minWins: 7 },
+        });
+      }
+    }
+  }
+  for (const bossId of REAL_BOSS_IDS) {
+    for (const difficulty of DIFFICULTIES) {
+      const base = { bossId, difficulty, tier: difficulty, maxSec: MAX_FIGHT_SEC[difficulty] };
+      for (const body of CLASSES) {
+        // Crab Normal solo is the starter suite above
+        if (bossId === "CARAPACE_TYRANT" && difficulty === "NORMAL") continue;
+        cells.push({
+          label: `${bossId} ${difficulty} ${body} expert`,
+          params: { ...base, mode: "SOLO", body },
+          seeds: TUNING_SEEDS,
+        });
+      }
+      cells.push({
+        label: `${bossId} ${difficulty} DUO expert`,
+        params: { ...base, mode: "DUO", body: "LANCER" },
+        seeds: TUNING_SEEDS,
+      });
+    }
+    for (const body of CLASSES) {
+      cells.push({
+        label: `${bossId} NIGHTMARE ${body} in starter gear`,
+        params: { bossId, difficulty: "NIGHTMARE", mode: "SOLO", tier: "STARTER", body, maxSec: 260 },
+        seeds: TUNING_SEEDS.slice(0, 3),
+        gate: { maxWins: 0 },
+      });
+    }
+  }
+  return cells;
+}
+
+function runCell(cell: Cell): BotTrialResult[] {
+  return cell.seeds.map((seed) => runBotTrial({ ...cell.params, seed }));
+}
+
+/** Runs every cell across a pool of child processes. Each fight is seeded, so results do not depend on scheduling. */
+function runCellsInParallel(cells: readonly Cell[]): Promise<BotTrialResult[][]> {
+  const results: BotTrialResult[][] = new Array(cells.length);
+  let next = 0;
+  let done = 0;
+  return new Promise((resolve, reject) => {
+    const workers = Array.from({ length: Math.min(availableParallelism(), cells.length) }, () =>
+      fork(fileURLToPath(import.meta.url), ["--worker"])
+    );
+    const fail = (err: Error): void => {
+      for (const w of workers) w.kill();
+      reject(err);
+    };
+    for (const worker of workers) {
+      const dispatch = (): void => {
+        if (next < cells.length) worker.send(next++);
+        else worker.disconnect();
+      };
+      worker.on("message", (msg: { index: number; trials: BotTrialResult[] }) => {
+        results[msg.index] = msg.trials;
+        if (++done === cells.length) resolve(results);
+        dispatch();
+      });
+      worker.on("error", fail);
+      worker.on("exit", (code) => {
+        if (code !== 0) fail(new Error(`Balance worker exited with code ${code}`));
+      });
+      dispatch();
+    }
+  });
+}
+
+function mean(values: readonly number[]): number {
+  return values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : 0;
+}
+
+function gateViolations(cell: Cell, wins: number, bossSec: number): string[] {
+  const { gate } = cell;
+  if (!gate) return [];
+  const out: string[] = [];
+  const trials = cell.seeds.length;
+  if (gate.minWins !== undefined && wins < gate.minWins) {
+    out.push(`${cell.label}: ${wins}/${trials} wins, needs at least ${gate.minWins}`);
+  }
+  if (gate.maxWins !== undefined && wins > gate.maxWins) {
+    out.push(`${cell.label}: ${wins}/${trials} wins, allows at most ${gate.maxWins}`);
+  }
+  if (gate.bossSec && (bossSec < gate.bossSec[0] || bossSec > gate.bossSec[1])) {
+    out.push(`${cell.label}: ${bossSec.toFixed(0)}s boss phase, needs ${gate.bossSec.join("-")}s`);
+  }
+  return out;
+}
+
+/** An idle hunter must lose every Normal fight. */
+function idleHunterSurvivors(): BossId[] {
+  return REAL_BOSS_IDS.filter((bossId) => {
+    const sim = new ArenaSimulation({
+      seed: 9901 + bossId.length,
+      playerBlueprint: createStarterBlueprint("LANCER"),
+      bossId,
+      difficulty: "NORMAL",
+      skipWaves: true,
+    });
+    for (let t = 0; t < 60 * 65; t++) {
+      if (sim.step(NEUTRAL_INPUT).runPhase === "DEFEAT") return false;
+    }
+    return true;
+  });
+}
+
+async function main(): Promise<void> {
+  const cells = buildCells();
+  const results = await runCellsInParallel(cells);
+  const violations = idleHunterSurvivors().map((b) => `${b}: an idle hunter survived 65s`);
+
+  console.log("\n=== Balance matrix (averages over wins; damage and staggers per win) ===");
+  console.log("| Cell                                             | Wins  | Boss (s) | P2 (s) | Dmg | Stags | Breaks | Gate |");
+  console.log("|--------------------------------------------------|-------|----------|--------|-----|-------|--------|------|");
+  cells.forEach((cell, i) => {
+    const wins = results[i].filter((r) => r.victory);
+    const avg = (pick: (r: BotTrialResult) => number): number => mean(wins.map(pick));
+    const bossSec = avg((r) => r.bossSec);
+    const failed = gateViolations(cell, wins.length, bossSec);
+    violations.push(...failed);
+    const status = !cell.gate ? "-" : failed.length > 0 ? "FAIL" : "ok";
+    console.log(
+      `| ${cell.label.padEnd(48)} | ${`${wins.length}/${cell.seeds.length}`.padStart(5)} | ${bossSec.toFixed(0).padStart(8)} | ${avg((r) => r.phase2Sec).toFixed(0).padStart(6)} | ${avg((r) => r.damageTaken).toFixed(0).padStart(3)} | ${avg((r) => r.staggers).toFixed(1).padStart(5)} | ${avg((r) => r.breaks).toFixed(1).padStart(6)} | ${status.padEnd(4)} |`
+    );
+  });
+
+  if (violations.length > 0) {
+    console.error(`\nBALANCE GATE FAILED:\n  ${violations.join("\n  ")}\n`);
+    process.exitCode = 1;
+    return;
+  }
+  const gated = cells.filter((c) => c.gate).length;
+  console.log(`\nBALANCE GATE PASSED (${gated} gated cells, ${cells.length - gated} report-only)\n`);
+}
+
+if (process.argv.includes("--worker")) {
+  const cells = buildCells();
+  process.on("message", (index: number) => {
+    process.send!({ index, trials: runCell(cells[index]) });
+  });
+} else {
+  await main();
+}

@@ -5,7 +5,7 @@ import type { BossSpec } from "../types.ts";
  * Boss 2: Siege Siphon — Thermal Artillery Leviathan (Teaches Closing Distance Under Fire)
  * - Alternates Siege Barrages, Pylon Relocations (destination telegraphed), and Point-Blank Blister Pops.
  * - Two oversized breakable organs: Mortar Battery (weakens barrages) and Anchor Pincer (slows relocation).
- * - Anti-kite: multi-zone Siege Barrages directly punish distant Resonance Wells.
+ * - Anti-kite: multi-zone Siege Barrages directly punish distant kiting.
  */
 export const SIEGE_SIPHON_SPEC: BossSpec = {
   id: "SIEGE_SIPHON",
@@ -33,7 +33,6 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
     HARD: 3.10,
     NIGHTMARE: 2.95,
   },
-  dropPool: ["RECOIL_SPITTER", "VOLATILE_BLISTER", "JET_FLAGELLA", "BIO_ANCHOR"],
   waveCount: 2,
   minorEnemyKinds: ["VENT_SPITTER", "REEF_SCUTTLER"],
   breakables: [

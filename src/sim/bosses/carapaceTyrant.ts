@@ -49,7 +49,6 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     HARD: 4.95,
     NIGHTMARE: 3.45,
   },
-  dropPool: ["CHITIN_PLATE", "GRINDER_MAW", "BONE_SPIKE", "CALCIFIED_SPINE"],
   waveCount: 1,
   minorEnemyKinds: ["REEF_SCUTTLER"],
   breakables: [
@@ -119,7 +118,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       rangeBand: "MID",
       sideRequirement: "ANY", // Lobs over its shell to punish ranged kiters from any flank!
       weight: 3.6,
-      cooldownTicks: 175,     // 2.92s cadence (readable counterplay on Drifter's 2.6s dash!)
+      cooldownTicks: 175,     // 2.92s cadence (readable counterplay)
       tellTicks: 48,          // 800ms (readable window for 250ms reaction delay!)
       hardTellTicks: 44,      // 733ms
       nightmareTellTicks: 36, // 600ms
@@ -132,7 +131,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       staggerOnPerfectBrace: 30,
       targetFarthest: true,
       isMultiBarrage: true,
-      barrageCount: 1,        // Normal: 1 aimed boulder (pressures Resonance Wells cleanly); Hard/NM: 2 velocity-leading boulders!
+      barrageCount: 1,        // Normal: 1 aimed boulder; Hard/NM: 2 velocity-leading boulders!
       hardBarrageCount: 2,
       nightmareBarrageCount: 2,
       leadBarrageVelocity: true,

@@ -1,9 +1,7 @@
 import { ALL_ORGAN_IDS, CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { wrapAngleRad } from "../sim/physics.ts";
 import type {
-  ActiveSynergy,
   ArenaMapId,
-  ArenaToyEntity,
   ArenaToyKind,
   BossDifficulty,
   BossId,
@@ -13,20 +11,15 @@ import type {
   CreatureEntity,
   CreatureMatchStats,
   ElectricArcVisual,
-  InkCloudEntity,
-  InkDecoyEntity,
   MinorEnemyKind,
   MountedOrganState,
   OrganId,
   OrganNode,
-  ProjectileEntity,
   ProjectileKind,
-  ResonanceWellEntity,
   RunPhase,
   SimEventCue,
   SimEventCueKind,
   SimSnapshot,
-  TetherConstraint,
 } from "../sim/types.ts";
 
 function r1(n: number): number {
@@ -41,8 +34,6 @@ const TOY_KINDS: readonly ArenaToyKind[] = ["REEF_ROCK", "ANCHOR_PYLON"];
 const PROJ_KINDS: readonly ProjectileKind[] = [
   "ACID_GLOB",
   "HARPOON",
-  "BOMB_GLOB",
-  "SIEGE_SLUG",
   "ANCHOR_HOOK",
 ];
 const ARC_KINDS: readonly ElectricArcVisual["kind"][] = [
@@ -57,37 +48,27 @@ const CUE_KINDS: readonly SimEventCueKind[] = [
   "BRACE_START",
   "BRACE_BLOCK",
   "PERFECT_BRACE",
-  "DECOY_SPAWN",
   "BOSS_TELL",
   "BOSS_MOVE_HIT",
   "BOSS_STAGGER",
   "WEAK_POINT_HIT",
   "SPIKE_HIT",
-  "SUPERHEATED_HIT",
   "MELEE_CRIT",
   "BUMPER_BOING",
   "BUMPER_BLAST",
-  "SLINGSHOT_BLAST",
-  "JET_BURST",
-  "WEAPON_CHARGE",
   "SPITTER_FIRE",
   "ACID_HIT",
-  "BOMB_EXPLODE",
-  "SIEGE_HIT",
   "HARPOON_FIRE",
   "HARPOON_LATCH",
   "GRINDER_SHRED",
   "BLISTER_EXPLODE",
-  "REACTIVE_BLAST",
   "REEF_BOUNCE",
   "CHITIN_BLOCK",
-  "FLESH_HIT",
   "SHELL_DEFLECT",
   "ANCHOR_FIRE",
   "ANCHOR_LATCH",
   "VOLTAIC_ZAP",
   "INK_VENT",
-  "INK_IGNITE",
   "CREATURE_KO",
   "BOSS_PART_BREAK",
   "BOSS_PART_REGROW",
@@ -124,7 +105,6 @@ export interface PackedCreatureMeta {
   color: string;
   coreBodyPlan: CoreBodyPlanId;
   organs: OrganNode[];
-  activeSynergies: ActiveSynergy[];
   maxHp: number;
   coreRadius: number;
   boundingRadius: number;
@@ -145,8 +125,8 @@ export interface SnapshotMeta {
   creatures: PackedCreatureMeta[];
 }
 
-// [cooldownTicks, maxCooldownTicks, disabledTicks, flashTicks, superheatedFlag, tipSpeed, voltaicCharge]
-export type PackedOrganTuple = [number, number, number, number, number, number, number];
+// [cooldownTicks, maxCooldownTicks, disabledTicks, flashTicks, tipSpeed, voltaicCharge]
+export type PackedOrganTuple = [number, number, number, number, number, number];
 
 // [id, x, y, vx, vy, angle, angularVelocity, hp, flags, hitFlashTicks, wobblePhase, wobbleAmp, dashCharges, dashActiveTicks, iframeTicks, braceTicks, tailAngleOffset, organsCompact]
 export type PackedCreatureTuple = [
@@ -172,8 +152,8 @@ export type PackedCreatureTuple = [
 
 export type PackedToyTuple = [number, number, number, number, number, number, number, number];
 export type PackedProjectileTuple = [number, number, number, number, number, number, number, number, number];
-export type PackedTetherTuple = [number, number, string, number, number, number, number, number?, number?, number?, number?];
-export type PackedInkCloudTuple = [number, number, number, number, number, number, number, number, number];
+export type PackedTetherTuple = [number, number, string, number, number, number, number, number?, number?, number?];
+export type PackedInkCloudTuple = [number, number, number, number, number, number, number];
 export type PackedElectricArcTuple = [number, number, number, number, number, number, number, number, string];
 export type PackedCueTuple = [number, number, number, number, number, number, number, string, string, number?, number?, number?];
 
@@ -188,8 +168,6 @@ export interface PackedSnapshot {
   ms?: Record<number, CreatureMatchStats>;
   b?: BossRuntimeState | null;
   tg?: BossTelegraph[];
-  dk?: InkDecoyEntity[];
-  rw?: ResonanceWellEntity[];
   rv?: Array<[number, number, number]>; // [creatureId, reviveProgressTicks, selfRevivesRemaining]
   c: PackedCreatureTuple[];
   ty: PackedToyTuple[];
@@ -221,7 +199,6 @@ function buildSnapshotMeta(snapshot: SimSnapshot): SnapshotMeta {
         localY: r1(o.node.localY),
         mountAngleRad: r2(o.node.mountAngleRad),
       })),
-      activeSynergies: c.activeSynergies.map((s) => ({ ...s })),
       maxHp: c.maxHp,
       coreRadius: c.coreRadius,
       boundingRadius: r1(c.boundingRadius),
@@ -271,7 +248,6 @@ export class SnapshotPacker {
         o.maxCooldownTicks,
         o.disabledTicks,
         o.flashTicks,
-        o.superheated ? 1 : 0,
         Math.round(o.tipSpeed),
         o.voltaicCharge ? Math.round(o.voltaicCharge) : 0,
       ]);
@@ -332,7 +308,6 @@ export class SnapshotPacker {
       t.anchorWorldX !== undefined ? 1 : 0,
       t.anchorWorldX !== undefined ? r1(t.anchorWorldX) : 0,
       t.anchorWorldY !== undefined ? r1(t.anchorWorldY) : 0,
-      t.electrified ? 1 : 0,
     ]);
 
     const inkClouds: PackedInkCloudTuple[] = snapshot.inkClouds.map((ic) => [
@@ -343,8 +318,6 @@ export class SnapshotPacker {
       r1(ic.radius),
       ic.ticksRemaining,
       ic.maxTicks,
-      ic.ignitedTicks,
-      ic.hasWhirlpool ? 1 : 0,
     ]);
 
     const electricArcs: PackedElectricArcTuple[] = snapshot.electricArcs.map((ea) => [
@@ -387,7 +360,6 @@ export class SnapshotPacker {
       ...(shouldIncludeMeta ? { m: buildSnapshotMeta(snapshot) } : {}),
       ...(snapshot.boss ? { b: snapshot.boss } : {}),
       ...(snapshot.telegraphs.length > 0 ? { tg: snapshot.telegraphs } : {}),
-      ...(snapshot.resonanceWells.length > 0 ? { rw: snapshot.resonanceWells } : {}),
       ...(revives.length > 0 ? { rv: revives } : {}),
       c: creatures,
       ty: arenaToys,
@@ -481,10 +453,8 @@ export class SnapshotUnpacker {
           readyPulseTicks: 0,
           disabledTicks: oTuple ? oTuple[2] : 0,
           flashTicks: oTuple ? oTuple[3] : 0,
-          synergyCooldownTicks: 0,
-          superheated: oTuple ? oTuple[4] === 1 : false,
-          tipSpeed: oTuple ? oTuple[5] : 0,
-          voltaicCharge: oTuple ? oTuple[6] : 0,
+          tipSpeed: oTuple ? oTuple[4] : 0,
+          voltaicCharge: oTuple ? oTuple[5] : 0,
         };
       });
 
@@ -528,7 +498,6 @@ export class SnapshotUnpacker {
         hp,
         maxHp: cm.maxHp,
         organs,
-        activeSynergies: cm.activeSynergies.map((s) => ({ ...s })),
         dashCharges,
         dashMaxCharges: plan.dashMaxCharges,
         dashRechargeTicks: 0,
@@ -547,7 +516,6 @@ export class SnapshotUnpacker {
         dashStrikeTicks: 0,
         braceTicks,
         braceElapsedTicks: 0,
-        outOfCombatTicks: 0,
         recentBlastHitTicks: 0,
         hydroDisruptTicks: (flags & FLAG_HYDRO_DISRUPT) !== 0 ? 1 : 0,
         tailAngleOffset,
@@ -611,11 +579,7 @@ export class SnapshotUnpacker {
         radius: ic[4],
         ticksRemaining: ic[5],
         maxTicks: ic[6],
-        ignitedTicks: ic[7],
-        hasWhirlpool: ic[8] === 1,
       })),
-      inkDecoys: packed.dk ?? [],
-      resonanceWells: packed.rw ?? [],
       electricArcs: (packed.ea ?? []).map((ea) => ({
         id: ea[0],
         sourceCreatureId: ea[1],
@@ -648,7 +612,6 @@ export class SnapshotUnpacker {
         targetToyId: t[4] > 0 ? t[4] : undefined,
         anchorWorldX: t[7] === 1 ? t[8] : undefined,
         anchorWorldY: t[7] === 1 ? t[9] : undefined,
-        electrified: t[10] === 1,
         restLength: t[5],
         stiffness: 96,
         damping: 8,

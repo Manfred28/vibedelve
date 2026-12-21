@@ -2,10 +2,8 @@ import {
   CORE_BODY_PLANS,
   ORGAN_SPECS,
   SIM_CONFIG,
-  getOrganRankMassMult,
   getOrganRankRadiusMult,
 } from "../config.ts";
-import { computeActiveSynergies } from "./synergies.ts";
 import type {
   ArenaToyEntity,
   ArenaToyKind,
@@ -30,7 +28,7 @@ import type {
  * ONLY this module (`src/sim/physics.ts`) is permitted to mutate:
  *   x, y, vx, vy, angle, angularVelocity
  * on CreatureEntity, ArenaToyEntity, and ProjectileEntity.
- * All organs, dash impulses, boss movement, currents, synergies, and tethers MUST act via
+ * All organs, dash impulses, boss movement, currents, and tethers MUST act via
  * `applyForceAtWorldPoint`, `applyTorque`, `applyImpulseAtWorldPoint`,
  * `applyForceToToy`, `applyImpulseToToy`, or `applyForceToProjectile`.
  */
@@ -97,16 +95,6 @@ export function getCreatureThrustMultiplier(body: CreatureEntity): number {
     mult *= 0.34;
   }
   return mult;
-}
-
-export function countMountedJets(body: CreatureEntity): number {
-  let count = 0;
-  for (let i = 0; i < body.organs.length; i++) {
-    if (body.organs[i].node.organId === "JET_FLAGELLA" && body.organs[i].disabledTicks <= 0) {
-      count++;
-    }
-  }
-  return count;
 }
 
 export function computeEffectiveDashParams(body: CreatureEntity): {
@@ -188,7 +176,7 @@ export function createCreatureEntity(params: {
       const spec = ORGAN_SPECS[node.organId];
       const rank = node.rank ?? 1;
       const effRadius = spec.radius * getOrganRankRadiusMult(node.organId, rank);
-      const effMass = spec.mass * getOrganRankMassMult(node.organId, rank);
+      const effMass = spec.mass;
       return {
         node: { ...node },
         localX: node.localX,
@@ -204,20 +192,10 @@ export function createCreatureEntity(params: {
         readyPulseTicks: 0,
         disabledTicks: 0,
         flashTicks: 0,
-        synergyCooldownTicks: 0,
-        superheated: false,
         tipSpeed: 0,
         voltaicCharge: node.organId === "VOLTAIC_NODE" ? 35 : undefined,
       };
     });
-
-  const activeSynergies =
-    isBoss || isMinor
-      ? []
-      : computeActiveSynergies(
-          organs.map((o) => o.node),
-          planId
-        );
 
   const tailOffset = !isBoss && !isMinor && plan.hasArticulatedTail ? plan.tailOffset : 0;
   const tailAng = params.angle + Math.PI;
@@ -258,7 +236,6 @@ export function createCreatureEntity(params: {
     hp: maxHp,
     maxHp,
     organs,
-    activeSynergies,
     dashCharges: dashMaxCharges,
     dashMaxCharges,
     dashRechargeTicks: 0,
@@ -277,7 +254,6 @@ export function createCreatureEntity(params: {
     dashStrikeTicks: 0,
     braceTicks: 0,
     braceElapsedTicks: 0,
-    outOfCombatTicks: 0,
     recentBlastHitTicks: 0,
     hydroDisruptTicks: 0,
     tailAngleOffset: 0,
@@ -300,7 +276,6 @@ export function createCreatureEntity(params: {
     organCooldownMult: mods?.organCooldownMult ?? 1,
     dashCooldownMult: mods?.dashCooldownMult ?? 1,
     thrustMult: mods?.thrustMult ?? 1,
-    wellBonusExtra: mods?.wellBonusExtra ?? 0,
     perfectBraceBonus: mods?.perfectBraceBonus ?? 0,
   };
 
@@ -376,17 +351,6 @@ export function recomputeMassProperties(body: CreatureEntity): void {
   // Bosses can rotate under explicit AI torque, so keep finite invInertia even when immovable linearly
   body.invInertia = 1 / body.momentOfInertia;
   body.boundingRadius = maxReach;
-}
-
-export function recomputeCreatureSynergies(body: CreatureEntity): void {
-  if (body.isBoss) {
-    body.activeSynergies = [];
-    return;
-  }
-  body.activeSynergies = computeActiveSynergies(
-    body.organs.map((o) => o.node),
-    body.coreBodyPlan
-  );
 }
 
 export function syncOrganWorldTransforms(body: CreatureEntity): void {
@@ -629,14 +593,12 @@ export function triggerCreatureDash(
 
 /**
  * Advances dash timers, recharge, exit settle impulse, and Bastion Brace transition.
- * Returns { enteredBrace, dashFinished } so engine can spawn arrival effects (Drifter Well, Brace cue).
+ * Returns { enteredBrace } so the engine can emit the Brace cue.
  */
 export function stepCreatureDashTimers(body: CreatureEntity): {
   enteredBrace: boolean;
-  dashFinished: boolean;
 } {
   let enteredBrace = false;
-  let dashFinished = false;
   const plan = CORE_BODY_PLANS[body.coreBodyPlan];
   const params = computeEffectiveDashParams(body);
   body.dashMaxCharges = params.maxCharges;
@@ -651,7 +613,6 @@ export function stepCreatureDashTimers(body: CreatureEntity): {
   if (body.dashActiveTicks > 0) {
     body.dashActiveTicks--;
     if (body.dashActiveTicks === 0) {
-      dashFinished = true;
       // Crisp dash-end braking impulse so the hunter settles smoothly without skating or freezing
       const keepFrac = SIM_CONFIG.dashExitResidualSpeedFrac;
       const targetVx = body.dashDirX * body.dashTargetSpeed * keepFrac;
@@ -696,7 +657,7 @@ export function stepCreatureDashTimers(body: CreatureEntity): {
     body.dashRechargeTicks = 0;
   }
 
-  return { enteredBrace, dashFinished };
+  return { enteredBrace };
 }
 
 /**

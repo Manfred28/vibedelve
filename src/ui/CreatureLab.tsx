@@ -27,7 +27,6 @@ import {
   ESSENCE_CURVE_CONFIG,
   ORGAN_SPECS,
   SIM_CONFIG,
-  SYNERGY_SPECS,
   evaluateEssenceBonus,
 } from "../config.ts";
 import { soundEngine } from "../audio/soundEngine.ts";
@@ -65,11 +64,6 @@ import {
   isHuntUnlocked,
 } from "../sim/progression.ts";
 import { createStarterBlueprint } from "../sim/starters.ts";
-import {
-  computeActiveSynergies,
-  getPossibleSynergiesForOrgan,
-  previewSynergiesForCandidate,
-} from "../sim/synergies.ts";
 import type {
   BossDifficulty,
   BossId,
@@ -245,11 +239,6 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
   const playerModifiers = useMemo(
     () => computePlayerModifiers(profile, profile.activeBody),
     [profile]
-  );
-
-  const activeSynergies = useMemo(
-    () => computeActiveSynergies(blueprint.organs, blueprint.coreBodyPlan),
-    [blueprint.organs, blueprint.coreBodyPlan]
   );
 
   const physicsPreview = useMemo(
@@ -691,23 +680,6 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
             drawGhost(preview.mirrorNode, true);
           }
 
-          if (preview.valid) {
-            const synLinks = previewSynergiesForCandidate(
-              bp.organs,
-              preview.node,
-              undefined,
-              bp.coreBodyPlan
-            );
-            for (const link of synLinks) {
-              const partner = link.neighborNode;
-              ctx.strokeStyle = link.synergy.color;
-              ctx.lineWidth = 3;
-              ctx.beginPath();
-              ctx.moveTo(preview.node.localX, preview.node.localY);
-              ctx.lineTo(partner.localX, partner.localY);
-              ctx.stroke();
-            }
-          }
         }
 
         ctx.font = '600 10px "JetBrains Mono", monospace';
@@ -836,11 +808,6 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
 
   const inspectedOrganId =
     hoveredOrganId ?? (selectedNode ? selectedNode.organId : null);
-  const inspectedSynergies = useMemo(
-    () => (inspectedOrganId ? getPossibleSynergiesForOrgan(inspectedOrganId) : []),
-    [inspectedOrganId]
-  );
-
   // Inventory grouping for Loot & Merge tab (strictly separates Apex and non-Apex buckets)
   const mergeableGroups = useMemo(() => {
     return ALL_ORGAN_IDS.map((organId) => {
@@ -1289,7 +1256,7 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
             )}
           </main>
 
-          {/* Right Sidebar: Body Trait, Stats & Synergies */}
+          {/* Right Sidebar: Body Trait & Stats */}
           <aside className="w-[272px] shrink-0 border-l border-slate-800/90 bg-[#06111c] p-4 flex flex-col gap-5 overflow-y-auto">
             <div className="flex flex-col gap-1.5">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -1338,42 +1305,6 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
               </div>
             </div>
 
-            <div className="border-t border-slate-800/80 pt-3.5 flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
-                  Active Synergies
-                </span>
-                <span className="font-mono text-[11px] tabular-nums text-cyan-300">
-                  {activeSynergies.length}
-                </span>
-              </div>
-              {activeSynergies.length === 0 ? (
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  Place compatible organs adjacent to each other (or across a Calcified Spine / Drifter Core) to unlock synergies.
-                </p>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {activeSynergies.map((syn, idx) => {
-                    const spec = SYNERGY_SPECS[syn.id];
-                    return (
-                      <div
-                        key={`${syn.id}-${idx}`}
-                        className="pb-2 border-b border-slate-800/60 last:border-b-0"
-                      >
-                        <div className="text-xs font-semibold" style={{ color: spec.color }}>
-                          {spec.name}
-                        </div>
-                        <div className="text-[11px] text-slate-300 leading-snug mt-0.5">
-                          {spec.plainEffect}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
             {inspectedOrganId && (
               <div className="border-t border-slate-800/80 pt-3.5 flex flex-col gap-1.5">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -1389,18 +1320,6 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
                     {ORGAN_SPECS[inspectedOrganId].apexTraitDesc}
                   </span>
                 </div>
-                {inspectedSynergies.length > 0 && (
-                  <div className="mt-1 flex flex-col gap-1">
-                    {inspectedSynergies.map((entry) => (
-                      <div key={entry.synergy.id} className="text-[11px] text-slate-400">
-                        <span style={{ color: entry.synergy.color }} className="font-semibold">
-                          + {ORGAN_SPECS[entry.partnerOrganId].shortLabel}:
-                        </span>{" "}
-                        {entry.synergy.name}
-                      </div>
-                    ))}
-                  </div>
-                )}
               </div>
             )}
           </aside>
@@ -1798,7 +1717,7 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
                   {corePlan.name} Class Skill Tree
                 </h2>
                 <p className="text-xs text-slate-400 mt-1">
-                  Each of the 9 unique first clears grants 1 Skill Point (9 total across all 3 body trees). Respec freely at any time in the hub.
+                  Each of the 9 unique first clears grants 1 Skill Point (9 total across both body trees). Respec freely at any time in the hub.
                 </p>
               </div>
               <div className="flex items-center gap-3">

@@ -42,7 +42,7 @@ function renderTutorialScene(
     const sim = new ArenaSimulation({
       seed: 7109,
       playerBlueprint: createStarterBlueprint("LANCER"),
-      allyBlueprint: createStarterBlueprint("DRIFTER"),
+      allyBlueprint: createStarterBlueprint("BASTION"),
       bossId: "CARAPACE_TYRANT",
       mapId: "CARAPACE_TRENCH",
       skipWaves: true,
@@ -207,7 +207,7 @@ function renderTutorialScene(
   if (scene === "voltaic-ink") {
     const sim = new ArenaSimulation({
       seed: 7105,
-      playerBlueprint: createStarterBlueprint("DRIFTER"),
+      playerBlueprint: createStarterBlueprint("LANCER"),
       mapId: "TRAINING_BASIN",
       autoCycleBossMoves: false,
     });

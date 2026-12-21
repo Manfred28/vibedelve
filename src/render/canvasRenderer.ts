@@ -1,6 +1,5 @@
-import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG, SYNERGY_SPECS } from "../config.ts";
+import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
-import { computeActiveSynergies } from "../sim/synergies.ts";
 import type {
   ArenaToyEntity,
   BossTelegraph,
@@ -8,11 +7,8 @@ import type {
   CreatureEntity,
   ElectricArcVisual,
   InkCloudEntity,
-  InkDecoyEntity,
   MountedOrganState,
   OrganDepth,
-  OrganId,
-  ResonanceWellEntity,
   SimSnapshot,
 } from "../sim/types.ts";
 import { drawAbyssalAnglerBoss } from "./bosses/abyssalAngler.ts";
@@ -213,22 +209,12 @@ export function renderArenaSnapshot(
   // 5. Glowing Whip-Arc Motion Smears (behind creatures)
   particles.renderWhipTrails(ctx);
 
-  // 5b. Drifter Arrival Resonance Wells (+35% damage aura, drawn below boss danger telegraphs)
-  if (snapshot.resonanceWells && snapshot.resonanceWells.length > 0) {
-    drawResonanceWells(ctx, snapshot.resonanceWells, snapshot.creatures, timeSec);
-  }
-
-  // 6. Boss Ground Telegraphs (strictly ABOVE water/ink/wells/smears and BELOW creatures so never occluded!)
+  // 6. Boss Ground Telegraphs (strictly ABOVE water/ink/smears and BELOW creatures so never occluded!)
   if (snapshot.telegraphs && snapshot.telegraphs.length > 0) {
     drawBossTelegraphs(ctx, snapshot.telegraphs, timeSec);
   }
 
-  // 6b. Drifter Ink Decoys
-  if (snapshot.inkDecoys && snapshot.inkDecoys.length > 0) {
-    drawInkDecoys(ctx, snapshot.inkDecoys, timeSec);
-  }
-
-  // 6c. Boss Aggro Target Reticle (under targeted hunter or decoy)
+  // 6b. Boss Aggro Target Reticle (under targeted hunter)
   if (snapshot.boss && !isTestDrive) {
     drawBossTargetReticle(ctx, snapshot, timeSec);
   }
@@ -1121,136 +1107,6 @@ function drawDownedReviveRing(
 }
 
 /**
- * Renders Drifter's arrival Resonance Wells (+35% damage while standing inside).
- */
-function drawResonanceWells(
-  ctx: CanvasRenderingContext2D,
-  wells: readonly ResonanceWellEntity[],
-  creatures: readonly CreatureEntity[],
-  timeSec: number
-): void {
-  for (let i = 0; i < wells.length; i++) {
-    const w = wells[i];
-    const lifeFrac = Math.max(0, Math.min(1, w.ticksRemaining / Math.max(1, w.maxTicks)));
-    const fadeAlpha = lifeFrac < 0.18 ? lifeFrac / 0.18 : 1;
-    const occupied = creatures.some(
-      (c) =>
-        c.isPlayer &&
-        c.alive &&
-        !c.downed &&
-        Math.hypot(c.x - w.x, c.y - w.y) <= w.radius + c.coreRadius * 0.35
-    );
-    const pulse = 0.92 + Math.sin(timeSec * 6.5 + w.id) * 0.08;
-
-    ctx.save();
-    ctx.translate(w.x, w.y);
-    ctx.globalAlpha = fadeAlpha;
-
-    // Luminous cyan-violet ground aura
-    const grad = ctx.createRadialGradient(0, 0, 10, 0, 0, w.radius);
-    if (occupied) {
-      grad.addColorStop(0, "rgba(56, 189, 248, 0.26)");
-      grad.addColorStop(0.65, "rgba(139, 92, 246, 0.18)");
-      grad.addColorStop(1, "rgba(34, 211, 238, 0.04)");
-    } else {
-      grad.addColorStop(0, "rgba(56, 189, 248, 0.14)");
-      grad.addColorStop(0.65, "rgba(139, 92, 246, 0.09)");
-      grad.addColorStop(1, "rgba(34, 211, 238, 0.01)");
-    }
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(0, 0, w.radius, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Crisp outer boundary ring + remaining duration arc
-    ctx.strokeStyle = occupied ? "rgba(103, 232, 249, 0.55)" : "rgba(56, 189, 248, 0.28)";
-    ctx.lineWidth = occupied ? 2.4 : 1.6;
-    ctx.beginPath();
-    ctx.arc(0, 0, w.radius, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.strokeStyle = occupied ? "#67e8f9" : "#a78bfa";
-    ctx.lineWidth = occupied ? 3.2 : 2.2;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.arc(0, 0, w.radius, -Math.PI * 0.5, -Math.PI * 0.5 + lifeFrac * Math.PI * 2);
-    ctx.stroke();
-
-    // Slowly rotating inner harmonic ring
-    ctx.save();
-    ctx.rotate(timeSec * (occupied ? 0.9 : 0.45));
-    ctx.strokeStyle = occupied
-      ? `rgba(192, 132, 252, ${(0.55 * pulse).toFixed(2)})`
-      : "rgba(167, 139, 250, 0.28)";
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([12, 10]);
-    ctx.beginPath();
-    ctx.arc(0, 0, w.radius * 0.72, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-
-    // Subtle "+35% DMG" badge along bottom rim
-    ctx.font = '700 10px "JetBrains Mono", monospace';
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = occupied ? "rgba(165, 243, 252, 0.95)" : "rgba(186, 230, 253, 0.55)";
-    const pct = Math.round(w.damageBonusFrac * 100);
-    ctx.fillText(`+${pct}% DMG`, 0, w.radius - 13);
-
-    ctx.restore();
-  }
-}
-
-/**
- * Renders Drifter's Ink Decoy silhouettes that draw boss targeting for 2.0s.
- */
-function drawInkDecoys(
-  ctx: CanvasRenderingContext2D,
-  decoys: readonly InkDecoyEntity[],
-  timeSec: number
-): void {
-  for (let i = 0; i < decoys.length; i++) {
-    const d = decoys[i];
-    const lifeFrac = Math.max(0, Math.min(1, d.ticksRemaining / Math.max(1, d.maxTicks)));
-    const pulse = 1 + Math.sin(timeSec * 11 + d.id) * 0.08;
-
-    ctx.save();
-    ctx.translate(d.x, d.y);
-
-    const mistGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, d.radius * 2.1);
-    mistGrad.addColorStop(0, `rgba(168, 85, 247, ${(0.42 * lifeFrac).toFixed(2)})`);
-    mistGrad.addColorStop(0.6, `rgba(107, 33, 168, ${(0.22 * lifeFrac).toFixed(2)})`);
-    mistGrad.addColorStop(1, "rgba(59, 7, 100, 0)");
-    ctx.fillStyle = mistGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, d.radius * 2.1, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.save();
-    ctx.rotate(d.angle);
-    ctx.fillStyle = `rgba(192, 132, 252, ${(0.34 * lifeFrac).toFixed(2)})`;
-    ctx.strokeStyle = `rgba(233, 213, 255, ${(0.85 * lifeFrac).toFixed(2)})`;
-    ctx.lineWidth = 2.2;
-    ctx.setLineDash([6, 4]);
-    ctx.beginPath();
-    ctx.arc(0, 0, d.radius * pulse, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-
-    ctx.strokeStyle = "#e879f9";
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.arc(0, 0, d.radius + 9, -Math.PI / 2, -Math.PI / 2 + lifeFrac * Math.PI * 2);
-    ctx.stroke();
-
-    ctx.restore();
-  }
-}
-
-/**
  * Draws a crisp, unobtrusive boss-aggro target reticle beneath whoever the boss currently targets.
  */
 function drawBossTargetReticle(
@@ -1264,15 +1120,8 @@ function drawBossTargetReticle(
   let tx: number | null = null;
   let ty: number | null = null;
   let r = 42;
-  let isDecoy = false;
 
-  if (boss.targetIsDecoy && snapshot.inkDecoys.length > 0) {
-    const decoy = snapshot.inkDecoys[0];
-    tx = decoy.x;
-    ty = decoy.y;
-    r = decoy.radius + 16;
-    isDecoy = true;
-  } else if (boss.targetCreatureId !== null) {
+  if (boss.targetCreatureId !== null) {
     const target = snapshot.creatures.find((c) => c.id === boss.targetCreatureId && c.alive);
     if (target) {
       tx = target.x;
@@ -1285,8 +1134,8 @@ function drawBossTargetReticle(
 
   ctx.save();
   ctx.translate(tx, ty);
-  ctx.rotate(timeSec * (isDecoy ? -1.4 : 0.7));
-  ctx.strokeStyle = isDecoy ? "rgba(232, 121, 249, 0.72)" : "rgba(251, 146, 60, 0.45)";
+  ctx.rotate(timeSec * 0.7);
+  ctx.strokeStyle = "rgba(251, 146, 60, 0.45)";
   ctx.lineWidth = 1.8;
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * Math.PI * 2;
@@ -1471,8 +1320,7 @@ function drawInkClouds(
   for (let i = 0; i < clouds.length; i++) {
     const cloud = clouds[i];
     const fade = Math.max(0.12, Math.min(1, cloud.ticksRemaining / 45));
-    const isIgnited = cloud.ignitedTicks > 0;
-    const pulse = 1 + Math.sin(timeSec * (isIgnited ? 22 : 3.4) + cloud.id) * (isIgnited ? 0.06 : 0.03);
+    const pulse = 1 + Math.sin(timeSec * 3.4 + cloud.id) * 0.03;
     const r = cloud.radius * pulse;
 
     ctx.save();
@@ -1481,16 +1329,10 @@ function drawInkClouds(
 
     // Deep abyssal violet-indigo fluid plume with radial falloff
     const plumeGrad = ctx.createRadialGradient(0, 0, r * 0.14, 0, 0, r);
-    if (isIgnited) {
-      plumeGrad.addColorStop(0, "rgba(251, 113, 133, 0.56)");
-      plumeGrad.addColorStop(0.55, "rgba(168, 85, 247, 0.44)");
-      plumeGrad.addColorStop(1, "rgba(76, 29, 149, 0)");
-    } else {
       plumeGrad.addColorStop(0, "rgba(49, 18, 92, 0.68)");
       plumeGrad.addColorStop(0.58, "rgba(88, 28, 135, 0.44)");
       plumeGrad.addColorStop(0.86, "rgba(59, 7, 100, 0.18)");
       plumeGrad.addColorStop(1, "rgba(30, 27, 75, 0)");
-    }
     ctx.fillStyle = plumeGrad;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
@@ -1498,66 +1340,24 @@ function drawInkClouds(
 
     // Organic drifting billowing lobes
     for (let l = 0; l < 5; l++) {
-      const a = (l / 5) * Math.PI * 2 + timeSec * (cloud.hasWhirlpool ? 1.6 : 0.32) + cloud.id;
+      const a = (l / 5) * Math.PI * 2 + timeSec * 0.32 + cloud.id;
       const dist = r * 0.44;
       const lr = r * (0.42 + (l % 2) * 0.09);
-      ctx.fillStyle = isIgnited
-        ? "rgba(244, 114, 182, 0.16)"
-        : "rgba(126, 34, 206, 0.18)";
+      ctx.fillStyle = "rgba(126, 34, 206, 0.18)";
       ctx.beginPath();
       ctx.arc(Math.cos(a) * dist, Math.sin(a) * dist, lr, 0, Math.PI * 2);
       ctx.fill();
     }
 
     // Subtle swirling drag perimeter ring
-    ctx.strokeStyle = isIgnited
-      ? "rgba(253, 186, 116, 0.85)"
-      : cloud.hasWhirlpool
-      ? "rgba(216, 180, 254, 0.52)"
-      : "rgba(168, 85, 247, 0.34)";
-    ctx.lineWidth = isIgnited ? 3 : 1.8;
-    ctx.setLineDash(isIgnited ? [10, 6] : [14, 14]);
-    ctx.rotate(timeSec * (cloud.hasWhirlpool ? -2.2 : 0.45));
+    ctx.strokeStyle = "rgba(168, 85, 247, 0.34)";
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([14, 14]);
+    ctx.rotate(timeSec * 0.45);
     ctx.beginPath();
     ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-
-    // WHIRLPOOL_GULLET inward spiral vortex ribbons
-    if (cloud.hasWhirlpool) {
-      ctx.strokeStyle = "rgba(233, 213, 255, 0.42)";
-      ctx.lineWidth = 2;
-      ctx.lineCap = "round";
-      for (let arm = 0; arm < 3; arm++) {
-        ctx.save();
-        ctx.rotate((arm / 3) * Math.PI * 2 + timeSec * 2.8);
-        ctx.beginPath();
-        for (let s = 0; s <= 12; s++) {
-          const frac = s / 12;
-          const ang = frac * 2.6;
-          const rad = r * 0.82 * (1 - frac * 0.85);
-          const px = Math.cos(ang) * rad;
-          const py = Math.sin(ang) * rad;
-          if (s === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-
-    // DEPTH_CHARGE_PLUME ignited countdown ring
-    if (isIgnited) {
-      const fuseFrac = Math.max(
-        0,
-        Math.min(1, cloud.ignitedTicks / Math.max(1, SIM_CONFIG.synergyDepthChargeFuseTicks))
-      );
-      ctx.strokeStyle = "#fef08a";
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 0.65, -Math.PI / 2, -Math.PI / 2 + fuseFrac * Math.PI * 2);
-      ctx.stroke();
-    }
 
     ctx.restore();
   }
@@ -1665,9 +1465,7 @@ function drawTethers(
 
     const dist = Math.hypot(bx - ax, by - ay);
     const tension = Math.max(0, Math.min(1, (dist - t.restLength) / 220));
-    const strokeColor = t.electrified
-      ? "#818cf8"
-      : isTerrainAnchor
+    const strokeColor = isTerrainAnchor
       ? tension > 0.55
         ? "#5eead4"
         : "#14b8a6"
@@ -1678,8 +1476,8 @@ function drawTethers(
     ctx.save();
     // Outer bioluminescent tendon glow
     ctx.strokeStyle = strokeColor;
-    ctx.globalAlpha = (t.electrified ? 0.38 : 0.24) + tension * 0.14;
-    ctx.lineWidth = (t.electrified ? 12 : 10) + tension * 3;
+    ctx.globalAlpha = 0.24 + tension * 0.14;
+    ctx.lineWidth = 10 + tension * 3;
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(ax, ay);
@@ -1705,27 +1503,8 @@ function drawTethers(
     }
     ctx.stroke();
 
-    // TESLA_TETHER crackling lightning filament overlay
-    if (t.electrified) {
-      ctx.strokeStyle = "#e0e7ff";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      for (let s = 0; s <= 10; s++) {
-        const frac = s / 10;
-        const j =
-          s > 0 && s < 10
-            ? Math.sin(timeSec * 48 + s * 3.7 + i) * 6.5 * Math.sin(frac * Math.PI)
-            : 0;
-        const px = ax + (bx - ax) * frac + perpX * j;
-        const py = ay + (by - ay) * frac + perpY * j;
-        if (s === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.stroke();
-    }
-
     // Traveling tension pulses gliding from target back to winch
-    ctx.fillStyle = t.electrified ? "#e0e7ff" : "#ffffff";
+    ctx.fillStyle = "#ffffff";
     for (let p = 0; p < 3; p++) {
       const frac = 1 - ((timeSec * (1.8 + tension * 1.4) + p / 3) % 1);
       const px = ax + (bx - ax) * frac;
@@ -2008,15 +1787,9 @@ function drawCreature(
 
   // 1a. Smooth Tapered Organic Root-Collar Seams linking parent -> child branching nodes
   const organByNodeId = new Map<string, MountedOrganState>();
-  const activeConduitSpineIds = new Set<string>();
   for (let i = 0; i < creature.organs.length; i++) {
     organByNodeId.set(creature.organs[i].node.nodeId, creature.organs[i]);
   }
-  for (let i = 0; i < creature.activeSynergies.length; i++) {
-    const via = creature.activeSynergies[i].viaSpineNodeId;
-    if (via) activeConduitSpineIds.add(via);
-  }
-
   for (let i = 0; i < creature.organs.length; i++) {
     const org = creature.organs[i];
     let px = creature.x;
@@ -2050,36 +1823,6 @@ function drawCreature(
     );
   }
 
-  // 1b. Live Glowing Proximity, Graph, 1-Hop Spine Conduit & Drifter Core Conduit Synergy Links
-  for (let i = 0; i < creature.activeSynergies.length; i++) {
-    const syn = creature.activeSynergies[i];
-    const orgA = organByNodeId.get(syn.nodeIdA);
-    const orgB = organByNodeId.get(syn.nodeIdB);
-    if (!orgA || !orgB || orgA.disabledTicks > 0 || orgB.disabledTicks > 0) {
-      continue;
-    }
-    const viaSpine = syn.viaSpineNodeId ? organByNodeId.get(syn.viaSpineNodeId) : undefined;
-    const spec = SYNERGY_SPECS[syn.id];
-    ctx.save();
-    ctx.strokeStyle = spec.color;
-    ctx.globalAlpha = 0.58 + Math.sin(timeSec * 7 + i) * 0.22;
-    ctx.lineWidth = viaSpine ? 3.2 : syn.viaCoreConduit ? 2.6 : 2.8;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    ctx.moveTo(orgA.worldX, orgA.worldY);
-    if (viaSpine) {
-      ctx.lineTo(viaSpine.worldX, viaSpine.worldY);
-      ctx.lineTo(orgB.worldX, orgB.worldY);
-    } else if (syn.viaCoreConduit) {
-      ctx.quadraticCurveTo(creature.x, creature.y, orgB.worldX, orgB.worldY);
-    } else {
-      ctx.lineTo(orgB.worldX, orgB.worldY);
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
-
   // 2. Mounted Organs
   for (let i = 0; i < creature.organs.length; i++) {
     const org = creature.organs[i];
@@ -2087,8 +1830,6 @@ function drawCreature(
       ctx,
       creature,
       org,
-      organByNodeId,
-      activeConduitSpineIds.has(org.node.nodeId),
       i,
       timeSec
     );
@@ -2112,7 +1853,7 @@ function drawCreature(
   ctx.arc(0, 0, auraRadius, 0, Math.PI * 2);
   ctx.fill();
 
-  // Body-plan external appendages drawn behind main membrane (3 Distinct Hunter Bodies)
+  // Body-plan external appendages drawn behind main membrane 
   if (creature.coreBodyPlan === "LANCER") {
     // Swept delta-manta translucent pectoral hydro-wings
     const finWave = Math.sin(timeSec * (8 + Math.min(9, speed * 0.024)) + creature.id) * 0.14;
@@ -2135,27 +1876,6 @@ function drawCreature(
       ctx.stroke();
       ctx.restore();
     }
-  } else if (creature.coreBodyPlan === "DRIFTER") {
-    // Flowing iridescent jellyfish oral-arm ribbon frills trailing smoothly behind the translucent bell
-    ctx.save();
-    ctx.lineCap = "round";
-    for (let f = -3; f <= 3; f++) {
-      const baseAng = Math.PI + f * 0.24;
-      const fx0 = Math.cos(baseAng) * r * 0.88;
-      const fy0 = Math.sin(baseAng) * r * 0.88;
-      const wave = Math.sin(timeSec * 5.2 + f * 1.35 + creature.id) * 5.5;
-      const len = r * (0.52 + (3 - Math.abs(f)) * 0.11);
-      ctx.strokeStyle =
-        Math.abs(f) % 2 === 0
-          ? hexToRgba("#67e8f9", 0.48)
-          : hexToRgba(creature.color, 0.36);
-      ctx.lineWidth = 3.0 - Math.abs(f) * 0.34;
-      ctx.beginPath();
-      ctx.moveTo(fx0, fy0);
-      ctx.quadraticCurveTo(fx0 - len * 0.5, fy0 + wave * 0.8, fx0 - len, fy0 - wave * 0.5);
-      ctx.stroke();
-    }
-    ctx.restore();
   } else if (creature.coreBodyPlan === "BASTION") {
     // Heavy riveted dreadnought shoulder pauldrons
     for (const sign of [-1, 1]) {
@@ -2192,7 +1912,7 @@ function drawCreature(
     ctx.quadraticCurveTo(-r * 0.98, -r * 0.48, -r * 0.45, -r * 0.72);
     ctx.bezierCurveTo(r * 0.18, -r * 0.88, r * 0.88, -r * 0.52, r * (1.36 + w), 0);
     ctx.closePath();
-  } else if (creature.coreBodyPlan === "BASTION") {
+  } else {
     // Broad armored horseshoe-trilobite fortress silhouette
     ctx.moveTo(r * 0.98, 0);
     ctx.bezierCurveTo(r * 1.02, r * 0.68, r * 0.52, r * 1.05, -r * 0.12, r * 1.02);
@@ -2203,20 +1923,6 @@ function drawCreature(
     ctx.lineTo(-r * 0.78, -r * 0.82);
     ctx.lineTo(-r * 0.12, -r * 1.02);
     ctx.bezierCurveTo(r * 0.52, -r * 1.05, r * 1.02, -r * 0.68, r * 0.98, 0);
-    ctx.closePath();
-  } else {
-    // DRIFTER: scalloped 8-petal translucent medusa bell
-    const lobes = 40;
-    for (let i = 0; i <= lobes; i++) {
-      const theta = (i / lobes) * Math.PI * 2;
-      const w1 = Math.sin(theta * 3 + creature.wobblePhase) * creature.wobbleAmp;
-      const w2 = Math.cos(theta * 5 - creature.wobblePhase * 1.3) * creature.wobbleAmp * 0.35;
-      const rad = r * (1 + w1 + w2) * (1 + Math.cos(theta * 8) * 0.068);
-      const px = Math.cos(theta) * rad;
-      const py = Math.sin(theta) * rad;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
     ctx.closePath();
   }
 
@@ -2230,16 +1936,10 @@ function drawCreature(
     bodyGrad.addColorStop(0.38, "#1e293b");
     bodyGrad.addColorStop(0.78, "#0f172a");
     bodyGrad.addColorStop(1, "#020617");
-  } else if (creature.coreBodyPlan === "LANCER") {
-    bodyGrad.addColorStop(0, "#e0f2fe");
+  } else {
     bodyGrad.addColorStop(0.32, hexToRgba(creature.color, 0.78));
     bodyGrad.addColorStop(0.76, "#0c4a6e");
     bodyGrad.addColorStop(1, "#082032");
-  } else {
-    bodyGrad.addColorStop(0, "rgba(207, 250, 254, 0.84)");
-    bodyGrad.addColorStop(0.4, hexToRgba(creature.color, 0.44));
-    bodyGrad.addColorStop(0.82, "rgba(13, 46, 68, 0.85)");
-    bodyGrad.addColorStop(1, "rgba(6, 24, 38, 0.94)");
   }
   ctx.fillStyle = bodyGrad;
   ctx.fill();
@@ -2267,7 +1967,7 @@ function drawCreature(
       ctx.lineTo(r * (cx - 0.5), r * 0.56);
       ctx.stroke();
     }
-  } else if (creature.coreBodyPlan === "BASTION") {
+  } else {
     const plateOffsets = [-r * 0.56, -r * 0.22, r * 0.12, r * 0.44];
     for (let pIdx = 0; pIdx < plateOffsets.length; pIdx++) {
       const segX = plateOffsets[pIdx];
@@ -2296,36 +1996,6 @@ function drawCreature(
     ctx.beginPath();
     ctx.moveTo(-r * 0.84, 0);
     ctx.lineTo(r * 0.62, 0);
-    ctx.stroke();
-  } else {
-    // DRIFTER: 6-point glowing Neural Membrane starburst web
-    const synPulse = 0.52 + Math.sin(timeSec * 4.5 + creature.id) * 0.22;
-    ctx.strokeStyle = `rgba(103, 232, 249, ${synPulse.toFixed(2)})`;
-    ctx.lineWidth = 1.75;
-    ctx.lineCap = "round";
-    for (let k = 0; k < 6; k++) {
-      const ka = (k / 6) * Math.PI * 2 + 0.26;
-      const midA = ka + 0.2 * Math.sin(timeSec * 2.2 + k);
-      const ex = Math.cos(ka) * r * 0.9;
-      const ey = Math.sin(ka) * r * 0.9;
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.06, 0);
-      ctx.quadraticCurveTo(
-        Math.cos(midA) * r * 0.48,
-        Math.sin(midA) * r * 0.48,
-        ex,
-        ey
-      );
-      ctx.stroke();
-      ctx.fillStyle = "rgba(207, 250, 254, 0.85)";
-      ctx.beginPath();
-      ctx.arc(ex * 0.88, ey * 0.88, 2.3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.strokeStyle = "rgba(165, 243, 252, 0.58)";
-    ctx.lineWidth = 1.7;
-    ctx.beginPath();
-    ctx.arc(-r * 0.06, 0, r * 0.62, 0, Math.PI * 2);
     ctx.stroke();
   }
 
@@ -2674,8 +2344,6 @@ function drawMountedOrgan(
   ctx: CanvasRenderingContext2D,
   creature: CreatureEntity,
   organ: MountedOrganState,
-  organByNodeId: ReadonlyMap<string, MountedOrganState>,
-  isActiveConduit: boolean,
   index: number,
   timeSec: number
 ): void {
@@ -2738,75 +2406,6 @@ function drawMountedOrgan(
   }
 
   switch (organ.node.organId) {
-    case "CALCIFIED_SPINE": {
-      // Sculpted ivory vertebra bone segment + glowing 1-hop Neural Conduit relay
-      const breath = 1 + Math.sin(timeSec * 4.5 + index) * 0.03;
-      ctx.scale(breath, breath);
-
-      // Lateral ossified wing spurs
-      const spurGrad = ctx.createLinearGradient(0, -r, 0, r);
-      spurGrad.addColorStop(0, "#94a3b8");
-      spurGrad.addColorStop(0.5, "#475569");
-      spurGrad.addColorStop(1, "#94a3b8");
-      ctx.fillStyle = spurGrad;
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.moveTo(-4.5, -r * 0.98);
-      ctx.quadraticCurveTo(1, -r * 0.64, r * 0.88, -r * 0.38);
-      ctx.lineTo(r * 0.92, r * 0.38);
-      ctx.quadraticCurveTo(1, r * 0.64, -4.5, r * 0.98);
-      ctx.lineTo(-r * 0.88, r * 0.46);
-      ctx.lineTo(-r * 0.88, -r * 0.46);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Enamel vertebral core plate with top-left wet specular
-      const boneGrad = ctx.createRadialGradient(-2.5, -2.5, 1, 0, 0, r * 0.95);
-      boneGrad.addColorStop(0, isFlashing ? "#ffffff" : "#f8fafc");
-      boneGrad.addColorStop(0.58, "#cbd5e1");
-      boneGrad.addColorStop(1, "#475569");
-      ctx.fillStyle = boneGrad;
-      ctx.strokeStyle = "#64748b";
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r * 0.74, r * 0.58, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Neural conduit synapse node (blazes bright cyan with pulse ring when bridging synergy)
-      const pulse = 0.7 + Math.sin(timeSec * (isActiveConduit ? 11 : 4) + index) * 0.3;
-      if (isActiveConduit) {
-        const synGlow = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 0.85);
-        synGlow.addColorStop(0, "rgba(125, 211, 252, 0.85)");
-        synGlow.addColorStop(1, "rgba(56, 189, 248, 0)");
-        ctx.fillStyle = synGlow;
-        ctx.beginPath();
-        ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.fillStyle = isActiveConduit
-        ? `rgba(125, 211, 252, ${pulse.toFixed(2)})`
-        : "rgba(100, 116, 139, 0.85)";
-      ctx.beginPath();
-      ctx.arc(0, 0, isActiveConduit ? 3.9 : 2.3, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (isActiveConduit) {
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.arc(0, 0, 1.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "rgba(186, 230, 253, 0.88)";
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.arc(0, 0, 5.2 + pulse * 1.5, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      break;
-    }
-
     case "JET_FLAGELLA": {
       // Translucent siphon bell + 3 layered animated undulating cilia strands
       const thrustActive =
@@ -2864,20 +2463,9 @@ function drawMountedOrgan(
     }
 
     case "BONE_SPIKE": {
-      // Fluted ivory predator lance with ossified root cuff & Superheated plasma arcs
+      // Fluted ivory predator lance with ossified root cuff
       const idleBreath = 1 + Math.sin(timeSec * 5 + index) * 0.03;
       ctx.scale(idleBreath, 1);
-
-      if (organ.superheated) {
-        const glow = ctx.createRadialGradient(10, 0, 2, 10, 0, 26);
-        glow.addColorStop(0, "rgba(186, 230, 253, 0.92)");
-        glow.addColorStop(0.45, "rgba(56, 189, 248, 0.45)");
-        glow.addColorStop(1, "rgba(56, 189, 248, 0)");
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(10, 0, 26, 0, Math.PI * 2);
-        ctx.fill();
-      }
 
       // Ossified cartilage socket cuff
       ctx.fillStyle = "#334155";
@@ -2890,11 +2478,7 @@ function drawMountedOrgan(
 
       // Enamel ivory serrated lance blade
       const bladeGrad = ctx.createLinearGradient(-6, -8, 23, 8);
-      if (organ.superheated) {
-        bladeGrad.addColorStop(0, "#bae6fd");
-        bladeGrad.addColorStop(0.5, "#f0f9ff");
-        bladeGrad.addColorStop(1, "#38bdf8");
-      } else if (isFlashing) {
+      if (isFlashing) {
         bladeGrad.addColorStop(0, "#fef9c3");
         bladeGrad.addColorStop(1, "#ffffff");
       } else {
@@ -2903,8 +2487,8 @@ function drawMountedOrgan(
         bladeGrad.addColorStop(1, "#e2e8f0");
       }
       ctx.fillStyle = bladeGrad;
-      ctx.strokeStyle = organ.superheated ? "#38bdf8" : "#64748b";
-      ctx.lineWidth = organ.superheated ? 2.2 : 1.5;
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(-6, -7.8);
       ctx.lineTo(3, -6.5);
@@ -2928,18 +2512,6 @@ function drawMountedOrgan(
       ctx.lineTo(19.5, 0);
       ctx.stroke();
 
-      // Crackling electric arcs when Superheated Lance synergy is active
-      if (organ.superheated) {
-        ctx.strokeStyle = "#e0f2fe";
-        ctx.lineWidth = 1.2;
-        const j = Math.sin(timeSec * 38 + index) * 3.5;
-        ctx.beginPath();
-        ctx.moveTo(0, -4);
-        ctx.lineTo(8, -2 + j);
-        ctx.lineTo(16, 1 - j * 0.6);
-        ctx.lineTo(22, 0);
-        ctx.stroke();
-      }
       break;
     }
 
@@ -3518,68 +3090,6 @@ function drawProjectiles(
         ctx.stroke();
       }
       ctx.restore();
-    } else if (p.kind === "BOMB_GLOB") {
-      const pulse = 1 + Math.sin(timeSec * 26 + p.id) * 0.16;
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(angle);
-
-      // Fiery wake tail
-      const tailGrad = ctx.createLinearGradient(0, 0, -p.radius * 3.4, 0);
-      tailGrad.addColorStop(0, "rgba(249, 115, 22, 0.65)");
-      tailGrad.addColorStop(1, "rgba(239, 68, 68, 0)");
-      ctx.fillStyle = tailGrad;
-      ctx.beginPath();
-      ctx.moveTo(0, -p.radius * 0.9);
-      ctx.lineTo(-p.radius * 3.4, 0);
-      ctx.lineTo(0, p.radius * 0.9);
-      ctx.closePath();
-      ctx.fill();
-
-      const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, p.radius * 2.2 * pulse);
-      halo.addColorStop(0, "#fef9c3");
-      halo.addColorStop(0.45, "#f97316");
-      halo.addColorStop(1, "rgba(239, 68, 68, 0)");
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(0, 0, p.radius * 2.2 * pulse, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#fffbeb";
-      ctx.beginPath();
-      ctx.arc(1, 0, p.radius * 0.65, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    } else if (p.kind === "SIEGE_SLUG") {
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(angle);
-
-      // Hydrodynamic shock cone wake
-      ctx.strokeStyle = "rgba(190, 242, 100, 0.48)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-12, -11);
-      ctx.lineTo(18, 0);
-      ctx.lineTo(-12, 11);
-      ctx.stroke();
-
-      const slugGrad = ctx.createLinearGradient(-12, 0, 17, 0);
-      slugGrad.addColorStop(0, "#4d7c0f");
-      slugGrad.addColorStop(0.55, "#bef264");
-      slugGrad.addColorStop(1, "#ffffff");
-      ctx.fillStyle = slugGrad;
-      ctx.strokeStyle = "#ecfccb";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(17, 0);
-      ctx.lineTo(-8, -7.2);
-      ctx.lineTo(-12, 0);
-      ctx.lineTo(-8, 7.2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
     } else {
       // Dripping luminous ACID_GLOB
       ctx.save();
@@ -3788,8 +3298,6 @@ export function renderBlueprintPreviewCanvas(
       readyPulseTicks: 0,
       disabledTicks: 0,
       flashTicks: 0,
-      synergyCooldownTicks: 0,
-      superheated: false,
       tipSpeed: 0,
       voltaicCharge: node.organId === "VOLTAIC_NODE" ? 65 : 0,
     };
@@ -3824,7 +3332,6 @@ export function renderBlueprintPreviewCanvas(
     hp: plan.maxHp,
     maxHp: plan.maxHp,
     organs: fakeOrgans,
-    activeSynergies: computeActiveSynergies(blueprint.organs, planId),
     dashCharges: plan.dashMaxCharges,
     dashMaxCharges: plan.dashMaxCharges,
     dashRechargeTicks: 0,
@@ -3843,7 +3350,6 @@ export function renderBlueprintPreviewCanvas(
     dashStrikeTicks: 0,
     braceTicks: 0,
     braceElapsedTicks: 0,
-    outOfCombatTicks: 999,
     recentBlastHitTicks: 0,
     hydroDisruptTicks: 0,
     tailAngleOffset: 0,
@@ -3877,8 +3383,4 @@ function hexToRgba(hex: string, alpha: number): string {
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-export function getOrganDisplayColor(organId: OrganId): string {
-  return ORGAN_SPECS[organId].accentColor;
 }

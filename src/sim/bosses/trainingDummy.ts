@@ -28,7 +28,6 @@ export const TRAINING_DUMMY_SPEC: BossSpec = {
     HARD: 120,
     NIGHTMARE: 120,
   },
-  dropPool: [],
   breakables: [],
   waveCount: 0,
   minorEnemyKinds: [],

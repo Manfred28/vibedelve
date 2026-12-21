@@ -17,7 +17,6 @@ interface TitleScreenProps {
 const SHOWCASE_BODIES: readonly { plan: CoreBodyPlanId; xFrac: number; yFrac: number; phase: number }[] = [
   { plan: "LANCER", xFrac: 0.22, yFrac: 0.52, phase: 0.0 },
   { plan: "BASTION", xFrac: 0.78, yFrac: 0.48, phase: 2.1 },
-  { plan: "DRIFTER", xFrac: 0.5, yFrac: 0.24, phase: 4.2 },
 ];
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
@@ -173,7 +172,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           ABYSSAL HUNTER
         </h1>
         <p className="mt-4 max-w-md text-sm sm:text-base text-slate-300 leading-relaxed">
-          Graft modular organs onto agile, armored, or ranged deep-sea hunters. Break oversized boss limbs, harvest rank-up organ drops, and hunt solo or in 2-player co-op.
+          Graft modular organs onto agile or armored deep-sea hunters. Break oversized boss limbs, harvest rank-up organ drops, and hunt solo or in 2-player co-op.
         </p>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">

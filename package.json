@@ -10,7 +10,9 @@
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
-    "sim:check": "tsx src/verify/simCheck.ts"
+    "sim:contract": "tsx src/verify/contract.ts",
+    "sim:balance": "tsx src/verify/balance.ts",
+    "sim:check": "npm run sim:contract && npm run sim:balance"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

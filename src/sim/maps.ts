@@ -144,10 +144,3 @@ export const ARENA_MAPS: Record<ArenaMapId, ArenaMapSpec> = {
     currents: [],
   },
 };
-
-export const ALL_ARENA_MAP_IDS: readonly ArenaMapId[] = [
-  "TRAINING_BASIN",
-  "CARAPACE_TRENCH",
-  "SIPHON_CALDERA",
-  "ANGLER_RIFT",
-];

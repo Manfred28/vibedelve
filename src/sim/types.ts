@@ -1,4 +1,4 @@
-export type CoreBodyPlanId = "LANCER" | "BASTION" | "DRIFTER";
+export type CoreBodyPlanId = "LANCER" | "BASTION";
 
 export type OrganSizeClass = "SMALL" | "MEDIUM" | "LARGE";
 
@@ -25,7 +25,6 @@ export type BossMoveStage = "IDLE" | "TELL" | "ACTIVE" | "RECOVERY" | "STAGGERED
 export type TelegraphShape = "CONE" | "CIRCLE" | "RING" | "LINE" | "TETHER" | "TARGET_ZONE";
 
 export type OrganId =
-  | "CALCIFIED_SPINE"  // Structural bone conduit (1-hop synergy bridge, extends whip reach)
   | "JET_FLAGELLA"     // Directional thrust + upgrades universal Dash distance & cooldown
   | "BONE_SPIKE"       // Velocity-scaled melee lance & high stagger builder
   | "BUMPER_SAC"       // Elastic repulse shockwave (clears minor foes, knocks allies clear of danger)
@@ -37,22 +36,6 @@ export type OrganId =
   | "BIO_ANCHOR"       // Terrain/pylon hook for rapid slingshot repositioning & recoil bracing
   | "VOLTAIC_NODE"     // Kinetic capacitor: links twin nodes into shock arcs & builds bonus stagger
   | "INK_VENT";        // Fluid siphon: slows boss projectiles and shields nearby allies
-
-export type SynergyId =
-  | "BOMB_LOBBER"       // VOLATILE_BLISTER + RECOIL_SPITTER
-  | "SUPERHEATED_LANCE" // JET_FLAGELLA + BONE_SPIKE
-  | "SLINGSHOT_WHIP"    // HARPOON_TENDRIL + BUMPER_SAC
-  | "REACTIVE_CARAPACE" // CHITIN_PLATE + VOLATILE_BLISTER
-  | "MEAT_HOOK"         // GRINDER_MAW + HARPOON_TENDRIL
-  | "PINBALL_THRUSTER"  // JET_FLAGELLA + BUMPER_SAC
-  | "SERRATED_RIPPER"   // BONE_SPIKE + GRINDER_MAW
-  | "SIEGE_MORTAR"      // RECOIL_SPITTER + CHITIN_PLATE
-  | "PENDULUM_SCYTHE"   // BIO_ANCHOR + BONE_SPIKE
-  | "ANCHORED_HOWITZER" // BIO_ANCHOR + RECOIL_SPITTER
-  | "TESLA_TETHER"      // VOLTAIC_NODE + HARPOON_TENDRIL
-  | "FARADAY_SHELL"     // VOLTAIC_NODE + CHITIN_PLATE
-  | "DEPTH_CHARGE_PLUME"// INK_VENT + VOLATILE_BLISTER
-  | "WHIRLPOOL_GULLET"; // INK_VENT + GRINDER_MAW
 
 export type OrganDepth = 1 | 2 | 3 | 4;
 
@@ -72,16 +55,6 @@ export interface OrganNode {
   rank?: OrganRank;         // 1..3 (default 1)
   ilvl?: OrganIlvl;         // 1..3 (default 1)
   isApex?: boolean;         // Nightmare Apex variant
-}
-
-export interface ActiveSynergy {
-  id: SynergyId;
-  nodeIdA: string;
-  nodeIdB: string;
-  organA: OrganId;
-  organB: OrganId;
-  viaSpineNodeId?: string;  // Bridged via a 1-hop Calcified Spine conduit
-  viaCoreConduit?: boolean; // Bridged via Drifter's Core Neural Membrane
 }
 
 export interface CreatureBlueprint {
@@ -125,8 +98,6 @@ export interface MountedOrganState {
   readyPulseTicks: number;      // Brief glow pulse when cooldown finishes
   disabledTicks: number;        // Used for Volatile Blister self-regrow timer (never player limb loss!)
   flashTicks: number;
-  synergyCooldownTicks: number; // Internal cooldown for Slingshot Whip / Reactive Carapace / Faraday
-  superheated: boolean;         // Visual & combat state for Superheated Lance
   tipSpeed: number;             // Tangential + linear world speed of organ (px/s) for whip trails
   telegraphTicks?: number;      // Active heavy weapon charge countdown
   telegraphMaxTicks?: number;   // Total charge duration
@@ -226,31 +197,6 @@ export interface InkCloudEntity {
   x: number;
   y: number;
   radius: number;
-  ticksRemaining: number;
-  maxTicks: number;
-  ignitedTicks: number;
-  hasWhirlpool: boolean;
-}
-
-export interface InkDecoyEntity {
-  id: number;
-  ownerCreatureId: number;
-  x: number;
-  y: number;
-  angle: number;
-  radius: number;
-  color: string;
-  ticksRemaining: number;
-  maxTicks: number;
-}
-
-export interface ResonanceWellEntity {
-  id: number;
-  ownerCreatureId: number;
-  x: number;
-  y: number;
-  radius: number;
-  damageBonusFrac: number;
   ticksRemaining: number;
   maxTicks: number;
 }
@@ -374,7 +320,6 @@ export interface BossSpec {
   targetDurationSec: Record<BossDifficulty, number>;
   difficultyHpMultOverride?: Partial<Record<BossDifficulty, number>>;
   coopHpMultByDifficulty?: Partial<Record<BossDifficulty, number>>;
-  dropPool: readonly OrganId[];
   breakables: readonly BossBreakableSpec[];
   moves: readonly BossMoveSpec[];
   waveCount: number;
@@ -448,7 +393,6 @@ export interface BossRuntimeState {
   phase2PlatesShed?: boolean;
   locomotionPhase?: number;
   targetCreatureId: number | null;
-  targetIsDecoy: boolean;
   rearWeakArcRad: number;
   shellDamageMult: number;
   weakPointDamageMult: number;
@@ -504,7 +448,6 @@ export interface CreatureEntity {
   hp: number;
   maxHp: number;
   organs: MountedOrganState[];
-  activeSynergies: ActiveSynergy[];
   // Precision Dash, i-Frames, Brace, and Body Passives
   dashCharges: number;
   dashMaxCharges: number;
@@ -524,7 +467,6 @@ export interface CreatureEntity {
   dashStrikeTicks: number;      // Lancer bonus stagger window during/right after dash
   braceTicks: number;           // Bastion knockback-immune frontal block duration
   braceElapsedTicks: number;    // Tracks perfect-brace window
-  outOfCombatTicks: number;     // Tracks Drifter passive out-of-combat HP regen
   // Down & Revive state
   downed: boolean;
   reviveProgressTicks?: number;
@@ -550,7 +492,6 @@ export interface CreatureEntity {
   organCooldownMult?: number;
   dashCooldownMult?: number;
   thrustMult?: number;
-  wellBonusExtra?: number;
   perfectBraceBonus?: number;
   // Host dodge rewind metadata
   lastDashClientTimestampMs?: number;
@@ -565,7 +506,6 @@ export interface TetherConstraint {
   anchorWorldX?: number;
   anchorWorldY?: number;
   anchorKind?: "ROCK" | "RIM";
-  electrified?: boolean;
   restLength: number;
   stiffness: number;
   damping: number;
@@ -575,8 +515,6 @@ export interface TetherConstraint {
 export type ProjectileKind =
   | "ACID_GLOB"
   | "HARPOON"
-  | "BOMB_GLOB"
-  | "SIEGE_SLUG"
   | "ANCHOR_HOOK";
 
 export interface ProjectileEntity {
@@ -592,7 +530,6 @@ export interface ProjectileEntity {
   damage: number;
   knockback: number;
   ticksRemaining: number;
-  explosionRadius?: number;
   pierceRemaining?: number;
   hitCreatureIds?: number[];
 }
@@ -604,37 +541,27 @@ export type SimEventCueKind =
   | "BRACE_START"
   | "BRACE_BLOCK"
   | "PERFECT_BRACE"
-  | "DECOY_SPAWN"
   | "BOSS_TELL"
   | "BOSS_MOVE_HIT"
   | "BOSS_STAGGER"
   | "WEAK_POINT_HIT"
   | "SPIKE_HIT"
-  | "SUPERHEATED_HIT"
   | "MELEE_CRIT"
   | "BUMPER_BOING"
   | "BUMPER_BLAST"
-  | "SLINGSHOT_BLAST"
-  | "JET_BURST"
-  | "WEAPON_CHARGE"
   | "SPITTER_FIRE"
   | "ACID_HIT"
-  | "BOMB_EXPLODE"
-  | "SIEGE_HIT"
   | "HARPOON_FIRE"
   | "HARPOON_LATCH"
   | "GRINDER_SHRED"
   | "BLISTER_EXPLODE"
-  | "REACTIVE_BLAST"
   | "REEF_BOUNCE"
   | "CHITIN_BLOCK"
-  | "FLESH_HIT"
   | "SHELL_DEFLECT"
   | "ANCHOR_FIRE"
   | "ANCHOR_LATCH"
   | "VOLTAIC_ZAP"
   | "INK_VENT"
-  | "INK_IGNITE"
   | "CREATURE_KO"
   | "BOSS_PART_BREAK"
   | "BOSS_PART_REGROW"
@@ -671,7 +598,6 @@ export interface CreatureMatchStats {
   perfectBraces: number;
   biggestHit: number;
   damageByOrgan: Partial<Record<OrganId, number>>;
-  synergyProcs: Partial<Record<SynergyId, number>>;
 }
 
 export interface SimSnapshot {
@@ -688,8 +614,6 @@ export interface SimSnapshot {
   creatures: CreatureEntity[];
   arenaToys: ArenaToyEntity[];
   inkClouds: InkCloudEntity[];
-  inkDecoys: InkDecoyEntity[];
-  resonanceWells: ResonanceWellEntity[];
   electricArcs: ElectricArcVisual[];
   projectiles: ProjectileEntity[];
   tethers: TetherConstraint[];
@@ -749,7 +673,6 @@ export interface PlayerModifiers {
   staggerMult: number;
   organCooldownMult: number;
   extraDashCharges: number;
-  wellBonusExtra: number;
   perfectBraceBonus: number;
   reviveSpeedMult: number;
 }

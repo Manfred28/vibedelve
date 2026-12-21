@@ -3,7 +3,6 @@ import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
 import { BOSS_SPECS } from "./bosses/registry.ts";
 import { ARENA_MAPS } from "./maps.ts";
 import {
-  fireBumperBlast,
   findFacingPart,
   isAngleInRearArmorArc,
   ORGAN_PLUGINS,
@@ -30,7 +29,6 @@ import {
 } from "./physics.ts";
 import { SeededPRNG } from "./prng.ts";
 import { getEffectiveOrganPowerMult } from "./progression.ts";
-import { getSynergyPartnerNodeId, nodeHasSynergy } from "./synergies.ts";
 import type {
   ArenaMapId,
   ArenaToyEntity,
@@ -49,18 +47,15 @@ import type {
   CreatureMatchStats,
   ElectricArcVisual,
   InkCloudEntity,
-  InkDecoyEntity,
   MinorEnemyKind,
   MountedOrganState,
   OrganId,
   PlayerModifiers,
   ProjectileEntity,
-  ResonanceWellEntity,
   RunPhase,
   SimEventCue,
   SimEventCueKind,
   SimSnapshot,
-  SynergyId,
   TetherConstraint,
 } from "./types.ts";
 
@@ -138,7 +133,6 @@ function createEmptyMatchStats(): CreatureMatchStats {
     perfectBraces: 0,
     biggestHit: 0,
     damageByOrgan: {},
-    synergyProcs: {},
   };
 }
 
@@ -179,8 +173,6 @@ export class ArenaSimulation {
   private creatures: CreatureEntity[] = [];
   private arenaToys: ArenaToyEntity[] = [];
   private inkClouds: InkCloudEntity[] = [];
-  private inkDecoys: InkDecoyEntity[] = [];
-  private resonanceWells: ResonanceWellEntity[] = [];
   private electricArcs: ElectricArcVisual[] = [];
   private projectiles: ProjectileEntity[] = [];
   private tethers: TetherConstraint[] = [];
@@ -368,7 +360,7 @@ export class ArenaSimulation {
         id: `minor_${kind}_${waveNum}_${i}`,
         name: spec.name,
         color: spec.color,
-        coreBodyPlan: "DRIFTER",
+        coreBodyPlan: "BASTION",
         organs: [],
       };
       const enemy = createCreatureEntity({
@@ -521,7 +513,6 @@ export class ArenaSimulation {
       phase2PlatesShed: false,
       locomotionPhase: 0,
       targetCreatureId: this.creatures[0]?.id ?? null,
-      targetIsDecoy: false,
       rearWeakArcRad: spec.rearWeakArcRad,
       shellDamageMult: spec.shellDamageMult,
       weakPointDamageMult: spec.weakPointDamageMult,
@@ -617,7 +608,6 @@ export class ArenaSimulation {
     });
     this.creatures[0] = replacement;
     this.tethers = this.tethers.filter((t) => t.sourceCreatureId !== replacement.id);
-    this.resonanceWells = this.resonanceWells.filter((w) => w.ownerCreatureId !== replacement.id);
   }
 
   resetTrainingArena(playerBlueprint?: CreatureBlueprint): void {
@@ -645,8 +635,6 @@ export class ArenaSimulation {
     this.tethers = [];
     this.bossGrabTethers = [];
     this.inkClouds = [];
-    this.inkDecoys = [];
-    this.resonanceWells = [];
     this.electricArcs = [];
     this.telegraphs = [];
     this.bossMoveHitPlayerIds.clear();
@@ -665,7 +653,6 @@ export class ArenaSimulation {
       this.bossState.stageTotalTicks = spec.idlePauseTicks;
       this.bossState.stagger = 0;
       this.bossState.staggeredTicks = 0;
-      this.bossState.targetIsDecoy = false;
     }
   }
 
@@ -695,12 +682,6 @@ export class ArenaSimulation {
       targetCreatureId,
       organId,
     });
-  }
-
-  private recordSynergyProc(creatureId: number, synergyId: SynergyId): void {
-    const stats = this.matchStats.get(creatureId);
-    if (!stats) return;
-    stats.synergyProcs[synergyId] = (stats.synergyProcs[synergyId] ?? 0) + 1;
   }
 
   private applyBossStagger(boss: CreatureEntity, amount: number, wx: number, wy: number): void {
@@ -799,20 +780,6 @@ export class ArenaSimulation {
 
     let dmg = rawDamage;
     let effectiveStagger = staggerAmount;
-
-    // Drifter arrival Resonance Well damage amplification (+35% base + skill bonus while standing inside)
-    if (attacker && attacker.isPlayer && this.resonanceWells.length > 0) {
-      let bestWellBonus = 0;
-      for (let i = 0; i < this.resonanceWells.length; i++) {
-        const w = this.resonanceWells[i];
-        if (Math.hypot(attacker.x - w.x, attacker.y - w.y) <= w.radius + attacker.coreRadius * 0.35) {
-          if (w.damageBonusFrac > bestWellBonus) bestWellBonus = w.damageBonusFrac;
-        }
-      }
-      if (bestWellBonus > 0) {
-        dmg *= 1 + bestWellBonus;
-      }
-    }
 
     // AoE consecutive blast dampening
     if (isAoEBlast && target.recentBlastHitTicks > 0) {
@@ -1012,7 +979,6 @@ export class ArenaSimulation {
     const applied = Math.max(0.5, dmg);
     target.hp = Math.max(0, target.hp - applied);
     target.hitFlashTicks = 8;
-    target.outOfCombatTicks = 0;
     if (isAoEBlast) {
       target.recentBlastHitTicks = SIM_CONFIG.aoeBlastDampenWindowTicks;
     }
@@ -1140,7 +1106,6 @@ export class ArenaSimulation {
           applyImpulseAtWorldPoint(target, ix, iy, wx, wy);
         }
       },
-      healCreature: (t, amt) => this.healCreature(t, amt),
       spawnProjectile: (p) => {
         this.projectiles.push({
           id: this.nextEntityId++,
@@ -1149,11 +1114,10 @@ export class ArenaSimulation {
         });
       },
       emitCue: (k, x, y, i, r, c, l, s, t, o) => this.emitCue(k, x, y, i, r, c, l, s, t, o),
-      recordSynergyProc: (cid, sid) => this.recordSynergyProc(cid, sid),
       requestHitStop: (ticks) => {
         if (ticks > this.hitStopTicks) this.hitStopTicks = ticks;
       },
-      spawnInkCloud: (owner, x, y, radius, durationTicks, hasWhirlpool) => {
+      spawnInkCloud: (owner, x, y, radius, durationTicks) => {
         const ownClouds = this.inkClouds.filter((c) => c.ownerCreatureId === owner.id);
         if (ownClouds.length >= SIM_CONFIG.inkCloudMaxPerCreature) {
           const oldest = ownClouds[0];
@@ -1168,31 +1132,7 @@ export class ArenaSimulation {
           radius,
           ticksRemaining: durationTicks,
           maxTicks: durationTicks,
-          ignitedTicks: 0,
-          hasWhirlpool,
         });
-      },
-      igniteNearbyInkClouds: (owner, x, y, searchRadius) => {
-        let ignited = false;
-        for (const cloud of this.inkClouds) {
-          if (cloud.ownerCreatureId !== owner.id || cloud.ignitedTicks > 0) continue;
-          const d = Math.hypot(cloud.x - x, cloud.y - y);
-          if (d <= searchRadius + cloud.radius) {
-            cloud.ignitedTicks = SIM_CONFIG.synergyDepthChargeFuseTicks;
-            ignited = true;
-            this.emitCue(
-              "INK_IGNITE",
-              cloud.x,
-              cloud.y,
-              1.1,
-              cloud.radius,
-              "#e879f9",
-              "DEPTH CHARGE!",
-              owner.id
-            );
-          }
-        }
-        return ignited;
       },
       triggerVoltaicDischarge: (owner, organ, opts) =>
         this.triggerVoltaicDischarge(owner, organ, opts),
@@ -1238,7 +1178,7 @@ export class ArenaSimulation {
   private triggerVoltaicDischarge(
     owner: CreatureEntity,
     organ: MountedOrganState,
-    opts: { free?: boolean; targetX?: number; targetY?: number; fromFaraday?: boolean } = {}
+    opts: { free?: boolean } = {}
   ): boolean {
     const spec = ORGAN_SPECS.VOLTAIC_NODE;
     const rank = organ.node.rank ?? 1;
@@ -1302,7 +1242,7 @@ export class ArenaSimulation {
       y2: bestTarget.y,
       kind: "DISCHARGE",
       ticksRemaining: 10,
-      color: opts.fromFaraday ? "#60a5fa" : "#818cf8",
+      color: "#818cf8",
     });
 
     // Rank 3 Voltaic Node functional upgrade: chain-zap to a 2nd target within 85% range
@@ -1351,7 +1291,7 @@ export class ArenaSimulation {
       1.0,
       undefined,
       "#818cf8",
-      opts.fromFaraday ? "FARADAY ARC!" : rank >= 3 ? "CHAIN ZAP!" : undefined,
+      rank >= 3 ? "CHAIN ZAP!" : undefined,
       owner.id,
       bestTarget.id,
       "VOLTAIC_NODE"
@@ -1361,7 +1301,6 @@ export class ArenaSimulation {
 
   /**
    * Deterministic Threat Table (proximity + decaying damage + stickiness) with optional farthest-player override.
-   * Drifter NO LONGER leaves taunt decoys — bosses target live players directly.
    */
   private selectBossTarget(
     boss: CreatureEntity,
@@ -1612,7 +1551,6 @@ export class ArenaSimulation {
     this.bossState.stageTicksRemaining = tellTicks;
     this.bossState.stageTotalTicks = tellTicks;
     this.bossState.targetCreatureId = target.creatureId;
-    this.bossState.targetIsDecoy = false;
     this.bossState.relocateTargetX = undefined;
     this.bossState.relocateTargetY = undefined;
     this.bossState.burrowSubmerged = Boolean(move.isBurrowCharge);
@@ -2006,7 +1944,6 @@ export class ArenaSimulation {
 
     const target = this.selectBossTarget(boss, false);
     bs.targetCreatureId = target.creatureId;
-    bs.targetIsDecoy = false;
 
     // Track claw hit recency & continuous rear-dwell time (aligned with weak-point arc -> zero safe gap!)
     this.bossTicksSinceClawHit = Math.min(9999, this.bossTicksSinceClawHit + 1);
@@ -3386,17 +3323,17 @@ export class ArenaSimulation {
         continue;
       }
 
-      // Co-op ally proximity channel revive (~2s base, 1.5x faster when Drifter revives!)
-      let helperReviveRate = 0;
+      // Co-op ally proximity channel revive (~2s base)
+      let helperInRange = false;
       for (const ally of aliveUpright) {
         if (ally.id === p.id) continue;
         if (Math.hypot(ally.x - p.x, ally.y - p.y) <= SIM_CONFIG.allyReviveRadius) {
-          helperReviveRate = Math.max(helperReviveRate, CORE_BODY_PLANS[ally.coreBodyPlan].reviveSpeedMult);
+          helperInRange = true;
         }
       }
 
-      if (helperReviveRate > 0) {
-        p.reviveProgressTicks = (p.reviveProgressTicks ?? 0) + helperReviveRate;
+      if (helperInRange) {
+        p.reviveProgressTicks = (p.reviveProgressTicks ?? 0) + 1;
         if (p.reviveProgressTicks >= reviveTarget) {
           p.downed = false;
           p.hp = Math.round(p.maxHp * 0.65);
@@ -3629,12 +3566,6 @@ export class ArenaSimulation {
           break;
         }
 
-        if (p.kind === "BOMB_GLOB") {
-          this.detonateBombGlob(p, owner);
-          consumed = true;
-          break;
-        }
-
         this.applyDamage(
           target,
           p.damage,
@@ -3644,13 +3575,13 @@ export class ArenaSimulation {
           owner,
           false,
           "RECOIL_SPITTER",
-          (p.kind === "SIEGE_SLUG" ? 9 : 4) * apexStagMult * (owner?.staggerMult ?? 1)
+          4 * apexStagMult * (owner?.staggerMult ?? 1)
         );
         if (!target.immovable) {
           applyImpulseAtWorldPoint(target, nx * p.knockback, ny * p.knockback, p.x, p.y);
         }
         this.emitCue(
-          p.kind === "SIEGE_SLUG" ? "SIEGE_HIT" : "ACID_HIT",
+          "ACID_HIT",
           p.x,
           p.y,
           0.9,
@@ -3676,74 +3607,12 @@ export class ArenaSimulation {
     this.projectiles = remaining;
   }
 
-  private detonateBombGlob(p: ProjectileEntity, owner?: CreatureEntity): void {
-    const rad = p.explosionRadius ?? SIM_CONFIG.synergyBombExplosionRadius;
-    for (const target of this.creatures) {
-      if (!target.alive || target.id === p.ownerCreatureId) continue;
-      const dx = target.x - p.x;
-      const dy = target.y - p.y;
-      const dist = Math.hypot(dx, dy);
-      const effDist = Math.max(0, dist - target.coreRadius);
-      if (effDist > rad) continue;
-      const falloff = Math.max(0.45, 1 - effDist / (rad * 1.1));
-      const nx = dist > 1e-4 ? dx / dist : 1;
-      const ny = dist > 1e-4 ? dy / dist : 0;
-
-      if (owner && owner.isPlayer && target.isPlayer) {
-        applyImpulseAtWorldPoint(
-          target,
-          nx * SIM_CONFIG.synergyBombExplosionImpulse * 0.4 * falloff,
-          ny * SIM_CONFIG.synergyBombExplosionImpulse * 0.4 * falloff,
-          target.x,
-          target.y
-        );
-        continue;
-      }
-
-      const hitPart = findFacingPart(target, p.x, p.y);
-      this.applyDamage(
-        target,
-        (p.damage + SIM_CONFIG.synergyBombExplosionDamage) * falloff,
-        hitPart,
-        p.x,
-        p.y,
-        owner,
-        true,
-        "RECOIL_SPITTER",
-        12 * falloff
-      );
-      if (!target.immovable) {
-        applyImpulseAtWorldPoint(
-          target,
-          nx * SIM_CONFIG.synergyBombExplosionImpulse * falloff,
-          ny * SIM_CONFIG.synergyBombExplosionImpulse * falloff,
-          target.x,
-          target.y
-        );
-      }
-    }
-
-    this.emitCue(
-      "BOMB_EXPLODE",
-      p.x,
-      p.y,
-      1.15,
-      rad,
-      "#f97316",
-      undefined,
-      owner?.id,
-      undefined,
-      "RECOIL_SPITTER"
-    );
-  }
-
   private createHarpoonTether(
     owner: CreatureEntity,
     sourceNodeId: string,
     target: CreatureEntity
   ): void {
     const spec = ORGAN_SPECS.HARPOON_TENDRIL;
-    const electrified = nodeHasSynergy(owner.activeSynergies, sourceNodeId, "TESLA_TETHER");
     const srcOrg = owner.organs.find((o) => o.node.nodeId === sourceNodeId);
     const rank = srcOrg?.node.rank ?? 1;
     const rankStiffMult = rank === 3 ? 1.4 : rank === 2 ? 1.2 : 1.0;
@@ -3752,7 +3621,6 @@ export class ArenaSimulation {
       sourceCreatureId: owner.id,
       sourceNodeId,
       targetCreatureId: target.id,
-      electrified,
       restLength: spec.harpoonRestLength ?? 88,
       stiffness: (spec.harpoonStiffness ?? 96) * rankStiffMult,
       damping: spec.harpoonDamping ?? 8.0,
@@ -3764,8 +3632,8 @@ export class ArenaSimulation {
       target.y,
       1.0,
       undefined,
-      electrified ? "#818cf8" : "#2dd4bf",
-      electrified ? "TESLA LATCH!" : "LATCHED!",
+      "#2dd4bf",
+      "LATCHED!",
       owner.id,
       target.id,
       "HARPOON_TENDRIL"
@@ -3837,7 +3705,7 @@ export class ArenaSimulation {
     this.emitCue("ANCHOR_LATCH", wx, wy, 0.9, undefined, "#14b8a6", "ANCHORED!", owner.id);
   }
 
-  private stepTethersAndSynergies(hookCtx: OrganHookContext): void {
+  private stepTethers(): void {
     const activeTethers: TetherConstraint[] = [];
     for (const t of this.tethers) {
       t.ticksRemaining--;
@@ -3851,114 +3719,18 @@ export class ArenaSimulation {
       if (!source || !source.alive) continue;
       if (t.targetCreatureId > 0 && (!target || !target.alive)) continue;
 
-      if (
-        t.electrified &&
-        target &&
-        !(source.isPlayer && target.isPlayer) &&
-        t.ticksRemaining % SIM_CONFIG.synergyTeslaTetherPulseTicks === 0
-      ) {
-        const hitPart = findFacingPart(target, source.x, source.y);
-        this.applyDamage(
-          target,
-          SIM_CONFIG.synergyTeslaTetherDamage * (source.damageMult ?? 1),
-          hitPart,
-          source.x,
-          source.y,
-          source,
-          false,
-          "VOLTAIC_NODE",
-          4 * (source.staggerMult ?? 1)
-        );
-        this.recordSynergyProc(source.id, "TESLA_TETHER");
-        this.electricArcs.push({
-          id: this.nextEntityId++,
-          sourceCreatureId: source.id,
-          x1: source.x,
-          y1: source.y,
-          x2: target.x,
-          y2: target.y,
-          kind: "TETHER",
-          ticksRemaining: 6,
-          color: "#818cf8",
-        });
-      }
-
-      if (target && !(source.isPlayer && target.isPlayer)) {
-        if (nodeHasSynergy(source.activeSynergies, t.sourceNodeId, "SLINGSHOT_WHIP")) {
-          const bumperId = getSynergyPartnerNodeId(
-            source.activeSynergies,
-            t.sourceNodeId,
-            "SLINGSHOT_WHIP"
-          );
-          const bumper = source.organs.find((o) => o.node.nodeId === bumperId);
-          if (bumper && bumper.synergyCooldownTicks <= 0) {
-            const dist = Math.hypot(target.x - bumper.worldX, target.y - bumper.worldY) - target.coreRadius;
-            if (dist <= SIM_CONFIG.synergySlingshotRange) {
-              bumper.synergyCooldownTicks = SIM_CONFIG.synergySlingshotCooldownTicks;
-              fireBumperBlast(hookCtx, source, bumper, { overcharged: true, freeTrigger: true });
-              this.recordSynergyProc(source.id, "SLINGSHOT_WHIP");
-            }
-          }
-        }
-      }
-
       activeTethers.push(t);
     }
     this.tethers = activeTethers;
   }
 
-  private stepInkAndWells(): void {
+  private stepInkClouds(): void {
     const nextClouds: InkCloudEntity[] = [];
     for (const cloud of this.inkClouds) {
       cloud.ticksRemaining--;
-      if (cloud.ignitedTicks > 0) {
-        cloud.ignitedTicks--;
-        if (cloud.ignitedTicks === 0) {
-          const owner = this.creatures.find((c) => c.id === cloud.ownerCreatureId);
-          for (const target of this.creatures) {
-            if (!target.alive || target.id === cloud.ownerCreatureId) continue;
-            if (owner && owner.isPlayer && target.isPlayer) continue;
-            const d = Math.hypot(target.x - cloud.x, target.y - cloud.y) - target.coreRadius;
-            if (d <= cloud.radius + 45) {
-              const hitPart = findFacingPart(target, cloud.x, cloud.y);
-              this.applyDamage(
-                target,
-                SIM_CONFIG.synergyDepthChargeDamage * (owner?.damageMult ?? 1),
-                hitPart,
-                cloud.x,
-                cloud.y,
-                owner,
-                true,
-                "INK_VENT",
-                18
-              );
-            }
-          }
-          this.emitCue(
-            "BLISTER_EXPLODE",
-            cloud.x,
-            cloud.y,
-            1.3,
-            cloud.radius + 35,
-            "#e879f9",
-            "PLUME BLAST!",
-            cloud.ownerCreatureId
-          );
-          continue;
-        }
-      }
       if (cloud.ticksRemaining > 0) nextClouds.push(cloud);
     }
     this.inkClouds = nextClouds;
-
-    // Keep inkDecoys empty (Drifter taunt permanently removed)
-    this.inkDecoys = [];
-
-    // Drifter Arrival Resonance Wells
-    this.resonanceWells = this.resonanceWells.filter((w) => {
-      w.ticksRemaining--;
-      return w.ticksRemaining > 0;
-    });
 
     this.electricArcs = this.electricArcs.filter((a) => {
       a.ticksRemaining--;
@@ -4155,39 +3927,20 @@ export class ArenaSimulation {
 
     const hookCtx = this.createOrganHookContext();
 
-    // 1. Timers, Dash Edge Trigger, Drifter Resonance Well, Active Organ Hooks
+    // 1. Timers, Dash Edge Trigger, Active Organ Hooks
     for (const c of this.creatures) {
       if (!c.alive) continue;
       if (c.hitFlashTicks > 0) c.hitFlashTicks--;
       if (c.recentBlastHitTicks > 0) c.recentBlastHitTicks--;
       if (c.hydroDisruptTicks > 0) c.hydroDisruptTicks--;
-      c.outOfCombatTicks++;
       c.wobblePhase += 0.14;
 
       const plan = CORE_BODY_PLANS[c.coreBodyPlan];
-      const bossTargetingPlayer = Boolean(
-        this.bossState &&
-          this.bossState.bossId !== "TRAINING_DUMMY" &&
-          this.runPhase === "BOSS" &&
-          this.bossState.targetCreatureId === c.id
-      );
-      if (
-        c.isPlayer &&
-        !c.downed &&
-        !bossTargetingPlayer &&
-        plan.outOfCombatRegenPerSec > 0 &&
-        c.outOfCombatTicks >= SIM_CONFIG.drifterOutOfCombatDelayTicks &&
-        c.hp < c.maxHp
-      ) {
-        this.healCreature(c, plan.outOfCombatRegenPerSec * SIM_CONFIG.dt);
-      }
-
       let massChanged = false;
       for (let oi = 0; oi < c.organs.length; oi++) {
         const org = c.organs[oi];
         if (org.flashTicks > 0) org.flashTicks--;
         if (org.readyPulseTicks > 0) org.readyPulseTicks--;
-        if (org.synergyCooldownTicks > 0) org.synergyCooldownTicks--;
         if (org.cooldownTicks > 0) {
           org.cooldownTicks--;
           if (org.cooldownTicks === 0 && org.maxCooldownTicks >= 20) {
@@ -4201,10 +3954,6 @@ export class ArenaSimulation {
             massChanged = true;
           }
         }
-        org.superheated =
-          org.node.organId === "BONE_SPIKE" &&
-          nodeHasSynergy(c.activeSynergies, org.node.nodeId, "SUPERHEATED_LANCE") &&
-          (c.dashActiveTicks > 0 || org.tipSpeed >= SIM_CONFIG.synergySuperheatedSpeedThreshold);
       }
       if (massChanged) recomputeMassProperties(c);
 
@@ -4277,7 +4026,7 @@ export class ArenaSimulation {
           }
         }
 
-        const { enteredBrace, dashFinished } = stepCreatureDashTimers(c);
+        const { enteredBrace } = stepCreatureDashTimers(c);
         if (enteredBrace) {
           this.emitCue(
             "BRACE_START",
@@ -4287,32 +4036,6 @@ export class ArenaSimulation {
             c.coreRadius + 28,
             "#f59e0b",
             "BRACE!",
-            c.id
-          );
-        }
-        // Drifter Arrival Bonus ONLY (no taunt/decoy): bloom Resonance Well at landing point
-        if (dashFinished && plan.dashVariant === "DRIFTER_WELL") {
-          const wellBonus =
-            SIM_CONFIG.drifterResonanceWellDamageBonus + (c.wellBonusExtra ?? 0);
-          this.resonanceWells = this.resonanceWells.filter((w) => w.ownerCreatureId !== c.id);
-          this.resonanceWells.push({
-            id: this.nextEntityId++,
-            ownerCreatureId: c.id,
-            x: c.x,
-            y: c.y,
-            radius: SIM_CONFIG.drifterResonanceWellRadius,
-            damageBonusFrac: wellBonus,
-            ticksRemaining: SIM_CONFIG.drifterResonanceWellDurationTicks,
-            maxTicks: SIM_CONFIG.drifterResonanceWellDurationTicks,
-          });
-          this.emitCue(
-            "DECOY_SPAWN",
-            c.x,
-            c.y,
-            0.95,
-            SIM_CONFIG.drifterResonanceWellRadius,
-            "#38bdf8",
-            `WELL +${Math.round(wellBonus * 100)}%`,
             c.id
           );
         }
@@ -4417,22 +4140,6 @@ export class ArenaSimulation {
               }
             }
           }
-          // Whirlpool Gullet pull on minor enemies
-          for (const cloud of this.inkClouds) {
-            if (!cloud.hasWhirlpool) continue;
-            const dx = cloud.x - creature.x;
-            const dy = cloud.y - creature.y;
-            const d = Math.hypot(dx, dy);
-            if (d > 10 && d < cloud.radius * 1.15) {
-              applyForceAtWorldPoint(
-                creature,
-                (dx / d) * SIM_CONFIG.synergyWhirlpoolPullForce,
-                (dy / d) * SIM_CONFIG.synergyWhirlpoolPullForce,
-                creature.x,
-                creature.y
-              );
-            }
-          }
           return;
         }
 
@@ -4464,11 +4171,11 @@ export class ArenaSimulation {
       this.maxPenetrationSeen = stepResult.maxPenetration;
     }
 
-    // 4. Process physics contacts, projectiles, tethers, ink clouds, wells & tripwires
+    // 4. Process physics contacts, projectiles, tethers, ink clouds & tripwires
     this.processContacts(stepResult.contacts, hookCtx);
     this.stepProjectiles();
-    this.stepTethersAndSynergies(hookCtx);
-    this.stepInkAndWells();
+    this.stepTethers();
+    this.stepInkClouds();
     this.stepVoltaicTripwires();
 
     for (const toy of this.arenaToys) {
@@ -4492,7 +4199,6 @@ export class ArenaSimulation {
       statsRecord[id] = {
         ...st,
         damageByOrgan: { ...st.damageByOrgan },
-        synergyProcs: { ...st.synergyProcs },
       };
     }
 
@@ -4510,12 +4216,9 @@ export class ArenaSimulation {
       creatures: this.creatures.map((c) => ({
         ...c,
         organs: c.organs.map((o) => ({ ...o, node: { ...o.node } })),
-        activeSynergies: c.activeSynergies.map((s) => ({ ...s })),
       })),
       arenaToys: this.arenaToys.map((t) => ({ ...t })),
       inkClouds: this.inkClouds.map((ic) => ({ ...ic })),
-      inkDecoys: [],
-      resonanceWells: this.resonanceWells.map((w) => ({ ...w })),
       electricArcs: this.electricArcs.map((ea) => ({ ...ea })),
       projectiles: this.projectiles.map((p) => ({ ...p })),
       tethers: this.tethers.map((t) => ({ ...t })),

@@ -1,12 +1,14 @@
+/**
+ * Fast contract checks: move timing, determinism, organ/economy rules, netcode and boss mechanics.
+ * No balance claims live here; see balance.ts.
+ */
 import {
   ALL_CORE_BODY_PLAN_IDS,
   ALL_ORGAN_IDS,
-  ALL_SYNERGY_IDS,
   CORE_BODY_PLANS,
   ESSENCE_CURVE_CONFIG,
   ORGAN_SPECS,
   SIM_CONFIG,
-  SYNERGY_SPECS,
   evaluateEssenceBonus,
 } from "../config.ts";
 import { GuestSelfPredictor, HostGuestInputQueue } from "../net/guestPredictor.ts";
@@ -17,20 +19,15 @@ import { ALL_BOSS_IDS, BOSS_SPECS, REAL_BOSS_IDS } from "../sim/bosses/registry.
 import { TRAINING_DUMMY_SPEC } from "../sim/bosses/trainingDummy.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
-import {
-  buildAttachedNode,
-  computeTotalBiomass,
-  ORGAN_PLUGINS,
-  validateOrganPlacement,
-} from "../sim/organs.ts";
+import { computeTotalBiomass, ORGAN_PLUGINS, validateOrganPlacement } from "../sim/organs.ts";
 import { createArenaToyEntity, wrapAngleRad } from "../sim/physics.ts";
 import {
+  CURRENT_PROFILE_SCHEMA_VERSION,
   LINEAR_HUNT_STEPS,
   STARTER_MIN_ORGAN_COUNTS,
   applyLootToProfile,
   bindBlueprintToOwnedInventory,
   canSelectClassSkill,
-  computePlayerModifiers,
   createDefaultProfile,
   createStarterInventory,
   getBossExclusiveDropPool,
@@ -47,68 +44,22 @@ import {
 } from "../sim/progression.ts";
 import { createStarterBlueprint } from "../sim/starters.ts";
 import type {
-  BossDifficulty,
-  BossId,
   ControlInput,
   CoreBodyPlanId,
   CreatureBlueprint,
-  CreatureEntity,
   OrganId,
   OrganNode,
   OwnedOrganItem,
-  PlayerModifiers,
   PlayerProfile,
-  SimSnapshot,
 } from "../sim/types.ts";
-
-let passedCount = 0;
-
-function assert(cond: unknown, msg: string): void {
-  if (!cond) {
-    throw new Error(`ASSERTION FAILED: ${msg}`);
-  }
-}
-
-function runCheck(name: string, fn: () => void): void {
-  fn();
-  passedCount++;
-  console.log(`  ✓ ${name}`);
-}
-
-function makeInput(overrides: Partial<ControlInput> = {}): ControlInput {
-  return {
-    ...NEUTRAL_INPUT,
-    ...overrides,
-  };
-}
-
-function buildValidTestCreature(
-  coreBodyPlan: CoreBodyPlanId,
-  organs: Array<{ organId: OrganId; mountAngleRad: number; facingOffsetRad?: number }>
-): CreatureBlueprint {
-  const nodes: OrganNode[] = [];
-  for (let i = 0; i < organs.length; i++) {
-    const spec = organs[i];
-    const node = buildAttachedNode({
-      nodeId: `t_${i + 1}`,
-      organId: spec.organId,
-      parent: "CORE",
-      attachAngleRad: spec.mountAngleRad,
-      mountAngleRad: spec.mountAngleRad + (spec.facingOffsetRad ?? 0),
-      coreBodyPlan,
-    });
-    const check = validateOrganPlacement(nodes, node, 60, undefined, coreBodyPlan);
-    assert(check.valid, `Test creature node ${spec.organId} invalid: ${check.reason}`);
-    nodes.push(node);
-  }
-  return {
-    id: `test-${coreBodyPlan.toLowerCase()}`,
-    name: `Test ${coreBodyPlan}`,
-    color: CORE_BODY_PLANS[coreBodyPlan].accentColor,
-    coreBodyPlan,
-    organs: nodes,
-  };
-}
+import {
+  assert,
+  buildValidTestCreature,
+  createRangedTestCreature,
+  getPassedCount,
+  makeInput,
+  runCheck,
+} from "./harness.ts";
 
 interface BodyFeelMetrics {
   body: CoreBodyPlanId;
@@ -285,15 +236,14 @@ function measureBodyFeel(body: CoreBodyPlanId): BodyFeelMetrics {
   };
 }
 
-console.log("\n=== Abyssal Hunter (Co-op Boss Hunter) — Full Verification Suite (Phases 1–6) ===\n");
+console.log("\n=== Abyssal Hunter (Co-op Boss Hunter) — Contract checks ===\n");
 
 // ----------------------------------------------------------------------------
-// Invariant 1: Organ, Boss Pool & Synergy Registry Integrity
+// Invariant 1: Organ & Boss Pool Registry Integrity
 // ----------------------------------------------------------------------------
-runCheck("Invariant 1: Organ (12), exclusive boss pools (4/boss), plugins, and Synergy (14) specs", () => {
-  assert(ALL_ORGAN_IDS.length === 12, `Expected 12 organs, found ${ALL_ORGAN_IDS.length}`);
-  assert(ALL_SYNERGY_IDS.length === 14, `Expected 14 synergies, found ${ALL_SYNERGY_IDS.length}`);
-  assert(ALL_CORE_BODY_PLAN_IDS.length === 3, `Expected 3 body plans, found ${ALL_CORE_BODY_PLAN_IDS.length}`);
+runCheck("Invariant 1: Organ specs, exclusive boss pools, and plugins", () => {
+  assert(ALL_ORGAN_IDS.length === 11, `Expected 11 organs, found ${ALL_ORGAN_IDS.length}`);
+  assert(ALL_CORE_BODY_PLAN_IDS.length === 2, `Expected 2 body plans, found ${ALL_CORE_BODY_PLAN_IDS.length}`);
 
   const poolCounts: Record<string, number> = {};
   const expectedDepthBySize = { LARGE: 1, MEDIUM: 2, SMALL: 3 } as const;
@@ -311,27 +261,18 @@ runCheck("Invariant 1: Organ (12), exclusive boss pools (4/boss), plugins, and S
       `${id}: sizeClass ${spec.sizeClass} must have maxDepth ${expectedDepthBySize[spec.sizeClass]}`
     );
     poolCounts[spec.bossPool] = (poolCounts[spec.bossPool] ?? 0) + 1;
-    if (id !== "CALCIFIED_SPINE") {
-      assert(ORGAN_PLUGINS[id], `Missing ORGAN_PLUGINS[${id}]`);
-    }
+    assert(ORGAN_PLUGINS[id], `Missing ORGAN_PLUGINS[${id}]`);
   }
 
-  assert(poolCounts.CARAPACE_TYRANT === 4, `CARAPACE_TYRANT pool expected 4, got ${poolCounts.CARAPACE_TYRANT}`);
+  assert(poolCounts.CARAPACE_TYRANT === 3, `CARAPACE_TYRANT pool expected 3, got ${poolCounts.CARAPACE_TYRANT}`);
   assert(poolCounts.SIEGE_SIPHON === 4, `SIEGE_SIPHON pool expected 4, got ${poolCounts.SIEGE_SIPHON}`);
   assert(poolCounts.ABYSSAL_ANGLER === 4, `ABYSSAL_ANGLER pool expected 4, got ${poolCounts.ABYSSAL_ANGLER}`);
-
-  for (const synId of ALL_SYNERGY_IDS) {
-    const syn = SYNERGY_SPECS[synId];
-    assert(syn, `Missing SYNERGY_SPECS[${synId}]`);
-    assert(syn.organA !== syn.organB, `Synergy ${synId} pairs identical organs`);
-    assert(ORGAN_SPECS[syn.organA] && ORGAN_SPECS[syn.organB], `Synergy ${synId} references unknown organ`);
-  }
 });
 
 // ----------------------------------------------------------------------------
 // Invariant 2: Starter Blueprints & Fixed 18 Biomass Budget
 // ----------------------------------------------------------------------------
-runCheck("Invariant 2: All 3 starter blueprints pass anatomy validation within fixed 18 Biomass", () => {
+runCheck("Invariant 2: All starter blueprints pass anatomy validation within fixed 18 Biomass", () => {
   for (const body of ALL_CORE_BODY_PLAN_IDS) {
     const plan = CORE_BODY_PLANS[body];
     assert(plan.biomassBudget === SIM_CONFIG.fixedBiomassBudget, `${body} budget must equal 18`);
@@ -482,7 +423,7 @@ runCheck("Invariant 6: Timed Dash through active Pulse Ring triggers DASH_EVADE 
 // ----------------------------------------------------------------------------
 // Invariant 7: All Three Class Dash Variants
 // ----------------------------------------------------------------------------
-runCheck("Invariant 7: Lancer 2-charge Dash-Strike stagger, Bastion Perfect Brace block+stagger, Drifter Resonance Well (no decoy) & Regen", () => {
+runCheck("Invariant 7: Lancer 2-charge Dash-Strike stagger, Bastion Perfect Brace block+stagger", () => {
   // 7A. Lancer: 2 charges + Dash-Strike bonus stagger vs normal melee hit
   const lancerSim = new ArenaSimulation({
     seed: 3001,
@@ -573,52 +514,6 @@ runCheck("Invariant 7: Lancer 2-charge Dash-Strike stagger, Bastion Perfect Brac
     bastionSim.getBoss()!.hp < bossHpBeforeBrace,
     "Bastion Perfect Brace must deal counter-shockwave damage to boss"
   );
-
-  // 7C. Drifter: Dash blooms Resonance Well ONLY (no taunt/Ink Decoy!) and out-of-combat regen heals chip damage
-  const drifterSim = new ArenaSimulation({
-    seed: 3003,
-    playerBlueprint: createStarterBlueprint("DRIFTER"),
-    mapId: "TRAINING_BASIN",
-    autoCycleBossMoves: false,
-  });
-  const snapDash = drifterSim.step(
-    makeInput({ moveY: 1, dash: true, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true })
-  );
-  assert(snapDash.inkDecoys.length === 0, "Drifter dash must NEVER spawn an Ink Decoy / taunt");
-  let wellBloomed = false;
-  for (let t = 0; t < 24; t++) {
-    const s = drifterSim.step(makeInput({ moveY: 1, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-    assert(s.inkDecoys.length === 0, "inkDecoys must remain empty");
-    assert(!s.boss?.targetIsDecoy, "Boss must never target a decoy");
-    if (s.resonanceWells.length === 1) wellBloomed = true;
-  }
-  assert(wellBloomed, "Drifter dash arrival must bloom 1 Resonance Well");
-
-  // Verify Drifter out-of-combat HP regeneration
-  const drifterRegenSim = new ArenaSimulation({
-    seed: 3004,
-    playerBlueprint: createStarterBlueprint("DRIFTER"),
-    mapId: "TRAINING_BASIN",
-    autoCycleBossMoves: false,
-  });
-  // Take one Pulse Ring hit cleanly without dashing
-  for (let t = 0; t < 25; t++) {
-    drifterRegenSim.step(makeInput({ moveX: 1, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-  }
-  drifterRegenSim.triggerBossMove("dummy_pulse_ring");
-  for (let t = 0; t < 95; t++) {
-    drifterRegenSim.step(makeInput({ aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-  }
-  const damagedHp = drifterRegenSim.getPlayer().hp;
-  assert(damagedHp < drifterRegenSim.getPlayer().maxHp, "Expected un-dodged Pulse Ring to damage Drifter");
-  // Wait out of combat for 4.5s (270 ticks > 3.5s delay)
-  for (let t = 0; t < 270; t++) {
-    drifterRegenSim.step(makeInput({ aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-  }
-  assert(
-    drifterRegenSim.getPlayer().hp > damagedHp + 4,
-    `Drifter out-of-combat regen failed (before=${damagedHp.toFixed(1)}, after=${drifterRegenSim.getPlayer().hp.toFixed(1)})`
-  );
 });
 
 // ----------------------------------------------------------------------------
@@ -655,8 +550,8 @@ runCheck("Invariant 8: Boss never translates when rammed and deals 0 passive con
 // Invariant 9: Rear Weak Point & Stagger Topple Damage Multipliers
 // ----------------------------------------------------------------------------
 runCheck("Invariant 9: Rear weak point amplifies damage and full Stagger topples Boss for 2.0x damage", () => {
-  // Use a Spitter Drifter hitting Boss from the front (shell) vs behind (rear weak point)
-  const spitterBp = buildValidTestCreature("DRIFTER", [
+  // Use a ranged Spitter hitting Boss from the front (shell) vs behind (rear weak point)
+  const spitterBp = buildValidTestCreature("LANCER", [
     { organId: "RECOIL_SPITTER", mountAngleRad: 0 },
   ]);
 
@@ -710,8 +605,8 @@ runCheck("Invariant 9: Rear weak point amplifies damage and full Stagger topples
 // ----------------------------------------------------------------------------
 // Invariant 10: All-12-Organs Combat Stress Safety (Zero NaN / OOB)
 // ----------------------------------------------------------------------------
-runCheck("Invariant 10: All 12 organs survive active fire + dash + utility boss combat with zero NaN/OOB", () => {
-  // Split 12 organs cleanly across 2 valid creatures (6 each) and run 480 ticks each against active Boss
+runCheck("Invariant 10: Every organ at every rank survives active fire + dash + utility boss combat with zero NaN/OOB", () => {
+  // Split the organs across 2 valid creatures and run 480 ticks each against active Boss
   const groupA: OrganId[] = [
     "BONE_SPIKE",
     "BUMPER_SAC",
@@ -723,21 +618,21 @@ runCheck("Invariant 10: All 12 organs survive active fire + dash + utility boss 
   const groupB: OrganId[] = [
     "GRINDER_MAW",
     "VOLATILE_BLISTER",
-    "CALCIFIED_SPINE",
     "BIO_ANCHOR",
     "VOLTAIC_NODE",
     "INK_VENT",
   ];
 
-  const validAngles = [-2.25, -1.45, -0.55, 0.55, 1.45, 2.25];
-  for (const [idx, group] of [groupA, groupB].entries()) {
+  const runs = [groupA, groupB].flatMap((group) => ([1, 2, 3] as const).map((rank) => ({ group, rank })));
+  for (const [idx, { group, rank }] of runs.entries()) {
     const bp = buildValidTestCreature(
-      idx === 0 ? "LANCER" : "DRIFTER",
+      "LANCER",
       group.map((organId, i) => ({
         organId,
-        mountAngleRad: validAngles[i],
+        mountAngleRad: -2.25 + (4.5 * i) / (group.length - 1),
       }))
     );
+    for (const node of bp.organs) node.rank = rank;
     const sim = new ArenaSimulation({
       seed: 6001 + idx,
       playerBlueprint: bp,
@@ -774,9 +669,9 @@ runCheck("Invariant 10: All 12 organs survive active fire + dash + utility boss 
 });
 
 // ----------------------------------------------------------------------------
-// Invariant 11: Bastion Hold-to-Charge Siege Ram, Drifter Resonance Well, & Ranged Target Barrage
+// Invariant 11: Bastion Hold-to-Charge Siege Ram & Ranged Target Barrage
 // ----------------------------------------------------------------------------
-runCheck("Invariant 11: Bastion charged Siege Ram scales reach/CD/damage, Drifter Well grants +35% DMG, Target Barrage threatens ranged kiters", () => {
+runCheck("Invariant 11: Bastion charged Siege Ram scales reach/CD/damage, Target Barrage threatens ranged kiters", () => {
   // 11A. Bastion Hold-to-Charge Siege Bull-Rush (longer distance + longer CD + heavy armor-piercing boss hit)
   const bareBastion: CreatureBlueprint = {
     id: "bare-bastion-charge",
@@ -842,54 +737,10 @@ runCheck("Invariant 11: Bastion charged Siege Ram scales reach/CD/damage, Drifte
   assert(ramDmgDealt >= 110, `Full-charge Bastion Siege Ram should pierce armor for >=110 DMG (got ${ramDmgDealt.toFixed(1)})`);
   assert(ramStaggerDealt >= 45, `Full-charge Bastion Siege Ram should inflict >=45 stagger (got ${ramStaggerDealt.toFixed(1)})`);
 
-  // 11B. Drifter Arrival Resonance Well (+35% damage while standing inside)
-  const spitterDrifter = buildValidTestCreature("DRIFTER", [
-    { organId: "RECOIL_SPITTER", mountAngleRad: 0 },
-  ]);
-  const outsideSim = new ArenaSimulation({
-    seed: 7003,
-    playerBlueprint: spitterDrifter,
-    mapId: "TRAINING_BASIN",
-    autoCycleBossMoves: false,
-  });
-  const outBossStart = outsideSim.getBoss()!.hp;
-  for (let t = 0; t < 45; t++) {
-    outsideSim.step(makeInput({ firePrimary: t === 5, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-  }
-  const outsideDmg = outBossStart - outsideSim.getBoss()!.hp;
-
-  const insideSim = new ArenaSimulation({
-    seed: 7003,
-    playerBlueprint: spitterDrifter,
-    mapId: "TRAINING_BASIN",
-    autoCycleBossMoves: false,
-  });
-  // Dash slightly sideways to spawn arrival Resonance Well, then fire from inside it!
-  insideSim.step(makeInput({ moveY: -1, dash: true, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-  let wellSpawned = false;
-  for (let t = 0; t < 25; t++) {
-    const s = insideSim.step(makeInput({ aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-    if (s.resonanceWells.length === 1) {
-      wellSpawned = true;
-      break;
-    }
-  }
-  assert(wellSpawned, "Drifter dash completion must spawn 1 arrival Resonance Well");
-  const inBossStart = insideSim.getBoss()!.hp;
-  for (let t = 0; t < 50; t++) {
-    insideSim.step(makeInput({ firePrimary: t === 5, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-  }
-  const insideDmg = inBossStart - insideSim.getBoss()!.hp;
-  const wellRatio = insideDmg / Math.max(0.001, outsideDmg);
-  assert(
-    wellRatio >= 1.3 && wellRatio <= 1.4,
-    `Standing inside Drifter Resonance Well must amplify damage by ~1.35x (got ${wellRatio.toFixed(2)}x: ${insideDmg.toFixed(1)} vs ${outsideDmg.toFixed(1)})`
-  );
-
-  // 11C. Training Dummy Target Barrage threatens a stationary Drifter at >400px AND only hits after tell finishes (100%)
+  // 11B. Training Dummy Target Barrage threatens a stationary target at >400px AND only hits after tell finishes (100%)
   const barrageSim = new ArenaSimulation({
     seed: 7004,
-    playerBlueprint: spitterDrifter,
+    playerBlueprint: createRangedTestCreature(),
     mapId: "TRAINING_BASIN",
     autoCycleBossMoves: false,
   });
@@ -915,7 +766,7 @@ runCheck("Invariant 11: Bastion charged Siege Ram scales reach/CD/damage, Drifte
     }
   }
   assert(!damagedDuringTell, "Target Barrage must NEVER deal damage during TELL before 100% fill");
-  assert(damagedDuringActive && barrageSim.getPlayer().hp < hpBeforeBarrage, "Target Barrage must hit a stationary ranged Drifter on ACTIVE detonation");
+  assert(damagedDuringActive && barrageSim.getPlayer().hp < hpBeforeBarrage, "Target Barrage must hit a stationary ranged hunter on ACTIVE detonation");
 });
 
 // ----------------------------------------------------------------------------
@@ -971,7 +822,7 @@ runCheck("Invariant 13: All 3 real bosses + escort waves run deterministically w
       const sim = new ArenaSimulation({
         seed: 8100 + bossId.length,
         playerBlueprint: createStarterBlueprint("LANCER"),
-        allyBlueprint: createStarterBlueprint("DRIFTER"),
+        allyBlueprint: createStarterBlueprint("BASTION"),
         bossId,
         difficulty: "HARD",
         skipWaves: false,
@@ -1022,10 +873,10 @@ runCheck("Invariant 13: All 3 real bosses + escort waves run deterministically w
 // ----------------------------------------------------------------------------
 runCheck("Invariant 14: Boss breakable organ breaks (stagger + cue), regrows after 20s, and Carapace Tyrant front armor cracks", () => {
   // 14A. Break Carapace Tyrant's Crusher Claw and verify regrow after 1200 ticks
-  const spitterBp = buildValidTestCreature("DRIFTER", [
+  const spitterBp = buildValidTestCreature("LANCER", [
     { organId: "RECOIL_SPITTER", mountAngleRad: 0 },
     { organId: "VOLATILE_BLISTER", mountAngleRad: 0.78 },
-    { organId: "GRINDER_MAW", mountAngleRad: -0.78 },
+    { organId: "GRINDER_MAW", mountAngleRad: -1.35 },
   ]);
   const breakSim = new ArenaSimulation({
     seed: 8201,
@@ -1261,7 +1112,7 @@ runCheck("Invariant 16: Strict Apex merge, salvage, starter inventory gating, 9-
   );
 
   // Blueprint containing an unowned organ (VOLTAIC_NODE) must have it stripped when bound to starter inventory
-  const illegalBp = buildValidTestCreature("DRIFTER", [
+  const illegalBp = buildValidTestCreature("LANCER", [
     { organId: "RECOIL_SPITTER", mountAngleRad: 0 },
     { organId: "VOLTAIC_NODE", mountAngleRad: 1.5 },
     { organId: "JET_FLAGELLA", mountAngleRad: Math.PI - 0.5 },
@@ -1355,7 +1206,7 @@ runCheck("Invariant 16: Strict Apex merge, salvage, starter inventory gating, 9-
   assert(!isHuntUnlocked(prof.progressionStep, "SIEGE_SIPHON", "NORMAL"), "Step 1 locked until Step 0 cleared");
 
   const pool = new Set(getBossExclusiveDropPool("CARAPACE_TYRANT"));
-  assert(pool.size === 4, "Carapace Tyrant exclusive pool must contain 4 organs");
+  assert(pool.size === 3, "Carapace Tyrant exclusive pool must contain 3 organs");
   const roll = rollPersonalBossLoot({
     seed: 7777,
     bossId: "CARAPACE_TYRANT",
@@ -1420,7 +1271,7 @@ runCheck("Invariant 16: Strict Apex merge, salvage, starter inventory gating, 9-
     "Swapping an already-unlocked row must be free"
   );
 
-  // With all 9 first clears, player can unlock all 3 rows on all 3 bodies (9 total)
+  // With all 9 first clears, player can unlock all 3 rows on both bodies (6 nodes)
   let fullSkillProf: PlayerProfile = {
     ...createDefaultProfile(),
     firstClears: LINEAR_HUNT_STEPS.map((s) => `${s.bossId}:${s.difficulty}`),
@@ -1432,13 +1283,10 @@ runCheck("Invariant 16: Strict Apex merge, salvage, starter inventory gating, 9-
   fullSkillProf = selectClassSkill(fullSkillProf, "BASTION", "bastion_r1_hull");
   fullSkillProf = selectClassSkill(fullSkillProf, "BASTION", "bastion_r2_parry");
   fullSkillProf = selectClassSkill(fullSkillProf, "BASTION", "bastion_r3_siege");
-  fullSkillProf = selectClassSkill(fullSkillProf, "DRIFTER", "drifter_r1_well");
-  fullSkillProf = selectClassSkill(fullSkillProf, "DRIFTER", "drifter_r2_glide");
-  fullSkillProf = selectClassSkill(fullSkillProf, "DRIFTER", "drifter_r3_overdrive");
-  assert(getRemainingSkillPoints(fullSkillProf) === 0, "All 9 skill slots across 3 bodies must be purchasable");
+  assert(getRemainingSkillPoints(fullSkillProf) === 3, "All 6 skill rows across both bodies must be purchasable from 9 points");
 
   // 16G. Physical/Functional Rank Upgrades & Apex Functional Traits
-  const r1SpitterBp = buildValidTestCreature("DRIFTER", [
+  const r1SpitterBp = buildValidTestCreature("LANCER", [
     { organId: "RECOIL_SPITTER", mountAngleRad: 0 },
     { organId: "BONE_SPIKE", mountAngleRad: 1.4 },
   ]);
@@ -1481,7 +1329,7 @@ runCheck("Invariant 16: Strict Apex merge, salvage, starter inventory gating, 9-
   // Rank 3 Spitter functional Twin-Spread (2 projectiles vs 1) & Apex -15% CD
   const snapR1Fire = simR1.step(makeInput({ firePrimary: true, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
   const snapR3Fire = simR3.step(makeInput({ firePrimary: true, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-  const snapApexFire = simApex.step(makeInput({ firePrimary: true, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
+  simApex.step(makeInput({ firePrimary: true, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
   assert(
     snapR1Fire.projectiles.length === 1 && snapR3Fire.projectiles.length === 2,
     `Rank 3 Spitter must fire Twin-Spread (2 globs), got R1=${snapR1Fire.projectiles.length}, R3=${snapR3Fire.projectiles.length}`
@@ -1512,11 +1360,33 @@ runCheck("Invariant 16: Strict Apex merge, salvage, starter inventory gating, 9-
     inventory: [{ instanceId: "bad", organId: "NONEXISTENT" }],
     progressionStep: 99,
   });
-  assert(migrated.schemaVersion === 1, "Migrated profile must stamp schemaVersion 1");
+  assert(migrated.schemaVersion === CURRENT_PROFILE_SCHEMA_VERSION, "Migrated profile must stamp the current schemaVersion");
   assert(migrated.activeBody === "LANCER", "Invalid body falls back to LANCER");
   assert(migrated.essence === 0, "Negative essence clamped to 0");
   assert(migrated.inventory.length === 4, "Empty/invalid inventory restores exact 4-item starter inventory");
   assert(migrated.progressionStep === 9, "Progression step clamped to max 9");
+
+  // v1 save from before Drifter and Calcified Spine were cut
+  const fromV1 = migratePlayerProfile({
+    schemaVersion: 1,
+    activeBody: "DRIFTER",
+    essence: 100,
+    inventory: [
+      ...createStarterInventory(),
+      { instanceId: "spine_a", organId: "CALCIFIED_SPINE", rank: 1, ilvl: 1, isApex: false },
+      { instanceId: "spine_b", organId: "CALCIFIED_SPINE", rank: 2, ilvl: 2, isApex: false },
+    ],
+    firstClears: ["CARAPACE_TYRANT:NORMAL"],
+    selectedSkills: { LANCER: [], BASTION: [], DRIFTER: ["drifter_r1_well"] },
+  });
+  const spineRefund =
+    getOrganSalvageEssence({ rank: 1, ilvl: 1, isApex: false }) +
+    getOrganSalvageEssence({ rank: 2, ilvl: 2, isApex: false });
+  assert(fromV1.activeBody === "LANCER", "A v1 Drifter save must fall back to LANCER");
+  assert(fromV1.inventory.length === 4, "Retired organs must leave the inventory");
+  assert(fromV1.essence === 100 + spineRefund, `Retired organs must refund ${spineRefund} Essence, got ${fromV1.essence - 100}`);
+  assert(getRemainingSkillPoints(fromV1) === 1, "Drifter skill picks must return their points");
+  assert(migratePlayerProfile(fromV1).essence === fromV1.essence, "Re-migrating a v2 save must not refund twice");
 });
 
 // ----------------------------------------------------------------------------
@@ -1818,1330 +1688,12 @@ runCheck("Invariant 17: Netcode Option B vs Abyssal Angler at 120ms/20ms/2% (inp
   };
 });
 
-// ----------------------------------------------------------------------------
-// Invariant 18: Honest Multi-Seed / Multi-Tier / Solo+Duo Boss Balance Matrix
-// ----------------------------------------------------------------------------
-interface TierSummaryRow {
-  bossId: BossId;
-  difficulty: BossDifficulty;
-  mode: "SOLO" | "DUO";
-  wins: number;
-  trials: number;
-  avgDurationSec: number;
-  avgBreaks: number;
-  avgStaggers: number;
-}
-
-interface StarterCrabRow {
-  body: CoreBodyPlanId;
-  wins: number;
-  trials: number;
-  avgWave1Sec: number;
-  avgBossSec: number;
-  avgPhase2Sec: number;
-  avgStaggers: number;
-  avgBreaks: number;
-  avgDamageTaken: number;
-  crusherGrabs: number;
-  shellSnaps: number;
-  burrowCharges: number;
-  armorCracks: number;
-}
-
-const tierSummaryRows: TierSummaryRow[] = [];
-const starterCrabRows: StarterCrabRow[] = [];
-const realisticCrabRows: StarterCrabRow[] = [];
-let nightmareStarterWinRate = 0;
-
-function makeTieredBuild(
-  body: CoreBodyPlanId,
-  tier: "STARTER" | "NORMAL" | "HARD" | "NIGHTMARE",
-  bossContext?: BossId
-): { blueprint: CreatureBlueprint; modifiers: PlayerModifiers } {
-  const rank: 1 | 2 | 3 = tier === "NIGHTMARE" ? 3 : tier === "HARD" ? 2 : 1;
-  const ilvl: 1 | 2 | 3 = tier === "NIGHTMARE" ? 3 : tier === "HARD" ? 2 : 1;
-  const isApex = tier === "NIGHTMARE";
-
-  let rawBp: CreatureBlueprint;
-  // On Boss 1 Normal, use strictly ownable starter inventory (2x Jet, 1x Bone Spike, 1x Recoil Spitter, 0 Essence/Skills)
-  if (tier === "STARTER" || (tier === "NORMAL" && bossContext === "CARAPACE_TYRANT")) {
-    rawBp = createStarterBlueprint(body);
-  } else if (tier === "NORMAL" && bossContext === "SIEGE_SIPHON") {
-    // Ownable before Siege Siphon: Starter + Boss 1 (Carapace Tyrant) drops only
-    if (body === "DRIFTER") {
-      rawBp = buildValidTestCreature("DRIFTER", [
-        { organId: "RECOIL_SPITTER", mountAngleRad: 0 },
-        { organId: "CALCIFIED_SPINE", mountAngleRad: 0.72 },
-        { organId: "CHITIN_PLATE", mountAngleRad: -0.95 },
-        { organId: "BONE_SPIKE", mountAngleRad: 1.52 },
-        { organId: "JET_FLAGELLA", mountAngleRad: Math.PI - 0.55 },
-        { organId: "JET_FLAGELLA", mountAngleRad: -Math.PI + 0.55 },
-      ]);
-    } else if (body === "BASTION") {
-      rawBp = buildValidTestCreature("BASTION", [
-        { organId: "GRINDER_MAW", mountAngleRad: 0 },
-        { organId: "BONE_SPIKE", mountAngleRad: 0.92 },
-        { organId: "RECOIL_SPITTER", mountAngleRad: -0.92 },
-        { organId: "JET_FLAGELLA", mountAngleRad: 1.56 },
-        { organId: "JET_FLAGELLA", mountAngleRad: -1.62 },
-      ]);
-    } else {
-      rawBp = buildValidTestCreature("LANCER", [
-        { organId: "BONE_SPIKE", mountAngleRad: 0 },
-        { organId: "GRINDER_MAW", mountAngleRad: 1.05 },
-        { organId: "RECOIL_SPITTER", mountAngleRad: -0.95 },
-        { organId: "JET_FLAGELLA", mountAngleRad: Math.PI - 0.55 },
-        { organId: "JET_FLAGELLA", mountAngleRad: -Math.PI + 0.55 },
-      ]);
-    }
-  } else if (tier === "NORMAL" && bossContext === "ABYSSAL_ANGLER") {
-    // Ownable before Abyssal Angler: Starter + Boss 1 + Boss 2 (Siege Siphon) drops only (no Angler organs!)
-    if (body === "DRIFTER") {
-      rawBp = buildValidTestCreature("DRIFTER", [
-        { organId: "RECOIL_SPITTER", mountAngleRad: 0 },
-        { organId: "VOLATILE_BLISTER", mountAngleRad: 0.78 },
-        { organId: "RECOIL_SPITTER", mountAngleRad: -0.82 },
-        { organId: "CHITIN_PLATE", mountAngleRad: 1.62 },
-        { organId: "JET_FLAGELLA", mountAngleRad: Math.PI - 0.55 },
-        { organId: "JET_FLAGELLA", mountAngleRad: -Math.PI + 0.55 },
-      ]);
-    } else {
-      rawBp = buildValidTestCreature("BASTION", [
-        { organId: "GRINDER_MAW", mountAngleRad: 0 },
-        { organId: "RECOIL_SPITTER", mountAngleRad: -0.65 },
-        { organId: "VOLATILE_BLISTER", mountAngleRad: -1.25 },
-        { organId: "BONE_SPIKE", mountAngleRad: 0.78 },
-        { organId: "JET_FLAGELLA", mountAngleRad: 1.56 },
-        { organId: "JET_FLAGELLA", mountAngleRad: -1.76 },
-      ]);
-    }
-  } else if (body === "DRIFTER") {
-    rawBp = buildValidTestCreature("DRIFTER", [
-      { organId: "RECOIL_SPITTER", mountAngleRad: 0 },
-      { organId: "VOLATILE_BLISTER", mountAngleRad: 0.78 },
-      { organId: "RECOIL_SPITTER", mountAngleRad: -0.82 },
-      { organId: "VOLTAIC_NODE", mountAngleRad: 1.62 },
-      { organId: "CHITIN_PLATE", mountAngleRad: -1.65 },
-      { organId: "JET_FLAGELLA", mountAngleRad: Math.PI - 0.55 },
-      { organId: "JET_FLAGELLA", mountAngleRad: -Math.PI + 0.55 },
-    ]);
-  } else if (body === "BASTION") {
-    rawBp = buildValidTestCreature("BASTION", [
-      { organId: "GRINDER_MAW", mountAngleRad: 0 },
-      { organId: "RECOIL_SPITTER", mountAngleRad: -0.65 },
-      { organId: "VOLATILE_BLISTER", mountAngleRad: -1.25 },
-      { organId: "BONE_SPIKE", mountAngleRad: 0.78 },
-      { organId: "JET_FLAGELLA", mountAngleRad: 1.56 },
-      { organId: "JET_FLAGELLA", mountAngleRad: -1.76 },
-    ]);
-  } else {
-    rawBp = buildValidTestCreature("LANCER", [
-      { organId: "BONE_SPIKE", mountAngleRad: 0 },
-      { organId: "RECOIL_SPITTER", mountAngleRad: 0.72 },
-      { organId: "VOLATILE_BLISTER", mountAngleRad: -0.72 },
-      { organId: "VOLTAIC_NODE", mountAngleRad: 1.58 },
-      { organId: "JET_FLAGELLA", mountAngleRad: Math.PI - 0.55 },
-      { organId: "JET_FLAGELLA", mountAngleRad: -Math.PI + 0.55 },
-    ]);
-  }
-
-  const blueprint: CreatureBlueprint = {
-    ...rawBp,
-    organs: rawBp.organs.map((o, idx) => ({
-      ...o,
-      rank,
-      ilvl,
-      isApex: isApex && idx < 3,
-    })),
-  };
-  assert(computeTotalBiomass(blueprint.organs) <= SIM_CONFIG.fixedBiomassBudget, "Tiered build exceeds 18 Biomass");
-
-  let prof = createDefaultProfile();
-  if (tier === "NORMAL" && bossContext === "SIEGE_SIPHON") {
-    // 1 Normal clear (Carapace Tyrant) -> 1 skill point + modest Essence
-    prof = {
-      ...prof,
-      essenceInvested: { coreHp: 20, damage: 25, thrust: 0, dashCooldown: 15, staggerPower: 0, organCooldown: 15 },
-      firstClears: ["CARAPACE_TYRANT:NORMAL"],
-      selectedSkills: {
-        LANCER: ["lancer_r1_whip"],
-        BASTION: ["bastion_r1_hull"],
-        DRIFTER: ["drifter_r1_well"],
-      },
-    };
-  } else if (tier === "NORMAL" && bossContext === "ABYSSAL_ANGLER") {
-    // 2 Normal clears -> 2 skill points + modest Essence
-    prof = {
-      ...prof,
-      essenceInvested: { coreHp: 35, damage: 45, thrust: 15, dashCooldown: 25, staggerPower: 15, organCooldown: 25 },
-      firstClears: ["CARAPACE_TYRANT:NORMAL", "SIEGE_SIPHON:NORMAL"],
-      selectedSkills: {
-        LANCER: ["lancer_r1_whip", "lancer_r2_dashcd"],
-        BASTION: ["bastion_r1_hull", "bastion_r2_parry"],
-        DRIFTER: ["drifter_r1_well", "drifter_r2_glide"],
-      },
-    };
-  } else if (tier === "HARD") {
-    prof = {
-      ...prof,
-      essenceInvested: {
-        coreHp: 115,
-        damage: 130,
-        thrust: 55,
-        dashCooldown: 75,
-        staggerPower: 55,
-        organCooldown: 70,
-      },
-      firstClears: [
-        "CARAPACE_TYRANT:NORMAL",
-        "SIEGE_SIPHON:NORMAL",
-        "ABYSSAL_ANGLER:NORMAL",
-      ],
-      selectedSkills: {
-        LANCER: ["lancer_r1_whip", "lancer_r2_dashcd", "lancer_r3_cadence"],
-        BASTION: ["bastion_r1_hull", "bastion_r2_parry", "bastion_r3_bulwark"],
-        DRIFTER: ["drifter_r1_well", "drifter_r2_glide", "drifter_r3_overdrive"],
-      },
-    };
-  } else if (tier === "NIGHTMARE") {
-    prof = {
-      ...prof,
-      essenceInvested: {
-        coreHp: 210,
-        damage: 240,
-        thrust: 100,
-        dashCooldown: 140,
-        staggerPower: 110,
-        organCooldown: 150,
-      },
-      firstClears: LINEAR_HUNT_STEPS.map((s) => `${s.bossId}:${s.difficulty}`),
-      selectedSkills: {
-        LANCER: ["lancer_r1_whip", "lancer_r2_dashcd", "lancer_r3_cadence"],
-        BASTION: ["bastion_r1_hull", "bastion_r2_parry", "bastion_r3_bulwark"],
-        DRIFTER: ["drifter_r1_well", "drifter_r2_glide", "drifter_r3_overdrive"],
-      },
-    };
-  }
-  return { blueprint, modifiers: computePlayerModifiers(prof, body) };
-}
-
-function computeHunterBotInput(
-  snap: SimSnapshot,
-  p: CreatureEntity,
-  ally: CreatureEntity | undefined,
-  t: number,
-  orbitSign: number
-): ControlInput {
-  if (!p.alive) return NEUTRAL_INPUT;
-
-  // If downed, crawl toward standing ally
-  if (p.downed) {
-    if (ally && !ally.downed) {
-      const dx = ally.x - p.x;
-      const dy = ally.y - p.y;
-      const d = Math.hypot(dx, dy) || 1;
-      return makeInput({ moveX: dx / d, moveY: dy / d, aimWorldX: ally.x, aimWorldY: ally.y, hasAimTarget: true });
-    }
-    return NEUTRAL_INPUT;
-  }
-
-  const boss = snap.creatures.find((c) => c.isBoss && c.alive);
-  const minors = snap.creatures.filter((c) => Boolean(c.minorEnemyKind) && c.alive);
-  const isMeleeBot = p.coreBodyPlan === "LANCER" || p.coreBodyPlan === "BASTION";
-
-  // Prioritize reviving a downed ally when safe (dodging rings, lines & zones so rescuer stays up)
-  if (ally && ally.downed) {
-    const rx = ally.x - p.x;
-    const ry = ally.y - p.y;
-    const rd = Math.hypot(rx, ry) || 1;
-    let moveX = rd > 28 ? rx / rd : 0;
-    let moveY = rd > 28 ? ry / rd : 0;
-    let wantDash = rd > 180 && p.dashCharges > 0 && p.coreBodyPlan !== "BASTION";
-    for (const tg of snap.telegraphs) {
-      if (tg.shape === "RING" && tg.stage === "ACTIVE") {
-        const dBoss = Math.hypot(p.x - tg.x, p.y - tg.y);
-        const rr = tg.currentRadius ?? 90;
-        if (Math.abs(dBoss - rr) < 62 && p.dashCharges > 0) {
-          wantDash = true;
-          moveX = (tg.x - p.x) / Math.max(1, dBoss);
-          moveY = (tg.y - p.y) / Math.max(1, dBoss);
-        }
-      } else if ((tg.shape === "CIRCLE" || tg.shape === "TARGET_ZONE") && tg.stage === "TELL" && tg.progress > 0.1) {
-        const dZ = Math.hypot(p.x - tg.x, p.y - tg.y);
-        if (dZ < tg.radius + 36) {
-          moveX = (p.x - tg.x) / Math.max(1, dZ);
-          moveY = (p.y - tg.y) / Math.max(1, dZ);
-          if (tg.progress > 0.65 && p.dashCharges > 0) wantDash = true;
-        }
-      } else if (tg.shape === "LINE" && (tg.stage === "TELL" && tg.progress > 0.1 || tg.stage === "ACTIVE")) {
-        const lx = Math.cos(tg.angle);
-        const ly = Math.sin(tg.angle);
-        const relX = p.x - tg.x;
-        const relY = p.y - tg.y;
-        const along = relX * lx + relY * ly;
-        const cross = relX * -ly + relY * lx;
-        const halfW = (tg.width ?? 72) * 0.5 + 48;
-        if (along > -40 && along < (tg.length ?? tg.radius) + 40 && Math.abs(cross) < halfW) {
-          const sign = cross >= 0 ? 1 : -1;
-          moveX = -ly * sign;
-          moveY = lx * sign;
-          if ((tg.stage === "ACTIVE" || tg.progress > 0.62) && p.dashCharges > 0) wantDash = true;
-        }
-      } else if (tg.shape === "TETHER") {
-        const ax = p.x - tg.x;
-        const ay = p.y - tg.y;
-        const ad = Math.hypot(ax, ay) || 1;
-        moveX = ax / ad;
-        moveY = ay / ad;
-        if (p.dashCharges > 0) wantDash = true;
-      }
-    }
-    if (p.coreBodyPlan === "BASTION" && p.dashChargeTicks > 0) {
-      wantDash = false;
-    }
-    return makeInput({
-      moveX,
-      moveY,
-      dash: wantDash,
-      firePrimary: true,
-      aimWorldX: boss?.x ?? ally.x,
-      aimWorldY: boss?.y ?? ally.y,
-      hasAimTarget: true,
-    });
-  }
-
-  let targetX = 0;
-  let targetY = 0;
-  let wantFlankRear = false;
-  let rearSpotX = 0;
-  let rearSpotY = 0;
-
-  if (minors.length > 0) {
-    let best = minors[0];
-    let bestD = Infinity;
-    for (const m of minors) {
-      const d = Math.hypot(m.x - p.x, m.y - p.y);
-      if (d < bestD) {
-        bestD = d;
-        best = m;
-      }
-    }
-    targetX = best.x;
-    targetY = best.y;
-  } else if (boss) {
-    const bs = snap.boss;
-    const isStaggered = bs?.stage === "STAGGERED";
-    const unbroken = bs?.breakables.find((b) => !b.broken);
-    // Focus breakables for 1 break on bosses with front-facing artillery/lures; on Carapace Tyrant, flank rear weak point directly!
-    const wantBreaks = snap.bossId === "CARAPACE_TYRANT" ? 0 : 1;
-    const focusBreakable =
-      !isStaggered &&
-      !isMeleeBot &&
-      Boolean(unbroken) &&
-      (bs?.totalBreaks ?? 0) < wantBreaks;
-
-    if (focusBreakable && unbroken) {
-      targetX = unbroken.worldX;
-      targetY = unbroken.worldY;
-    } else {
-      targetX = boss.x;
-      targetY = boss.y;
-      wantFlankRear = !isStaggered;
-      const rearDist = isMeleeBot ? 102 : p.coreBodyPlan === "DRIFTER" ? 215 : 148;
-      const rearAng = boss.angle + Math.PI;
-      rearSpotX = boss.x + Math.cos(rearAng) * rearDist;
-      rearSpotY = boss.y + Math.sin(rearAng) * rearDist;
-    }
-  }
-
-  const dx = targetX - p.x;
-  const dy = targetY - p.y;
-  const dist = Math.hypot(dx, dy) || 1;
-  const dirX = dx / dist;
-  const dirY = dy / dist;
-  const perpX = -dirY * orbitSign;
-  const perpY = dirX * orbitSign;
-
-  const isStaggeredBoss = Boolean(boss && snap.boss?.stage === "STAGGERED");
-  const activeWell = snap.resonanceWells[0];
-  let moveX = perpX * 0.85;
-  let moveY = perpY * 0.85;
-  let wantBoost = dist < 210;
-
-  if (minors.length > 0 && isMeleeBot) {
-    // Melee hunters drive directly into minor enemies for crisp Bone Spike / Grinder Maw hits
-    moveX = dirX;
-    moveY = dirY;
-    wantBoost = dist < 200;
-  } else if (minors.length > 0) {
-    // Ranged hunters kite smoothly back/forth along the firing line so bolts land cleanly on small scuttlers
-    moveX = perpX * 0.2;
-    moveY = perpY * 0.2;
-    if (dist > 235) {
-      moveX += dirX * 0.85;
-      moveY += dirY * 0.85;
-    } else if (dist < 165) {
-      moveX -= dirX * 0.85;
-      moveY -= dirY * 0.85;
-    }
-  } else if (isStaggeredBoss && isMeleeBot) {
-    // Unleash full contact melee onto the flipped/staggered boss!
-    const osc = Math.sin(t * 0.16) * 0.35;
-    moveX = dirX * 0.95 - dirY * osc;
-    moveY = dirY * 0.95 + dirX * osc;
-    wantBoost = true;
-  } else if (wantFlankRear && boss) {
-    // Steer around the boss's flanks toward the glowing rear weak-point pocket
-    const angToPlayer = Math.atan2(p.y - boss.y, p.x - boss.x);
-    const rearAng = boss.angle + Math.PI;
-    const angErr = wrapAngleRad(rearAng - angToPlayer);
-    const radialDist = Math.hypot(p.x - boss.x, p.y - boss.y);
-
-    // If Drifter has an active Resonance Well within good range AND is already near the rear arc, hold the well for +35%–50% DMG!
-    const wellInRange =
-      p.coreBodyPlan === "DRIFTER" &&
-      activeWell &&
-      Math.hypot(activeWell.x - boss.x, activeWell.y - boss.y) >= 150 &&
-      Math.hypot(activeWell.x - boss.x, activeWell.y - boss.y) <= 385 &&
-      Math.abs(wrapAngleRad(rearAng - Math.atan2(activeWell.y - boss.y, activeWell.x - boss.x))) < 1.15;
-
-    if (wellInRange && activeWell) {
-      const wx = activeWell.x - p.x;
-      const wy = activeWell.y - p.y;
-      const wd = Math.hypot(wx, wy);
-      if (wd > 26) {
-        moveX = wx / wd;
-        moveY = wy / wd;
-      } else {
-        moveX = 0;
-        moveY = 0;
-      }
-    } else if (Math.abs(angErr) > 0.42) {
-      const flankDir = angErr >= 0 ? 1 : -1;
-      const tangX = -Math.sin(angToPlayer) * flankDir;
-      const tangY = Math.cos(angToPlayer) * flankDir;
-      const wantOrbitR = isMeleeBot ? 132 : p.coreBodyPlan === "DRIFTER" ? 220 : 155;
-      const radAdjust = Math.max(-0.65, Math.min(0.65, (wantOrbitR - radialDist) / 115));
-      moveX = tangX * 0.92 + Math.cos(angToPlayer) * radAdjust;
-      moveY = tangY * 0.92 + Math.sin(angToPlayer) * radAdjust;
-    } else if (isMeleeBot) {
-      // In rear weak-point arc! Drive Bone Spike / Grinder Maw into rear soft shell with slight whip weave
-      const osc = Math.sin(t * 0.14) * 0.35;
-      moveX = dirX * 0.95 - dirY * osc;
-      moveY = dirY * 0.95 + dirX * osc;
-      wantBoost = true;
-    } else {
-      const rx = rearSpotX - p.x;
-      const ry = rearSpotY - p.y;
-      const rd = Math.hypot(rx, ry);
-      if (rd > 36) {
-        moveX = rx / rd;
-        moveY = ry / rd;
-      } else {
-        moveX = perpX * 0.35;
-        moveY = perpY * 0.35;
-      }
-    }
-  } else if (activeWell && dist >= 165 && dist <= 400 && p.coreBodyPlan === "DRIFTER") {
-    const wx = activeWell.x - p.x;
-    const wy = activeWell.y - p.y;
-    const wd = Math.hypot(wx, wy);
-    if (wd > 26) {
-      moveX = wx / wd;
-      moveY = wy / wd;
-    } else {
-      moveX = 0;
-      moveY = 0;
-    }
-  } else {
-    const preferDistMin = isMeleeBot ? 90 : p.coreBodyPlan === "DRIFTER" ? 195 : 135;
-    const preferDistMax = isMeleeBot ? 135 : p.coreBodyPlan === "DRIFTER" ? 305 : 210;
-    if (dist > preferDistMax) {
-      moveX += dirX * 0.82;
-      moveY += dirY * 0.82;
-    } else if (dist < preferDistMin) {
-      moveX -= dirX * 0.72;
-      moveY -= dirY * 0.72;
-    }
-  }
-
-  // Rim & Urchin-Bed safety margin
-  const rCenter = Math.hypot(p.x, p.y);
-  if (rCenter > snap.arenaRadius - 185) {
-    moveX -= (p.x / Math.max(1, rCenter)) * 1.75;
-    moveY -= (p.y / Math.max(1, rCenter)) * 1.75;
-  }
-
-  let wantDash = false;
-  let inImmediateDanger = false;
-  let aimX = targetX;
-  let aimY = targetY;
-
-  let zoneEscX = 0;
-  let zoneEscY = 0;
-  let zoneOverlapCount = 0;
-
-  for (const tg of snap.telegraphs) {
-    if (tg.shape === "RING" && tg.stage === "ACTIVE") {
-      const dBoss = Math.hypot(p.x - tg.x, p.y - tg.y);
-      const rr = tg.currentRadius ?? 90;
-      if (Math.abs(dBoss - rr) < 74 && (p.dashCharges > 0 || p.dashChargeTicks > 0)) {
-        inImmediateDanger = true;
-        wantDash = true;
-        moveX = (tg.x - p.x) / Math.max(1, dBoss);
-        moveY = (tg.y - p.y) / Math.max(1, dBoss);
-        if (p.coreBodyPlan === "BASTION") {
-          aimX = tg.x;
-          aimY = tg.y;
-        }
-      }
-    } else if (
-      p.coreBodyPlan === "BASTION" &&
-      tg.shape === "RING" &&
-      tg.stage === "TELL" &&
-      tg.progress > 0.80
-    ) {
-      const dBoss = Math.hypot(p.x - tg.x, p.y - tg.y);
-      if (dBoss < 175 && (p.dashCharges > 0 || p.dashChargeTicks > 0)) {
-        inImmediateDanger = true;
-        wantDash = true;
-        aimX = tg.x;
-        aimY = tg.y;
-      }
-    } else if (
-      (tg.shape === "CIRCLE" || tg.shape === "TARGET_ZONE") &&
-      tg.stage === "TELL" &&
-      tg.progress > 0.08
-    ) {
-      const dZone = Math.hypot(p.x - tg.x, p.y - tg.y);
-      if (tg.answer === "STACK" && ally) {
-        if (dZone > 35) {
-          moveX = (tg.x - p.x) / Math.max(1, dZone);
-          moveY = (tg.y - p.y) / Math.max(1, dZone);
-        }
-      } else if (tg.answer === "SPREAD" && ally) {
-        const ax = p.x - ally.x;
-        const ay = p.y - ally.y;
-        const ad = Math.hypot(ax, ay) || 1;
-        if (ad < tg.radius * 1.9 || dZone < tg.radius + 42) {
-          inImmediateDanger = true;
-          moveX = ax / ad;
-          moveY = ay / ad;
-          if (tg.progress > 0.72 && p.dashCharges > 0) wantDash = true;
-        }
-      } else if (dZone < tg.radius + 46) {
-        inImmediateDanger = true;
-        const escX = p.x - tg.x || perpX;
-        const escY = p.y - tg.y || perpY;
-        const ed = Math.hypot(escX, escY) || 1;
-        zoneEscX += escX / ed;
-        zoneEscY += escY / ed;
-        zoneOverlapCount++;
-        if (p.coreBodyPlan === "BASTION") {
-          if (
-            tg.progress > 0.78 &&
-            dZone < tg.radius + 24 &&
-            (p.dashChargeTicks > 0 || p.dashCharges > 0)
-          ) {
-            wantDash = true;
-            aimX = tg.x;
-            aimY = tg.y;
-          }
-        } else if (tg.progress > 0.68 && p.dashCharges > 0) {
-          wantDash = true;
-        }
-      }
-    } else if (tg.shape === "TETHER") {
-      inImmediateDanger = true;
-      const ax = p.x - tg.x;
-      const ay = p.y - tg.y;
-      const ad = Math.hypot(ax, ay) || 1;
-      moveX = ax / ad;
-      moveY = ay / ad;
-      if (p.dashCharges > 0) wantDash = true;
-    } else if (tg.shape === "CONE" && tg.stage === "TELL" && tg.progress > 0.08) {
-      const relX = p.x - tg.x;
-      const relY = p.y - tg.y;
-      const dCone = Math.hypot(relX, relY);
-      const halfArc = (tg.arcRad ?? Math.PI * 0.5) * 0.5 + 0.18;
-      const angDiff = wrapAngleRad(Math.atan2(relY, relX) - tg.angle);
-      if (dCone < tg.radius + 42 && Math.abs(angDiff) <= halfArc) {
-        inImmediateDanger = true;
-        if (
-          p.coreBodyPlan === "BASTION" &&
-          tg.progress > 0.78 &&
-          (p.dashChargeTicks > 0 || p.dashCharges > 0)
-        ) {
-          // Bastion holds frontal Shield-Brace facing the boss cone through impact to parry + stagger!
-          wantDash = true;
-          aimX = tg.x;
-          aimY = tg.y;
-        } else {
-          const escSide = angDiff >= 0 ? 1 : -1;
-          const escAng = tg.angle + escSide * (halfArc + 0.38);
-          moveX = Math.cos(escAng);
-          moveY = Math.sin(escAng);
-          if (tg.progress > 0.74 && p.dashCharges > 0 && p.coreBodyPlan !== "BASTION") wantDash = true;
-        }
-      }
-    } else if (tg.shape === "LINE" && ((tg.stage === "TELL" && tg.progress > 0.08) || (tg.stage === "ACTIVE" && !tg.isBurrowTrail))) {
-      const lx = Math.cos(tg.angle);
-      const ly = Math.sin(tg.angle);
-      const relX = p.x - tg.x;
-      const relY = p.y - tg.y;
-      const along = relX * lx + relY * ly;
-      const cross = relX * -ly + relY * lx;
-      const halfW = (tg.width ?? 72) * 0.5 + 48;
-      if (along > -40 && along < (tg.length ?? tg.radius) + 40 && Math.abs(cross) < halfW) {
-        inImmediateDanger = true;
-        const sign = cross >= 0 ? 1 : -1;
-        moveX = -ly * sign;
-        moveY = lx * sign;
-        if (p.coreBodyPlan === "BASTION") {
-          if (
-            !tg.isBurrowTrail &&
-            tg.stage === "TELL" &&
-            tg.progress > 0.78 &&
-            (p.dashChargeTicks > 0 || p.dashCharges > 0)
-          ) {
-            wantDash = true;
-            aimX = tg.x;
-            aimY = tg.y;
-          }
-        } else if ((tg.stage === "ACTIVE" || tg.progress > 0.72) && p.dashCharges > 0) {
-          wantDash = true;
-        }
-      }
-    }
-  }
-
-  // Apply summed multi-zone escape vector so multi-circle Siege Barrages never bounce hunter into another zone
-  if (zoneOverlapCount > 0) {
-    const zl = Math.hypot(zoneEscX, zoneEscY);
-    if (zl > 0.05) {
-      moveX = zoneEscX / zl;
-      moveY = zoneEscY / zl;
-    } else {
-      moveX = perpX;
-      moveY = perpY;
-    }
-  }
-
-  // Body-specific tactical dash usage ONLY during guaranteed safe RECOVERY / STAGGERED windows!
-  if (!inImmediateDanger && boss) {
-    if (
-      p.coreBodyPlan === "DRIFTER" &&
-      !wantDash &&
-      p.dashCharges > 0 &&
-      snap.resonanceWells.length === 0 &&
-      (snap.boss?.stage === "RECOVERY" || snap.boss?.stage === "STAGGERED")
-    ) {
-      wantDash = true;
-    } else if (
-      p.coreBodyPlan === "LANCER" &&
-      !wantDash &&
-      p.dashCharges >= 2 &&
-      dist > 110 &&
-      dist < 250 &&
-      (snap.boss?.stage === "RECOVERY" || snap.boss?.stage === "STAGGERED")
-    ) {
-      wantDash = true;
-      moveX = dirX;
-      moveY = dirY;
-    } else if (
-      p.coreBodyPlan === "BASTION" &&
-      !wantDash &&
-      dist < 250 &&
-      snap.boss?.stage === "STAGGERED"
-    ) {
-      if (p.dashChargeTicks > 0 && p.dashChargeTicks < 42) {
-        wantDash = true;
-        moveX = dirX;
-        moveY = dirY;
-      } else if (p.dashCharges > 0 && p.dashChargeTicks === 0) {
-        wantDash = true;
-        moveX = dirX;
-        moveY = dirY;
-      }
-    }
-  } else if (!inImmediateDanger && minors.length > 0 && isMeleeBot) {
-    if (p.coreBodyPlan === "LANCER" && p.dashCharges >= 1 && dist > 85 && dist < 210 && t % 45 === 10) {
-      wantDash = true;
-    } else if (p.coreBodyPlan === "BASTION" && dist < 220) {
-      if (p.dashChargeTicks > 0 && p.dashChargeTicks < 34) wantDash = true;
-      else if (p.dashCharges > 0 && p.dashChargeTicks === 0 && t % 75 === 10) wantDash = true;
-    }
-  }
-
-  // Release an offensive Siege Ram charge only if not actively holding a defensive Shield-Brace
-  if (p.coreBodyPlan === "BASTION" && inImmediateDanger && p.dashChargeTicks > 18) {
-    wantDash = false;
-  }
-
-  const mLen = Math.hypot(moveX, moveY);
-  if (mLen > 1) {
-    moveX /= mLen;
-    moveY /= mLen;
-  }
-
-  return makeInput({
-    moveX,
-    moveY,
-    dash: wantDash,
-    firePrimary: true,
-    boost: wantBoost,
-    aimWorldX: aimX,
-    aimWorldY: aimY,
-    hasAimTarget: true,
-  });
-}
-
-/**
- * Realistic-delay Hunter Bot (~250ms / 15-tick human reaction delay, NO exact boss.angle oracle!).
- * Tests how a human player who reads visual quadrants, dodges tells after ~250ms, and (on Bastion)
- * uses the Front Armor Crack (1.85x) + Claw Break route experiences Carapace Tyrant.
- */
-function computeRealisticHunterBotInput(
-  delayedSnap: SimSnapshot,
-  liveSelf: CreatureEntity,
-  t: number
-): ControlInput {
-  if (!liveSelf.alive) return NEUTRAL_INPUT;
-  if (liveSelf.downed) return makeInput({ dash: true });
-
-  const boss = delayedSnap.creatures.find((c) => c.isBoss && c.alive);
-  const minors = delayedSnap.creatures.filter((c) => Boolean(c.minorEnemyKind) && c.alive);
-  const isMelee = liveSelf.coreBodyPlan !== "DRIFTER";
-
-  let targetX = 0;
-  let targetY = 0;
-  if (minors.length > 0) {
-    let best = minors[0];
-    let bestD = Infinity;
-    for (const m of minors) {
-      const d = Math.hypot(m.x - liveSelf.x, m.y - liveSelf.y);
-      if (d < bestD) {
-        bestD = d;
-        best = m;
-      }
-    }
-    targetX = best.x;
-    targetY = best.y;
-  } else if (boss) {
-    targetX = boss.x;
-    targetY = boss.y;
-  }
-
-  const dx = targetX - liveSelf.x;
-  const dy = targetY - liveSelf.y;
-  const dist = Math.hypot(dx, dy) || 1;
-  const dirX = dx / dist;
-  const dirY = dy / dist;
-  const strafeDir = Math.floor(t / 240) % 2 === 0 ? 1 : -1;
-  const perpX = -dirY * strafeDir;
-  const perpY = dirX * strafeDir;
-
-  let moveX = perpX * 0.7;
-  let moveY = perpY * 0.7;
-  let wantDash = false;
-  let wantBoost = dist < 210;
-  let aimX = targetX;
-  let aimY = targetY;
-
-  if (minors.length > 0) {
-    if (isMelee) {
-      moveX = dirX;
-      moveY = dirY;
-    } else {
-      moveX = perpX * 0.25 + (dist > 240 ? dirX * 0.8 : dist < 160 ? -dirX * 0.8 : 0);
-      moveY = perpY * 0.25 + (dist > 240 ? dirY * 0.8 : dist < 160 ? -dirY * 0.8 : 0);
-    }
-  } else if (boss) {
-    const bs = delayedSnap.boss;
-    const isStaggered = bs?.stage === "STAGGERED";
-    const isCracked = (bs?.frontArmorCrackedTicks ?? 0) > 0;
-    const unbrokenClaw = bs?.breakables.find((b) => !b.broken);
-
-    if (liveSelf.coreBodyPlan === "BASTION" && !isStaggered) {
-      // Realistic Bastion plays the FRONT ARMOR CRACK -> EXPOSED CLAW route directly!
-      if (isCracked && unbrokenClaw) {
-        aimX = unbrokenClaw.worldX;
-        aimY = unbrokenClaw.worldY;
-        const cx = aimX - liveSelf.x;
-        const cy = aimY - liveSelf.y;
-        const cd = Math.hypot(cx, cy) || 1;
-        moveX = cx / cd;
-        moveY = cy / cd;
-      } else {
-        // Hold front-midline (~125px) and drive Grinder Maw + Charged Bull-Rush straight through front shell!
-        moveX = dist > 115 ? dirX * 0.92 + perpX * 0.2 : dirX * 0.65 + perpX * 0.45;
-        moveY = dist > 115 ? dirY * 0.92 + perpY * 0.2 : dirY * 0.65 + perpY * 0.45;
-      }
-    } else if (isStaggered && isMelee) {
-      moveX = dirX;
-      moveY = dirY;
-      wantBoost = true;
-    } else {
-      // Coarse quadrant awareness only (NO exact boss.angle oracle!): orbits in 90° buckets
-      const coarseBossFacing = Math.round(boss.angle / (Math.PI * 0.5)) * (Math.PI * 0.5);
-      const coarseRear = coarseBossFacing + Math.PI;
-      const angToSelf = Math.atan2(liveSelf.y - boss.y, liveSelf.x - boss.x);
-      const err = wrapAngleRad(coarseRear - angToSelf);
-      const preferR = isMelee ? 128 : 275;
-      if (Math.abs(err) > 0.72) {
-        const s = err >= 0 ? 1 : -1;
-        const tx = -Math.sin(angToSelf) * s;
-        const ty = Math.cos(angToSelf) * s;
-        const radAdj = Math.max(-0.55, Math.min(0.55, (preferR - dist) / 120));
-        moveX = tx * 0.88 + Math.cos(angToSelf) * radAdj;
-        moveY = ty * 0.88 + Math.sin(angToSelf) * radAdj;
-      } else if (isMelee) {
-        moveX = dirX * 0.9 + perpX * 0.25;
-        moveY = dirY * 0.9 + perpY * 0.25;
-      } else {
-        moveX = perpX * 0.45 + (dist > 320 ? dirX * 0.7 : dist < 245 ? -dirX * 0.7 : 0);
-        moveY = perpY * 0.45 + (dist > 320 ? dirY * 0.7 : dist < 245 ? -dirY * 0.7 : 0);
-      }
-    }
-  }
-
-  // Rim safety
-  const rCenter = Math.hypot(liveSelf.x, liveSelf.y);
-  if (rCenter > delayedSnap.arenaRadius - 185) {
-    moveX -= (liveSelf.x / Math.max(1, rCenter)) * 1.65;
-    moveY -= (liveSelf.y / Math.max(1, rCenter)) * 1.65;
-  }
-
-  // React to telegraphs ONLY from the 250ms-delayed snapshot (anticipating expanding RING speed like human eyes)
-  let inDanger = false;
-  let zoneEscX = 0;
-  let zoneEscY = 0;
-  let zoneDangerCount = 0;
-  for (const tg of delayedSnap.telegraphs) {
-    if (tg.shape === "RING" && (tg.stage === "ACTIVE" || (tg.stage === "TELL" && tg.progress > 0.55))) {
-      const db = Math.hypot(liveSelf.x - tg.x, liveSelf.y - tg.y);
-      const predictedRingR =
-        tg.stage === "ACTIVE"
-          ? (tg.currentRadius ?? 96) + 145
-          : (tg.innerRadius ?? 96) + 45;
-      const drifterSkipEarlyTell =
-        liveSelf.coreBodyPlan === "DRIFTER" && tg.stage === "TELL" && db > 155;
-      if (!drifterSkipEarlyTell && Math.abs(db - predictedRingR) < 76 && liveSelf.dashCharges > 0) {
-        inDanger = true;
-        wantDash = true;
-        moveX = (tg.x - liveSelf.x) / Math.max(1, db);
-        moveY = (tg.y - liveSelf.y) / Math.max(1, db);
-      }
-    } else if ((tg.shape === "CIRCLE" || tg.shape === "TARGET_ZONE") && tg.stage === "TELL") {
-      const dz = Math.hypot(liveSelf.x - tg.x, liveSelf.y - tg.y);
-      if (dz < tg.radius + 44) {
-        inDanger = true;
-        const w = 1 + Math.max(0, (tg.radius + 44 - dz) / Math.max(40, tg.radius));
-        zoneEscX += ((liveSelf.x - tg.x) / Math.max(1, dz)) * w;
-        zoneEscY += ((liveSelf.y - tg.y) / Math.max(1, dz)) * w;
-        zoneDangerCount++;
-        if (liveSelf.coreBodyPlan === "BASTION") {
-          if (tg.progress > 0.20 && liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0 && dz < tg.radius + 16) {
-            wantDash = true; // 1-tick tap triggers immediate Shield-Brace!
-            aimX = tg.x;
-            aimY = tg.y;
-          }
-        } else if (
-          liveSelf.dashCharges > 0 &&
-          (liveSelf.coreBodyPlan === "LANCER"
-            ? dz < tg.radius + 10
-            : (tg.shape === "CIRCLE" && tg.progress > 0.22 && dz < tg.radius + 6) ||
-              (tg.progress > 0.38 && dz < tg.radius + 4))
-        ) {
-          wantDash = true;
-        }
-      }
-    } else if (tg.shape === "CONE" && tg.stage === "TELL") {
-      const rx = liveSelf.x - tg.x;
-      const ry = liveSelf.y - tg.y;
-      const dc = Math.hypot(rx, ry);
-      const ha = (tg.arcRad ?? 1.6) * 0.5 + 0.16;
-      const ad = wrapAngleRad(Math.atan2(ry, rx) - tg.angle);
-      if (dc < tg.radius + 36 && Math.abs(ad) <= ha) {
-        inDanger = true;
-        if (liveSelf.coreBodyPlan === "BASTION") {
-          aimX = tg.x;
-          aimY = tg.y;
-          if (tg.progress > 0.20 && liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0) {
-            wantDash = true; // Crisp 1-tick tap triggers Perfect Brace frontal parry!
-          }
-        } else {
-          const escAng = tg.angle + (ad >= 0 ? 1 : -1) * (ha + 0.42);
-          moveX = Math.cos(escAng);
-          moveY = Math.sin(escAng);
-          const coneDashGate = liveSelf.coreBodyPlan === "DRIFTER" ? 0.34 : 0.06;
-          if (tg.progress > coneDashGate && liveSelf.dashCharges > 0) {
-            wantDash = true;
-          }
-        }
-      }
-    } else if (tg.shape === "LINE" && (tg.stage === "TELL" || (tg.stage === "ACTIVE" && !tg.isBurrowTrail))) {
-      const lx = Math.cos(tg.angle);
-      const ly = Math.sin(tg.angle);
-      const relX = liveSelf.x - tg.x;
-      const relY = liveSelf.y - tg.y;
-      const along = relX * lx + relY * ly;
-      const cross = relX * -ly + relY * lx;
-      const halfW = (tg.width ?? 72) * 0.5 + 46;
-      if (along > -40 && along < (tg.length ?? tg.radius) + 40 && Math.abs(cross) < halfW) {
-        inDanger = true;
-        const sign = cross >= 0 ? 1 : -1;
-        moveX = -ly * sign;
-        moveY = lx * sign;
-        if (liveSelf.coreBodyPlan === "BASTION") {
-          if (!tg.isBurrowTrail && tg.stage === "TELL" && tg.progress > 0.20 && liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0) {
-            wantDash = true;
-            aimX = tg.x;
-            aimY = tg.y;
-          }
-        } else if (
-          (tg.stage === "ACTIVE" || tg.progress > (liveSelf.coreBodyPlan === "DRIFTER" ? 0.36 : 0.08)) &&
-          liveSelf.dashCharges > 0
-        ) {
-          wantDash = true;
-        }
-      }
-    } else if (tg.shape === "TETHER") {
-      inDanger = true;
-      const ax = liveSelf.x - tg.x;
-      const ay = liveSelf.y - tg.y;
-      const ad = Math.hypot(ax, ay) || 1;
-      moveX = ax / ad;
-      moveY = ay / ad;
-      if (liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0) wantDash = true;
-    }
-  }
-  if (zoneDangerCount > 0) {
-    const zl = Math.hypot(zoneEscX, zoneEscY) || 1;
-    moveX = zoneEscX / zl;
-    moveY = zoneEscY / zl;
-  }
-
-  // Bastion charges Siege Bull-Rush into front armor during safe RECOVERY/STAGGERED windows to crack the shell!
-  if (!inDanger && boss) {
-    if (liveSelf.coreBodyPlan === "BASTION" && dist < 250 && (delayedSnap.boss?.stage === "RECOVERY" || delayedSnap.boss?.stage === "STAGGERED")) {
-      if (liveSelf.dashChargeTicks > 0 && liveSelf.dashChargeTicks < 34) {
-        wantDash = true;
-        moveX = dirX;
-        moveY = dirY;
-      } else if (
-        liveSelf.dashCharges > 0 &&
-        liveSelf.dashChargeTicks === 0 &&
-        (delayedSnap.boss?.frontArmorCrackedTicks ?? 0) === 0 &&
-        (delayedSnap.boss?.stage === "STAGGERED" || liveSelf.hp > liveSelf.maxHp * 0.40)
-      ) {
-        wantDash = true;
-        moveX = dirX;
-        moveY = dirY;
-      }
-    } else if (
-      liveSelf.coreBodyPlan === "DRIFTER" &&
-      !wantDash &&
-      liveSelf.dashCharges > 0 &&
-      delayedSnap.resonanceWells.length === 0 &&
-      dist >= 200 &&
-      dist <= 355 &&
-      (delayedSnap.boss?.stage === "RECOVERY" || delayedSnap.boss?.stage === "STAGGERED")
-    ) {
-      wantDash = true;
-    }
-  }
-
-  if (liveSelf.coreBodyPlan === "BASTION" && inDanger && liveSelf.dashChargeTicks > 0) {
-    wantDash = false; // Immediate release so tap-Brace activates before impact!
-  }
-
-  const ml = Math.hypot(moveX, moveY);
-  if (ml > 1) {
-    moveX /= ml;
-    moveY /= ml;
-  }
-
-  return makeInput({
-    moveX,
-    moveY,
-    dash: wantDash,
-    firePrimary: true,
-    boost: wantBoost,
-    aimWorldX: aimX,
-    aimWorldY: aimY,
-    hasAimTarget: true,
-  });
-}
-
-function runBotTrial(params: {
-  bossId: BossId;
-  difficulty: BossDifficulty;
-  mode: "SOLO" | "DUO";
-  tier: "STARTER" | "NORMAL" | "HARD" | "NIGHTMARE";
-  seed: number;
-  body?: CoreBodyPlanId;
-  maxSec?: number;
-  realisticDelayTicks?: number;
-}): {
-  victory: boolean;
-  durationSec: number;
-  wave1Sec: number;
-  bossSec: number;
-  phase2Sec: number;
-  breaks: number;
-  staggers: number;
-  damageTaken: number;
-  crusherGrabs: number;
-  shellSnaps: number;
-  burrowCharges: number;
-  armorCracks: number;
-} {
-  // Siege Siphon Normal Solo uses Lancer (closing distance under artillery fire with Boss-1 Crab melee drops!)
-  const defaultBody: CoreBodyPlanId =
-    params.tier === "NORMAL" && params.bossId === "SIEGE_SIPHON" && params.mode === "SOLO"
-      ? "LANCER"
-      : "DRIFTER";
-  const p1Body = params.body ?? defaultBody;
-  const p1Build = makeTieredBuild(p1Body, params.tier, params.bossId);
-  const p2Build = params.mode === "DUO" ? makeTieredBuild("BASTION", params.tier, params.bossId) : undefined;
-  const sim = new ArenaSimulation({
-    seed: params.seed,
-    playerBlueprint: p1Build.blueprint,
-    playerModifiers: p1Build.modifiers,
-    allyBlueprint: p2Build?.blueprint,
-    allyModifiers: p2Build?.modifiers,
-    bossId: params.bossId,
-    difficulty: params.difficulty,
-    skipWaves: false,
-  });
-
-  const maxTicks = 60 * (params.maxSec ?? 290);
-  const delayTicks = params.realisticDelayTicks ?? 0;
-  let snap = sim.getSnapshot();
-  const snapQueue: SimSnapshot[] = [snap];
-  let bossStartTick = -1;
-  let phase2StartTick = -1;
-  let lastTellKey = "";
-  let crusherGrabs = 0;
-  let shellSnaps = 0;
-  let burrowCharges = 0;
-  let armorCracks = 0;
-
-  for (let t = 0; t < maxTicks; t++) {
-    if (bossStartTick < 0 && snap.runPhase === "BOSS") {
-      bossStartTick = snap.tick;
-    }
-    if (phase2StartTick < 0 && snap.boss?.phase === 2) {
-      phase2StartTick = snap.tick;
-    }
-    if (snap.boss?.stage === "TELL" && snap.boss.activeMoveId) {
-      const tk = `${snap.boss.activeMoveId}:${snap.tick - (snap.boss.stageTotalTicks - snap.boss.stageTicksRemaining)}`;
-      if (tk !== lastTellKey) {
-        lastTellKey = tk;
-        if (snap.boss.activeMoveId === "carapace_crusher_grab") crusherGrabs++;
-        if (snap.boss.activeMoveId === "carapace_shell_snap") shellSnaps++;
-        if (snap.boss.activeMoveId === "carapace_burrow_charge") burrowCharges++;
-      }
-    }
-    for (const c of snap.cues) {
-      if (c.kind === "ARMOR_CRACK") armorCracks++;
-    }
-
-    const p1 = snap.creatures[0];
-    const p2 = params.mode === "DUO" ? snap.creatures[1] : undefined;
-    let in1: ControlInput;
-    if (delayTicks > 0) {
-      const delayed = snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)];
-      in1 = computeRealisticHunterBotInput(delayed, p1, t);
-    } else {
-      in1 = computeHunterBotInput(snap, p1, p2, t, 1);
-    }
-    const in2 = p2 ? computeHunterBotInput(snap, p2, p1, t, -1) : undefined;
-    snap = sim.step(in1, in2);
-    if (delayTicks > 0) {
-      snapQueue.push(snap);
-      if (snapQueue.length > delayTicks + 4) snapQueue.shift();
-    }
-    if (snap.runPhase === "VICTORY" || snap.runPhase === "DEFEAT") break;
-  }
-
-  const p1Id = snap.creatures[0].id;
-  const p1Stats = snap.matchStatsByCreatureId?.[p1Id];
-  const wave1Sec = bossStartTick >= 0 ? bossStartTick / 60 : snap.tick / 60;
-  const bossSec = bossStartTick >= 0 ? (snap.tick - bossStartTick) / 60 : 0;
-  const phase2Sec = phase2StartTick >= 0 ? (snap.tick - phase2StartTick) / 60 : 0;
-
-  return {
-    victory: snap.runPhase === "VICTORY",
-    durationSec: snap.tick / 60,
-    wave1Sec,
-    bossSec,
-    phase2Sec,
-    breaks: snap.boss?.totalBreaks ?? 0,
-    staggers: snap.boss?.staggerCount ?? 0,
-    damageTaken: p1Stats?.damageTaken ?? 0,
-    crusherGrabs,
-    shellSnaps,
-    burrowCharges,
-    armorCracks,
-  };
-}
-
-runCheck("Invariant 18: Multi-seed (10x) Solo & Duo balance, Duo stagger/pacing caps, and 10-seed Starter 3-body benchmark", () => {
-  const SEEDS = [9501, 9517, 9533, 9551, 9577, 9593, 9611, 9629, 9647, 9661];
-  const configs: Array<{ difficulty: BossDifficulty; mode: "SOLO" | "DUO"; tier: "NORMAL" | "HARD" | "NIGHTMARE" }> = [
-    { difficulty: "NORMAL", mode: "SOLO", tier: "NORMAL" },
-    { difficulty: "NORMAL", mode: "DUO", tier: "NORMAL" },
-    { difficulty: "HARD", mode: "SOLO", tier: "HARD" },
-    { difficulty: "HARD", mode: "DUO", tier: "HARD" },
-    { difficulty: "NIGHTMARE", mode: "SOLO", tier: "NIGHTMARE" },
-    { difficulty: "NIGHTMARE", mode: "DUO", tier: "NIGHTMARE" },
-  ];
-
-  for (const cfg of configs) {
-    for (const bossId of REAL_BOSS_IDS) {
-      let wins = 0;
-      let totalDur = 0;
-      let totalBreaks = 0;
-      let totalStaggers = 0;
-      for (const s of SEEDS) {
-        const res = runBotTrial({
-          bossId,
-          difficulty: cfg.difficulty,
-          mode: cfg.mode,
-          tier: cfg.tier,
-          seed: s + bossId.length * 13,
-          maxSec: cfg.difficulty === "NIGHTMARE" ? 390 : cfg.difficulty === "HARD" ? 320 : 275,
-        });
-        if (res.victory) {
-          wins++;
-          totalDur += res.durationSec;
-          totalBreaks += res.breaks;
-          totalStaggers += res.staggers;
-        }
-      }
-      const avgDur = wins > 0 ? totalDur / wins : 0;
-      const avgBreaks = wins > 0 ? totalBreaks / wins : 0;
-      const avgStaggers = wins > 0 ? totalStaggers / wins : 0;
-
-      tierSummaryRows.push({
-        bossId,
-        difficulty: cfg.difficulty,
-        mode: cfg.mode,
-        wins,
-        trials: SEEDS.length,
-        avgDurationSec: avgDur,
-        avgBreaks,
-        avgStaggers,
-      });
-    }
-  }
-
-  // Dedicated 10-seed Boss-1 Starter-Gear Benchmark across all 3 bodies (Flanking Bot + Realistic 250ms-Delay Bot!)
-  const STARTER_SEEDS = [9601, 9619, 9637, 9655, 9673, 9691, 9709, 9727, 9745, 9763];
-  const runStarterBodySuite = (delayTicks: number, outRows: StarterCrabRow[]) => {
-    for (const body of ["LANCER", "BASTION", "DRIFTER"] as const) {
-      let wins = 0;
-      let totalW1 = 0;
-      let totalBoss = 0;
-      let totalP2 = 0;
-      let totalStag = 0;
-      let totalBrk = 0;
-      let totalDmg = 0;
-      let totalGrabs = 0;
-      let totalSnaps = 0;
-      let totalBurrows = 0;
-      let totalCracks = 0;
-      for (const s of STARTER_SEEDS) {
-        const res = runBotTrial({
-          bossId: "CARAPACE_TYRANT",
-          difficulty: "NORMAL",
-          mode: "SOLO",
-          tier: "STARTER",
-          body,
-          seed: s,
-          maxSec: 285,
-          realisticDelayTicks: delayTicks,
-        });
-        totalGrabs += res.crusherGrabs;
-        totalSnaps += res.shellSnaps;
-        totalBurrows += res.burrowCharges;
-        totalCracks += res.armorCracks;
-        if (res.victory) {
-          wins++;
-          totalW1 += res.wave1Sec;
-          totalBoss += res.bossSec;
-          totalP2 += res.phase2Sec;
-          totalStag += res.staggers;
-          totalBrk += res.breaks;
-          totalDmg += res.damageTaken;
-        }
-      }
-      outRows.push({
-        body,
-        wins,
-        trials: STARTER_SEEDS.length,
-        avgWave1Sec: wins > 0 ? totalW1 / wins : 0,
-        avgBossSec: wins > 0 ? totalBoss / wins : 0,
-        avgPhase2Sec: wins > 0 ? totalP2 / wins : 0,
-        avgStaggers: wins > 0 ? totalStag / wins : 0,
-        avgBreaks: wins > 0 ? totalBrk / wins : 0,
-        avgDamageTaken: wins > 0 ? totalDmg / wins : 0,
-        crusherGrabs: totalGrabs / STARTER_SEEDS.length,
-        shellSnaps: totalSnaps / STARTER_SEEDS.length,
-        burrowCharges: totalBurrows / STARTER_SEEDS.length,
-        armorCracks: totalCracks / STARTER_SEEDS.length,
-      });
-    }
-  };
-
-  runStarterBodySuite(0, starterCrabRows);
-  runStarterBodySuite(15, realisticCrabRows);
-
-  // Print diagnostic summary if any cell would fail, so tuning runs show the complete 10-seed matrix
-  const matrixViolations: string[] = [];
-  for (const r of tierSummaryRows) {
-    const winRate = r.wins / r.trials;
-    if (winRate < 0.7) {
-      matrixViolations.push(`${r.bossId} ${r.difficulty} ${r.mode}: win rate ${(winRate * 100).toFixed(0)}% < 70% (${r.wins}/${r.trials})`);
-    }
-    if (r.mode === "SOLO") {
-      if (r.difficulty === "NORMAL") {
-        if (r.avgDurationSec < 90 || r.avgDurationSec > 205) {
-          matrixViolations.push(`${r.bossId} NORMAL SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 90–205s`);
-        }
-        if (r.avgStaggers > 5) {
-          matrixViolations.push(`${r.bossId} NORMAL SOLO avg staggers ${r.avgStaggers.toFixed(1)} > 5`);
-        }
-      } else if (r.difficulty === "HARD") {
-        if (r.avgDurationSec < 165 || r.avgDurationSec > 265) {
-          matrixViolations.push(`${r.bossId} HARD SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 165–265s`);
-        }
-      } else if (r.difficulty === "NIGHTMARE") {
-        if (r.avgDurationSec < 225 || r.avgDurationSec > 330) {
-          matrixViolations.push(`${r.bossId} NIGHTMARE SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 225–330s`);
-        }
-      }
-    } else {
-      const [minDuo, maxDuo] =
-        r.difficulty === "NORMAL" ? [95, 205] : r.difficulty === "HARD" ? [160, 265] : [215, 330];
-      if (r.avgDurationSec < minDuo || r.avgDurationSec > maxDuo) {
-        matrixViolations.push(`${r.bossId} ${r.difficulty} DUO avg duration ${r.avgDurationSec.toFixed(1)}s outside ${minDuo}–${maxDuo}s`);
-      }
-      if (r.avgStaggers > 9.0) {
-        matrixViolations.push(`${r.bossId} ${r.difficulty} DUO avg staggers ${r.avgStaggers.toFixed(1)} > 9.0 (co-op chain-stagger!)`);
-      }
-      const soloPeer = tierSummaryRows.find(
-        (s) => s.bossId === r.bossId && s.difficulty === r.difficulty && s.mode === "SOLO"
-      );
-      if (soloPeer && r.wins + 1 < soloPeer.wins) {
-        matrixViolations.push(`${r.bossId} ${r.difficulty} DUO (${r.wins}/${r.trials}) is harder than SOLO (${soloPeer.wins}/${soloPeer.trials})`);
-      }
-    }
-  }
-  for (const bossId of REAL_BOSS_IDS) {
-    const norm = tierSummaryRows.find((r) => r.bossId === bossId && r.difficulty === "NORMAL" && r.mode === "SOLO")!;
-    const hard = tierSummaryRows.find((r) => r.bossId === bossId && r.difficulty === "HARD" && r.mode === "SOLO")!;
-    const nm = tierSummaryRows.find((r) => r.bossId === bossId && r.difficulty === "NIGHTMARE" && r.mode === "SOLO")!;
-    if (!(hard.avgDurationSec > norm.avgDurationSec)) {
-      matrixViolations.push(`${bossId}: HARD SOLO (${hard.avgDurationSec.toFixed(1)}s) <= NORMAL SOLO (${norm.avgDurationSec.toFixed(1)}s)`);
-    }
-    if (!(nm.avgDurationSec > hard.avgDurationSec)) {
-      matrixViolations.push(`${bossId}: NIGHTMARE SOLO (${nm.avgDurationSec.toFixed(1)}s) <= HARD SOLO (${hard.avgDurationSec.toFixed(1)}s)`);
-    }
-  }
-  for (const row of starterCrabRows) {
-    if (row.wins < 7) matrixViolations.push(`Starter ${row.body} (Flank) wins ${row.wins}/${row.trials} < 7/10`);
-    if (row.avgWave1Sec > 45) matrixViolations.push(`Starter ${row.body} Wave 1 ${row.avgWave1Sec.toFixed(1)}s > 45s`);
-    if (row.avgPhase2Sec < 35) matrixViolations.push(`Starter ${row.body} Phase 2 ${row.avgPhase2Sec.toFixed(1)}s < 35s`);
-    if (row.avgDamageTaken < 25) matrixViolations.push(`Starter ${row.body} (Flank) dmg ${row.avgDamageTaken.toFixed(0)} < 25`);
-  }
-  const starterBossTimes = starterCrabRows.map((r) => r.avgBossSec);
-  const spreadRatio = Math.max(...starterBossTimes) / Math.max(1, Math.min(...starterBossTimes));
-  if (spreadRatio > 1.5) {
-    matrixViolations.push(`Starter 3-body spread ${spreadRatio.toFixed(2)}x > 1.50x`);
-  }
-  for (const row of realisticCrabRows) {
-    if (row.wins < 7) matrixViolations.push(`Realistic 250ms ${row.body} wins ${row.wins}/${row.trials} < 7/10`);
-  }
-  const realDrifter = realisticCrabRows.find((r) => r.body === "DRIFTER")!;
-  if (realDrifter.avgDamageTaken < 45 || realDrifter.avgDamageTaken > 380) {
-    matrixViolations.push(`Realistic Drifter dmg taken ${realDrifter.avgDamageTaken.toFixed(0)} outside 45–380 balanced threat band`);
-  }
-  const realBastion = realisticCrabRows.find((r) => r.body === "BASTION")!;
-  if (realBastion.armorCracks < 1) {
-    matrixViolations.push(`Realistic Bastion armor cracks ${realBastion.armorCracks.toFixed(1)} < 1`);
-  }
-  if (realBastion.crusherGrabs < 1) {
-    matrixViolations.push(`Realistic Bastion Crusher Grabs ${realBastion.crusherGrabs.toFixed(1)} < 1`);
-  }
-
-  if (matrixViolations.length > 0) {
-    console.log("\n--- 10-Seed Matrix Snapshot (Violations Detected) ---");
-    for (const r of tierSummaryRows) {
-      console.log(`  ${r.bossId.padEnd(15)} ${r.difficulty.padEnd(9)} ${r.mode.padEnd(4)} | ${`${r.wins}/${r.trials}`.padStart(5)} | ${r.avgDurationSec.toFixed(1).padStart(5)}s | brk=${r.avgBreaks.toFixed(1)} | stg=${r.avgStaggers.toFixed(1)}`);
-    }
-    console.log("--- Starter Flank (10 seeds) ---");
-    for (const s of starterCrabRows) {
-      console.log(`  ${s.body.padEnd(7)} | ${s.wins}/${s.trials} | boss=${s.avgBossSec.toFixed(1)}s | P2=${s.avgPhase2Sec.toFixed(1)}s | stg=${s.avgStaggers.toFixed(1)} | dmg=${s.avgDamageTaken.toFixed(0)} | grabs=${s.crusherGrabs.toFixed(1)} | snaps=${s.shellSnaps.toFixed(1)} | bur=${s.burrowCharges.toFixed(1)} | crk=${s.armorCracks.toFixed(1)}`);
-    }
-    console.log("--- Realistic 250ms (10 seeds) ---");
-    for (const s of realisticCrabRows) {
-      console.log(`  ${s.body.padEnd(7)} | ${s.wins}/${s.trials} | boss=${s.avgBossSec.toFixed(1)}s | P2=${s.avgPhase2Sec.toFixed(1)}s | stg=${s.avgStaggers.toFixed(1)} | dmg=${s.avgDamageTaken.toFixed(0)} | grabs=${s.crusherGrabs.toFixed(1)} | snaps=${s.shellSnaps.toFixed(1)} | bur=${s.burrowCharges.toFixed(1)} | crk=${s.armorCracks.toFixed(1)}`);
-    }
-    throw new Error(`ASSERTION FAILED: ${matrixViolations.join(" | ")}`);
-  }
-
-  // Gear-check negative test: Normal starter gear (ilvl 1, Rank 1, 0 Essence, 0 Skills) MUST fail Nightmare!
-  let starterNmWins = 0;
-  let starterNmTrials = 0;
-  for (const bossId of REAL_BOSS_IDS) {
-    for (const s of [9801, 9819]) {
-      starterNmTrials++;
-      const res = runBotTrial({
-        bossId,
-        difficulty: "NIGHTMARE",
-        mode: "SOLO",
-        tier: "STARTER",
-        seed: s,
-        maxSec: 260,
-      });
-      if (res.victory) starterNmWins++;
-    }
-  }
-  nightmareStarterWinRate = starterNmWins / starterNmTrials;
-  assert(
-    nightmareStarterWinRate <= 0.2,
-    `Starter gear should fail Nightmare gear-check (won ${starterNmWins}/${starterNmTrials} = ${(nightmareStarterWinRate * 100).toFixed(0)}%)`
-  );
-
-  // Passive AFK hunter must wipe on all 3 Normal bosses
-  for (const bossId of REAL_BOSS_IDS) {
-    const passiveSim = new ArenaSimulation({
-      seed: 9901 + bossId.length,
-      playerBlueprint: createStarterBlueprint("LANCER"),
-      bossId,
-      difficulty: "NORMAL",
-      skipWaves: true,
-    });
-    let passiveWiped = false;
-    for (let t = 0; t < 60 * 65; t++) {
-      const s = passiveSim.step(NEUTRAL_INPUT);
-      if (s.runPhase === "DEFEAT") {
-        passiveWiped = true;
-        break;
-      }
-    }
-    assert(passiveWiped, `${bossId}: passive AFK hunter survived 65s`);
-  }
-});
 
 // ----------------------------------------------------------------------------
 // Invariant 19: Carapace Tyrant Positioning, Stepped Turning, Burrow Hitbox & Rock Crash,
-//               Crusher Grab Pin+Throw, Stagger Decay, Drifter Regen Suppression & Urchin Rim
+//               Crusher Grab Pin+Throw, Stagger Decay & Urchin Rim
 // ----------------------------------------------------------------------------
-runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, Burrow hitbox & rock-crash, Crusher Grab pin+throw, stagger decay, regen suppression & rim urchins", () => {
+runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, Burrow hitbox & rock-crash, Crusher Grab pin+throw, stagger decay & rim urchins", () => {
   // 19A. Stepped ~45° turning pauses in IDLE + no-pivot Tail Slam
   const turnSim = new ArenaSimulation({
     seed: 9951,
@@ -3333,10 +1885,10 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
   const grabPull = runGrabCase("PULL_ESCAPE");
   assert(grabPull.sawTether && grabPull.sawBreak && !grabPull.sawThrow, "Sustained pull-away during Crusher Grab must trigger TETHER BROKEN! before throw");
 
-  // 19D. Stagger decay after 3s idle, Drifter boss-aggro regen suppression, Phase 2 shed plates, and Rim Urchin Bed hazard
+  // 19D. Stagger decay after 3s idle, Phase 2 shed plates, and Rim Urchin Bed hazard
   const mechSim = new ArenaSimulation({
     seed: 9955,
-    playerBlueprint: createStarterBlueprint("DRIFTER"),
+    playerBlueprint: createRangedTestCreature(),
     bossId: "CARAPACE_TYRANT",
     difficulty: "NORMAL",
     skipWaves: true,
@@ -3356,10 +1908,10 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
     `Stagger must decay after 3s idle (peak=${peakStag.toFixed(1)}, after=${mechSim.getBossState()!.stagger.toFixed(1)})`
   );
 
-  // Drifter boss-aggro regen suppression: take a hit from Urchin Bed rim hazard, then wait 400 ticks (>5s) while targeted by boss
+  // Urchin Bed rim hazard deals burst damage
   const rimSim = new ArenaSimulation({
     seed: 9956,
-    playerBlueprint: createStarterBlueprint("DRIFTER"),
+    playerBlueprint: createRangedTestCreature(),
     bossId: "CARAPACE_TYRANT",
     difficulty: "NORMAL",
     skipWaves: true,
@@ -3380,18 +1932,6 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
   assert(sawUrchinCue, "Swimming into Carapace Trench north Abyssal Urchin Bed must trigger URCHIN BED! rim hazard");
   const hpAfterUrchin = rimSim.getPlayer().hp;
   assert(hpAfterUrchin < rimSim.getPlayer().maxHp - 15, "Urchin Bed must deal ~11% Core HP burst damage");
-  // Now wait 380 ticks (6.3s > 5s outOfCombatRegenDelay) safely in center while targeted by Carapace Tyrant
-  for (let t = 0; t < 380; t++) {
-    const p = rimSim.getPlayer();
-    const dx = -250 - p.x;
-    const dy = 0 - p.y;
-    const d = Math.hypot(dx, dy);
-    rimSim.step(makeInput({ moveX: d > 30 ? dx / d : 0, moveY: d > 30 ? dy / d : 0, aimWorldX: 180, aimWorldY: 0, hasAimTarget: true }));
-  }
-  assert(
-    rimSim.getPlayer().hp <= hpAfterUrchin + 0.01,
-    `Drifter out-of-combat regen must be suppressed while targeted by an active boss (hp ${hpAfterUrchin.toFixed(1)} -> ${rimSim.getPlayer().hp.toFixed(1)})`
-  );
 
   // 19E. Zero rear-arc gap (±52° weak point fills targetBehindTicks), Shell-Snap Pivot 180° re-face,
   //      accelerating stepped turns, NEVER whiffing FRONT move when target is behind
@@ -3602,7 +2142,7 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
   // Verify Hard Burrow Charge (non-crashed) chains straight into Claw Sweep / Shell-Snap Pivot combo
   const comboSim = new ArenaSimulation({
     seed: 9967,
-    playerBlueprint: createStarterBlueprint("DRIFTER"),
+    playerBlueprint: createRangedTestCreature(),
     bossId: "CARAPACE_TYRANT",
     difficulty: "HARD",
     skipWaves: true,
@@ -3621,178 +2161,6 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
     }
   }
   assert(sawComboFollowUp, "Hard Carapace Tyrant Burrow Charge must chain into its follow-up combo move!");
-});
-
-// Separate Holdout Seed Gate (disjoint from Invariant 18 tuning seeds — NEVER tune parameters directly to these seeds!)
-interface HoldoutRow {
-  label: string;
-  wins: number;
-  trials: number;
-  avgDurSec: number;
-  avgDmg: number;
-  avgStags: number;
-}
-const holdoutSummaryRows: HoldoutRow[] = [];
-
-runCheck("Invariant 20: Separate 10-seed Holdout Gate (disjoint seeds never used for tuning)", () => {
-  const HOLDOUT_SEEDS = [81013, 81197, 81373, 81551, 81727, 81919, 82103, 82279, 82469, 82657];
-  const holdoutViolations: string[] = [];
-
-  // 1. Realistic 250ms-delay 3-body suite on Carapace Tyrant Normal
-  for (const body of ["LANCER", "BASTION", "DRIFTER"] as const) {
-    let wins = 0;
-    let totalDur = 0;
-    let totalDmg = 0;
-    let totalStag = 0;
-    for (const s of HOLDOUT_SEEDS) {
-      const res = runBotTrial({
-        bossId: "CARAPACE_TYRANT",
-        difficulty: "NORMAL",
-        mode: "SOLO",
-        tier: "STARTER",
-        body,
-        seed: s + body.length * 19,
-        maxSec: 285,
-        realisticDelayTicks: 15,
-      });
-      if (res.victory) {
-        wins++;
-        totalDur += res.bossSec;
-        totalDmg += res.damageTaken;
-        totalStag += res.staggers;
-      }
-    }
-    const avgDurSec = wins > 0 ? totalDur / wins : 0;
-    const avgDmg = wins > 0 ? totalDmg / wins : 0;
-    const avgStags = wins > 0 ? totalStag / wins : 0;
-    holdoutSummaryRows.push({
-      label: `Realistic ${body} (Crab Normal)`,
-      wins,
-      trials: HOLDOUT_SEEDS.length,
-      avgDurSec,
-      avgDmg,
-      avgStags,
-    });
-    if (wins < 7) {
-      holdoutViolations.push(`Holdout Realistic ${body} wins ${wins}/${HOLDOUT_SEEDS.length} < 7/10`);
-    }
-    if (body === "DRIFTER" && (avgDmg < 45 || avgDmg > 380)) {
-      holdoutViolations.push(`Holdout Realistic DRIFTER dmg ${avgDmg.toFixed(0)} outside 45–380`);
-    }
-  }
-
-  // 2. Flanking 3-body suite on Carapace Tyrant Normal
-  for (const body of ["LANCER", "BASTION", "DRIFTER"] as const) {
-    let wins = 0;
-    let totalDur = 0;
-    let totalDmg = 0;
-    let totalStag = 0;
-    for (const s of HOLDOUT_SEEDS) {
-      const res = runBotTrial({
-        bossId: "CARAPACE_TYRANT",
-        difficulty: "NORMAL",
-        mode: "SOLO",
-        tier: "STARTER",
-        body,
-        seed: s + 400 + body.length * 23,
-        maxSec: 285,
-        realisticDelayTicks: 0,
-      });
-      if (res.victory) {
-        wins++;
-        totalDur += res.bossSec;
-        totalDmg += res.damageTaken;
-        totalStag += res.staggers;
-      }
-    }
-    holdoutSummaryRows.push({
-      label: `Flanking ${body} (Crab Normal)`,
-      wins,
-      trials: HOLDOUT_SEEDS.length,
-      avgDurSec: wins > 0 ? totalDur / wins : 0,
-      avgDmg: wins > 0 ? totalDmg / wins : 0,
-      avgStags: wins > 0 ? totalStag / wins : 0,
-    });
-    if (wins < 7) {
-      holdoutViolations.push(`Holdout Flanking ${body} wins ${wins}/${HOLDOUT_SEEDS.length} < 7/10`);
-    }
-  }
-
-  // 3. Key Boss × Tier × Mode holdout matrix (all 6 Carapace Tyrant cells + Hard/Nightmare Solo & Duo for Siphon & Angler)
-  const holdoutCells: Array<{ bossId: BossId; difficulty: BossDifficulty; mode: "SOLO" | "DUO"; tier: "NORMAL" | "HARD" | "NIGHTMARE" }> = [
-    { bossId: "CARAPACE_TYRANT", difficulty: "NORMAL", mode: "DUO", tier: "NORMAL" },
-    { bossId: "CARAPACE_TYRANT", difficulty: "HARD", mode: "SOLO", tier: "HARD" },
-    { bossId: "CARAPACE_TYRANT", difficulty: "HARD", mode: "DUO", tier: "HARD" },
-    { bossId: "CARAPACE_TYRANT", difficulty: "NIGHTMARE", mode: "SOLO", tier: "NIGHTMARE" },
-    { bossId: "CARAPACE_TYRANT", difficulty: "NIGHTMARE", mode: "DUO", tier: "NIGHTMARE" },
-    { bossId: "SIEGE_SIPHON", difficulty: "HARD", mode: "SOLO", tier: "HARD" },
-    { bossId: "SIEGE_SIPHON", difficulty: "HARD", mode: "DUO", tier: "HARD" },
-    { bossId: "SIEGE_SIPHON", difficulty: "NIGHTMARE", mode: "SOLO", tier: "NIGHTMARE" },
-    { bossId: "SIEGE_SIPHON", difficulty: "NIGHTMARE", mode: "DUO", tier: "NIGHTMARE" },
-    { bossId: "ABYSSAL_ANGLER", difficulty: "HARD", mode: "SOLO", tier: "HARD" },
-    { bossId: "ABYSSAL_ANGLER", difficulty: "HARD", mode: "DUO", tier: "HARD" },
-    { bossId: "ABYSSAL_ANGLER", difficulty: "NIGHTMARE", mode: "SOLO", tier: "NIGHTMARE" },
-    { bossId: "ABYSSAL_ANGLER", difficulty: "NIGHTMARE", mode: "DUO", tier: "NIGHTMARE" },
-  ];
-
-  const holdoutWinsByKey = new Map<string, number>();
-  for (const cell of holdoutCells) {
-    let wins = 0;
-    let totalDur = 0;
-    let totalDmg = 0;
-    let totalStag = 0;
-    for (const s of HOLDOUT_SEEDS) {
-      const res = runBotTrial({
-        bossId: cell.bossId,
-        difficulty: cell.difficulty,
-        mode: cell.mode,
-        tier: cell.tier,
-        seed: s + cell.bossId.length * 31 + (cell.mode === "DUO" ? 7 : 0),
-        maxSec: cell.difficulty === "NIGHTMARE" ? 390 : cell.difficulty === "HARD" ? 320 : 275,
-      });
-      if (res.victory) {
-        wins++;
-        totalDur += res.durationSec;
-        totalDmg += res.damageTaken;
-        totalStag += res.staggers;
-      }
-    }
-    const avgDurSec = wins > 0 ? totalDur / wins : 0;
-    const avgDmg = wins > 0 ? totalDmg / wins : 0;
-    const avgStags = wins > 0 ? totalStag / wins : 0;
-    holdoutWinsByKey.set(`${cell.bossId}:${cell.difficulty}:${cell.mode}`, wins);
-    holdoutSummaryRows.push({
-      label: `${cell.bossId} ${cell.difficulty} ${cell.mode}`,
-      wins,
-      trials: HOLDOUT_SEEDS.length,
-      avgDurSec,
-      avgDmg,
-      avgStags,
-    });
-    if (wins < 7) {
-      holdoutViolations.push(`Holdout ${cell.bossId} ${cell.difficulty} ${cell.mode} wins ${wins}/${HOLDOUT_SEEDS.length} < 7/10`);
-    }
-    if (cell.mode === "DUO" && avgStags > 9.0) {
-      holdoutViolations.push(`Holdout ${cell.bossId} ${cell.difficulty} DUO staggers ${avgStags.toFixed(1)} > 9.0`);
-    }
-  }
-  for (const bossId of REAL_BOSS_IDS) {
-    for (const diff of ["HARD", "NIGHTMARE"] as const) {
-      const sWins = holdoutWinsByKey.get(`${bossId}:${diff}:SOLO`);
-      const dWins = holdoutWinsByKey.get(`${bossId}:${diff}:DUO`);
-      if (sWins !== undefined && dWins !== undefined && dWins + 1 < sWins) {
-        holdoutViolations.push(`Holdout ${bossId} ${diff} DUO (${dWins}/10) harder than SOLO (${sWins}/10)`);
-      }
-    }
-  }
-
-  if (holdoutViolations.length > 0) {
-    console.log("\n--- 10-Seed Holdout Gate Snapshot (Violations Detected) ---");
-    for (const h of holdoutSummaryRows) {
-      console.log(`  ${h.label.padEnd(34)} | ${`${h.wins}/${h.trials}`.padStart(5)} | ${h.avgDurSec.toFixed(1).padStart(5)}s | dmg=${h.avgDmg.toFixed(0).padStart(3)} | stg=${h.avgStags.toFixed(1)}`);
-    }
-    throw new Error(`ASSERTION FAILED: ${holdoutViolations.join(" | ")}`);
-  }
 });
 
 // Print Phase 1 Movement Feel Table
@@ -3815,44 +2183,4 @@ console.log(
   `  Avg one-way: ${netMetrics.avgOneWayMs.toFixed(1)}ms | Dropped: ${netMetrics.packetsDropped} | Reconciles: ${netMetrics.reconcileCount} | Snaps: ${netMetrics.snapCount} | Avg/Max err: ${netMetrics.avgCorrectionPx.toFixed(2)}/${netMetrics.maxCorrectionPx.toFixed(2)}px | Pos Rewind: ${netMetrics.guestDashRewindEvaded ? "PASS" : "FAIL"} | Neg Rewinds Rejected: ${netMetrics.negativeRewindsRejected ? "PASS" : "FAIL"} | Redundant Loss Recovery: ${netMetrics.redundantLossRecovered ? "PASS" : "FAIL"}`
 );
 
-// Print Multi-Tier / Multi-Seed Boss Balance Matrix
-console.log("\n=== Phase 2 & 5 Multi-Seed Boss Balance Matrix (10 tuning seeds/cell, Ownable Normal Gear, Solo & Duo) ===");
-console.log("| Boss            | Tier      | Mode | Win Rate | Avg Dur (s) | Avg Breaks | Avg Staggers |");
-console.log("|-----------------|-----------|------|----------|-------------|------------|--------------|");
-for (const r of tierSummaryRows) {
-  console.log(
-    `| ${r.bossId.padEnd(15)} | ${r.difficulty.padEnd(9)} | ${r.mode.padEnd(4)} | ${`${r.wins}/${r.trials}`.padStart(8)} | ${r.avgDurationSec.toFixed(1).padStart(11)} | ${r.avgBreaks.toFixed(1).padStart(10)} | ${r.avgStaggers.toFixed(1).padStart(12)} |`
-  );
-}
-
-// Print Carapace Tyrant True Starter-Gear 3-Body Benchmark (Flanking Bot vs Realistic 250ms-Delay Bot)
-console.log("\n=== Boss 1: Carapace Tyrant Normal Solo — True Starter Gear (Flanking Bot, 10 tuning seeds) ===");
-console.log("| Body    | Wins | Wave 1 | Boss (s) | P2 (s) | Stags | Breaks | Dmg Taken | Grabs | Snaps | Burrows | Cracks |");
-console.log("|---------|------|--------|----------|--------|-------|--------|-----------|-------|-------|---------|--------|");
-for (const s of starterCrabRows) {
-  console.log(
-    `| ${s.body.padEnd(7)} | ${`${s.wins}/${s.trials}`.padStart(4)} | ${s.avgWave1Sec.toFixed(1).padStart(6)} | ${s.avgBossSec.toFixed(1).padStart(8)} | ${s.avgPhase2Sec.toFixed(1).padStart(6)} | ${s.avgStaggers.toFixed(1).padStart(5)} | ${s.avgBreaks.toFixed(1).padStart(6)} | ${s.avgDamageTaken.toFixed(0).padStart(9)} | ${s.crusherGrabs.toFixed(1).padStart(5)} | ${s.shellSnaps.toFixed(1).padStart(5)} | ${s.burrowCharges.toFixed(1).padStart(7)} | ${s.armorCracks.toFixed(1).padStart(6)} |`
-  );
-}
-
-console.log("\n=== Boss 1: Carapace Tyrant Normal Solo — Realistic Bot (250ms Delay, 10 tuning seeds) ===");
-console.log("| Body    | Wins | Wave 1 | Boss (s) | P2 (s) | Stags | Breaks | Dmg Taken | Grabs | Snaps | Burrows | Cracks |");
-console.log("|---------|------|--------|----------|--------|-------|--------|-----------|-------|-------|---------|--------|");
-for (const s of realisticCrabRows) {
-  console.log(
-    `| ${s.body.padEnd(7)} | ${`${s.wins}/${s.trials}`.padStart(4)} | ${s.avgWave1Sec.toFixed(1).padStart(6)} | ${s.avgBossSec.toFixed(1).padStart(8)} | ${s.avgPhase2Sec.toFixed(1).padStart(6)} | ${s.avgStaggers.toFixed(1).padStart(5)} | ${s.avgBreaks.toFixed(1).padStart(6)} | ${s.avgDamageTaken.toFixed(0).padStart(9)} | ${s.crusherGrabs.toFixed(1).padStart(5)} | ${s.shellSnaps.toFixed(1).padStart(5)} | ${s.burrowCharges.toFixed(1).padStart(7)} | ${s.armorCracks.toFixed(1).padStart(6)} |`
-  );
-}
-console.log(`  Starter Gear on Nightmare Win Rate: ${(nightmareStarterWinRate * 100).toFixed(0)}% (gear-check target <= 20%)`);
-
-console.log("\n=== Invariant 20: Separate 10-Seed Holdout Gate (Disjoint Fresh Seeds) ===");
-console.log("| Scenario                           | Win Rate | Avg Dur (s) | Avg Dmg | Avg Stags |");
-console.log("|------------------------------------|----------|-------------|---------|-----------|");
-for (const h of holdoutSummaryRows) {
-  console.log(
-    `| ${h.label.padEnd(34)} | ${`${h.wins}/${h.trials}`.padStart(8)} | ${h.avgDurSec.toFixed(1).padStart(11)} | ${h.avgDmg.toFixed(0).padStart(7)} | ${h.avgStags.toFixed(1).padStart(9)} |`
-  );
-}
-
-console.log(`\nALL ${passedCount} CO-OP BOSS HUNTER INVARIANTS PASSED!\n`);
-
+console.log(`\nALL ${getPassedCount()} CONTRACT CHECKS PASSED!\n`);
