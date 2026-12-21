@@ -11,8 +11,8 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
     color: "#fb923c",
     accentColor: "#fdba74",
     coreRadius: 26,
-    maxHp: 210,
-    moveSpeed: 185,
+    maxHp: 115,
+    moveSpeed: 160,
     preferredRange: 135,
     moves: [
       {
@@ -21,16 +21,16 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
         answer: "MOVE_OUT",
         rangeBand: "CLOSE",
         weight: 1,
-        cooldownTicks: 110,
-        tellTicks: 40,          // 667ms (>=600ms)
+        cooldownTicks: 120,
+        tellTicks: 42,          // 700ms (>=600ms)
         nightmareTellTicks: 30, // 500ms (>=450ms)
         activeTicks: 8,
-        recoveryTicks: 52,      // 867ms (>=800ms)
+        recoveryTicks: 54,      // 900ms (>=800ms)
         shape: "CONE",
-        radius: 165,
+        radius: 160,
         arcRad: (90 * Math.PI) / 180,
-        damageFrac: 0.14,
-        knockbackSpeed: 260,
+        damageFrac: 0.12,
+        knockbackSpeed: 245,
         staggerOnPerfectBrace: 20,
       },
     ],
@@ -41,7 +41,7 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
     color: "#f97316",
     accentColor: "#fde047",
     coreRadius: 24,
-    maxHp: 185,
+    maxHp: 130,
     moveSpeed: 145,
     preferredRange: 300,
     moves: [
@@ -70,7 +70,7 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
     color: "#818cf8",
     accentColor: "#c7d2fe",
     coreRadius: 22,
-    maxHp: 195,
+    maxHp: 135,
     moveSpeed: 215,
     preferredRange: 210,
     moves: [

@@ -184,6 +184,14 @@ export interface ArenaCurrentLane {
   force: number;
 }
 
+export interface ArenaRimHazardSpec {
+  id: string;
+  angleRad: number;   // Center angle around arena rim
+  arcRad: number;     // Angular span of urchin/vent bed along rim
+  depthPx: number;    // Radial thickness inward from arenaRadius
+  kind: "URCHIN_BED" | "BRINE_VENT";
+}
+
 export type ArenaToyKind = "REEF_ROCK" | "ANCHOR_PYLON";
 
 export interface ArenaToyEntity {
@@ -323,6 +331,11 @@ export interface BossMoveSpec {
   isMultiBarrage?: boolean;
   barrageCount?: number;
   isRearAttack?: boolean;
+  sideRequirement?: "FRONT" | "REAR" | "ANY";
+  minBehindTicks?: number;
+  noPivot?: boolean;
+  isCrushGrab?: boolean;
+  isBurrowCharge?: boolean;
   coopMechanic?: "STACK" | "SPREAD";
 }
 
@@ -335,6 +348,10 @@ export interface BossSpec {
   coreRadius: number;
   moveSpeed: number;         // 0 for immovable Training Dummy / anchored Siege Siphon
   turnSpeed: number;
+  steppedTurnAngleRad?: number;
+  steppedTurnPauseTicks?: number;
+  phase2SteppedTurnPauseTicks?: number;
+  phase2ShellDamageMult?: number;
   rearWeakArcRad: number;
   shellDamageMult: number;
   frontArmorCrackThreshold?: number;
@@ -388,6 +405,7 @@ export interface BossTelegraph {
   targetY?: number;
   length?: number;           // For LINE / TETHER telegraphs
   tensionFrac?: number;      // 0..1 for BREAK_LINE tether visual
+  isBurrowTrail?: boolean;   // True for Carapace Tyrant submerged dirt trail
 }
 
 export interface BossRuntimeState {
@@ -407,6 +425,14 @@ export interface BossRuntimeState {
   baseMaxStagger?: number;
   staggerCount?: number;
   staggeredTicks: number;
+  ticksSinceLastStagger?: number;
+  ticksSinceFrontArmorHit?: number;
+  targetBehindTicks?: number;
+  stepTurnPauseTicks?: number;
+  burrowSubmerged?: boolean;
+  burrowCrashRecovery?: boolean;
+  phase2PlatesShed?: boolean;
+  locomotionPhase?: number;
   targetCreatureId: number | null;
   targetIsDecoy: boolean;
   rearWeakArcRad: number;

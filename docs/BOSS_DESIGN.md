@@ -28,10 +28,10 @@ This document is the **binding design contract** for every boss and minor enemy 
      4. Increase personal loot drop odds for that fight (`+15%` primary roll per break up to `95%`, `+10%` bonus roll per break, `+2%` Nightmare Apex chance per break).
    - Breakables **regrow after ~20s** *(default)* with an unmistakable pulsing bud telegraph before restoring the organ and its move.
 
-5. **Stagger Meter, Escalation & Topple Window**
-   - Filled by weak-point hits, organ breaks, heavy melee/whip impacts, Lancer dash-end strikes, and Bastion perfect-timed Braces / Siege Bull-Rush rams.
-   - Passive chip hits against an intact armored front shell have dampened stagger efficiency (`0.45 + 0.55 * armorPierce`) so sustained chip cannot trivially stunlock a boss; armor-piercing strikes, rear weak-point hits, and organ breaks remain the primary stagger engines.
-   - At 100% stagger, the boss **topples for ~3.0s** *(default)*: active moves are interrupted, movement halts, and the boss's exposed core takes heavily increased damage. Upon recovery, the boss's max stagger threshold escalates by **`+28%` per topple** (capped at **`2.35×`** base) so bosses remain threatening deep into the hunt.
+5. **Stagger Meter, Decay, Escalation & Topple Window**
+   - Filled by weak-point hits, organ breaks, Burrow rock-crashes, heavy melee/whip impacts, Lancer dash-end strikes, and Bastion perfect-timed Braces / Siege Bull-Rush rams.
+   - Passive chip hits against an intact armored front shell have dampened stagger efficiency (`0.45 + 0.55 * armorPierce`) so sustained chip cannot trivially stunlock a boss; stagger decays gently after **3.0s** without pressure (`9.5%/s`) so players must sustain deliberate offense to earn topples.
+   - At 100% stagger, the boss **topples for ~3.0s** *(default)*: active moves are interrupted, movement halts, and the boss's exposed core/underside takes heavily increased damage (`2.0×`, or `2.5×` on Carapace Tyrant's flipped underside). Upon recovery, the boss's max stagger threshold escalates by **`+32%` per topple** (capped at **`2.60×`** base) so fights average 2–3 earned topples rather than chain-stunlocking.
 
 ---
 
@@ -118,15 +118,17 @@ This document is the **binding design contract** for every boss and minor enemy 
 Every droppable organ belongs to **exactly one boss** (12 organs = 3 bosses × 4 organs).
 
 ### Boss 1: Carapace Tyrant *(Crab — Teaches Positioning)*
-- **Arena Palette**: Cold Abyssal Trench (`#040b12` → `#091926`, pale limestone ledges).
-- **Weak Point**: Rear soft shell. Front armor takes ~10% damage; sustained front damage cracks front armor → stagger chunk + front armor drops for ~10s.
-- **Breakable Organ**: **Crusher Claw** (oversized Maw-like pincer). Breaking it disables *Crusher Grab*.
+- **Arena Palette & Hazards**: Cold Abyssal Trench (`#040b12` → `#091926`) with 3 mid-ring baiting **Reef Rocks** and 4 perimeter **Abyssal Urchin Beds** (punish rim hugging and Crusher Throws with 11% Core HP bursts + inward rebound).
+- **Stepped Turning & Side-Aware Moves**: Shuffles in telegraphed **~45° turning steps** with readable pauses between steps so flanking behind its front shield is a deliberate, learnable skill. Front moves only select against front/flank targets; *Tail Slam* only selects after a hunter lingers behind its rear arc (~1.4s dwell) and executes with zero pivot.
+- **Weak Point, Armor Crack & Flipped Topple**: Rear soft shell (`1.65×` damage). Front armor takes `0.14×` damage in Phase 1 (`0.30×` after shedding outer plates in Phase 2). Heavy frontal pressure (~`8%` boss HP crack meter with idle decay) cracks front armor → stagger burst + `1.0×` frontal damage for `10s`. Filling Stagger flips the crab onto its pale-gold underside for **`2.5×` damage**.
+- **Breakable Organ**: Oversized **Crusher Claw** (`46px` radius). Hits on the unbroken claw bleed `0.50×` into boss HP; breaking it disables *Crusher Grab* and inflicts bonus stagger.
 - **Signature Moves**:
-  - *Claw Sweep* — front cone (`MOVE_OUT`).
-  - *Crusher Grab* — front grab → throw toward rim (`BREAK_LINE` / `DASH_THROUGH`, disabled when Crusher Claw broken).
-  - *Pivot Tail Slam* — rear cone punishing greedy rear camping (`MOVE_OUT`).
-  - *Burrow Charge* — telegraphed line charge (`MOVE_OUT`, long-range gap-closer against ranged kiters).
-  - *Phase 2 — Shell Quake* — expanding shockwave ring (`DASH_THROUGH`).
+  - *Claw Sweep* — front/flank cone (`MOVE_OUT`, front-only).
+  - *Crusher Grab* — front grab line that pins the hunter in its claw with escalating `CRUSH!` ticks and hurls them toward the nearest rim Urchin Bed if unescaped (`BREAK_LINE`, disabled when Crusher Claw broken; breaks via Dash / Bastion Shield-Burst, sustained pull-away, or ally assist).
+  - *Tail Slam* — rear-only cone (`MOVE_OUT`, triggers after rear dwell, zero pivot so it never spins its weak point to the front).
+  - *Rubble Spit* — mid-range coral boulder lob (`MOVE_OUT`, punishes mid-range ranged kiters).
+  - *Burrow Charge* — submerges under the silt, paints an exact-width `112px × 440px` anchored dirt trench matching its hitbox pixel-for-pixel (`MOVE_OUT`), and **crashes stunned** (~2.2s slumped recovery + bonus stagger) if baited into a Reef Rock or the arena rim.
+  - *Phase 2 — Shed Plates & Shell Quake* — sheds outer shell plates for faster stepped turns + expanding shockwave ring (`DASH_THROUGH`).
 - **Exclusive Drop Pool**: `CHITIN_PLATE`, `GRINDER_MAW`, `BONE_SPIKE`, `CALCIFIED_SPINE`.
 
 ### Boss 2: Siege Siphon *(Artillery — Teaches Closing Distance Under Fire)*

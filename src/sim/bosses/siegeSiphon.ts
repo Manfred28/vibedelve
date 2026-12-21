@@ -12,7 +12,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   name: "Siege Siphon",
   subtitle: "Thermal Caldera Artillery",
   mapId: "SIPHON_CALDERA",
-  maxHp: 3800,
+  maxHp: 3100,
   coreRadius: 70,
   moveSpeed: 55,
   turnSpeed: 3.4,
@@ -20,7 +20,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   shellDamageMult: 0.24,
   weakPointDamageMult: 1.5,
   staggeredDamageMult: 1.95,
-  maxStagger: 255,
+  maxStagger: 240,
   idlePauseTicks: 34,
   phase2HpFrac: 0.55,
   targetDurationSec: {

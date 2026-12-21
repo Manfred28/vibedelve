@@ -12,7 +12,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   name: "Abyssal Angler",
   subtitle: "Hadal Voltaic Predator",
   mapId: "ANGLER_RIFT",
-  maxHp: 4100,
+  maxHp: 3350,
   coreRadius: 68,
   moveSpeed: 155,
   turnSpeed: 3.8,
@@ -20,7 +20,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   shellDamageMult: 0.22,
   weakPointDamageMult: 1.55,
   staggeredDamageMult: 2.0,
-  maxStagger: 270,
+  maxStagger: 250,
   idlePauseTicks: 32,
   phase2HpFrac: 0.55,
   targetDurationSec: {

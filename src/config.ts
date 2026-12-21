@@ -461,9 +461,16 @@ export const SIM_CONFIG = {
     NIGHTMARE: { hpMult: 2.25, damageMult: 1.28, staggerMult: 1.35 },
   },
 
-  // Boss Stagger Escalation (prevents trivial chain-staggers)
-  bossStaggerEscalationPerTopple: 0.28, // +28% max stagger per topple
-  bossStaggerEscalationCapMult: 2.35,   // Caps at 2.35x base threshold
+  // Boss Stagger Escalation & Decay (makes topples earned 2-3x per fight)
+  bossStaggerEscalationPerTopple: 0.32, // +32% max stagger per topple
+  bossStaggerEscalationCapMult: 2.60,   // Caps at 2.60x base threshold
+  bossStaggerDecayDelayTicks: 180,      // 3.0s without stagger input before decay begins
+  bossStaggerDecayPerSecFrac: 0.095,    // Decays ~9.5% of maxStagger per second when idle
+  bossFrontArmorCrackDecayDelayTicks: 210, // 3.5s without frontal hits before crack meter decays
+  bossFrontArmorCrackDecayPerSecFrac: 0.08,
+  rimHazardDamageFrac: 0.11,            // 11% max HP when knocked/thrown into rim urchin beds
+  rimHazardCooldownTicks: 45,
+  rimHazardReboundSpeed: 310,
 
   // Loot, Rank, Item Level & Netcode Constants
   ilvlPowerBonusPerStep: 0.12,

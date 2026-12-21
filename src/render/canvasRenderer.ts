@@ -538,6 +538,73 @@ function drawAbyssalStage(
     ctx.stroke();
     ctx.restore();
   }
+  // Arena Rim Hazards (e.g. Carapace Trench Abyssal Urchin Beds — punishing edge/throw zones)
+  if (mapSpec.rimHazards && mapSpec.rimHazards.length > 0) {
+    for (let h = 0; h < mapSpec.rimHazards.length; h++) {
+      const hz = mapSpec.rimHazards[h];
+      const halfArc = hz.arcRad * 0.5;
+      const startA = hz.angleRad - halfArc;
+      const endA = hz.angleRad + halfArc;
+      const innerR = Math.max(80, arenaR - hz.depthPx);
+      const outerR = arenaR;
+      const pulse = 0.72 + Math.sin(timeSec * 4.5 + h * 1.4) * 0.24;
+
+      ctx.save();
+      // Deep crimson-violet organic urchin reef bed wedge
+      const hzGrad = ctx.createRadialGradient(0, 0, innerR, 0, 0, outerR);
+      hzGrad.addColorStop(0, "rgba(190, 24, 93, 0.16)");
+      hzGrad.addColorStop(0.5, "rgba(159, 18, 57, 0.42)");
+      hzGrad.addColorStop(1, "rgba(88, 28, 135, 0.68)");
+      ctx.fillStyle = hzGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR, startA, endA);
+      ctx.arc(0, 0, innerR, endA, startA, true);
+      ctx.closePath();
+      ctx.fill();
+
+      // High-contrast warning inner boundary line
+      ctx.strokeStyle = `rgba(251, 113, 133, ${(0.55 + pulse * 0.35).toFixed(2)})`;
+      ctx.lineWidth = 3.0;
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, innerR, startA, endA);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Spiky Abyssal Sea Urchin clusters along the hazard band
+      const urchinCount = 7;
+      for (let u = 0; u < urchinCount; u++) {
+        const frac = (u + 0.5) / urchinCount;
+        const ua = startA + frac * hz.arcRad;
+        const ur = innerR + hz.depthPx * (0.34 + ((u * 37) % 10) * 0.045);
+        const ux = Math.cos(ua) * ur;
+        const uy = Math.sin(ua) * ur;
+        const uRad = 11 + (u % 3) * 3;
+
+        // Spines
+        ctx.strokeStyle = "#fda4af";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (let sp = 0; sp < 8; sp++) {
+          const sa = (sp / 8) * Math.PI * 2 + timeSec * 0.35 + u;
+          ctx.moveTo(ux + Math.cos(sa) * (uRad * 0.5), uy + Math.sin(sa) * (uRad * 0.5));
+          ctx.lineTo(ux + Math.cos(sa) * (uRad * 1.45), uy + Math.sin(sa) * (uRad * 1.45));
+        }
+        ctx.stroke();
+
+        // Urchin core bulb
+        ctx.fillStyle = "#4c0519";
+        ctx.strokeStyle = "#f43f5e";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(ux, uy, uRad * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
   ctx.restore();
 }
 
@@ -824,88 +891,155 @@ function drawBossTelegraphs(
       const halfW = (t.width ?? 72) * 0.5;
       const isGetClose = t.answer === "GET_CLOSE";
       const isBreakLine = t.answer === "BREAK_LINE";
+      const isBurrowTrail = Boolean(t.isBurrowTrail);
 
       ctx.save();
       ctx.rotate(t.angle);
 
-      // Base lane footprint
-      ctx.fillStyle = isBreakLine
-        ? isActive
-          ? "rgba(244, 63, 94, 0.36)"
-          : "rgba(244, 63, 94, 0.14)"
-        : isGetClose
-        ? isActive
-          ? "rgba(45, 212, 191, 0.34)"
-          : "rgba(45, 212, 191, 0.14)"
-        : isActive
-        ? "rgba(234, 88, 12, 0.38)"
-        : "rgba(234, 88, 12, 0.14)";
-      ctx.fillRect(0, -halfW, len, halfW * 2);
+      if (isBurrowTrail) {
+        // Exact-width churning seabed dirt trench for Burrow Charge (exact visual = hitbox!)
+        ctx.fillStyle = isActive
+          ? "rgba(180, 83, 9, 0.44)"
+          : "rgba(146, 64, 14, 0.24)";
+        ctx.fillRect(0, -halfW, len, halfW * 2);
 
-      // Marching length progress fill
-      if (!isActive && prog > 0.01) {
-        const fillLen = len * prog;
+        // Marching churned-earth fill showing exact subterranean eruption progress
+        const fillLen = isActive ? len * Math.min(1, prog + 0.12) : len * prog;
+        if (fillLen > 4) {
+          const dirtGrad = ctx.createLinearGradient(0, -halfW, 0, halfW);
+          dirtGrad.addColorStop(0, "rgba(251, 146, 60, 0.42)");
+          dirtGrad.addColorStop(0.5, "rgba(180, 83, 9, 0.48)");
+          dirtGrad.addColorStop(1, "rgba(251, 146, 60, 0.42)");
+          ctx.fillStyle = dirtGrad;
+          ctx.fillRect(0, -halfW, fillLen, halfW * 2);
+
+          // Leading upheaval ridge wave
+          ctx.strokeStyle = "#fff7ed";
+          ctx.lineWidth = 3.6;
+          ctx.beginPath();
+          ctx.moveTo(fillLen, -halfW);
+          ctx.lineTo(fillLen + 10, 0);
+          ctx.lineTo(fillLen, halfW);
+          ctx.stroke();
+        }
+
+        // Crisp trench edge walls showing exact ±halfW danger boundary
+        ctx.strokeStyle = isActive ? "#fef3c7" : "#fb923c";
+        ctx.lineWidth = isActive ? 4.2 : 3.2;
+        if (!isActive) ctx.setLineDash([16, 8]);
+        ctx.strokeRect(0, -halfW, len, halfW * 2);
+        ctx.setLineDash([]);
+
+        // Cracked sediment tracks & forward chevrons inside the dirt lane
+        ctx.strokeStyle = "rgba(254, 215, 170, 0.72)";
+        ctx.lineWidth = 2.4;
+        const step = 68;
+        const off = (timeSec * 190) % step;
+        for (let lx = off; lx < len - 18; lx += step) {
+          ctx.beginPath();
+          ctx.moveTo(lx - 10, -halfW * 0.56);
+          ctx.lineTo(lx + 8, 0);
+          ctx.lineTo(lx - 10, halfW * 0.56);
+          ctx.stroke();
+        }
+
+        // Scattered churned pebbles along the trench edges
+        ctx.fillStyle = "rgba(253, 186, 116, 0.75)";
+        for (let lx = 24; lx < len - 12; lx += 44) {
+          const jitterY = ((lx * 13) % 9) - 4;
+          ctx.beginPath();
+          ctx.arc(lx, -halfW + 7 + jitterY * 0.5, 3.2, 0, Math.PI * 2);
+          ctx.arc(lx + 18, halfW - 7 - jitterY * 0.5, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // Base lane footprint
         ctx.fillStyle = isBreakLine
-          ? "rgba(244, 63, 94, 0.28)"
+          ? isActive
+            ? "rgba(244, 63, 94, 0.36)"
+            : "rgba(244, 63, 94, 0.14)"
           : isGetClose
-          ? "rgba(45, 212, 191, 0.26)"
-          : "rgba(251, 146, 60, 0.30)";
-        ctx.fillRect(0, -halfW, fillLen, halfW * 2);
+          ? isActive
+            ? "rgba(45, 212, 191, 0.34)"
+            : "rgba(45, 212, 191, 0.14)"
+          : isActive
+          ? "rgba(234, 88, 12, 0.38)"
+          : "rgba(234, 88, 12, 0.14)";
+        ctx.fillRect(0, -halfW, len, halfW * 2);
 
-        ctx.strokeStyle = "#fff7ed";
-        ctx.lineWidth = 2.8;
-        ctx.beginPath();
-        ctx.moveTo(fillLen, -halfW);
-        ctx.lineTo(fillLen, halfW);
-        ctx.stroke();
-      }
+        // Marching length progress fill
+        if (!isActive && prog > 0.01) {
+          const fillLen = len * prog;
+          ctx.fillStyle = isBreakLine
+            ? "rgba(244, 63, 94, 0.28)"
+            : isGetClose
+            ? "rgba(45, 212, 191, 0.26)"
+            : "rgba(251, 146, 60, 0.30)";
+          ctx.fillRect(0, -halfW, fillLen, halfW * 2);
 
-      // Outer border
-      ctx.strokeStyle = isBreakLine
-        ? "#fb7185"
-        : isGetClose
-        ? "#2dd4bf"
-        : isActive
-        ? "#fff7ed"
-        : "#fb923c";
-      ctx.lineWidth = isActive ? 4 : 2.8;
-      if (!isActive) ctx.setLineDash([14, 9]);
-      ctx.strokeRect(0, -halfW, len, halfW * 2);
-      ctx.setLineDash([]);
+          ctx.strokeStyle = "#fff7ed";
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.moveTo(fillLen, -halfW);
+          ctx.lineTo(fillLen, halfW);
+          ctx.stroke();
+        }
 
-      // Forward-pointing charge chevrons inside lane
-      ctx.strokeStyle = "rgba(255, 247, 237, 0.65)";
-      ctx.lineWidth = 2.2;
-      const step = 85;
-      const off = (timeSec * 150) % step;
-      for (let lx = off; lx < len - 24; lx += step) {
-        ctx.beginPath();
-        ctx.moveTo(lx - 8, -halfW * 0.45);
-        ctx.lineTo(lx + 6, 0);
-        ctx.lineTo(lx - 8, halfW * 0.45);
-        ctx.stroke();
-      }
+        // Outer border
+        ctx.strokeStyle = isBreakLine
+          ? "#fb7185"
+          : isGetClose
+          ? "#2dd4bf"
+          : isActive
+          ? "#fff7ed"
+          : "#fb923c";
+        ctx.lineWidth = isActive ? 4 : 2.8;
+        if (!isActive) ctx.setLineDash([14, 9]);
+        ctx.strokeRect(0, -halfW, len, halfW * 2);
+        ctx.setLineDash([]);
 
-      // Pylon Relocate destination beacon circle
-      if (isGetClose) {
-        ctx.strokeStyle = "#5eead4";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(len, 0, 56, 0, Math.PI * 2);
-        ctx.stroke();
+        // Forward-pointing charge chevrons inside lane
+        ctx.strokeStyle = "rgba(255, 247, 237, 0.65)";
+        ctx.lineWidth = 2.2;
+        const step = 85;
+        const off = (timeSec * 150) % step;
+        for (let lx = off; lx < len - 24; lx += step) {
+          ctx.beginPath();
+          ctx.moveTo(lx - 8, -halfW * 0.45);
+          ctx.lineTo(lx + 6, 0);
+          ctx.lineTo(lx - 8, halfW * 0.45);
+          ctx.stroke();
+        }
+
+        // Pylon Relocate destination beacon circle
+        if (isGetClose) {
+          ctx.strokeStyle = "#5eead4";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(len, 0, 56, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       }
 
       ctx.restore();
     } else if (t.shape === "TETHER" && t.targetX !== undefined && t.targetY !== undefined) {
-      // Active Boss Grab Tether line with break tension highlight
+      // Active Boss Grab / Crush Tether line with break tension thinning (white -> red-orange)
       const dx = t.targetX - t.x;
       const dy = t.targetY - t.y;
-      const tension = t.tensionFrac ?? 0;
+      const tension = Math.max(0, Math.min(1, t.tensionFrac ?? 0));
+      const isCrush = t.moveName.toUpperCase().includes("CRUSH");
 
-      ctx.strokeStyle = tension > 0.65 ? "#fde047" : "#f43f5e";
-      ctx.lineWidth = 4.5 + tension * 3;
+      ctx.strokeStyle =
+        tension > 0.68
+          ? "#fb923c"
+          : tension > 0.35
+          ? "#fca5a5"
+          : isCrush
+          ? "#f8fafc"
+          : "#f43f5e";
+      ctx.lineWidth = Math.max(2.2, 6.2 - tension * 3.4);
       ctx.setLineDash([10, 6]);
-      ctx.lineDashOffset = -timeSec * 85;
+      ctx.lineDashOffset = -timeSec * 95;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(dx, dy);
@@ -915,13 +1049,18 @@ function drawBossTelegraphs(
       // Midpoint break-tension callout pill
       const mx = dx * 0.5;
       const my = dy * 0.5;
-      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-      ctx.fillRect(mx - 42, my - 11, 84, 22);
+      const label = isCrush ? "CRUSHING! DASH / PULL" : "DASH TO BREAK";
+      const boxW = isCrush ? 142 : 96;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.fillRect(mx - boxW * 0.5, my - 11, boxW, 22);
+      ctx.strokeStyle = tension > 0.65 ? "#fb923c" : "#f43f5e";
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(mx - boxW * 0.5, my - 11, boxW, 22);
       ctx.fillStyle = tension > 0.65 ? "#fde047" : "#fda4af";
       ctx.font = '700 10px "JetBrains Mono", monospace';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(`DASH TO BREAK`, mx, my);
+      ctx.fillText(label, mx, my);
     }
 
     ctx.restore();

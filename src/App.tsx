@@ -54,6 +54,29 @@ import { CreatureLab } from "./ui/CreatureLab.tsx";
 import { RunSummaryModal } from "./ui/RunSummaryModal.tsx";
 import { SettingsPopover } from "./ui/SettingsPopover.tsx";
 import { TitleScreen } from "./ui/TitleScreen.tsx";
+import { TutorialShotStage, type TutorialShotId } from "./ui/TutorialShotStage.tsx";
+
+const VALID_TUTORIAL_SHOTS: ReadonlySet<TutorialShotId> = new Set<TutorialShotId>([
+  "dash-evade",
+  "three-bodies",
+  "boss-telegraphs",
+  "boss-breakables",
+  "weakpoint-stagger",
+  "bio-anchor",
+  "voltaic-ink",
+]);
+
+function readTutorialShotFromUrl(): TutorialShotId | null {
+  try {
+    const param = new URLSearchParams(window.location.search).get("tutorialShot");
+    if (param && VALID_TUTORIAL_SHOTS.has(param as TutorialShotId)) {
+      return param as TutorialShotId;
+    }
+  } catch {
+    // Ignore URL parsing issues
+  }
+  return null;
+}
 
 type ScreenState = "TITLE" | "HUB" | "ARENA";
 
@@ -694,6 +717,11 @@ export function App() {
     },
     [activeBossId, activeDifficulty, runSeed]
   );
+
+  const tutorialShot = useMemo(() => readTutorialShotFromUrl(), []);
+  if (tutorialShot) {
+    return <TutorialShotStage scene={tutorialShot} />;
+  }
 
   return (
     <>

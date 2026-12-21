@@ -1,5 +1,5 @@
 import { SIM_CONFIG } from "../config.ts";
-import type { ArenaCurrentLane, ArenaMapId, BossId } from "./types.ts";
+import type { ArenaCurrentLane, ArenaMapId, ArenaRimHazardSpec, BossId } from "./types.ts";
 
 export interface ArenaPalette {
   bgCenter: string;
@@ -24,6 +24,7 @@ export interface ArenaMapSpec {
   rocks: ReadonlyArray<{ x: number; y: number; radius: number }>;
   pylons: ReadonlyArray<{ x: number; y: number; radius: number }>;
   currents: ReadonlyArray<ArenaCurrentLane>;
+  rimHazards?: ReadonlyArray<ArenaRimHazardSpec>;
 }
 
 export const ARENA_MAPS: Record<ArenaMapId, ArenaMapSpec> = {
@@ -73,11 +74,20 @@ export const ARENA_MAPS: Record<ArenaMapId, ArenaMapSpec> = {
       rockStroke: "#475569",
     },
     rocks: [
-      { x: -340, y: -240, radius: SIM_CONFIG.reefRockRadius },
-      { x: 340, y: 240, radius: SIM_CONFIG.reefRockRadius },
+      // Three deliberately positioned limestone pillars around mid-ring for Burrow Charge rock-crash baiting
+      { x: -330, y: -230, radius: SIM_CONFIG.reefRockRadius },
+      { x: 350, y: -190, radius: SIM_CONFIG.reefRockRadius },
+      { x: 10, y: 340, radius: SIM_CONFIG.reefRockRadius },
     ],
     pylons: [],
     currents: [],
+    rimHazards: [
+      // Four Abyssal Urchin Beds along the trench rim punishing Crusher Throws and careless rim knockbacks
+      { id: "urchin_n", angleRad: -Math.PI * 0.5, arcRad: 0.62, depthPx: 105, kind: "URCHIN_BED" },
+      { id: "urchin_e", angleRad: 0, arcRad: 0.62, depthPx: 105, kind: "URCHIN_BED" },
+      { id: "urchin_s", angleRad: Math.PI * 0.5, arcRad: 0.62, depthPx: 105, kind: "URCHIN_BED" },
+      { id: "urchin_w", angleRad: Math.PI, arcRad: 0.62, depthPx: 105, kind: "URCHIN_BED" },
+    ],
   },
   SIPHON_CALDERA: {
     id: "SIPHON_CALDERA",

@@ -67,9 +67,9 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     summary:
       "Every real boss mounts 1–2 oversized breakable organs (like Carapace Tyrant's Crusher Claw or Siege Siphon's Mortar Battery). Breaking them weakens or disables linked moves, inflicts a huge stagger chunk, and raises your personal drop chances before they regrow after 20s.",
     lookFor:
-      "Glowing cyan HP rings around oversized boss limbs (turning into pulsing regrow buds when broken) and the SHELL CRACKED! banner when sustained pressure shatters Carapace Tyrant's front armor.",
+      "Glowing cyan HP rings around oversized boss limbs (turning into pulsing regrow buds when broken) and the SHELL CRACKED! banner when sustained heavy pressure shatters Carapace Tyrant's front armor.",
     howToUse:
-      "Focus oversized organs first to neutralize dangerous attacks and farm bonus loot rolls, or crack Carapace Tyrant's front shell with Bastion Siege Rams so frontal blows deal full 1.0× damage.",
+      "Focus oversized organs first to neutralize dangerous attacks and farm bonus loot rolls (unbroken limb hits also bleed 50% damage into the boss), or crack Carapace Tyrant's front shell with heavy frontal hits and Bastion Siege Rams so frontal blows deal full 1.0× damage.",
     stats: `Regrow: ${(SIM_CONFIG.bossBreakableRegrowTicks / 60).toFixed(0)}s · +15% Primary / +10% Bonus Drop per Break`,
   },
   {
@@ -78,11 +78,11 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     category: "POSITIONING & TIMING",
     icon: Crosshair,
     summary:
-      "Every boss move follows a clear Tell -> Active -> Recovery rhythm with colorblind-safe shapes drawn below creatures. On Hard and Nightmare, co-op STACK (emerald inward chevrons) and SPREAD (amber outward arrows) telegraphs appear and remain solvable solo.",
+      "Every boss move follows a clear Tell -> Active -> Recovery rhythm with distinct boss body animations and colorblind-safe floor shapes. Carapace Tyrant turns in telegraphed ~45° steps, lobs Rubble Spit at mid-range kiters, pins hunters with Crusher Grab before hurling them into rim Urchin Beds, and crashes stunned if you bait Burrow Charge into a Reef Rock.",
     lookFor:
-      "Vermilion wedges, lines, and circles fill 0% -> 100% and detonate at full fill (MOVE OUT or frontal Brace). Pulse Rings charge a golden 360° halo before launching an expanding sky-blue shockwave (DASH THROUGH).",
+      "Vermilion wedges, exact-width burrow dirt trenches, and circles fill 0% -> 100% before detonating (MOVE OUT or frontal Brace). Pulse Rings charge a golden 360° halo before launching an expanding sky-blue shockwave (DASH THROUGH).",
     howToUse:
-      "Watch for grab tethers (Crusher Grab & Abyssal Harpoon) — dash away immediately to snap the tether before the pull completes. Stay close to a Downed ally for 2.0s to revive them (solo hunters get 1 automatic self-revive per fight).",
+      "When pinned by Crusher Grab or Harpoon, press Dash immediately (Bastion Shield-Bursts free too) or pull away continuously to snap the tether before the throw. Stay close to a Downed ally for 2.0s to revive them (solo hunters get 1 automatic self-revive per fight).",
     stats: `Tell >= 600ms Normal / >= 450ms Nightmare · Ally Revive ${(
       SIM_CONFIG.allyReviveTicks / 60
     ).toFixed(1)}s`,
@@ -93,12 +93,12 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     category: "DAMAGE WINDOWS",
     icon: Target,
     summary:
-      "Bosses carry armored fronts that resist passive chip stagger and glowing rear weak points. Deliberately flanking weak points, breaking oversized organs, and landing Lancer Dash-Strikes or Bastion Siege Rams / Perfect Braces fills the Stagger bar; each topple raises the next stagger threshold (+28%).",
+      `Bosses carry armored fronts that resist passive chip stagger and glowing rear weak points. Deliberately flanking weak points, baiting Burrow rock crashes, breaking oversized organs, and landing Lancer Dash-Strikes or Bastion Siege Rams / Perfect Braces fills the Stagger bar (which decays after ${(SIM_CONFIG.bossStaggerDecayDelayTicks / 60).toFixed(0)}s without pressure); each topple raises the next threshold by +${Math.round(SIM_CONFIG.bossStaggerEscalationPerTopple * 100)}%.`,
     lookFor:
-      "The luminous glowing amber-gold 110° rear weak-point arc on the boss hull (1.5x damage + bonus stagger), and the bright gold STAGGERED! state when the stagger meter fills.",
+      "The luminous glowing amber-gold rear weak-point arc on the boss hull (1.5x–1.65x damage + bonus stagger), and the flipped underside / bright gold STAGGERED! state when the stagger meter fills.",
     howToUse:
-      "Circle into the rear arc during Recovery windows, then unleash all primary organs when the boss topples for 2.0x damage.",
-    stats: `Rear Weak Point ${TRAINING_DUMMY_SPEC.weakPointDamageMult}x DMG · Stagger Topple ${TRAINING_DUMMY_SPEC.staggeredDamageMult}x DMG (${(
+      "Circle into the rear arc between Carapace Tyrant's stepped turns (respecting its rear Tail Slam if you linger), then unleash all primary organs when the boss topples for 2.0x–2.5x damage.",
+    stats: `Rear Weak Point ${TRAINING_DUMMY_SPEC.weakPointDamageMult}x+ DMG · Topple ${TRAINING_DUMMY_SPEC.staggeredDamageMult}x–2.5x DMG (${(
       SIM_CONFIG.bossStaggerToppleTicks / 60
     ).toFixed(1)}s) · +${Math.round(SIM_CONFIG.bossStaggerEscalationPerTopple * 100)}%/Topple`,
   },
