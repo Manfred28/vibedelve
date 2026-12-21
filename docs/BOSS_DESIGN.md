@@ -31,7 +31,8 @@ This document is the **binding design contract** for every boss and minor enemy 
 5. **Stagger Meter, Decay, Escalation & Topple Window**
    - Filled by weak-point hits, organ breaks, Burrow rock-crashes, heavy melee/whip impacts, Lancer dash-end strikes, and Bastion perfect-timed Braces / Siege Bull-Rush rams.
    - Passive chip hits against an intact armored front shell have dampened stagger efficiency (`0.45 + 0.55 * armorPierce`) so sustained chip cannot trivially stunlock a boss; stagger decays gently after **3.0s** without pressure (`9.5%/s`) so players must sustain deliberate offense to earn topples.
-   - At 100% stagger, the boss **topples for ~3.0s** *(default)*: active moves are interrupted, movement halts, and the boss's exposed core/underside takes heavily increased damage (`2.0×`, or `2.5×` on Carapace Tyrant's flipped underside). Upon recovery, the boss's max stagger threshold escalates by **`+32%` per topple** (capped at **`2.60×`** base) so fights average 2–3 earned topples rather than chain-stunlocking.
+   - At 100% stagger, the boss **topples for ~3.0s** *(default)*: active moves are interrupted, movement halts, and the boss's exposed core/underside takes heavily increased damage (`1.95×–2.0×`, or `2.25×` on Carapace Tyrant's flipped underside). Upon recovery, the boss's max stagger threshold escalates by **`+32%` per topple** in Solo (capped at **`3.40×`** base) and **`+48%` per topple** in Co-op (capped at **`5.00×`** base).
+   - **Anti-Chain-Stagger Perfect Brace Rule:** On real bosses, Bastion Perfect Brace stagger gains follow a rolling **10s** diminishing-returns curve (`1.0× → 0.50× → 0.25× → 0.12×`) plus a **`1.15×` per-move stagger cap** so Co-op Bastions can still defend reliably with Shield-Brace without chain-staggering bosses.
 
 ---
 
@@ -79,7 +80,8 @@ This document is the **binding design contract** for every boss and minor enemy 
     - Visual tether tension must thin dynamically and shift **crisp white → pulsing red-orange** as it nears snapping.
 
 13. **Difficulty Tier Scaling Without Readability Loss**
-    - Normal → Hard → Nightmare may add/combine moves, tighten tells *within the minimums in Rule 7*, and scale HP/damage/cadence.
+    - Normal → Hard → Nightmare escalate mechanically as well as numerically: tighter Hard/Nightmare tells *(within the Rule 7 minimums: `>= 600ms` Normal/Hard, `>= 450ms` Nightmare)*, faster turn/idle/recovery cadence (`>= 800ms` recovery always preserved), higher damage (`1.14×` Hard / `1.18×` Nightmare), stiffer Nightmare Phase 2 armor plates, and authored **Hard/Nightmare combo follow-up chains** (with a `>= 0.90s` recovery breath and `5.0s` combo cooldown).
+    - Co-op HP scales **per boss and per difficulty** (`coopHpMultByDifficulty`) against consistent Duo pacing targets rather than a single flat multiplier.
     - Difficulty tiers **never** shrink telegraph clarity, dim contrast, or hide floor indicators.
 
 14. **Fight-Length & Soft Enrage Targets**
@@ -124,24 +126,24 @@ Every droppable organ belongs to **exactly one boss** (12 organs = 3 bosses × 4
   - *Rear Weak Point (`1.65×` damage)*: Rewards crisp flank timing while respecting *Tail Slam* (`0.8s` rear dwell) and *Shell-Snap Pivot*.
   - *Front Armor Crack (`1.85×` damage + Exposed Claw)*: Front armor takes `0.14×` damage in Phase 1 (`0.30×` in Phase 2). Heavy frontal pressure (`195` threshold with `5.0s` idle decay delay so Bastion's full-charge Siege Bull-Rush builds cleanly across swings) shatters the front plate for **`6.5s`**: frontal hits deal **`1.85×` damage** (beating the rear weak point!), `+1.35×` stagger, and expose the Crusher Claw to **`1.55×` breakable damage** with `1.20×` boss HP bleed.
   - *Flipped Topple*: Filling Stagger flips the crab onto its pale-gold underside for **`2.25×` damage**.
-- **Breakable Organ**: Oversized **Crusher Claw** (`46px` radius). Unbroken claw hits bleed `0.50×` into boss HP (`1.20×` while front armor is cracked); breaking it disables *Crusher Grab* and inflicts bonus stagger. While intact and facing a front hunter, a guaranteed signature-move slot ensures at least one *Crusher Grab* or *Claw Sweep* every 3 front moves.
+- **Breakable Organ**: Oversized **Crusher Claw** (`46px` radius). Unbroken claw hits bleed `0.50×` into boss HP (`1.20×` while front armor is cracked); breaking it disables *Crusher Grab* and inflicts bonus stagger. While intact and facing a front hunter, a signature-move guarantee ensures at least one *Crusher Grab* or *Claw Sweep* every 4 front moves.
 - **Signature Moves**:
   - *Claw Sweep* — front/flank cone (`MOVE_OUT`, front-only).
-  - *Crusher Grab* — front grab line (`380px` reach, prioritized when front hunters stand still or attack the claw) that pins the hunter in its claw with escalating `CRUSH!` ticks and hurls them toward the nearest rim Urchin Bed if unescaped (`BREAK_LINE`, disabled when Crusher Claw broken; breaks via Dash / Bastion Shield-Burst, sustained pull-away, or ally assist).
+  - *Crusher Grab* — front grab line (`380px` reach, hard **`6.0s` cooldown cap** so front-route fights stay varied) that pins the hunter in its claw with escalating `CRUSH!` ticks and hurls them toward the nearest rim Urchin Bed if unescaped (`BREAK_LINE`, disabled when Crusher Claw broken; breaks via Dash / Bastion Shield-Burst, sustained pull-away, or ally assist).
   - *Tail Slam* — rear-only cone (`MOVE_OUT`, triggers after `0.8s` rear dwell, zero pivot).
   - *Shell-Snap Pivot* — rear burst/camp counter (`MOVE_OUT`, `205px` shock-jolt, triggers after `0.73s` rear dwell or `10%` rear weak-point HP burst); clamps rear vents during active frames, skitters laterally, and snaps `180°` to reset spacing.
-  - *Rubble Spit* — mid-range coral boulder lob (`MOVE_OUT`, punishes mid-range ranged kiters).
-  - *Burrow Charge* — submerges under the silt (`10.0s` cooldown), paints an exact-width `112px × 440px` anchored dirt trench matching its hitbox pixel-for-pixel (`MOVE_OUT`), and **crashes stunned** (~2.2s slumped recovery + bonus stagger) if baited into a Reef Rock or the arena rim.
-  - *Phase 2 — Shed Plates & Shell Quake* — sheds outer shell plates for faster stepped turns + expanding shockwave ring (`DASH_THROUGH`).
+  - *Rubble Spit* — mid-range velocity-leading boulder barrage (`MOVE_OUT`, fires from any flank at the farthest hunter; 2 boulders on Normal, 3 on Hard/Nightmare, leading movement to punish ranged kiters).
+  - *Burrow Charge* — submerges under the silt (`10.0s` cooldown), paints an exact-width `112px × 440px` anchored dirt trench matching its hitbox pixel-for-pixel (`MOVE_OUT`), and **crashes stunned** (~2.2s slumped recovery + bonus stagger) if baited into a Reef Rock or the arena rim. On **Hard+**, an un-crashed Burrow chains into *Claw Sweep* (or *Shell-Snap Pivot* if target is behind).
+  - *Phase 2 — Shed Plates & Shell Quake* — sheds outer shell plates (`0.30×` Normal/Hard, `0.22×` Nightmare) for faster stepped turns + expanding shockwave ring (`DASH_THROUGH`); on **Nightmare P2**, *Shell Quake* chains into *Trench Crush* (`SPREAD`).
 - **Exclusive Drop Pool**: `CHITIN_PLATE`, `GRINDER_MAW`, `BONE_SPIKE`, `CALCIFIED_SPINE`.
 
 ### Boss 2: Siege Siphon *(Artillery — Teaches Closing Distance Under Fire)*
 - **Arena Palette**: Thermal Basalt Caldera (`#0e0908` → `#1c120d`, 3–4 ember anchor pylons).
 - **Fixed Rhythm**:
-  - *Siege*: Anchors in place firing marked impact barrages (`MOVE_OUT` / `GET_CLOSE`, directly pressures distant Resonance Wells).
-  - *Relocate*: After sustained close pressure, telegraphs rapid reposition to a visible anchor pylon with the **destination highlighted during the tell**.
-  - *Point-Blank Blister Pop*: Close-range radial burst punishing careless hugging (`MOVE_OUT`); its recovery is the main melee punish window.
-- **Breakable Organs**: **Mortar Battery** (weakens barrages) and **Anchor** (shortens Siege duration).
+  - *Siege*: Anchors in place firing velocity-leading 3-zone impact barrages (`MOVE_OUT` / `GET_CLOSE`, directly pressures distant Resonance Wells).
+  - *Relocate*: After sustained close pressure, telegraphs rapid reposition to a visible anchor pylon with the **destination highlighted during the tell**. On **Hard+**, chains straight into *Siege Barrage*.
+  - *Point-Blank Blister Pop*: Close-range radial burst punishing careless hugging (`MOVE_OUT`); its recovery is the main melee punish window. On **Nightmare**, chains into *Thermal Vent* (`STACK`).
+- **Breakable Organs**: **Mortar Battery** (weakens barrages) and **Anchor** (disables *Pylon Relocate*).
 - **Phase 2**: *Creeping Barrage Walls* (`MOVE_OUT` / `DASH_THROUGH`).
 - **Exclusive Drop Pool**: `RECOIL_SPITTER`, `VOLATILE_BLISTER`, `JET_FLAGELLA`, `BIO_ANCHOR`.
 
@@ -151,8 +153,8 @@ Every droppable organ belongs to **exactly one boss** (12 organs = 3 bosses × 4
 - **Signature Moves**:
   - *Harpoon* — ≥0.6s aim-line tell; reels caught hunter toward Maw or hazard; breaks via sustained pull-away or dash (`BREAK_LINE`, long-range anti-kite check).
   - *Lure Flash* — Voltaic ring discharge (`MOVE_OUT`).
-  - *Pylon Tether* — electrified beams linking arena pylons (`DASH_THROUGH`).
-  - *Maw Lunge* — committed frontal lunge (`GET_BEHIND`).
+  - *Pylon Tether* — electrified beams linking arena pylons (`DASH_THROUGH`); on **Nightmare**, chains into *Rift Discharge* (`SPREAD`).
+  - *Maw Lunge* — committed frontal lunge (`GET_BEHIND`); on **Hard+**, chains straight into *Lure Flash*.
   - *Phase 2 (Co-op)* — Twin Harpoons (one per hunter; partner can bump/harpoon the caught hunter free).
 - **Exclusive Drop Pool**: `HARPOON_TENDRIL`, `VOLTAIC_NODE`, `INK_VENT`, `BUMPER_SAC`.
 

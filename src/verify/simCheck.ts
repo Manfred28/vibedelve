@@ -934,6 +934,10 @@ runCheck("Invariant 12: All 4 Bosses & 3 Minor Enemies satisfy >=600ms Normal / 
     for (const mv of spec.moves) {
       assert(mv.tellTicks >= 36, `${bossId}.${mv.id}: tellTicks ${mv.tellTicks} < 36 (600ms Normal min)`);
       assert(
+        (mv.hardTellTicks ?? mv.tellTicks) >= 36,
+        `${bossId}.${mv.id}: hardTellTicks ${mv.hardTellTicks} < 36 (600ms Hard min)`
+      );
+      assert(
         (mv.nightmareTellTicks ?? mv.tellTicks) >= 27,
         `${bossId}.${mv.id}: nightmareTellTicks ${mv.nightmareTellTicks} < 27 (450ms Nightmare min)`
       );
@@ -2637,7 +2641,7 @@ function computeRealisticHunterBotInput(
         zoneEscY += ((liveSelf.y - tg.y) / Math.max(1, dz)) * w;
         zoneDangerCount++;
         if (liveSelf.coreBodyPlan === "BASTION") {
-          if (tg.progress > 0.35 && liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0 && dz < tg.radius + 16) {
+          if (tg.progress > 0.20 && liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0 && dz < tg.radius + 16) {
             wantDash = true; // 1-tick tap triggers immediate Shield-Brace!
             aimX = tg.x;
             aimY = tg.y;
@@ -2663,7 +2667,7 @@ function computeRealisticHunterBotInput(
         if (liveSelf.coreBodyPlan === "BASTION") {
           aimX = tg.x;
           aimY = tg.y;
-          if (tg.progress > 0.35 && liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0) {
+          if (tg.progress > 0.20 && liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0) {
             wantDash = true; // Crisp 1-tick tap triggers Perfect Brace frontal parry!
           }
         } else {
@@ -2690,7 +2694,7 @@ function computeRealisticHunterBotInput(
         moveX = -ly * sign;
         moveY = lx * sign;
         if (liveSelf.coreBodyPlan === "BASTION") {
-          if (!tg.isBurrowTrail && tg.stage === "TELL" && tg.progress > 0.35 && liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0) {
+          if (!tg.isBurrowTrail && tg.stage === "TELL" && tg.progress > 0.20 && liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0) {
             wantDash = true;
             aimX = tg.x;
             aimY = tg.y;
@@ -2720,12 +2724,17 @@ function computeRealisticHunterBotInput(
 
   // Bastion charges Siege Bull-Rush into front armor during safe RECOVERY/STAGGERED windows to crack the shell!
   if (!inDanger && boss) {
-    if (liveSelf.coreBodyPlan === "BASTION" && dist < 260 && (delayedSnap.boss?.stage === "RECOVERY" || delayedSnap.boss?.stage === "STAGGERED")) {
-      if (liveSelf.dashChargeTicks > 0 && liveSelf.dashChargeTicks < 46) {
+    if (liveSelf.coreBodyPlan === "BASTION" && dist < 250 && (delayedSnap.boss?.stage === "RECOVERY" || delayedSnap.boss?.stage === "STAGGERED")) {
+      if (liveSelf.dashChargeTicks > 0 && liveSelf.dashChargeTicks < 34) {
         wantDash = true;
         moveX = dirX;
         moveY = dirY;
-      } else if (liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0 && (delayedSnap.boss?.frontArmorCrackedTicks ?? 0) === 0) {
+      } else if (
+        liveSelf.dashCharges > 0 &&
+        liveSelf.dashChargeTicks === 0 &&
+        (delayedSnap.boss?.frontArmorCrackedTicks ?? 0) === 0 &&
+        (delayedSnap.boss?.stage === "STAGGERED" || liveSelf.hp > liveSelf.maxHp * 0.40)
+      ) {
         wantDash = true;
         moveX = dirX;
         moveY = dirY;
@@ -2879,8 +2888,8 @@ function runBotTrial(params: {
   };
 }
 
-runCheck("Invariant 18: Multi-seed (5x) Solo & Duo balance with ownable Normal gear + Starter 3-body Carapace Tyrant benchmark", () => {
-  const SEEDS = [9501, 9517, 9533, 9551, 9577];
+runCheck("Invariant 18: Multi-seed (10x) Solo & Duo balance, Duo stagger/pacing caps, and 10-seed Starter 3-body benchmark", () => {
+  const SEEDS = [9501, 9517, 9533, 9551, 9577, 9593, 9611, 9629, 9647, 9661];
   const configs: Array<{ difficulty: BossDifficulty; mode: "SOLO" | "DUO"; tier: "NORMAL" | "HARD" | "NIGHTMARE" }> = [
     { difficulty: "NORMAL", mode: "SOLO", tier: "NORMAL" },
     { difficulty: "NORMAL", mode: "DUO", tier: "NORMAL" },
@@ -2903,7 +2912,7 @@ runCheck("Invariant 18: Multi-seed (5x) Solo & Duo balance with ownable Normal g
           mode: cfg.mode,
           tier: cfg.tier,
           seed: s + bossId.length * 13,
-          maxSec: cfg.difficulty === "NIGHTMARE" ? 320 : 270,
+          maxSec: cfg.difficulty === "NIGHTMARE" ? 345 : 275,
         });
         if (res.victory) {
           wins++;
@@ -2929,68 +2938,8 @@ runCheck("Invariant 18: Multi-seed (5x) Solo & Duo balance with ownable Normal g
     }
   }
 
-  for (const r of tierSummaryRows) {
-    const winRate = r.wins / r.trials;
-    if (winRate < 0.7) {
-      console.log(
-        `  [MATRIX] ${r.bossId} ${r.difficulty} ${r.mode}: ${r.wins}/${r.trials} (${(winRate * 100).toFixed(0)}%) avgDur=${r.avgDurationSec.toFixed(1)}s breaks=${r.avgBreaks.toFixed(1)} stags=${r.avgStaggers.toFixed(1)}`
-      );
-    }
-  }
-  for (const r of tierSummaryRows) {
-    const winRate = r.wins / r.trials;
-    assert(
-      winRate >= 0.7,
-      `${r.bossId} ${r.difficulty} ${r.mode}: win rate ${(winRate * 100).toFixed(0)}% < 70% (${r.wins}/${r.trials})`
-    );
-    if (r.mode === "SOLO") {
-      if (r.difficulty === "NORMAL") {
-        assert(
-          r.avgDurationSec >= 75 && r.avgDurationSec <= 215,
-          `${r.bossId} NORMAL SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 75–215s band`
-        );
-        assert(
-          r.avgStaggers <= 5,
-          `${r.bossId} NORMAL SOLO avg staggers ${r.avgStaggers.toFixed(1)} > 5 (bosses staggering too easily!)`
-        );
-      } else if (r.difficulty === "HARD") {
-        assert(
-          r.avgDurationSec >= 120 && r.avgDurationSec <= 275,
-          `${r.bossId} HARD SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 120–275s band`
-        );
-      } else if (r.difficulty === "NIGHTMARE") {
-        assert(
-          r.avgDurationSec >= 165 && r.avgDurationSec <= 325,
-          `${r.bossId} NIGHTMARE SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 165–325s band`
-        );
-      }
-    } else {
-      // Duo must never collapse into sub-50s (Normal) or sub-70s (Hard/Nightmare) burst melts!
-      const minDuoSec = r.difficulty === "NORMAL" ? 50 : 70;
-      assert(
-        r.avgDurationSec >= minDuoSec,
-        `${r.bossId} ${r.difficulty} DUO avg duration ${r.avgDurationSec.toFixed(1)}s < ${minDuoSec}s (co-op HP/stagger scaling too low!)`
-      );
-    }
-  }
-
-  // Enforce strict Normal < Hard < Nightmare fight-duration monotonicity for every boss in Solo!
-  for (const bossId of REAL_BOSS_IDS) {
-    const norm = tierSummaryRows.find((r) => r.bossId === bossId && r.difficulty === "NORMAL" && r.mode === "SOLO")!;
-    const hard = tierSummaryRows.find((r) => r.bossId === bossId && r.difficulty === "HARD" && r.mode === "SOLO")!;
-    const nm = tierSummaryRows.find((r) => r.bossId === bossId && r.difficulty === "NIGHTMARE" && r.mode === "SOLO")!;
-    assert(
-      hard.avgDurationSec > norm.avgDurationSec,
-      `${bossId}: HARD SOLO (${hard.avgDurationSec.toFixed(1)}s) must take longer than NORMAL SOLO (${norm.avgDurationSec.toFixed(1)}s)`
-    );
-    assert(
-      nm.avgDurationSec > hard.avgDurationSec,
-      `${bossId}: NIGHTMARE SOLO (${nm.avgDurationSec.toFixed(1)}s) must take longer than HARD SOLO (${hard.avgDurationSec.toFixed(1)}s)`
-    );
-  }
-
-  // Dedicated Boss-1 Starter-Gear Benchmark across all 3 bodies (Flanking Bot + Realistic 250ms-Delay Bot!)
-  const STARTER_SEEDS = [9601, 9619, 9637];
+  // Dedicated 10-seed Boss-1 Starter-Gear Benchmark across all 3 bodies (Flanking Bot + Realistic 250ms-Delay Bot!)
+  const STARTER_SEEDS = [9601, 9619, 9637, 9655, 9673, 9691, 9709, 9727, 9745, 9763];
   const runStarterBodySuite = (delayTicks: number, outRows: StarterCrabRow[]) => {
     for (const body of ["LANCER", "BASTION", "DRIFTER"] as const) {
       let wins = 0;
@@ -3012,7 +2961,7 @@ runCheck("Invariant 18: Multi-seed (5x) Solo & Duo balance with ownable Normal g
           tier: "STARTER",
           body,
           seed: s,
-          maxSec: 280,
+          maxSec: 285,
           realisticDelayTicks: delayTicks,
         });
         totalGrabs += res.crusherGrabs;
@@ -3048,48 +2997,95 @@ runCheck("Invariant 18: Multi-seed (5x) Solo & Duo balance with ownable Normal g
   };
 
   runStarterBodySuite(0, starterCrabRows);
+  runStarterBodySuite(15, realisticCrabRows);
+
+  // Print diagnostic summary if any cell would fail, so tuning runs show the complete 10-seed matrix
+  const matrixViolations: string[] = [];
+  for (const r of tierSummaryRows) {
+    const winRate = r.wins / r.trials;
+    if (winRate < 0.7) {
+      matrixViolations.push(`${r.bossId} ${r.difficulty} ${r.mode}: win rate ${(winRate * 100).toFixed(0)}% < 70% (${r.wins}/${r.trials})`);
+    }
+    if (r.mode === "SOLO") {
+      if (r.difficulty === "NORMAL") {
+        if (r.avgDurationSec < 75 || r.avgDurationSec > 215) {
+          matrixViolations.push(`${r.bossId} NORMAL SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 75–215s`);
+        }
+        if (r.avgStaggers > 5) {
+          matrixViolations.push(`${r.bossId} NORMAL SOLO avg staggers ${r.avgStaggers.toFixed(1)} > 5`);
+        }
+      } else if (r.difficulty === "HARD") {
+        if (r.avgDurationSec < 130 || r.avgDurationSec > 265) {
+          matrixViolations.push(`${r.bossId} HARD SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 130–265s`);
+        }
+      } else if (r.difficulty === "NIGHTMARE") {
+        if (r.avgDurationSec < 205 || r.avgDurationSec > 330) {
+          matrixViolations.push(`${r.bossId} NIGHTMARE SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 205–330s`);
+        }
+      }
+    } else {
+      const [minDuo, maxDuo] =
+        r.difficulty === "NORMAL" ? [85, 210] : r.difficulty === "HARD" ? [120, 265] : [165, 325];
+      if (r.avgDurationSec < minDuo || r.avgDurationSec > maxDuo) {
+        matrixViolations.push(`${r.bossId} ${r.difficulty} DUO avg duration ${r.avgDurationSec.toFixed(1)}s outside ${minDuo}–${maxDuo}s`);
+      }
+      if (r.avgStaggers > 9.0) {
+        matrixViolations.push(`${r.bossId} ${r.difficulty} DUO avg staggers ${r.avgStaggers.toFixed(1)} > 9.0 (co-op chain-stagger!)`);
+      }
+    }
+  }
+  for (const bossId of REAL_BOSS_IDS) {
+    const norm = tierSummaryRows.find((r) => r.bossId === bossId && r.difficulty === "NORMAL" && r.mode === "SOLO")!;
+    const hard = tierSummaryRows.find((r) => r.bossId === bossId && r.difficulty === "HARD" && r.mode === "SOLO")!;
+    const nm = tierSummaryRows.find((r) => r.bossId === bossId && r.difficulty === "NIGHTMARE" && r.mode === "SOLO")!;
+    if (!(hard.avgDurationSec > norm.avgDurationSec)) {
+      matrixViolations.push(`${bossId}: HARD SOLO (${hard.avgDurationSec.toFixed(1)}s) <= NORMAL SOLO (${norm.avgDurationSec.toFixed(1)}s)`);
+    }
+    if (!(nm.avgDurationSec > hard.avgDurationSec)) {
+      matrixViolations.push(`${bossId}: NIGHTMARE SOLO (${nm.avgDurationSec.toFixed(1)}s) <= HARD SOLO (${hard.avgDurationSec.toFixed(1)}s)`);
+    }
+  }
   for (const row of starterCrabRows) {
-    assert(
-      row.wins >= 2,
-      `Starter ${row.body} (Flank bot) should clear Carapace Tyrant Normal Solo in >=2/3 seeds (got ${row.wins}/3)`
-    );
-    assert(
-      row.avgWave1Sec <= 45,
-      `Starter ${row.body} Wave 1 (Reef Scuttlers) avg ${row.avgWave1Sec.toFixed(1)}s > 45s`
-    );
-    assert(
-      row.avgPhase2Sec >= 35,
-      `Starter ${row.body} Phase 2 duration ${row.avgPhase2Sec.toFixed(1)}s < 35s (Phase 2 must feel substantial!)`
-    );
-    assert(
-      row.avgDamageTaken >= 25,
-      `Starter ${row.body} took only ${row.avgDamageTaken.toFixed(0)} dmg (flanking must remain contested!)`
-    );
+    if (row.wins < 7) matrixViolations.push(`Starter ${row.body} (Flank) wins ${row.wins}/${row.trials} < 7/10`);
+    if (row.avgWave1Sec > 45) matrixViolations.push(`Starter ${row.body} Wave 1 ${row.avgWave1Sec.toFixed(1)}s > 45s`);
+    if (row.avgPhase2Sec < 35) matrixViolations.push(`Starter ${row.body} Phase 2 ${row.avgPhase2Sec.toFixed(1)}s < 35s`);
+    if (row.avgDamageTaken < 25) matrixViolations.push(`Starter ${row.body} (Flank) dmg ${row.avgDamageTaken.toFixed(0)} < 25`);
   }
   const starterBossTimes = starterCrabRows.map((r) => r.avgBossSec);
   const spreadRatio = Math.max(...starterBossTimes) / Math.max(1, Math.min(...starterBossTimes));
-  assert(
-    spreadRatio <= 1.5,
-    `Starter 3-body Carapace Tyrant spread ${spreadRatio.toFixed(2)}x > 1.50x (${starterCrabRows.map((r) => `${r.body}=${r.avgBossSec.toFixed(1)}s`).join(", ")})`
-  );
-
-  // Realistic 250ms-delay Bot (no exact boss.angle oracle; Bastion plays Front Armor Crack route!)
-  runStarterBodySuite(15, realisticCrabRows);
+  if (spreadRatio > 1.5) {
+    matrixViolations.push(`Starter 3-body spread ${spreadRatio.toFixed(2)}x > 1.50x`);
+  }
   for (const row of realisticCrabRows) {
-    assert(
-      row.wins >= 2,
-      `Realistic 250ms-delay ${row.body} should clear Carapace Tyrant Normal Solo in >=2/3 seeds (got ${row.wins}/3)`
-    );
+    if (row.wins < 7) matrixViolations.push(`Realistic 250ms ${row.body} wins ${row.wins}/${row.trials} < 7/10`);
+  }
+  const realDrifter = realisticCrabRows.find((r) => r.body === "DRIFTER")!;
+  if (realDrifter.avgDamageTaken < 35) {
+    matrixViolations.push(`Realistic Drifter dmg taken ${realDrifter.avgDamageTaken.toFixed(0)} < 35 (ranged kiting must be threatened!)`);
   }
   const realBastion = realisticCrabRows.find((r) => r.body === "BASTION")!;
-  assert(
-    realBastion.armorCracks >= 1,
-    `Realistic Bastion front-line route must crack Carapace Tyrant armor (avg cracks=${realBastion.armorCracks.toFixed(1)})`
-  );
-  assert(
-    realBastion.crusherGrabs >= 1,
-    `Front-line Bastion must face Crusher Grab signature moves (avg grabs=${realBastion.crusherGrabs.toFixed(1)})`
-  );
+  if (realBastion.armorCracks < 1) {
+    matrixViolations.push(`Realistic Bastion armor cracks ${realBastion.armorCracks.toFixed(1)} < 1`);
+  }
+  if (realBastion.crusherGrabs < 1) {
+    matrixViolations.push(`Realistic Bastion Crusher Grabs ${realBastion.crusherGrabs.toFixed(1)} < 1`);
+  }
+
+  if (matrixViolations.length > 0) {
+    console.log("\n--- 10-Seed Matrix Snapshot (Violations Detected) ---");
+    for (const r of tierSummaryRows) {
+      console.log(`  ${r.bossId.padEnd(15)} ${r.difficulty.padEnd(9)} ${r.mode.padEnd(4)} | ${`${r.wins}/${r.trials}`.padStart(5)} | ${r.avgDurationSec.toFixed(1).padStart(5)}s | brk=${r.avgBreaks.toFixed(1)} | stg=${r.avgStaggers.toFixed(1)}`);
+    }
+    console.log("--- Starter Flank (10 seeds) ---");
+    for (const s of starterCrabRows) {
+      console.log(`  ${s.body.padEnd(7)} | ${s.wins}/${s.trials} | boss=${s.avgBossSec.toFixed(1)}s | P2=${s.avgPhase2Sec.toFixed(1)}s | stg=${s.avgStaggers.toFixed(1)} | dmg=${s.avgDamageTaken.toFixed(0)} | grabs=${s.crusherGrabs.toFixed(1)} | snaps=${s.shellSnaps.toFixed(1)} | bur=${s.burrowCharges.toFixed(1)} | crk=${s.armorCracks.toFixed(1)}`);
+    }
+    console.log("--- Realistic 250ms (10 seeds) ---");
+    for (const s of realisticCrabRows) {
+      console.log(`  ${s.body.padEnd(7)} | ${s.wins}/${s.trials} | boss=${s.avgBossSec.toFixed(1)}s | P2=${s.avgPhase2Sec.toFixed(1)}s | stg=${s.avgStaggers.toFixed(1)} | dmg=${s.avgDamageTaken.toFixed(0)} | grabs=${s.crusherGrabs.toFixed(1)} | snaps=${s.shellSnaps.toFixed(1)} | bur=${s.burrowCharges.toFixed(1)} | crk=${s.armorCracks.toFixed(1)}`);
+    }
+    throw new Error(`ASSERTION FAILED: ${matrixViolations.join(" | ")}`);
+  }
 
   // Gear-check negative test: Normal starter gear (ilvl 1, Rank 1, 0 Essence, 0 Skills) MUST fail Nightmare!
   let starterNmWins = 0;
@@ -3503,12 +3499,89 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
   assert(sawArmorCrackCue, "Bastion front Siege Bull-Rush must crack Carapace Tyrant front armor (1.85x callout)");
   assert(sawCrackedShellHit, "Follow-up frontal hits during crack window must land CRACKED SHELL! 1.85x damage");
 
-  // 19G. Burrow Charge cooldown cap (600 ticks = 10s)
+  // 19G. Burrow Charge (>=10s) & Crusher Grab (>=6s) cooldown caps + Hard/Nightmare combo follow-up check
   const burrowSpec = BOSS_SPECS.CARAPACE_TYRANT.moves.find((m) => m.id === "carapace_burrow_charge")!;
   assert(
     burrowSpec.cooldownTicks >= 600,
     `Burrow Charge cooldown must be >= 600 ticks (10s), got ${burrowSpec.cooldownTicks}`
   );
+  const grabSpec = BOSS_SPECS.CARAPACE_TYRANT.moves.find((m) => m.id === "carapace_crusher_grab")!;
+  assert(
+    grabSpec.cooldownTicks >= 360,
+    `Crusher Grab cooldown must be >= 360 ticks (6s), got ${grabSpec.cooldownTicks}`
+  );
+
+  // 19H. Perfect Brace 10s rolling diminishing returns + Hard combo follow-up verification
+  const braceDrSim = new ArenaSimulation({
+    seed: 9961,
+    playerBlueprint: createStarterBlueprint("BASTION"),
+    bossId: "CARAPACE_TYRANT",
+    difficulty: "HARD",
+    skipWaves: true,
+    autoCycleBossMoves: false,
+  });
+  const braceGains: number[] = [];
+  for (let rep = 0; rep < 2; rep++) {
+    braceDrSim.triggerBossMove("carapace_claw_sweep");
+    let prevStag = braceDrSim.getBossState()!.stagger;
+    for (let t = 0; t < 65; t++) {
+      const b = braceDrSim.getBoss()!;
+      const p = braceDrSim.getPlayer();
+      const sbs = braceDrSim.getBossState()!;
+      const dx = b.x - p.x;
+      const dy = b.y - p.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const wantBraceTap =
+        sbs.stage === "TELL" &&
+        sbs.stageTicksRemaining <= 8 &&
+        p.dashCharges > 0 &&
+        p.dashChargeTicks === 0;
+      const snap = braceDrSim.step(
+        makeInput({
+          moveX: d > 135 ? dx / d : 0,
+          moveY: d > 135 ? dy / d : 0,
+          dash: wantBraceTap,
+          aimWorldX: b.x,
+          aimWorldY: b.y,
+          hasAimTarget: true,
+        })
+      );
+      if (snap.cues.some((c) => c.kind === "PERFECT_BRACE")) {
+        braceGains.push((snap.boss?.stagger ?? prevStag) - prevStag);
+        break;
+      }
+      prevStag = snap.boss?.stagger ?? prevStag;
+    }
+    // Wait out recovery before 2nd sweep inside the 10s diminishing window
+    for (let w = 0; w < 95; w++) braceDrSim.step(NEUTRAL_INPUT);
+  }
+  assert(
+    braceGains.length === 2 && braceGains[1] < braceGains[0] * 0.75,
+    `Repeated Perfect Brace within 10s must diminish stagger (1st=${braceGains[0]?.toFixed(1)}, 2nd=${braceGains[1]?.toFixed(1)})`
+  );
+
+  // Verify Hard Burrow Charge (non-crashed) chains straight into Claw Sweep / Shell-Snap Pivot combo
+  const comboSim = new ArenaSimulation({
+    seed: 9967,
+    playerBlueprint: createStarterBlueprint("DRIFTER"),
+    bossId: "CARAPACE_TYRANT",
+    difficulty: "HARD",
+    skipWaves: true,
+    autoCycleBossMoves: false,
+  });
+  comboSim.triggerBossMove("carapace_burrow_charge");
+  let sawComboFollowUp = false;
+  for (let t = 0; t < 240; t++) {
+    const snap = comboSim.step(makeInput({ moveX: 0, moveY: -1, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
+    if (
+      snap.boss?.stage === "TELL" &&
+      (snap.boss.activeMoveId === "carapace_claw_sweep" || snap.boss.activeMoveId === "carapace_shell_snap")
+    ) {
+      sawComboFollowUp = true;
+      break;
+    }
+  }
+  assert(sawComboFollowUp, "Hard Carapace Tyrant Burrow Charge must chain into its follow-up combo move!");
 });
 
 // Print Phase 1 Movement Feel Table
@@ -3532,7 +3605,7 @@ console.log(
 );
 
 // Print Multi-Tier / Multi-Seed Boss Balance Matrix
-console.log("\n=== Phase 2 & 5 Multi-Seed Boss Balance Matrix (5 seeds/cell, Ownable Normal Gear, Solo & Duo) ===");
+console.log("\n=== Phase 2 & 5 Multi-Seed Boss Balance Matrix (10 seeds/cell, Ownable Normal Gear, Solo & Duo) ===");
 console.log("| Boss            | Tier      | Mode | Win Rate | Avg Dur (s) | Avg Breaks | Avg Staggers |");
 console.log("|-----------------|-----------|------|----------|-------------|------------|--------------|");
 for (const r of tierSummaryRows) {

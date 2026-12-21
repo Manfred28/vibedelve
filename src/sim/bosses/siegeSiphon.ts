@@ -28,6 +28,11 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
     HARD: 205,
     NIGHTMARE: 265,
   },
+  coopHpMultByDifficulty: {
+    NORMAL: 2.05,
+    HARD: 3.10,
+    NIGHTMARE: 3.00,
+  },
   dropPool: ["RECOIL_SPITTER", "VOLATILE_BLISTER", "JET_FLAGELLA", "BIO_ANCHOR"],
   waveCount: 2,
   minorEnemyKinds: ["VENT_SPITTER", "REEF_SCUTTLER"],
@@ -66,7 +71,8 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       weight: 3.6,
       cooldownTicks: 110,
       tellTicks: 48,          // 800ms
-      nightmareTellTicks: 34, // 567ms
+      hardTellTicks: 42,      // 700ms
+      nightmareTellTicks: 32, // 533ms
       activeTicks: 12,
       recoveryTicks: 54,      // 900ms
       shape: "TARGET_ZONE",
@@ -78,6 +84,9 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       targetFarthest: true,
       isMultiBarrage: true,
       barrageCount: 3,
+      hardBarrageCount: 3,
+      nightmareBarrageCount: 3,
+      leadBarrageVelocity: true,
     },
     {
       id: "siphon_blister_pop",
@@ -87,7 +96,8 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       weight: 3.2,
       cooldownTicks: 120,
       tellTicks: 44,          // 733ms
-      nightmareTellTicks: 31, // 517ms
+      hardTellTicks: 38,      // 633ms
+      nightmareTellTicks: 30, // 500ms
       activeTicks: 10,
       recoveryTicks: 68,      // 1133ms generous melee punish window!
       shape: "CIRCLE",
@@ -95,6 +105,8 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       damageFrac: 0.28,
       knockbackSpeed: 420,
       staggerOnPerfectBrace: 40,
+      comboFollowUpMoveId: "siphon_thermal_stack", // Nightmare: Blister Pop chains into Thermal Vent!
+      comboMinDifficulty: "NIGHTMARE",
     },
     {
       id: "siphon_pylon_relocate",
@@ -104,7 +116,8 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       weight: 2.2,
       cooldownTicks: 220,
       tellTicks: 54,          // 900ms destination clearly marked!
-      nightmareTellTicks: 38, // 633ms
+      hardTellTicks: 46,      // 767ms
+      nightmareTellTicks: 35, // 583ms
       activeTicks: 18,
       recoveryTicks: 56,      // 933ms
       shape: "LINE",
@@ -115,6 +128,8 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       staggerOnPerfectBrace: 34,
       tiedBreakableId: "siphon_anchor_clamp",
       isPylonRelocate: true,
+      comboFollowUpMoveId: "siphon_siege_barrage", // Hard+: Pylon Relocate chains straight into Siege Barrage!
+      comboMinDifficulty: "HARD",
     },
     {
       id: "siphon_creeping_wall",

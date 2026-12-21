@@ -28,6 +28,11 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
     HARD: 215,
     NIGHTMARE: 275,
   },
+  coopHpMultByDifficulty: {
+    NORMAL: 4.6,
+    HARD: 3.55,
+    NIGHTMARE: 3.50,
+  },
   dropPool: ["HARPOON_TENDRIL", "VOLTAIC_NODE", "INK_VENT", "BUMPER_SAC"],
   waveCount: 2,
   minorEnemyKinds: ["SPARK_EEL", "VENT_SPITTER"],
@@ -105,7 +110,8 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       weight: 3.2,
       cooldownTicks: 130,
       tellTicks: 45,          // 750ms
-      nightmareTellTicks: 32, // 533ms
+      hardTellTicks: 39,      // 650ms
+      nightmareTellTicks: 30, // 500ms
       activeTicks: 22,
       recoveryTicks: 66,      // 1100ms
       shape: "LINE",
@@ -116,6 +122,8 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       staggerOnPerfectBrace: 44,
       isChargeDash: true,
       chargeSpeed: 1040,
+      comboFollowUpMoveId: "angler_lure_flash", // Hard+: Maw Lunge chains straight into Lure Flash!
+      comboMinDifficulty: "HARD",
     },
     {
       id: "angler_pylon_tether",
@@ -125,7 +133,8 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       weight: 2.8,
       cooldownTicks: 185,
       tellTicks: 50,          // 833ms
-      nightmareTellTicks: 35, // 583ms
+      hardTellTicks: 43,      // 717ms
+      nightmareTellTicks: 33, // 550ms
       activeTicks: 32,
       recoveryTicks: 60,      // 1000ms
       shape: "RING",
@@ -138,6 +147,8 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       tiedBreakableId: "angler_voltaic_lure",
       minPhase: 2,
       isPylonBeam: true,
+      comboFollowUpMoveId: "angler_voltaic_spread", // Nightmare: Pylon Arc Wave chains into Rift Discharge!
+      comboMinDifficulty: "NIGHTMARE",
     },
     {
       id: "angler_voltaic_spread",

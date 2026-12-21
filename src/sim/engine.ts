@@ -213,6 +213,10 @@ export class ArenaSimulation {
   private bossMovesSinceSignatureClaw = 0;
   private bossTicksSinceClawHit = 9999;
   private bossShellSnapSideSign = 1;
+  private bossPerfectBraceRecentTicks: number[] = [];
+  private bossMoveBraceStaggerAwarded = 0;
+  private bossComboFollowUpId: string | null = null;
+  private bossComboCooldownTicks = 0;
   private queuedBossMoveId: string | null = null;
   private threatByPlayerId = new Map<number, number>();
   private threatStickyTargetId: number | null = null;
@@ -410,12 +414,11 @@ export class ArenaSimulation {
     const isCoop = this.getPlayerCount() > 1;
     const diffScale = SIM_CONFIG.difficultyScaling[this.difficulty];
     const tierHpMult = spec.difficultyHpMultOverride?.[this.difficulty] ?? diffScale.hpMult;
-    const hpScale = isTraining
-      ? 1.0
-      : tierHpMult * (isCoop ? 3.4 : 1.0);
+    const coopHpMult = isCoop ? (spec.coopHpMultByDifficulty?.[this.difficulty] ?? 2.6) : 1.0;
+    const hpScale = isTraining ? 1.0 : tierHpMult * coopHpMult;
     const stagScale = isTraining
       ? 1.0
-      : diffScale.staggerMult * (isCoop ? 2.0 : 1.0);
+      : diffScale.staggerMult * (isCoop ? 2.1 : 1.0);
     const scaledMaxHp = Math.round(spec.maxHp * hpScale);
     const scaledMaxStagger = Math.round(spec.maxStagger * stagScale);
 
@@ -486,6 +489,10 @@ export class ArenaSimulation {
     this.bossMovesSinceSignatureClaw = 0;
     this.bossTicksSinceClawHit = 9999;
     this.bossShellSnapSideSign = 1;
+    this.bossPerfectBraceRecentTicks = [];
+    this.bossMoveBraceStaggerAwarded = 0;
+    this.bossComboFollowUpId = null;
+    this.bossComboCooldownTicks = 0;
     this.bossState = {
       creatureId: boss.id,
       bossId: spec.id,
@@ -717,6 +724,7 @@ export class ArenaSimulation {
       this.bossState.relocateTargetY = undefined;
       this.bossBarrageZones = [];
       this.bossGrabTethers = [];
+      this.bossComboFollowUpId = null;
       this.telegraphs = this.telegraphs.filter((t) => t.bossCreatureId !== boss.id);
       this.bossMoveHitPlayerIds.clear();
       this.hitStopTicks = Math.max(this.hitStopTicks, 4);
@@ -1500,7 +1508,7 @@ export class ArenaSimulation {
     const clawIntact =
       spec.id === "CARAPACE_TYRANT" && !this.isMoveDisabledByBreakable("carapace_crusher_grab");
 
-    if (clawIntact && !isTargetInRear && this.bossMovesSinceSignatureClaw >= 2) {
+    if (clawIntact && !isTargetInRear && this.bossMovesSinceSignatureClaw >= 3) {
       const sigMoves = eligible.filter(
         (m) => m.id === "carapace_crusher_grab" || m.id === "carapace_claw_sweep"
       );
@@ -1536,14 +1544,14 @@ export class ArenaSimulation {
       let w = m.weight;
       if (m.sideRequirement === "REAR" && isTargetInRear) w *= 3.2;
       if (m.isRearCounterPivot && rearBurstReady) w *= 3.5;
-      // Preferentially fire Crusher Grab when front hunter is hitting the Claw or standing still!
+      // Preferentially fire Crusher Grab when front hunter is hitting the Claw or standing still (capped by 6s CD)
       if (
         m.id === "carapace_crusher_grab" &&
         !isTargetInRear &&
         targetDist <= m.radius + 20 &&
         (this.bossTicksSinceClawHit <= 95 || targetSpeed < 165)
       ) {
-        w *= 4.5;
+        w *= 2.2;
       }
       if (m.rangeBand === "CLOSE" && targetDist < 260) w *= 1.8;
       else if (m.rangeBand === "CLOSE" && targetDist > 360) w *= 0.30;
@@ -1569,9 +1577,14 @@ export class ArenaSimulation {
     if (!boss || !this.bossState) return;
     const target = this.selectBossTarget(boss, Boolean(move.targetFarthest));
     const tellTicks =
-      this.difficulty === "NIGHTMARE" && move.nightmareTellTicks !== undefined
-        ? move.nightmareTellTicks
+      this.difficulty === "NIGHTMARE"
+        ? move.nightmareTellTicks ??
+          Math.max(SIM_CONFIG.bossMinTellNightmareTicks, Math.round(move.tellTicks * 0.72))
+        : this.difficulty === "HARD"
+        ? move.hardTellTicks ??
+          Math.max(SIM_CONFIG.bossMinTellNormalTicks, Math.round(move.tellTicks * 0.88))
         : move.tellTicks;
+    this.bossMoveBraceStaggerAwarded = 0;
 
     if (move.id === this.bossLastMoveId) {
       this.bossConsecutiveMoveCount++;
@@ -1654,21 +1667,59 @@ export class ArenaSimulation {
       this.bossChargePrevY = boss.y;
     }
 
-    // Multi-zone Siege Barrage setup
+    // Multi-zone Siege Barrage & velocity-leading Rubble Spit volleys
     if (move.isMultiBarrage) {
       const weakened = this.isMoveWeakenedByBreakable(move.id);
-      const count = Math.max(1, (move.barrageCount ?? 3) - (weakened ? 1 : 0));
+      const tierCount =
+        this.difficulty === "NIGHTMARE"
+          ? move.nightmareBarrageCount ?? move.hardBarrageCount ?? move.barrageCount ?? 3
+          : this.difficulty === "HARD"
+          ? move.hardBarrageCount ?? move.barrageCount ?? 3
+          : move.barrageCount ?? 3;
+      const count = Math.max(1, tierCount - (weakened ? 1 : 0));
       const rad = move.radius * (weakened ? 0.85 : 1);
       this.bossBarrageZones.push({ x: this.bossLockedTargetX, y: this.bossLockedTargetY, radius: rad });
-      for (let i = 1; i < count; i++) {
-        const ang = (i * Math.PI * 2) / Math.max(2, count) + this.tick * 0.03;
-        const offDist = rad * 1.45;
-        const pt = this.clampArenaPoint(
-          this.bossLockedTargetX + Math.cos(ang) * offDist,
-          this.bossLockedTargetY + Math.sin(ang) * offDist,
+
+      if (move.leadBarrageVelocity && count >= 2) {
+        const targetEntity =
+          target.creatureId !== null
+            ? this.creatures.find((c) => c.id === target.creatureId) ?? null
+            : null;
+        const tvx = targetEntity?.vx ?? 0;
+        const tvy = targetEntity?.vy ?? 0;
+        const tSpd = Math.hypot(tvx, tvy);
+        // Lead target's movement direction (or orbit tangent if paused) to punish predictable ranged kiting
+        const leadAng =
+          tSpd > 35
+            ? Math.atan2(tvy, tvx)
+            : Math.atan2(this.bossLockedTargetY - boss.y, this.bossLockedTargetX - boss.x) + Math.PI * 0.5;
+        const leadDist = Math.max(rad * 1.52, Math.min(rad * 2.15, tSpd * 0.56));
+        const p2 = this.clampArenaPoint(
+          this.bossLockedTargetX + Math.cos(leadAng) * leadDist,
+          this.bossLockedTargetY + Math.sin(leadAng) * leadDist,
           70
         );
-        this.bossBarrageZones.push({ x: pt.x, y: pt.y, radius: rad * 0.92 });
+        this.bossBarrageZones.push({ x: p2.x, y: p2.y, radius: rad * 0.94 });
+        for (let i = 2; i < count; i++) {
+          const altAng = leadAng + (i % 2 === 0 ? Math.PI * 0.74 : -Math.PI * 0.74);
+          const pt = this.clampArenaPoint(
+            this.bossLockedTargetX + Math.cos(altAng) * (rad * 1.68),
+            this.bossLockedTargetY + Math.sin(altAng) * (rad * 1.68),
+            70
+          );
+          this.bossBarrageZones.push({ x: pt.x, y: pt.y, radius: rad * 0.90 });
+        }
+      } else {
+        for (let i = 1; i < count; i++) {
+          const ang = (i * Math.PI * 2) / Math.max(2, count) + this.tick * 0.03;
+          const offDist = rad * 1.45;
+          const pt = this.clampArenaPoint(
+            this.bossLockedTargetX + Math.cos(ang) * offDist,
+            this.bossLockedTargetY + Math.sin(ang) * offDist,
+            70
+          );
+          this.bossBarrageZones.push({ x: pt.x, y: pt.y, radius: rad * 0.92 });
+        }
       }
     }
 
@@ -1905,7 +1956,10 @@ export class ArenaSimulation {
     if (bs.phase === 1 && spec.phase2HpFrac > 0 && boss.hp / boss.maxHp <= spec.phase2HpFrac) {
       bs.phase = 2;
       if (spec.phase2ShellDamageMult !== undefined) {
-        bs.shellDamageMult = spec.phase2ShellDamageMult;
+        bs.shellDamageMult =
+          this.difficulty === "NIGHTMARE" && spec.nightmarePhase2ShellDamageMult !== undefined
+            ? spec.nightmarePhase2ShellDamageMult
+            : spec.phase2ShellDamageMult;
         bs.phase2PlatesShed = true;
       }
       this.emitCue(
@@ -1938,7 +1992,8 @@ export class ArenaSimulation {
       }
     }
 
-    // Decrement move cooldowns
+    // Decrement move & combo cooldowns
+    if (this.bossComboCooldownTicks > 0) this.bossComboCooldownTicks--;
     for (const [id, cd] of this.bossMoveCooldowns.entries()) {
       if (cd > 1) this.bossMoveCooldowns.set(id, cd - 1);
       else this.bossMoveCooldowns.delete(id);
@@ -1976,14 +2031,18 @@ export class ArenaSimulation {
       if (bs.staggeredTicks <= 0) {
         bs.stagger = 0;
         bs.ticksSinceLastStagger = 0;
-        // Escalating stagger resistance after each topple on real bosses (prevents chain-staggers)
+        // Escalating stagger resistance after each topple on real bosses (stricter in co-op to prevent chain-staggers)
         if (bs.bossId !== "TRAINING_DUMMY") {
+          const isCoop = this.getPlayerCount() > 1;
           const baseMax = bs.baseMaxStagger ?? bs.maxStagger;
           const topples = bs.staggerCount ?? 1;
-          const escMult = Math.min(
-            SIM_CONFIG.bossStaggerEscalationCapMult,
-            1 + topples * SIM_CONFIG.bossStaggerEscalationPerTopple
-          );
+          const perTopple = isCoop
+            ? SIM_CONFIG.bossCoopStaggerEscalationPerTopple
+            : SIM_CONFIG.bossStaggerEscalationPerTopple;
+          const capMult = isCoop
+            ? SIM_CONFIG.bossCoopStaggerEscalationCapMult
+            : SIM_CONFIG.bossStaggerEscalationCapMult;
+          const escMult = Math.min(capMult, 1 + topples * perTopple);
           bs.maxStagger = Math.round(baseMax * escMult);
         }
         bs.stage = "IDLE";
@@ -2026,8 +2085,9 @@ export class ArenaSimulation {
               bs.phase === 2
                 ? spec.phase2SteppedTurnPauseTicks ?? 16
                 : spec.steppedTurnPauseTicks ?? 26;
-            const scaledPause = Math.max(8, Math.round(pauseBase * Math.pow(0.72, misses)));
-            bs.stepTurnPauseTicks = bs.enraged ? Math.max(7, Math.round(scaledPause * 0.75)) : scaledPause;
+            const tierTurnMult = SIM_CONFIG.difficultyScaling[this.difficulty].idlePauseMult;
+            const scaledPause = Math.max(7, Math.round(pauseBase * tierTurnMult * Math.pow(0.72, misses)));
+            bs.stepTurnPauseTicks = bs.enraged ? Math.max(6, Math.round(scaledPause * 0.75)) : scaledPause;
           } else {
             bs.stepTurnConsecutiveMisses = 0;
           }
@@ -2253,6 +2313,7 @@ export class ArenaSimulation {
         bs.stageTicksRemaining = crashRecoveryTicks;
         bs.stageTotalTicks = crashRecoveryTicks;
         this.bossMoveCooldowns.set(activeMove.id, activeMove.cooldownTicks);
+        this.bossComboFollowUpId = null;
         this.hitStopTicks = Math.max(this.hitStopTicks, 4);
         this.emitCue(
           "REEF_BOUNCE",
@@ -2271,15 +2332,33 @@ export class ArenaSimulation {
 
       bs.stageTicksRemaining--;
       if (bs.stageTicksRemaining <= 0) {
+        const tierScale = SIM_CONFIG.difficultyScaling[this.difficulty];
         bs.burrowSubmerged = false;
         bs.burrowCrashRecovery = false;
         bs.stage = "RECOVERY";
-        const recScale = bs.phase === 2 ? 0.92 : 1.0;
-        bs.stageTicksRemaining = Math.max(48, Math.round(activeMove.recoveryTicks * recScale));
+        const recScale = (bs.phase === 2 ? 0.92 : 1.0) * tierScale.recoveryMult;
+        bs.stageTicksRemaining = Math.max(
+          SIM_CONFIG.bossMinRecoveryTicks,
+          Math.round(activeMove.recoveryTicks * recScale)
+        );
         bs.stageTotalTicks = bs.stageTicksRemaining;
         bs.relocateTargetX = undefined;
         bs.relocateTargetY = undefined;
         this.bossMoveCooldowns.set(activeMove.id, activeMove.cooldownTicks);
+        // Queue Hard/Nightmare combo follow-up move (with 5s internal combo cooldown & >=0.9s recovery breath!)
+        const comboMin = activeMove.comboMinDifficulty ?? "HARD";
+        if (
+          activeMove.comboFollowUpMoveId &&
+          this.bossComboCooldownTicks <= 0 &&
+          DIFFICULTY_ORDER[this.difficulty] >= DIFFICULTY_ORDER[comboMin] &&
+          !this.isMoveDisabledByBreakable(activeMove.comboFollowUpMoveId)
+        ) {
+          this.bossComboFollowUpId = activeMove.comboFollowUpMoveId;
+          bs.stageTicksRemaining = Math.max(54, bs.stageTicksRemaining);
+          bs.stageTotalTicks = bs.stageTicksRemaining;
+        } else {
+          this.bossComboFollowUpId = null;
+        }
       }
       return;
     }
@@ -2288,13 +2367,34 @@ export class ArenaSimulation {
       bs.burrowSubmerged = false;
       bs.stageTicksRemaining--;
       if (bs.stageTicksRemaining <= 0) {
+        // Hard/Nightmare combo chain: fire follow-up move cleanly after legal >=900ms recovery!
+        if (this.bossComboFollowUpId) {
+          let followId = this.bossComboFollowUpId;
+          this.bossComboFollowUpId = null;
+          this.bossComboCooldownTicks = 300; // 5.0s cooldown between combo chains
+          // If Carapace Tyrant is chaining off Burrow Charge and target is behind, use Shell-Snap Pivot instead of whiffing front Claw Sweep
+          if (
+            spec.id === "CARAPACE_TYRANT" &&
+            followId === "carapace_claw_sweep" &&
+            isBehind &&
+            !this.isMoveDisabledByBreakable("carapace_shell_snap")
+          ) {
+            followId = "carapace_shell_snap";
+          }
+          const followMove = spec.moves.find((m) => m.id === followId);
+          if (followMove && !this.isMoveDisabledByBreakable(followMove.id)) {
+            this.startBossMove(followMove);
+            return;
+          }
+        }
         bs.stage = "IDLE";
         bs.activeMoveId = null;
         bs.activeMoveName = null;
         bs.activeMoveAnswer = null;
         bs.burrowCrashRecovery = false;
-        const pauseScale = bs.phase === 2 ? 0.8 : 1.0;
-        bs.stageTicksRemaining = Math.max(18, Math.round(spec.idlePauseTicks * pauseScale));
+        const tierScale = SIM_CONFIG.difficultyScaling[this.difficulty];
+        const pauseScale = (bs.phase === 2 ? 0.8 : 1.0) * tierScale.idlePauseMult;
+        bs.stageTicksRemaining = Math.max(12, Math.round(spec.idlePauseTicks * pauseScale));
         bs.stageTotalTicks = bs.stageTicksRemaining;
       }
     }
@@ -2672,13 +2772,30 @@ export class ArenaSimulation {
             (target.dashChargeTicks > 0 && target.dashChargeTicks <= targetPlan.perfectBraceWindowTicks);
           if (isPerfect) {
             const bonusMult = 1 + (target.perfectBraceBonus ?? 0);
-            const staggerGain = move.staggerOnPerfectBrace * bonusMult * (target.staggerMult ?? 1);
+            const isRealBoss = this.bossState?.bossId !== "TRAINING_DUMMY";
+            let dimMult = 1.0;
+            if (isRealBoss) {
+              // Rolling 10s diminishing returns + per-move stagger cap so co-op Bastion cannot chain-stagger!
+              const windowStart = this.tick - SIM_CONFIG.bastionPerfectBraceWindowTicks;
+              this.bossPerfectBraceRecentTicks = this.bossPerfectBraceRecentTicks.filter((tk) => tk >= windowStart);
+              const dimTable = SIM_CONFIG.bastionPerfectBraceDiminishMults;
+              dimMult = dimTable[Math.min(this.bossPerfectBraceRecentTicks.length, dimTable.length - 1)];
+              this.bossPerfectBraceRecentTicks.push(this.tick);
+            }
+            const rawStagger = move.staggerOnPerfectBrace * bonusMult * (target.staggerMult ?? 1) * dimMult;
+            const moveCap = move.staggerOnPerfectBrace * SIM_CONFIG.bastionPerfectBracePerMoveCapMult;
+            const staggerGain = isRealBoss
+              ? Math.max(0, Math.min(rawStagger, moveCap - this.bossMoveBraceStaggerAwarded))
+              : rawStagger;
+            this.bossMoveBraceStaggerAwarded += staggerGain;
             const stats = this.matchStats.get(target.id);
             if (stats) {
               stats.perfectBraces++;
               stats.staggerDealt += staggerGain;
             }
-            this.applyBossStagger(boss, staggerGain, target.x, target.y);
+            if (staggerGain > 0) {
+              this.applyBossStagger(boss, staggerGain, target.x, target.y);
+            }
             this.applyDamage(
               boss,
               SIM_CONFIG.bastionPerfectBraceCounterDmg * bonusMult * (target.damageMult ?? 1),

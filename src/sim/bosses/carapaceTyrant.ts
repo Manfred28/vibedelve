@@ -23,6 +23,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   steppedTurnPauseTicks: 26,         // ~433ms pause between 45° shuffles in P1
   phase2SteppedTurnPauseTicks: 16,   // ~267ms faster shuffles after shedding plates in P2
   phase2ShellDamageMult: 0.30,       // Sheds heavy outer plates at 55% HP
+  nightmarePhase2ShellDamageMult: 0.22, // Nightmare retains stiffer P2 plates
   rearWeakArcRad: (115 * Math.PI) / 180,
   shellDamageMult: 0.14,
   frontArmorCrackThreshold: 195,     // Decays after 5.0s idle (longer than Bastion full-charge CD), heavy-hit weighted
@@ -38,10 +39,15 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     HARD: 195,
     NIGHTMARE: 255,
   },
-  // Boss 1 Normal is tuned for 12-Biomass starter gear; Hard/Nightmare face full 18-Biomass R2/R3 builds
+  // Boss 1 Normal faces 12-Biomass starters; Hard/Nightmare combine tighter tells, combo chains, 1.14x/1.18x dmg & calibrated HP
   difficultyHpMultOverride: {
-    HARD: 4.5,
-    NIGHTMARE: 9.2,
+    HARD: 4.35,
+    NIGHTMARE: 10.1,
+  },
+  coopHpMultByDifficulty: {
+    NORMAL: 2.20,
+    HARD: 4.35,
+    NIGHTMARE: 3.15,
   },
   dropPool: ["CHITIN_PLATE", "GRINDER_MAW", "BONE_SPIKE", "CALCIFIED_SPINE"],
   waveCount: 1,
@@ -68,17 +74,18 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       answer: "MOVE_OUT",
       rangeBand: "CLOSE",
       sideRequirement: "FRONT",
-      weight: 3.2,
-      cooldownTicks: 90,
+      weight: 2.9,
+      cooldownTicks: 155,     // ~2.6s keeps front route varied instead of non-stop sweep spam
       tellTicks: 42,          // 700ms
-      nightmareTellTicks: 30, // 500ms
+      hardTellTicks: 38,      // 633ms
+      nightmareTellTicks: 29, // 483ms
       activeTicks: 10,
       recoveryTicks: 54,      // 900ms
       shape: "CONE",
-      radius: 275,
-      arcRad: (112 * Math.PI) / 180,
-      damageFrac: 0.25,
-      knockbackSpeed: 370,
+      radius: 260,
+      arcRad: (108 * Math.PI) / 180,
+      damageFrac: 0.22,
+      knockbackSpeed: 350,
       staggerOnPerfectBrace: 36,
       tiedBreakableId: "carapace_crusher_claw",
     },
@@ -88,10 +95,11 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       answer: "BREAK_LINE",
       rangeBand: "ANY",
       sideRequirement: "FRONT",
-      weight: 3.6,
-      cooldownTicks: 125,
+      weight: 3.0,
+      cooldownTicks: 360,     // Hard 6.0s cooldown cap so front-line fights stay varied!
       tellTicks: 46,          // 767ms
-      nightmareTellTicks: 32, // 533ms
+      hardTellTicks: 40,      // 667ms
+      nightmareTellTicks: 30, // 500ms
       activeTicks: 14,
       recoveryTicks: 60,      // 1000ms
       shape: "LINE",
@@ -109,18 +117,25 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       name: "Rubble Spit",
       answer: "MOVE_OUT",
       rangeBand: "MID",
-      sideRequirement: "FRONT",
-      weight: 3.8,
-      cooldownTicks: 105,
-      tellTicks: 42,          // 700ms
-      nightmareTellTicks: 30, // 500ms
+      sideRequirement: "ANY", // Lobs over its shell to punish ranged kiters from any flank!
+      weight: 3.6,
+      cooldownTicks: 150,     // 2.5s cadence (readable counterplay on Drifter's 2.6s dash!)
+      tellTicks: 46,          // 767ms (readable window for 250ms reaction delay!)
+      hardTellTicks: 40,      // 667ms
+      nightmareTellTicks: 32, // 533ms
       activeTicks: 10,
-      recoveryTicks: 52,      // 867ms
+      recoveryTicks: 54,      // 900ms
       shape: "TARGET_ZONE",
-      radius: 120,
-      damageFrac: 0.24,
-      knockbackSpeed: 320,
+      radius: 108,
+      damageFrac: 0.20,
+      knockbackSpeed: 300,
       staggerOnPerfectBrace: 30,
+      targetFarthest: true,
+      isMultiBarrage: true,
+      barrageCount: 2,        // 1st boulder on target + 2nd boulder leads target movement vector!
+      hardBarrageCount: 3,    // Hard/Nightmare adds a 3rd flank cut-off boulder
+      nightmareBarrageCount: 3,
+      leadBarrageVelocity: true,
     },
     {
       id: "carapace_tail_slam",
@@ -131,16 +146,17 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       minBehindTicks: 48,     // Punishes rear camping after ~0.8s
       noPivot: true,          // Never pivots its soft rear toward a front player!
       weight: 5.5,
-      cooldownTicks: 95,
+      cooldownTicks: 105,
       tellTicks: 44,          // 733ms
-      nightmareTellTicks: 31, // 517ms
+      hardTellTicks: 38,      // 633ms
+      nightmareTellTicks: 30, // 500ms
       activeTicks: 10,
       recoveryTicks: 58,      // 967ms
       shape: "CONE",
-      radius: 255,
-      arcRad: (132 * Math.PI) / 180,
-      damageFrac: 0.25,
-      knockbackSpeed: 360,
+      radius: 240,
+      arcRad: (128 * Math.PI) / 180,
+      damageFrac: 0.22,
+      knockbackSpeed: 350,
       staggerOnPerfectBrace: 32,
       isRearAttack: true,
     },
@@ -151,16 +167,17 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       rangeBand: "CLOSE",
       sideRequirement: "REAR",
       minBehindTicks: 44,     // Rear counter or immediate trigger after ~10% rear weak-point burst!
-      weight: 4.8,
-      cooldownTicks: 250,     // ~4.17s cadence so flanking earns real punish windows without endless camping
+      weight: 4.6,
+      cooldownTicks: 260,     // ~4.33s cadence so flanking earns real punish windows without endless camping
       tellTicks: 38,          // 633ms (>=600ms min tell)
+      hardTellTicks: 36,      // 600ms
       nightmareTellTicks: 28, // 467ms (>=450ms min tell)
       activeTicks: 12,        // Clamps rear vents, shock-jolts around body, skitters sideways & snaps 180°!
       recoveryTicks: 50,      // 833ms (>=800ms min recovery)
       shape: "CIRCLE",
       radius: 205,
-      damageFrac: 0.24,
-      knockbackSpeed: 420,
+      damageFrac: 0.21,
+      knockbackSpeed: 400,
       staggerOnPerfectBrace: 34,
       isRearCounterPivot: true,
     },
@@ -173,19 +190,22 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       weight: 3.4,
       cooldownTicks: 600,     // Capped to once per 10.0s so ranged fights mix Rubble Spit & Grab!
       tellTicks: 48,          // 800ms (crab submerges + marks exact dirt trail)
-      nightmareTellTicks: 34, // 567ms
+      hardTellTicks: 42,      // 700ms
+      nightmareTellTicks: 32, // 533ms
       activeTicks: 24,        // 24 ticks * (1100 / 60) = 440px EXACT travel matching radius!
       recoveryTicks: 66,      // 1100ms normal recovery (extends to 132 ticks / 2.2s on rock/rim crash!)
       shape: "LINE",
       radius: 440,
       width: 112,             // Exact ±56px hitbox matching drawn dirt lane
-      damageFrac: 0.29,
+      damageFrac: 0.28,
       knockbackSpeed: 420,
       staggerOnPerfectBrace: 46,
       targetFarthest: true,
       isChargeDash: true,
       isBurrowCharge: true,
       chargeSpeed: 1100,
+      comboFollowUpMoveId: "carapace_claw_sweep", // Hard+: un-crashed Burrow chains into Claw Sweep (or Shell-Snap if behind)!
+      comboMinDifficulty: "HARD",
     },
     {
       id: "carapace_shell_quake",
@@ -196,7 +216,8 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       weight: 2.8,
       cooldownTicks: 185,
       tellTicks: 48,          // 800ms
-      nightmareTellTicks: 34, // 567ms
+      hardTellTicks: 42,      // 700ms
+      nightmareTellTicks: 32, // 533ms
       activeTicks: 32,
       recoveryTicks: 60,      // 1000ms
       shape: "RING",
@@ -207,6 +228,8 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       knockbackSpeed: 340,
       staggerOnPerfectBrace: 42,
       minPhase: 2,
+      comboFollowUpMoveId: "carapace_trench_crush", // Nightmare P2: Shell Quake chains straight into Trench Crush!
+      comboMinDifficulty: "NIGHTMARE",
     },
     {
       id: "carapace_trench_crush",
@@ -214,15 +237,16 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       answer: "SPREAD",
       rangeBand: "ANY",
       sideRequirement: "ANY",
-      weight: 2.0,
+      weight: 2.2,
       cooldownTicks: 210,
       tellTicks: 54,          // 900ms
+      hardTellTicks: 48,      // 800ms
       nightmareTellTicks: 38, // 633ms
       activeTicks: 12,
       recoveryTicks: 54,      // 900ms
       shape: "TARGET_ZONE",
-      radius: 138,
-      damageFrac: 0.28,
+      radius: 126,
+      damageFrac: 0.25,
       knockbackSpeed: 340,
       staggerOnPerfectBrace: 35,
       minDifficulty: "HARD",

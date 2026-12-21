@@ -307,6 +307,7 @@ export interface BossMoveSpec {
   weight: number;
   cooldownTicks: number;
   tellTicks: number;
+  hardTellTicks?: number;
   nightmareTellTicks?: number;
   activeTicks: number;
   recoveryTicks: number;
@@ -330,6 +331,9 @@ export interface BossMoveSpec {
   isPylonBeam?: boolean;
   isMultiBarrage?: boolean;
   barrageCount?: number;
+  hardBarrageCount?: number;
+  nightmareBarrageCount?: number;
+  leadBarrageVelocity?: boolean; // 2nd zone predicts target movement vector to punish predictable ranged kiting
   isRearAttack?: boolean;
   sideRequirement?: "FRONT" | "REAR" | "ANY";
   minBehindTicks?: number;
@@ -338,6 +342,8 @@ export interface BossMoveSpec {
   isBurrowCharge?: boolean;
   isRearCounterPivot?: boolean;
   coopMechanic?: "STACK" | "SPREAD";
+  comboFollowUpMoveId?: string;
+  comboMinDifficulty?: BossDifficulty;
 }
 
 export interface BossSpec {
@@ -353,6 +359,7 @@ export interface BossSpec {
   steppedTurnPauseTicks?: number;
   phase2SteppedTurnPauseTicks?: number;
   phase2ShellDamageMult?: number;
+  nightmarePhase2ShellDamageMult?: number;
   rearWeakArcRad: number;
   shellDamageMult: number;
   frontArmorCrackThreshold?: number;
@@ -365,6 +372,7 @@ export interface BossSpec {
   phase2HpFrac: number;
   targetDurationSec: Record<BossDifficulty, number>;
   difficultyHpMultOverride?: Partial<Record<BossDifficulty, number>>;
+  coopHpMultByDifficulty?: Partial<Record<BossDifficulty, number>>;
   dropPool: readonly OrganId[];
   breakables: readonly BossBreakableSpec[];
   moves: readonly BossMoveSpec[];

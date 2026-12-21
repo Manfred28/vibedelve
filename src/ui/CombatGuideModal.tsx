@@ -22,6 +22,10 @@ const CRACK_DECAY_SEC = (SIM_CONFIG.bossFrontArmorCrackDecayDelayTicks / 60).toF
 const TAIL_DWELL_SEC = (
   (CARAPACE_TYRANT_SPEC.moves.find((m) => m.id === "carapace_tail_slam")?.minBehindTicks ?? 48) / 60
 ).toFixed(1);
+const GRAB_CD_SEC = (
+  (CARAPACE_TYRANT_SPEC.moves.find((m) => m.id === "carapace_crusher_grab")?.cooldownTicks ?? 360) / 60
+).toFixed(0);
+const BRACE_DIM_WINDOW_SEC = (SIM_CONFIG.bastionPerfectBraceWindowTicks / 60).toFixed(0);
 
 interface CombatGuideModalProps {
   onClose: () => void;
@@ -86,12 +90,12 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     category: "POSITIONING & TIMING",
     icon: Crosshair,
     summary:
-      "Every boss move follows a clear Tell -> Active -> Recovery rhythm with distinct boss body animations and colorblind-safe floor shapes. Carapace Tyrant shuffles in accelerating ~45° turning steps, counters rear campers with Tail Slam and Shell-Snap Pivot, rotates Crusher Grab / Claw Sweep in front, lobs Rubble Spit at mid-range kiters, and crashes stunned if you bait Burrow Charge into a Reef Rock.",
+      `Every boss move follows a clear Tell -> Active -> Recovery rhythm with distinct boss body animations and colorblind-safe floor shapes. Carapace Tyrant shuffles in accelerating ~45° turning steps, counters rear campers with Tail Slam and Shell-Snap Pivot, paces Crusher Grab (${GRAB_CD_SEC}s CD) alongside Claw Sweep, lobs velocity-leading multi-boulder Rubble Spit at distant kiters, and crashes stunned if you bait Burrow Charge into a Reef Rock. Hard & Nightmare bosses tighten tells and chain follow-up combos.`,
     lookFor:
-      "Vermilion wedges, exact-width burrow dirt trenches, and circles fill 0% -> 100% before detonating (MOVE OUT or frontal Brace). Watch for Carapace Tyrant coiling and clamping its rear vents crimson for Shell-Snap Pivot, and Pulse Rings charging a golden 360° halo before launching an expanding sky-blue shockwave (DASH THROUGH).",
+      "Vermilion wedges, exact-width burrow dirt trenches, and velocity-leading boulder zones fill 0% -> 100% before detonating (MOVE OUT or frontal Brace). Watch for Carapace Tyrant clamping its rear vents crimson for Shell-Snap Pivot, and Pulse Rings charging a golden 360° halo before launching an expanding sky-blue shockwave (DASH THROUGH).",
     howToUse:
-      "When pinned by Crusher Grab or Harpoon, press Dash immediately (Bastion Shield-Bursts free too) or pull away continuously to snap the tether before the throw. Stay close to a Downed ally for 2.0s to revive them (solo hunters get 1 automatic self-revive per fight).",
-    stats: `Tell >= 600ms Normal / >= 450ms Nightmare · Ally Revive ${(
+      "When pinned by Crusher Grab or Harpoon, press Dash immediately (Bastion Shield-Bursts free too) or pull away continuously to snap the tether before the throw. On Hard/Nightmare, stay alert after Burrow Charge, Pylon Relocate, or Maw Lunge for chained follow-ups. Stay close to a Downed ally for 2.0s to revive them (solo hunters get 1 automatic self-revive per fight).",
+    stats: `Tell >= 600ms Normal/Hard / >= 450ms Nightmare · Ally Revive ${(
       SIM_CONFIG.allyReviveTicks / 60
     ).toFixed(1)}s`,
   },
@@ -101,7 +105,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     category: "DAMAGE WINDOWS",
     icon: Target,
     summary:
-      `Bosses carry armored fronts that resist passive chip stagger and glowing rear weak points (${CARAPACE_TYRANT_SPEC.weakPointDamageMult}x). Flanking is contested: lingering behind Carapace Tyrant for ${TAIL_DWELL_SEC}s triggers Tail Slam, and heavy rear burst triggers Shell-Snap Pivot (clamping its vents and snapping 180°). Deliberate weak-point hits, Front Armor Cracks, Burrow rock crashes, and organ breaks fill Stagger (decays after ${(SIM_CONFIG.bossStaggerDecayDelayTicks / 60).toFixed(0)}s idle; +${Math.round(SIM_CONFIG.bossStaggerEscalationPerTopple * 100)}%/topple).`,
+      `Bosses carry armored fronts that resist passive chip stagger and glowing rear weak points (${CARAPACE_TYRANT_SPEC.weakPointDamageMult}x). Flanking is contested: lingering behind Carapace Tyrant for ${TAIL_DWELL_SEC}s triggers Tail Slam, and heavy rear burst triggers Shell-Snap Pivot. Deliberate weak-point hits, Front Armor Cracks, Burrow rock crashes, organ breaks, and Perfect Braces (stagger diminishes over ${BRACE_DIM_WINDOW_SEC}s to prevent chain-staggers) fill Stagger (+${Math.round(SIM_CONFIG.bossStaggerEscalationPerTopple * 100)}%/topple Solo, +${Math.round(SIM_CONFIG.bossCoopStaggerEscalationPerTopple * 100)}% Co-op).`,
     lookFor:
       "The luminous amber-gold rear weak-point arc (clamping crimson during Shell-Snap Pivot), and the flipped underside / bright gold STAGGERED! state when the stagger meter fills.",
     howToUse:

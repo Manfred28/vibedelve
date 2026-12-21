@@ -389,7 +389,10 @@ export const SIM_CONFIG = {
   bastionBraceFrontArcRad: (165 * Math.PI) / 180,
   bastionBraceMoveSpeedMult: 0.62, // Movable Shield-March while Braced (never self-stunned!)
   bastionPerfectBraceCounterDmg: 38,
-  bastionPerfectBraceCdRefundFrac: 0.5,
+  bastionPerfectBraceCdRefundFrac: 0.62,
+  bastionPerfectBraceWindowTicks: 600,   // 10s rolling window for Perfect Brace stagger diminishing returns
+  bastionPerfectBraceDiminishMults: [1.0, 0.50, 0.25, 0.12] as readonly number[],
+  bastionPerfectBracePerMoveCapMult: 1.15, // Max stagger per boss move from Perfect Braces (prevents co-op chain-stagger)
   // Bastion Hold-to-Charge Siege Bull-Rush (longer charge = way more damage & reach, longer CD)
   bastionChargeTapCutoffTicks: 8,        // <= 0.13s counts as crisp quick tap (no CD penalty)
   bastionChargeMaxTicks: 66,             // 1.10s for 100% Siege Charge
@@ -455,19 +458,21 @@ export const SIM_CONFIG = {
   heavyWeaponTelegraphTicks: 6,
 
   // Difficulty Scaling (single source of truth for engine, UI, and docs)
-  // Calibrated against expected tier gear DPS (Normal starters -> Hard R2/ilvl2 -> Nightmare R3/ilvl3/Apex)
+  // Combines meaningful damage, faster cadence, combo follow-ups, and calibrated HP (not pure HP sponges!)
   difficultyScaling: {
-    NORMAL: { hpMult: 1.0, damageMult: 1.0, staggerMult: 1.0 },
-    HARD: { hpMult: 2.75, damageMult: 1.12, staggerMult: 1.55 },
-    NIGHTMARE: { hpMult: 5.50, damageMult: 1.16, staggerMult: 2.35 },
+    NORMAL: { hpMult: 1.0, damageMult: 1.0, staggerMult: 1.0, idlePauseMult: 1.0, recoveryMult: 1.0 },
+    HARD: { hpMult: 2.55, damageMult: 1.14, staggerMult: 1.70, idlePauseMult: 0.84, recoveryMult: 0.94 },
+    NIGHTMARE: { hpMult: 5.05, damageMult: 1.18, staggerMult: 2.65, idlePauseMult: 0.72, recoveryMult: 0.88 },
   },
 
-  // Boss Stagger Escalation & Decay (makes topples earned 2-3x per fight)
-  bossStaggerEscalationPerTopple: 0.32, // +32% max stagger per topple
-  bossStaggerEscalationCapMult: 2.60,   // Caps at 2.60x base threshold
-  bossStaggerDecayDelayTicks: 180,      // 3.0s without stagger input before decay begins
-  bossStaggerDecayPerSecFrac: 0.095,    // Decays ~9.5% of maxStagger per second when idle
-  bossFrontArmorCrackDecayDelayTicks: 300, // 5.0s without frontal hits (longer than Bastion full-charge CD!)
+  // Boss Stagger Escalation & Decay (prevents solo & co-op chain-staggers)
+  bossStaggerEscalationPerTopple: 0.32,     // +32% max stagger per topple in Solo
+  bossStaggerEscalationCapMult: 3.40,       // Solo cap at 3.40x base threshold
+  bossCoopStaggerEscalationPerTopple: 0.48, // +48% max stagger per topple in Co-op
+  bossCoopStaggerEscalationCapMult: 5.00,   // Co-op cap at 5.00x base threshold (prevents Bastion chain-stagger!)
+  bossStaggerDecayDelayTicks: 180,          // 3.0s without stagger input before decay begins
+  bossStaggerDecayPerSecFrac: 0.095,        // Decays ~9.5% of maxStagger per second when idle
+  bossFrontArmorCrackDecayDelayTicks: 300,  // 5.0s without frontal hits (longer than Bastion full-charge CD!)
   bossFrontArmorCrackDecayPerSecFrac: 0.08,
   rimHazardDamageFrac: 0.11,            // 11% max HP when knocked/thrown into rim urchin beds
   rimHazardCooldownTicks: 45,
