@@ -11,6 +11,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   id: "SIEGE_SIPHON",
   name: "Siege Siphon",
   subtitle: "Thermal Caldera Artillery",
+  color: "#ef4444",
   mapId: "SIPHON_CALDERA",
   maxHp: 3100,
   coreRadius: 70,

@@ -13,14 +13,12 @@ import {
   applyBossTurnTowards,
   applyCoreControlForces,
   applyFluidDragToProjectile,
-  applyForceAtWorldPoint,
   applyImpulseAtWorldPoint,
   applyMinorEnemySteeringForces,
   bounceProjectileOffToy,
   createArenaToyEntity,
   createCreatureEntity,
   recomputeMassProperties,
-  stepBossKinematicTranslate,
   stepCreatureDashTimers,
   stepPhysicsSubsteps,
   syncOrganWorldTransforms,
@@ -29,6 +27,9 @@ import {
 } from "./physics.ts";
 import { SeededPRNG } from "./prng.ts";
 import { getEffectiveOrganPowerMult } from "./progression.ts";
+import { startBossMove, stepBossAI } from "./bossController.ts";
+import { stepBossGrabTethers } from "./bossHits.ts";
+import { stepMinorEnemiesAI } from "./minorEnemyController.ts";
 import type {
   ArenaMapId,
   ArenaToyEntity,
@@ -85,7 +86,7 @@ export const NEUTRAL_INPUT: ControlInput = {
   scheme: "MOUSE_AIM",
 };
 
-interface MinorEnemyRuntime {
+export interface MinorEnemyRuntime {
   creatureId: number;
   kind: MinorEnemyKind;
   stage: "IDLE" | "TELL" | "ACTIVE" | "RECOVERY";
@@ -98,7 +99,7 @@ interface MinorEnemyRuntime {
   hitPlayerIds: Set<number>;
 }
 
-interface BossGrabTether {
+export interface BossGrabTether {
   id: number;
   bossCreatureId: number;
   targetCreatureId: number;
@@ -107,12 +108,14 @@ interface BossGrabTether {
   startDist: number;
   breakDist: number;
   isCrushGrab?: boolean;
+  /** Breakable part that holds a crush-grabbed player. */
+  pinBreakableId?: string;
   crushTickTimer?: number;
   crushTickCount?: number;
   pullBreakProgress?: number;
 }
 
-interface RecentPlayerBossHit {
+export interface RecentPlayerBossHit {
   tick: number;
   hitHostTimeMs: number;
   bossId: number;
@@ -136,12 +139,6 @@ function createEmptyMatchStats(): CreatureMatchStats {
   };
 }
 
-const DIFFICULTY_ORDER: Record<BossDifficulty, number> = {
-  NORMAL: 0,
-  HARD: 1,
-  NIGHTMARE: 2,
-};
-
 export class ArenaSimulation {
   readonly seed: number;
   readonly bossId: BossId;
@@ -152,10 +149,10 @@ export class ArenaSimulation {
   readonly prng: SeededPRNG;
   readonly skipWaves: boolean;
 
-  private tick = 0;
-  private nextEntityId = 1;
+  /** @internal */ tick = 0;
+  /** @internal */ nextEntityId = 1;
   private nextCueId = 1;
-  private hitStopTicks = 0;
+  /** @internal */ hitStopTicks = 0;
   private maxPenetrationSeen = 0;
   private runPhase: RunPhase = "TRAINING";
   private bossFightStartTick = 0;
@@ -164,60 +161,60 @@ export class ArenaSimulation {
   private waveTransitionDelayTicks = 0;
   private pendingNextPhase: RunPhase | null = null;
   private autoCycleBossMoves: boolean;
-  private currentHostTimeMs = 0;
+  /** @internal */ currentHostTimeMs = 0;
   private guestClockOffsetMs = 0;
   private lastAckedGuestInputSeq = 0;
 
-  private arenaRadius: number;
+  /** @internal */ arenaRadius: number;
   private currentStartRadius: number;
-  private creatures: CreatureEntity[] = [];
-  private arenaToys: ArenaToyEntity[] = [];
+  /** @internal */ creatures: CreatureEntity[] = [];
+  /** @internal */ arenaToys: ArenaToyEntity[] = [];
   private inkClouds: InkCloudEntity[] = [];
-  private electricArcs: ElectricArcVisual[] = [];
+  /** @internal */ electricArcs: ElectricArcVisual[] = [];
   private projectiles: ProjectileEntity[] = [];
   private tethers: TetherConstraint[] = [];
-  private bossGrabTethers: BossGrabTether[] = [];
-  private telegraphs: BossTelegraph[] = [];
+  /** @internal */ bossGrabTethers: BossGrabTether[] = [];
+  /** @internal */ telegraphs: BossTelegraph[] = [];
   private cues: SimEventCue[] = [];
-  private matchStats = new Map<number, CreatureMatchStats>();
+  /** @internal */ matchStats = new Map<number, CreatureMatchStats>();
 
   // Minor enemy AI runtimes
-  private minorRuntimes = new Map<number, MinorEnemyRuntime>();
+  /** @internal */ minorRuntimes = new Map<number, MinorEnemyRuntime>();
 
   // Boss AI internal state
-  private bossState: BossRuntimeState | null = null;
-  private bossLockedAngle = 0;
-  private bossLockedTargetX = 0;
-  private bossLockedTargetY = 0;
-  private bossChargeOriginX = 0;
-  private bossChargeOriginY = 0;
-  private bossChargePrevX = 0;
-  private bossChargePrevY = 0;
-  private bossPrevX = 0;
-  private bossPrevY = 0;
-  private bossPrevAngle = Math.PI;
-  private bossBarrageZones: Array<{ x: number; y: number; radius: number }> = [];
-  private bossMoveCursor = 0;
-  private bossLastMoveId: string | null = null;
-  private bossConsecutiveMoveCount = 0;
-  private bossMoveHitPlayerIds = new Set<number>();
-  private bossMoveCooldowns = new Map<string, number>();
-  private bossMovesSinceSignatureClaw = 0;
-  private bossTicksSinceClawHit = 9999;
-  private bossShellSnapSideSign = 1;
-  private bossPerfectBraceRecentTicks: number[] = [];
-  private bossMoveBraceStaggerAwarded = 0;
-  private bossComboFollowUpId: string | null = null;
-  private bossComboCooldownTicks = 0;
-  private queuedBossMoveId: string | null = null;
-  private threatByPlayerId = new Map<number, number>();
-  private threatStickyTargetId: number | null = null;
-  private threatStickyTicks = 0;
+  /** @internal */ bossState: BossRuntimeState | null = null;
+  /** @internal */ bossLockedAngle = 0;
+  /** @internal */ bossLockedTargetX = 0;
+  /** @internal */ bossLockedTargetY = 0;
+  /** @internal */ bossChargeOriginX = 0;
+  /** @internal */ bossChargeOriginY = 0;
+  /** @internal */ bossChargePrevX = 0;
+  /** @internal */ bossChargePrevY = 0;
+  /** @internal */ bossPrevX = 0;
+  /** @internal */ bossPrevY = 0;
+  /** @internal */ bossPrevAngle = Math.PI;
+  /** @internal */ bossBarrageZones: Array<{ x: number; y: number; radius: number }> = [];
+  /** @internal */ bossMoveCursor = 0;
+  /** @internal */ bossLastMoveId: string | null = null;
+  /** @internal */ bossConsecutiveMoveCount = 0;
+  /** @internal */ bossMoveHitPlayerIds = new Set<number>();
+  /** @internal */ bossMoveCooldowns = new Map<string, number>();
+  /** @internal */ bossMovesSinceSignature = 0;
+  /** @internal */ bossTicksSincePartHit = 9999;
+  /** @internal */ bossCounterPivotSideSign = 1;
+  /** @internal */ bossPerfectBraceRecentTicks: number[] = [];
+  /** @internal */ bossMoveBraceStaggerAwarded = 0;
+  /** @internal */ bossComboFollowUpId: string | null = null;
+  /** @internal */ bossComboCooldownTicks = 0;
+  /** @internal */ queuedBossMoveId: string | null = null;
+  /** @internal */ threatByPlayerId = new Map<number, number>();
+  /** @internal */ threatStickyTargetId: number | null = null;
+  /** @internal */ threatStickyTicks = 0;
   private voltaicTripwireCooldowns = new Map<string, number>();
   private rimHazardCooldownByPlayerId = new Map<number, number>();
 
   // Host 150ms-capped dodge rewind buffer for guest late-arriving dash i-frames
-  private recentBossHitsByPlayerId = new Map<number, RecentPlayerBossHit>();
+  /** @internal */ recentBossHitsByPlayerId = new Map<number, RecentPlayerBossHit>();
 
   constructor(options: SimulationInitOptions) {
     this.seed = options.seed;
@@ -321,11 +318,11 @@ export class ArenaSimulation {
     }
   }
 
-  private getActiveBossSpec(): BossSpec {
+  /** @internal */ getActiveBossSpec(): BossSpec {
     return BOSS_SPECS[this.bossId] ?? BOSS_SPECS.TRAINING_DUMMY;
   }
 
-  private getPlayerCount(): number {
+  /** @internal */ getPlayerCount(): number {
     let count = 0;
     for (const c of this.creatures) {
       if (c.isPlayer) count++;
@@ -414,19 +411,10 @@ export class ArenaSimulation {
     const scaledMaxHp = Math.round(spec.maxHp * hpScale);
     const scaledMaxStagger = Math.round(spec.maxStagger * stagScale);
 
-    const bossColor =
-      spec.id === "CARAPACE_TYRANT"
-        ? "#d97706"
-        : spec.id === "SIEGE_SIPHON"
-        ? "#ef4444"
-        : spec.id === "ABYSSAL_ANGLER"
-        ? "#6366f1"
-        : "#ea580c";
-
     const bossBlueprint: CreatureBlueprint = {
       id: `boss_${spec.id.toLowerCase()}`,
       name: spec.name,
-      color: bossColor,
+      color: spec.color,
       coreBodyPlan: "BASTION",
       organs: [],
     };
@@ -478,9 +466,9 @@ export class ArenaSimulation {
     this.bossPrevY = boss.y;
     this.bossPrevAngle = boss.angle;
     this.bossFightStartTick = this.tick;
-    this.bossMovesSinceSignatureClaw = 0;
-    this.bossTicksSinceClawHit = 9999;
-    this.bossShellSnapSideSign = 1;
+    this.bossMovesSinceSignature = 0;
+    this.bossTicksSincePartHit = 9999;
+    this.bossCounterPivotSideSign = 1;
     this.bossPerfectBraceRecentTicks = [];
     this.bossMoveBraceStaggerAwarded = 0;
     this.bossComboFollowUpId = null;
@@ -537,7 +525,7 @@ export class ArenaSimulation {
     }
   }
 
-  private syncBossBreakablesWorldTransforms(boss: CreatureEntity): void {
+  /** @internal */ syncBossBreakablesWorldTransforms(boss: CreatureEntity): void {
     if (!this.bossState) return;
     const cos = Math.cos(boss.angle);
     const sin = Math.sin(boss.angle);
@@ -587,7 +575,7 @@ export class ArenaSimulation {
       this.queuedBossMoveId = moveId;
       return true;
     }
-    this.startBossMove(spec);
+    startBossMove(this, spec);
     return true;
   }
 
@@ -656,7 +644,7 @@ export class ArenaSimulation {
     }
   }
 
-  private emitCue(
+  /** @internal */ emitCue(
     kind: SimEventCueKind,
     x: number,
     y: number,
@@ -684,7 +672,7 @@ export class ArenaSimulation {
     });
   }
 
-  private applyBossStagger(boss: CreatureEntity, amount: number, wx: number, wy: number): void {
+  /** @internal */ applyBossStagger(boss: CreatureEntity, amount: number, wx: number, wy: number): void {
     if (!boss.isBoss || !this.bossState || amount <= 0) return;
     if (this.bossState.stage === "STAGGERED") return;
 
@@ -760,7 +748,7 @@ export class ArenaSimulation {
     }
   }
 
-  private applyDamage(
+  /** @internal */ applyDamage(
     target: CreatureEntity,
     rawDamage: number,
     hitPart: ContactPartRef,
@@ -802,7 +790,7 @@ export class ArenaSimulation {
 
       const isCrackedFront = this.bossState.frontArmorCrackedTicks > 0;
       if (hitBreakable) {
-        this.bossTicksSinceClawHit = 0;
+        this.bossTicksSincePartHit = 0;
         const basePartBreakMult =
           sourceOrganId === "RECOIL_SPITTER" || sourceOrganId === "GRINDER_MAW" ? 1.55 : 1.0;
         // Cracked front armor exposes the Crusher Claw for +55% bonus part-break damage!
@@ -1299,1595 +1287,11 @@ export class ArenaSimulation {
     return true;
   }
 
-  /**
-   * Deterministic Threat Table (proximity + decaying damage + stickiness) with optional farthest-player override.
-   */
-  private selectBossTarget(
-    boss: CreatureEntity,
-    preferFarthest = false
-  ): { x: number; y: number; creatureId: number | null } {
-    const alivePlayers = this.creatures.filter((c) => c.isPlayer && c.alive && !c.downed);
-    if (alivePlayers.length === 0) {
-      return { x: boss.x - 200, y: boss.y, creatureId: null };
-    }
-    if (alivePlayers.length === 1) {
-      const p = alivePlayers[0];
-      return { x: p.x, y: p.y, creatureId: p.id };
-    }
-
-    if (preferFarthest) {
-      let farP = alivePlayers[0];
-      let bestDist = -1;
-      for (const p of alivePlayers) {
-        const d = Math.hypot(p.x - boss.x, p.y - boss.y);
-        if (d > bestDist) {
-          bestDist = d;
-          farP = p;
-        }
-      }
-      return { x: farP.x, y: farP.y, creatureId: farP.id };
-    }
-
-    let chosen = alivePlayers[0];
-    let bestScore = -Infinity;
-    for (const p of alivePlayers) {
-      const dist = Math.hypot(p.x - boss.x, p.y - boss.y);
-      const dmgThreat = this.threatByPlayerId.get(p.id) ?? 0;
-      const proximityScore = Math.max(0, 520 - dist) * 0.45;
-      const stickyBonus =
-        this.threatStickyTargetId === p.id && this.threatStickyTicks > 0 ? 120 : 0;
-      const totalScore = dmgThreat + proximityScore + stickyBonus;
-      if (totalScore > bestScore) {
-        bestScore = totalScore;
-        chosen = p;
-      }
-    }
-
-    if (chosen.id !== this.threatStickyTargetId) {
-      this.threatStickyTargetId = chosen.id;
-      this.threatStickyTicks = 180;
-    }
-    return { x: chosen.x, y: chosen.y, creatureId: chosen.id };
-  }
-
-  private clampArenaPoint(x: number, y: number, margin = 60): { x: number; y: number } {
+  /** @internal */ clampArenaPoint(x: number, y: number, margin = 60): { x: number; y: number } {
     const maxR = Math.max(60, this.arenaRadius - margin);
     const dist = Math.hypot(x, y);
     if (dist <= maxR) return { x, y };
     return { x: (x / dist) * maxR, y: (y / dist) * maxR };
-  }
-
-  private isMoveDisabledByBreakable(moveId: string): boolean {
-    if (!this.bossState) return false;
-    const spec = this.getActiveBossSpec();
-    for (const bSpec of spec.breakables) {
-      if (!bSpec.disablesMoveIds?.includes(moveId)) continue;
-      const bState = this.bossState.breakables.find((s) => s.id === bSpec.id);
-      if (bState?.broken) return true;
-    }
-    return false;
-  }
-
-  private isMoveWeakenedByBreakable(moveId: string): boolean {
-    if (!this.bossState) return false;
-    const spec = this.getActiveBossSpec();
-    for (const bSpec of spec.breakables) {
-      if (!bSpec.weakensMoveIds?.includes(moveId)) continue;
-      const bState = this.bossState.breakables.find((s) => s.id === bSpec.id);
-      if (bState?.broken) return true;
-    }
-    return false;
-  }
-
-  private pickNextBossMove(
-    boss: CreatureEntity,
-    targetDist: number,
-    targetAngleFromBoss: number
-  ): BossMoveSpec {
-    const spec = this.getActiveBossSpec();
-    const bs = this.bossState!;
-    if (spec.id === "TRAINING_DUMMY") {
-      const moves = spec.moves;
-      const barrage = moves.find((m) => m.id === "dummy_target_barrage");
-      if (barrage && targetDist > 340 && !this.bossMoveCooldowns.has(barrage.id)) {
-        return barrage;
-      }
-      const next = moves[this.bossMoveCursor % moves.length];
-      this.bossMoveCursor++;
-      return next;
-    }
-
-    const rearAngle = wrapAngleRad(boss.angle + Math.PI);
-    const diffFromRear = Math.abs(wrapAngleRad(targetAngleFromBoss - rearAngle));
-    // Rear dwell arc (±63.25°) slightly exceeds weak-point arc (±57.5°) -> ZERO safe rear camping gap!
-    const isTargetInRear = diffFromRear <= bs.rearWeakArcRad * 0.55;
-    const behindTicks = bs.targetBehindTicks ?? 0;
-    const rearBurstReady = (bs.rearWeakpointDamageAccum ?? 0) >= boss.maxHp * 0.10;
-
-    // Priority 1: Immediate Shell-Snap Pivot counter after sustained rear weak-point burst!
-    if (isTargetInRear && rearBurstReady) {
-      const snapMove = spec.moves.find(
-        (m) =>
-          m.isRearCounterPivot &&
-          !this.isMoveDisabledByBreakable(m.id) &&
-          !this.bossMoveCooldowns.has(m.id) &&
-          !(m.id === this.bossLastMoveId && this.bossConsecutiveMoveCount >= 2)
-      );
-      if (snapMove) return snapMove;
-    }
-
-    const passesSideCheck = (m: BossMoveSpec): boolean => {
-      if (m.sideRequirement === "REAR") {
-        const minTicks = m.isRearCounterPivot && rearBurstReady ? 0 : (m.minBehindTicks ?? 0);
-        return isTargetInRear && targetDist <= m.radius + 95 && behindTicks >= minTicks;
-      }
-      if (m.sideRequirement === "FRONT") {
-        return !isTargetInRear;
-      }
-      return true;
-    };
-
-    const diffOrd = DIFFICULTY_ORDER[this.difficulty];
-    let eligible = spec.moves.filter((m) => {
-      if (m.minPhase && bs.phase < m.minPhase) return false;
-      if (m.minDifficulty && diffOrd < DIFFICULTY_ORDER[m.minDifficulty]) return false;
-      if (this.isMoveDisabledByBreakable(m.id)) return false;
-      if (this.bossMoveCooldowns.has(m.id)) return false;
-      if (m.id === this.bossLastMoveId && this.bossConsecutiveMoveCount >= 2) return false;
-      if (!passesSideCheck(m)) return false;
-      return true;
-    });
-
-    // Priority 2: Guaranteed signature Claw slot (>= 1 Crusher Grab or Claw Sweep every 3 front moves while claw is unbroken!)
-    const targetPlayer =
-      bs.targetCreatureId !== null
-        ? this.creatures.find((c) => c.id === bs.targetCreatureId) ?? null
-        : null;
-    const targetSpeed = targetPlayer ? Math.hypot(targetPlayer.vx, targetPlayer.vy) : 250;
-    const clawIntact =
-      spec.id === "CARAPACE_TYRANT" && !this.isMoveDisabledByBreakable("carapace_crusher_grab");
-
-    if (clawIntact && !isTargetInRear && this.bossMovesSinceSignatureClaw >= 3) {
-      const sigMoves = eligible.filter(
-        (m) => m.id === "carapace_crusher_grab" || m.id === "carapace_claw_sweep"
-      );
-      if (sigMoves.length > 0) {
-        eligible = sigMoves;
-      }
-    }
-
-    // Fallback NEVER drops sideRequirement (never whiffs a FRONT move at a player standing behind!)
-    let pool = eligible;
-    if (pool.length === 0) {
-      pool = spec.moves.filter((m) => {
-        if (m.minPhase && bs.phase < m.minPhase) return false;
-        if (m.minDifficulty && diffOrd < DIFFICULTY_ORDER[m.minDifficulty]) return false;
-        if (this.isMoveDisabledByBreakable(m.id)) return false;
-        if (isTargetInRear) {
-          return m.sideRequirement !== "FRONT";
-        }
-        return m.sideRequirement !== "REAR";
-      });
-    }
-
-    const candidates =
-      pool.length > 0
-        ? pool
-        : spec.moves.filter((m) =>
-            isTargetInRear ? m.sideRequirement !== "FRONT" : m.sideRequirement !== "REAR"
-          );
-    const finalCandidates = candidates.length > 0 ? candidates : spec.moves;
-
-    let totalWeight = 0;
-    const weights = finalCandidates.map((m) => {
-      let w = m.weight;
-      if (m.sideRequirement === "REAR" && isTargetInRear) w *= 3.2;
-      if (m.isRearCounterPivot && rearBurstReady) w *= 3.5;
-      // Preferentially fire Crusher Grab when front hunter is hitting the Claw or standing still (capped by 6s CD)
-      if (
-        m.id === "carapace_crusher_grab" &&
-        !isTargetInRear &&
-        targetDist <= m.radius + 20 &&
-        (this.bossTicksSinceClawHit <= 95 || targetSpeed < 165)
-      ) {
-        w *= 2.2;
-      }
-      if (m.rangeBand === "CLOSE" && targetDist < 260) w *= 1.8;
-      else if (m.rangeBand === "CLOSE" && targetDist > 360) w *= 0.30;
-      else if (m.rangeBand === "FAR" && targetDist > 320) w *= 2.2;
-      else if (m.rangeBand === "FAR" && targetDist < 190) w *= 0.35;
-      else if (m.rangeBand === "MID" && targetDist >= 240 && targetDist <= 460) w *= 2.1;
-      else if (m.rangeBand === "MID" && targetDist < 170) w *= 0.45;
-      if (m.id === this.bossLastMoveId) w *= 0.45;
-      totalWeight += w;
-      return w;
-    });
-
-    let roll = this.prng.next() * totalWeight;
-    for (let i = 0; i < finalCandidates.length; i++) {
-      roll -= weights[i];
-      if (roll <= 0) return finalCandidates[i];
-    }
-    return finalCandidates[0];
-  }
-
-  private startBossMove(move: BossMoveSpec): void {
-    const boss = this.getBoss();
-    if (!boss || !this.bossState) return;
-    const target = this.selectBossTarget(boss, Boolean(move.targetFarthest));
-    const tellTicks =
-      this.difficulty === "NIGHTMARE"
-        ? move.nightmareTellTicks ??
-          Math.max(SIM_CONFIG.bossMinTellNightmareTicks, Math.round(move.tellTicks * 0.72))
-        : this.difficulty === "HARD"
-        ? move.hardTellTicks ??
-          Math.max(SIM_CONFIG.bossMinTellNormalTicks, Math.round(move.tellTicks * 0.88))
-        : move.tellTicks;
-    this.bossMoveBraceStaggerAwarded = 0;
-
-    if (move.id === this.bossLastMoveId) {
-      this.bossConsecutiveMoveCount++;
-    } else {
-      this.bossLastMoveId = move.id;
-      this.bossConsecutiveMoveCount = 1;
-    }
-
-    // Track Carapace Tyrant signature Claw rotation counter
-    if (move.id === "carapace_crusher_grab" || move.id === "carapace_claw_sweep") {
-      this.bossMovesSinceSignatureClaw = 0;
-    } else if (move.sideRequirement === "FRONT" || move.sideRequirement === "ANY") {
-      this.bossMovesSinceSignatureClaw++;
-    }
-
-    if (move.isRearCounterPivot) {
-      this.bossState.rearWeakpointDamageAccum = 0;
-      this.bossShellSnapSideSign = this.bossShellSnapSideSign > 0 ? -1 : 1;
-    }
-
-    this.bossState.stage = "TELL";
-    this.bossState.activeMoveId = move.id;
-    this.bossState.activeMoveName = move.name;
-    this.bossState.activeMoveAnswer = move.answer;
-    this.bossState.stageTicksRemaining = tellTicks;
-    this.bossState.stageTotalTicks = tellTicks;
-    this.bossState.targetCreatureId = target.creatureId;
-    this.bossState.relocateTargetX = undefined;
-    this.bossState.relocateTargetY = undefined;
-    this.bossState.burrowSubmerged = Boolean(move.isBurrowCharge);
-    this.bossState.burrowCrashRecovery = false;
-    this.bossBarrageZones = [];
-
-    if (move.isPylonRelocate) {
-      // Pick the farthest anchor pylon as telegraphed relocation target
-      const pylons = this.arenaToys.filter((t) => t.kind === "ANCHOR_PYLON");
-      let bestX = -boss.x * 0.7;
-      let bestY = -boss.y * 0.7;
-      let bestD = -1;
-      for (const p of pylons) {
-        const d = Math.hypot(p.x - boss.x, p.y - boss.y);
-        if (d > bestD) {
-          bestD = d;
-          bestX = p.x * 0.78;
-          bestY = p.y * 0.78;
-        }
-      }
-      const dest = this.clampArenaPoint(bestX, bestY, boss.coreRadius + 55);
-      this.bossState.relocateTargetX = dest.x;
-      this.bossState.relocateTargetY = dest.y;
-      this.bossLockedTargetX = dest.x;
-      this.bossLockedTargetY = dest.y;
-      this.bossLockedAngle = Math.atan2(dest.y - boss.y, dest.x - boss.x);
-    } else if (move.noPivot || move.isRearCounterPivot) {
-      // Hold facing rock-steady during TELL (Shell-Snap snaps 180° when ACTIVE begins!)
-      this.bossLockedAngle = boss.angle;
-      const lockedPt = this.clampArenaPoint(target.x, target.y, 60);
-      this.bossLockedTargetX = lockedPt.x;
-      this.bossLockedTargetY = lockedPt.y;
-    } else {
-      const baseAngle = Math.atan2(target.y - boss.y, target.x - boss.x);
-      if (move.shape === "CONE" && move.sideRequirement === "FRONT") {
-        // Clamp initial sweep aim near current body facing so floor telegraph and crab body never disagree
-        const delta = wrapAngleRad(baseAngle - boss.angle);
-        const clamped = Math.max(-0.52, Math.min(0.52, delta));
-        this.bossLockedAngle = wrapAngleRad(boss.angle + clamped);
-      } else {
-        this.bossLockedAngle = move.isRearAttack ? wrapAngleRad(baseAngle + Math.PI) : baseAngle;
-      }
-      const lockedPt = this.clampArenaPoint(target.x, target.y, 60);
-      this.bossLockedTargetX = lockedPt.x;
-      this.bossLockedTargetY = lockedPt.y;
-    }
-
-    if (move.isBurrowCharge || move.isChargeDash) {
-      this.bossChargeOriginX = boss.x;
-      this.bossChargeOriginY = boss.y;
-      this.bossChargePrevX = boss.x;
-      this.bossChargePrevY = boss.y;
-    }
-
-    // Multi-zone Siege Barrage & velocity-leading Rubble Spit volleys
-    if (move.isMultiBarrage) {
-      const weakened = this.isMoveWeakenedByBreakable(move.id);
-      const tierCount =
-        this.difficulty === "NIGHTMARE"
-          ? move.nightmareBarrageCount ?? move.hardBarrageCount ?? move.barrageCount ?? 3
-          : this.difficulty === "HARD"
-          ? move.hardBarrageCount ?? move.barrageCount ?? 3
-          : move.barrageCount ?? 3;
-      const count = Math.max(1, tierCount - (weakened ? 1 : 0));
-      const rad = move.radius * (weakened ? 0.85 : 1);
-      this.bossBarrageZones.push({ x: this.bossLockedTargetX, y: this.bossLockedTargetY, radius: rad });
-
-      const shouldLead =
-        Boolean(move.leadBarrageVelocity) &&
-        (!move.leadBarrageMinDifficulty ||
-          DIFFICULTY_ORDER[this.difficulty] >= DIFFICULTY_ORDER[move.leadBarrageMinDifficulty]);
-
-      if (shouldLead && count >= 2) {
-        const targetEntity =
-          target.creatureId !== null
-            ? this.creatures.find((c) => c.id === target.creatureId) ?? null
-            : null;
-        const tvx = targetEntity?.vx ?? 0;
-        const tvy = targetEntity?.vy ?? 0;
-        const tSpd = Math.hypot(tvx, tvy);
-        // Lead target's movement direction (or orbit tangent if paused) to punish predictable ranged kiting
-        const leadAng =
-          tSpd > 35
-            ? Math.atan2(tvy, tvx)
-            : Math.atan2(this.bossLockedTargetY - boss.y, this.bossLockedTargetX - boss.x) + Math.PI * 0.5;
-        const leadDist = Math.max(rad * 1.52, Math.min(rad * 2.15, tSpd * 0.56));
-        const p2 = this.clampArenaPoint(
-          this.bossLockedTargetX + Math.cos(leadAng) * leadDist,
-          this.bossLockedTargetY + Math.sin(leadAng) * leadDist,
-          70
-        );
-        this.bossBarrageZones.push({ x: p2.x, y: p2.y, radius: rad * 0.94 });
-        for (let i = 2; i < count; i++) {
-          const altAng = leadAng + (i % 2 === 0 ? Math.PI * 0.74 : -Math.PI * 0.74);
-          const pt = this.clampArenaPoint(
-            this.bossLockedTargetX + Math.cos(altAng) * (rad * 1.68),
-            this.bossLockedTargetY + Math.sin(altAng) * (rad * 1.68),
-            70
-          );
-          this.bossBarrageZones.push({ x: pt.x, y: pt.y, radius: rad * 0.90 });
-        }
-      } else {
-        for (let i = 1; i < count; i++) {
-          const ang = (i * Math.PI * 2) / Math.max(2, count) + this.tick * 0.03;
-          const offDist = rad * 1.72;
-          const pt = this.clampArenaPoint(
-            this.bossLockedTargetX + Math.cos(ang) * offDist,
-            this.bossLockedTargetY + Math.sin(ang) * offDist,
-            70
-          );
-          this.bossBarrageZones.push({ x: pt.x, y: pt.y, radius: rad * 0.92 });
-        }
-      }
-    }
-
-    this.bossMoveHitPlayerIds.clear();
-
-    this.emitCue(
-      "BOSS_TELL",
-      move.shape === "TARGET_ZONE" ? this.bossLockedTargetX : boss.x,
-      move.shape === "TARGET_ZONE" ? this.bossLockedTargetY : boss.y,
-      1.05,
-      move.radius,
-      move.answer === "DASH_THROUGH" ? "#38bdf8" : "#ea580c",
-      move.name,
-      boss.id
-    );
-  }
-
-  private buildBossTelegraphs(
-    boss: CreatureEntity,
-    move: BossMoveSpec,
-    stage: "TELL" | "ACTIVE",
-    progress: number,
-    currentRingRadius: number
-  ): BossTelegraph[] {
-    const weakened = this.isMoveWeakenedByBreakable(move.id);
-    const effRadius = move.radius * (weakened ? 0.86 : 1);
-
-    // Hard+ SPREAD: in 2P co-op each alive player carries a spread circle; in Solo, fall back to the move's native shape (boss-centered CIRCLE or ground-anchored TARGET_ZONE)
-    if (move.coopMechanic === "SPREAD") {
-      const alivePlayers = this.creatures.filter((c) => c.isPlayer && c.alive && !c.downed);
-      if (alivePlayers.length >= 2) {
-        return alivePlayers.map((p, idx) => ({
-          id: `${boss.id}_${move.id}_spread_${idx}`,
-          bossCreatureId: boss.id,
-          moveId: move.id,
-          moveName: `${move.name} (SPREAD)`,
-          answer: "SPREAD",
-          stage,
-          progress,
-          shape: "TARGET_ZONE",
-          x: p.x,
-          y: p.y,
-          angle: 0,
-          radius: effRadius,
-          targetX: p.x,
-          targetY: p.y,
-        }));
-      }
-      const isBossCircle = move.shape === "CIRCLE";
-      return [
-        {
-          id: `${boss.id}_${move.id}_solo_${isBossCircle ? "circle" : "zone"}`,
-          bossCreatureId: boss.id,
-          moveId: move.id,
-          moveName: move.name,
-          answer: "MOVE_OUT",
-          stage,
-          progress,
-          shape: isBossCircle ? "CIRCLE" : "TARGET_ZONE",
-          x: isBossCircle ? boss.x : this.bossLockedTargetX,
-          y: isBossCircle ? boss.y : this.bossLockedTargetY,
-          angle: 0,
-          radius: effRadius,
-          targetX: isBossCircle ? boss.x : this.bossLockedTargetX,
-          targetY: isBossCircle ? boss.y : this.bossLockedTargetY,
-        },
-      ];
-    }
-
-    // Hard+ STACK: single shared target circle following target slightly then locking
-    if (move.coopMechanic === "STACK") {
-      return [
-        {
-          id: `${boss.id}_${move.id}_stack`,
-          bossCreatureId: boss.id,
-          moveId: move.id,
-          moveName: `${move.name} (STACK)`,
-          answer: "STACK",
-          stage,
-          progress,
-          shape: "TARGET_ZONE",
-          x: this.bossLockedTargetX,
-          y: this.bossLockedTargetY,
-          angle: 0,
-          radius: effRadius,
-          targetX: this.bossLockedTargetX,
-          targetY: this.bossLockedTargetY,
-        },
-      ];
-    }
-
-    // Multi-zone Siege Barrage
-    if (move.isMultiBarrage && this.bossBarrageZones.length > 0) {
-      return this.bossBarrageZones.map((z, idx) => ({
-        id: `${boss.id}_${move.id}_barrage_${idx}`,
-        bossCreatureId: boss.id,
-        moveId: move.id,
-        moveName: idx === 0 ? move.name : "",
-        answer: move.answer,
-        stage,
-        progress,
-        shape: "TARGET_ZONE",
-        x: z.x,
-        y: z.y,
-        angle: 0,
-        radius: z.radius,
-        targetX: z.x,
-        targetY: z.y,
-      }));
-    }
-
-    // Standard single telegraph (CONE / RING / CIRCLE / LINE / TARGET_ZONE)
-    const isZone = move.shape === "TARGET_ZONE";
-    const isBurrow = Boolean(move.isBurrowCharge);
-    const drawAngle = move.isRearAttack
-      ? wrapAngleRad(boss.angle + Math.PI)
-      : this.bossLockedAngle;
-    const lineLen =
-      move.isPylonRelocate &&
-      this.bossState?.relocateTargetX !== undefined &&
-      this.bossState?.relocateTargetY !== undefined
-        ? Math.hypot(
-            this.bossState.relocateTargetX - boss.x,
-            this.bossState.relocateTargetY - boss.y
-          )
-        : effRadius;
-
-    return [
-      {
-        id: `${boss.id}_${move.id}_${stage}`,
-        bossCreatureId: boss.id,
-        moveId: move.id,
-        moveName: move.name,
-        answer: move.answer,
-        stage,
-        progress,
-        shape: move.shape,
-        x: isZone ? this.bossLockedTargetX : isBurrow ? this.bossChargeOriginX : boss.x,
-        y: isZone ? this.bossLockedTargetY : isBurrow ? this.bossChargeOriginY : boss.y,
-        angle: drawAngle,
-        radius: effRadius,
-        innerRadius: move.innerRadius,
-        currentRadius: move.shape === "RING" ? currentRingRadius : effRadius,
-        ringWidth: move.ringWidth,
-        arcRad: move.arcRad,
-        width: move.width,
-        length: move.shape === "LINE" ? lineLen : undefined,
-        isBurrowTrail: isBurrow,
-        targetX: isZone
-          ? this.bossLockedTargetX
-          : move.isPylonRelocate
-          ? this.bossState?.relocateTargetX
-          : undefined,
-        targetY: isZone
-          ? this.bossLockedTargetY
-          : move.isPylonRelocate
-          ? this.bossState?.relocateTargetY
-          : undefined,
-      },
-    ];
-  }
-
-  private stepBossAI(): void {
-    const boss = this.getBoss();
-    const bs = this.bossState;
-    if (!boss || !bs || !boss.alive) {
-      return;
-    }
-
-    const spec = this.getActiveBossSpec();
-
-    // Update breakables flash & regrow timers
-    this.syncBossBreakablesWorldTransforms(boss);
-    for (const b of bs.breakables) {
-      if (b.flashTicks > 0) b.flashTicks--;
-      if (b.broken) {
-        b.regrowTicksRemaining = Math.max(0, b.regrowTicksRemaining - 1);
-        if (b.regrowTicksRemaining <= 0) {
-          b.broken = false;
-          b.hp = Math.round(b.maxHp * 0.8);
-          this.emitCue(
-            "BOSS_PART_REGROW",
-            b.worldX,
-            b.worldY,
-            1.1,
-            b.radius + 28,
-            "#fbbf24",
-            `${b.name.toUpperCase()} REGROWN`,
-            boss.id,
-            undefined,
-            b.organDropId
-          );
-        }
-      }
-    }
-
-    // Front armor crack countdown & idle crack-meter decay
-    if (bs.frontArmorCrackedTicks > 0) {
-      bs.frontArmorCrackedTicks--;
-    } else if (bs.frontArmorDamage > 0 && bs.frontArmorCrackThreshold > 0) {
-      bs.ticksSinceFrontArmorHit = (bs.ticksSinceFrontArmorHit ?? 0) + 1;
-      if (bs.ticksSinceFrontArmorHit >= SIM_CONFIG.bossFrontArmorCrackDecayDelayTicks) {
-        const decayPerTick =
-          bs.frontArmorCrackThreshold * SIM_CONFIG.bossFrontArmorCrackDecayPerSecFrac * SIM_CONFIG.dt;
-        bs.frontArmorDamage = Math.max(0, bs.frontArmorDamage - decayPerTick);
-      }
-    }
-
-    // Stagger decay after 3.0s without stagger input (makes topples an earned burst window)
-    if (bs.stage !== "STAGGERED" && bs.stagger > 0 && bs.bossId !== "TRAINING_DUMMY") {
-      bs.ticksSinceLastStagger = (bs.ticksSinceLastStagger ?? 0) + 1;
-      if (bs.ticksSinceLastStagger >= SIM_CONFIG.bossStaggerDecayDelayTicks) {
-        const decayPerTick =
-          bs.maxStagger * SIM_CONFIG.bossStaggerDecayPerSecFrac * SIM_CONFIG.dt;
-        bs.stagger = Math.max(0, bs.stagger - decayPerTick);
-      }
-    }
-
-    // Speed-driven locomotion phase for leg stride animation
-    const movedDist = Math.hypot(boss.x - this.bossPrevX, boss.y - this.bossPrevY);
-    const turnedDist = Math.abs(wrapAngleRad(boss.angle - this.bossPrevAngle)) * boss.coreRadius;
-    bs.locomotionPhase = (bs.locomotionPhase ?? 0) + (movedDist + turnedDist * 0.85) * 0.055;
-    this.bossPrevX = boss.x;
-    this.bossPrevY = boss.y;
-    this.bossPrevAngle = boss.angle;
-
-    // Threat decay & stickiness timer
-    if (this.threatStickyTicks > 0) this.threatStickyTicks--;
-    for (const [pid, val] of this.threatByPlayerId.entries()) {
-      this.threatByPlayerId.set(pid, val * 0.992);
-    }
-
-    // Phase 2 transition at phase2HpFrac (55% HP) — Carapace Tyrant sheds outer plates for faster turns
-    if (bs.phase === 1 && spec.phase2HpFrac > 0 && boss.hp / boss.maxHp <= spec.phase2HpFrac) {
-      bs.phase = 2;
-      if (spec.phase2ShellDamageMult !== undefined) {
-        bs.shellDamageMult =
-          this.difficulty === "NIGHTMARE" && spec.nightmarePhase2ShellDamageMult !== undefined
-            ? spec.nightmarePhase2ShellDamageMult
-            : spec.phase2ShellDamageMult;
-        bs.phase2PlatesShed = true;
-      }
-      this.emitCue(
-        "CALLOUT",
-        boss.x,
-        boss.y - boss.coreRadius - 26,
-        1.45,
-        boss.coreRadius + 84,
-        "#f97316",
-        spec.phase2ShellDamageMult !== undefined ? "PHASE 2 — PLATES SHED!" : "PHASE 2!",
-        boss.id
-      );
-    }
-
-    // Soft enrage at 2x target duration (real bosses only)
-    if (spec.id !== "TRAINING_DUMMY" && !bs.enraged) {
-      const targetSec = spec.targetDurationSec[this.difficulty] ?? 150;
-      if (this.getFightDurationSec() >= targetSec * 2.0) {
-        bs.enraged = true;
-        this.emitCue(
-          "CALLOUT",
-          boss.x,
-          boss.y - boss.coreRadius - 28,
-          1.4,
-          boss.coreRadius + 90,
-          "#ef4444",
-          "ENRAGE!",
-          boss.id
-        );
-      }
-    }
-
-    // Decrement move & combo cooldowns
-    if (this.bossComboCooldownTicks > 0) this.bossComboCooldownTicks--;
-    for (const [id, cd] of this.bossMoveCooldowns.entries()) {
-      if (cd > 1) this.bossMoveCooldowns.set(id, cd - 1);
-      else this.bossMoveCooldowns.delete(id);
-    }
-
-    const target = this.selectBossTarget(boss, false);
-    bs.targetCreatureId = target.creatureId;
-
-    // Track claw hit recency & continuous rear-dwell time (aligned with weak-point arc -> zero safe gap!)
-    this.bossTicksSinceClawHit = Math.min(9999, this.bossTicksSinceClawHit + 1);
-    const toTargetDx = target.x - boss.x;
-    const toTargetDy = target.y - boss.y;
-    const toTargetDist = Math.hypot(toTargetDx, toTargetDy);
-    const toTargetAng = Math.atan2(toTargetDy, toTargetDx);
-    const rearAngle = wrapAngleRad(boss.angle + Math.PI);
-    const isBehind =
-      Math.abs(wrapAngleRad(toTargetAng - rearAngle)) <= bs.rearWeakArcRad * 0.55 &&
-      toTargetDist <= 380;
-    if (isBehind && bs.stage !== "STAGGERED") {
-      bs.targetBehindTicks = (bs.targetBehindTicks ?? 0) + 1;
-    } else {
-      bs.targetBehindTicks = Math.max(0, (bs.targetBehindTicks ?? 0) - 2);
-      bs.rearWeakpointDamageAccum = (bs.rearWeakpointDamageAccum ?? 0) * 0.992;
-    }
-
-    const activeMove = bs.activeMoveId
-      ? spec.moves.find((m) => m.id === bs.activeMoveId) ?? null
-      : null;
-
-    if (bs.stage === "STAGGERED") {
-      bs.burrowSubmerged = false;
-      bs.staggeredTicks = Math.max(0, bs.staggeredTicks - 1);
-      bs.stageTicksRemaining = bs.staggeredTicks;
-      if (bs.staggeredTicks <= 0) {
-        bs.stagger = 0;
-        bs.ticksSinceLastStagger = 0;
-        // Escalating stagger resistance after each topple on real bosses (stricter in co-op to prevent chain-staggers)
-        if (bs.bossId !== "TRAINING_DUMMY") {
-          const isCoop = this.getPlayerCount() > 1;
-          const baseMax = bs.baseMaxStagger ?? bs.maxStagger;
-          const topples = bs.staggerCount ?? 1;
-          const perTopple = isCoop
-            ? SIM_CONFIG.bossCoopStaggerEscalationPerTopple
-            : SIM_CONFIG.bossStaggerEscalationPerTopple;
-          const capMult = isCoop
-            ? SIM_CONFIG.bossCoopStaggerEscalationCapMult
-            : SIM_CONFIG.bossStaggerEscalationCapMult;
-          const escMult = Math.min(capMult, 1 + topples * perTopple);
-          bs.maxStagger = Math.round(baseMax * escMult);
-        }
-        bs.stage = "IDLE";
-        bs.stageTicksRemaining = Math.round(spec.idlePauseTicks * 0.65);
-        bs.stageTotalTicks = bs.stageTicksRemaining;
-        if (this.queuedBossMoveId) {
-          const queued = spec.moves.find((m) => m.id === this.queuedBossMoveId);
-          this.queuedBossMoveId = null;
-          if (queued) this.startBossMove(queued);
-        }
-      }
-      return;
-    }
-
-    if (bs.stage === "IDLE") {
-      bs.burrowSubmerged = false;
-      bs.burrowCrashRecovery = false;
-      const dx = toTargetDx;
-      const dy = toTargetDy;
-      const dist = toTargetDist;
-
-      // Stepped shuffle turning with accelerating momentum when consecutive steps fail to square up!
-      if (spec.steppedTurnAngleRad && spec.steppedTurnAngleRad > 0) {
-        if ((bs.stepTurnPauseTicks ?? 0) > 0) {
-          bs.stepTurnPauseTicks = (bs.stepTurnPauseTicks ?? 0) - 1;
-        } else {
-          const angleErr = wrapAngleRad(toTargetAng - boss.angle);
-          if (Math.abs(angleErr) > 0.16) {
-            const misses = bs.stepTurnConsecutiveMisses ?? 0;
-            const stepAngle = spec.steppedTurnAngleRad * (1 + 0.28 * misses);
-            const stepMag = Math.min(Math.abs(angleErr), stepAngle);
-            this.bossLockedAngle = wrapAngleRad(boss.angle + Math.sign(angleErr) * stepMag);
-            const remErr = Math.abs(angleErr) - stepMag;
-            if (remErr > 0.42) {
-              bs.stepTurnConsecutiveMisses = Math.min(3, misses + 1);
-            } else if (Math.abs(angleErr) <= 0.45) {
-              bs.stepTurnConsecutiveMisses = 0;
-            }
-            const pauseBase =
-              bs.phase === 2
-                ? spec.phase2SteppedTurnPauseTicks ?? 16
-                : spec.steppedTurnPauseTicks ?? 26;
-            const tierTurnMult = SIM_CONFIG.difficultyScaling[this.difficulty].idlePauseMult;
-            const scaledPause = Math.max(7, Math.round(pauseBase * tierTurnMult * Math.pow(0.72, misses)));
-            bs.stepTurnPauseTicks = bs.enraged ? Math.max(6, Math.round(scaledPause * 0.75)) : scaledPause;
-          } else {
-            bs.stepTurnConsecutiveMisses = 0;
-          }
-        }
-      } else {
-        this.bossLockedAngle = toTargetAng;
-      }
-
-      // Mobile boss pursuit during IDLE (stepped-turn bosses advance primarily when oriented forward)
-      if (spec.moveSpeed > 0 && dist > boss.coreRadius + 110) {
-        const frontAlign = Math.abs(wrapAngleRad(toTargetAng - boss.angle));
-        const alignMult = spec.steppedTurnAngleRad ? (frontAlign < Math.PI * 0.58 ? 1.0 : 0.45) : 1.0;
-        const speed =
-          spec.moveSpeed *
-          alignMult *
-          (bs.phase === 2 ? 1.15 : 1.0) *
-          (bs.enraged ? 1.2 : 1.0);
-        stepBossKinematicTranslate(
-          boss,
-          (dx / dist) * speed,
-          (dy / dist) * speed,
-          SIM_CONFIG.dt,
-          this.arenaRadius
-        );
-      }
-
-      if (bs.autoCycleMoves) {
-        // Cut idle pause short if flanker has dumped heavy rear weak-point burst and Shell-Snap is ready!
-        if (
-          spec.id === "CARAPACE_TYRANT" &&
-          isBehind &&
-          (bs.rearWeakpointDamageAccum ?? 0) >= boss.maxHp * 0.10 &&
-          !this.bossMoveCooldowns.has("carapace_shell_snap")
-        ) {
-          bs.stageTicksRemaining = Math.min(bs.stageTicksRemaining, 5);
-        }
-        bs.stageTicksRemaining--;
-        if (bs.stageTicksRemaining <= 0) {
-          const nextMove = this.pickNextBossMove(boss, dist, toTargetAng);
-          this.startBossMove(nextMove);
-        }
-      }
-      return;
-    }
-
-    if (!activeMove) {
-      bs.stage = "IDLE";
-      bs.stageTicksRemaining = spec.idlePauseTicks;
-      bs.stageTotalTicks = spec.idlePauseTicks;
-      return;
-    }
-
-    if (bs.stage === "TELL") {
-      const elapsed = bs.stageTotalTicks - bs.stageTicksRemaining;
-      const progress = Math.max(0, Math.min(1, elapsed / Math.max(1, bs.stageTotalTicks)));
-
-      if (!activeMove.isPylonRelocate && !activeMove.noPivot && !activeMove.isRearCounterPivot) {
-        const trackTarget = this.selectBossTarget(boss, Boolean(activeMove.targetFarthest));
-        if (activeMove.shape === "TARGET_ZONE" && !activeMove.isMultiBarrage) {
-          if (progress < 0.28) {
-            const lockedPt = this.clampArenaPoint(trackTarget.x, trackTarget.y, 60);
-            this.bossLockedTargetX = lockedPt.x;
-            this.bossLockedTargetY = lockedPt.y;
-            this.bossLockedAngle = Math.atan2(lockedPt.y - boss.y, lockedPt.x - boss.x);
-          }
-        } else if (activeMove.isBurrowCharge) {
-          if (progress < 0.22) {
-            this.bossLockedAngle = Math.atan2(trackTarget.y - boss.y, trackTarget.x - boss.x);
-          }
-          this.bossChargeOriginX = boss.x;
-          this.bossChargeOriginY = boss.y;
-          this.bossChargePrevX = boss.x;
-          this.bossChargePrevY = boss.y;
-        } else if (activeMove.shape === "CONE" && activeMove.sideRequirement === "FRONT") {
-          // Lock cone early so crab body and floor wedge match 100% through tell
-          if (progress < 0.16) {
-            const ang = Math.atan2(trackTarget.y - boss.y, trackTarget.x - boss.x);
-            const delta = wrapAngleRad(ang - boss.angle);
-            this.bossLockedAngle = wrapAngleRad(boss.angle + Math.max(-0.52, Math.min(0.52, delta)));
-          }
-        } else if (progress < 0.30 && !activeMove.isMultiBarrage) {
-          const ang = Math.atan2(trackTarget.y - boss.y, trackTarget.x - boss.x);
-          this.bossLockedAngle = activeMove.isRearAttack ? wrapAngleRad(ang + Math.PI) : ang;
-        }
-      }
-
-      const tgs = this.buildBossTelegraphs(boss, activeMove, "TELL", progress, activeMove.innerRadius ?? 90);
-      for (const tg of tgs) this.telegraphs.push(tg);
-
-      bs.stageTicksRemaining--;
-      if (bs.stageTicksRemaining <= 0) {
-        bs.stage = "ACTIVE";
-        bs.stageTicksRemaining = activeMove.activeTicks;
-        bs.stageTotalTicks = activeMove.activeTicks;
-        this.bossMoveHitPlayerIds.clear();
-        if (activeMove.isRearCounterPivot) {
-          // Snap 180° directly toward the flanker as the shock-jolt fires!
-          this.bossLockedAngle = toTargetAng;
-          bs.stepTurnConsecutiveMisses = 0;
-          this.emitCue(
-            "CALLOUT",
-            boss.x,
-            boss.y - boss.coreRadius - 24,
-            1.2,
-            activeMove.radius,
-            "#fb923c",
-            "SHELL-SNAP PIVOT!",
-            boss.id
-          );
-        }
-        if (activeMove.isBurrowCharge || activeMove.isChargeDash) {
-          this.bossChargeOriginX = boss.x;
-          this.bossChargeOriginY = boss.y;
-          this.bossChargePrevX = boss.x;
-          this.bossChargePrevY = boss.y;
-        }
-      }
-      return;
-    }
-
-    if (bs.stage === "ACTIVE") {
-      const elapsed = bs.stageTotalTicks - bs.stageTicksRemaining;
-      const progress = Math.max(0, Math.min(1, elapsed / Math.max(1, bs.stageTotalTicks)));
-      const innerR = activeMove.innerRadius ?? boss.coreRadius + 16;
-      const currentRadius =
-        activeMove.shape === "RING"
-          ? innerR + (activeMove.radius - innerR) * progress
-          : activeMove.radius;
-
-      // Active Boss Locomotion (Burrow Charge / Maw Lunge / Shell-Snap Sidestep / Pylon Relocate)
-      let burrowCrashed = false;
-      let crashLabel = "BURROW CRASH!";
-      let crashRecoveryTicks = 132; // ~2.2s slumped recovery when baited into rock or rim!
-
-      if (activeMove.isRearCounterPivot) {
-        // Brisk lateral skitter (~104px over 12 ticks) while snapping 180° to reset rear camping!
-        const sideAng = this.bossLockedAngle + this.bossShellSnapSideSign * (Math.PI * 0.5);
-        stepBossKinematicTranslate(
-          boss,
-          Math.cos(sideAng) * 520,
-          Math.sin(sideAng) * 520,
-          SIM_CONFIG.dt,
-          this.arenaRadius
-        );
-      } else if (activeMove.isChargeDash) {
-        this.bossChargePrevX = boss.x;
-        this.bossChargePrevY = boss.y;
-        const spd = activeMove.chargeSpeed ?? 960;
-        stepBossKinematicTranslate(
-          boss,
-          Math.cos(this.bossLockedAngle) * spd,
-          Math.sin(this.bossLockedAngle) * spd,
-          SIM_CONFIG.dt,
-          this.arenaRadius
-        );
-
-        // Burrow Charge rock/rim crash punish (teaches baiting the crab into reef pillars!)
-        if (activeMove.isBurrowCharge) {
-          for (const toy of this.arenaToys) {
-            if (toy.kind !== "REEF_ROCK") continue;
-            const dRock = Math.hypot(boss.x - toy.x, boss.y - toy.y);
-            if (dRock <= boss.coreRadius + toy.radius - 6) {
-              toy.flashTicks = 16;
-              burrowCrashed = true;
-              crashLabel = "ROCK CRASH! STUNNED!";
-              crashRecoveryTicks = 132;
-              break;
-            }
-          }
-          if (!burrowCrashed && Math.hypot(boss.x, boss.y) >= this.arenaRadius - boss.coreRadius - 26) {
-            burrowCrashed = true;
-            crashLabel = "RIM CRASH! STUNNED!";
-            crashRecoveryTicks = 122;
-          }
-        }
-      } else if (
-        activeMove.isPylonRelocate &&
-        bs.relocateTargetX !== undefined &&
-        bs.relocateTargetY !== undefined
-      ) {
-        const rdx = bs.relocateTargetX - boss.x;
-        const rdy = bs.relocateTargetY - boss.y;
-        const rdist = Math.hypot(rdx, rdy);
-        if (rdist > 10) {
-          const stepSpd = Math.min(rdist / SIM_CONFIG.dt, 1150);
-          stepBossKinematicTranslate(
-            boss,
-            (rdx / rdist) * stepSpd,
-            (rdy / rdist) * stepSpd,
-            SIM_CONFIG.dt,
-            this.arenaRadius
-          );
-        }
-      }
-
-      // Pylon Arc Wave visual beams to nearby pylons
-      if (activeMove.isPylonBeam && elapsed % 4 === 0) {
-        for (const toy of this.arenaToys) {
-          if (toy.kind !== "ANCHOR_PYLON") continue;
-          this.electricArcs.push({
-            id: this.nextEntityId++,
-            sourceCreatureId: boss.id,
-            x1: boss.x,
-            y1: boss.y,
-            x2: toy.x,
-            y2: toy.y,
-            kind: "DISCHARGE",
-            ticksRemaining: 6,
-            color: "#818cf8",
-          });
-        }
-      }
-
-      const tgs = this.buildBossTelegraphs(boss, activeMove, "ACTIVE", progress, currentRadius);
-      for (const tg of tgs) this.telegraphs.push(tg);
-
-      this.resolveBossMoveHits(boss, activeMove, currentRadius);
-
-      if (burrowCrashed) {
-        bs.burrowSubmerged = false;
-        bs.burrowCrashRecovery = true;
-        bs.stage = "RECOVERY";
-        bs.stageTicksRemaining = crashRecoveryTicks;
-        bs.stageTotalTicks = crashRecoveryTicks;
-        this.bossMoveCooldowns.set(activeMove.id, activeMove.cooldownTicks);
-        this.bossComboFollowUpId = null;
-        this.hitStopTicks = Math.max(this.hitStopTicks, 4);
-        this.emitCue(
-          "REEF_BOUNCE",
-          boss.x,
-          boss.y,
-          1.45,
-          boss.coreRadius + 64,
-          "#fbbf24",
-          crashLabel,
-          boss.id,
-          boss.id
-        );
-        this.applyBossStagger(boss, 34, boss.x, boss.y);
-        return;
-      }
-
-      bs.stageTicksRemaining--;
-      if (bs.stageTicksRemaining <= 0) {
-        const tierScale = SIM_CONFIG.difficultyScaling[this.difficulty];
-        bs.burrowSubmerged = false;
-        bs.burrowCrashRecovery = false;
-        bs.stage = "RECOVERY";
-        const recScale = (bs.phase === 2 ? 0.92 : 1.0) * tierScale.recoveryMult;
-        bs.stageTicksRemaining = Math.max(
-          SIM_CONFIG.bossMinRecoveryTicks,
-          Math.round(activeMove.recoveryTicks * recScale)
-        );
-        bs.stageTotalTicks = bs.stageTicksRemaining;
-        bs.relocateTargetX = undefined;
-        bs.relocateTargetY = undefined;
-        this.bossMoveCooldowns.set(activeMove.id, activeMove.cooldownTicks);
-        // Queue Hard/Nightmare combo follow-up move (with 5s internal combo cooldown & >=0.9s recovery breath!)
-        const comboMin = activeMove.comboMinDifficulty ?? "HARD";
-        if (
-          activeMove.comboFollowUpMoveId &&
-          this.bossComboCooldownTicks <= 0 &&
-          DIFFICULTY_ORDER[this.difficulty] >= DIFFICULTY_ORDER[comboMin] &&
-          !this.isMoveDisabledByBreakable(activeMove.comboFollowUpMoveId)
-        ) {
-          this.bossComboFollowUpId = activeMove.comboFollowUpMoveId;
-          bs.stageTicksRemaining = Math.max(54, bs.stageTicksRemaining);
-          bs.stageTotalTicks = bs.stageTicksRemaining;
-        } else {
-          this.bossComboFollowUpId = null;
-        }
-      }
-      return;
-    }
-
-    if (bs.stage === "RECOVERY") {
-      bs.burrowSubmerged = false;
-      bs.stageTicksRemaining--;
-      if (bs.stageTicksRemaining <= 0) {
-        // Hard/Nightmare combo chain: fire follow-up move cleanly after legal >=900ms recovery!
-        if (this.bossComboFollowUpId) {
-          let followId = this.bossComboFollowUpId;
-          this.bossComboFollowUpId = null;
-          this.bossComboCooldownTicks = 390; // 6.5s cooldown between combo chains
-          // If Carapace Tyrant is chaining off Burrow Charge and target is behind, use Shell-Snap Pivot instead of whiffing front Claw Sweep
-          if (
-            spec.id === "CARAPACE_TYRANT" &&
-            followId === "carapace_claw_sweep" &&
-            isBehind &&
-            !this.isMoveDisabledByBreakable("carapace_shell_snap")
-          ) {
-            followId = "carapace_shell_snap";
-          }
-          const followMove = spec.moves.find((m) => m.id === followId);
-          if (followMove && !this.isMoveDisabledByBreakable(followMove.id)) {
-            this.startBossMove(followMove);
-            return;
-          }
-        }
-        bs.stage = "IDLE";
-        bs.activeMoveId = null;
-        bs.activeMoveName = null;
-        bs.activeMoveAnswer = null;
-        bs.burrowCrashRecovery = false;
-        const tierScale = SIM_CONFIG.difficultyScaling[this.difficulty];
-        const pauseScale = (bs.phase === 2 ? 0.8 : 1.0) * tierScale.idlePauseMult;
-        bs.stageTicksRemaining = Math.max(12, Math.round(spec.idlePauseTicks * pauseScale));
-        bs.stageTotalTicks = bs.stageTicksRemaining;
-      }
-    }
-  }
-
-  private stepMinorEnemiesAI(): void {
-    if (this.minorRuntimes.size === 0) return;
-
-    const alivePlayers = this.creatures.filter((c) => c.isPlayer && c.alive && !c.downed);
-    if (alivePlayers.length === 0) return;
-
-    for (const rt of this.minorRuntimes.values()) {
-      const enemy = this.creatures.find((c) => c.id === rt.creatureId);
-      if (!enemy || !enemy.alive) continue;
-
-      const spec = MINOR_ENEMY_SPECS[rt.kind];
-      // Nearest alive player
-      let target = alivePlayers[0];
-      let bestDist = Infinity;
-      for (const p of alivePlayers) {
-        const d = Math.hypot(p.x - enemy.x, p.y - enemy.y);
-        if (d < bestDist) {
-          bestDist = d;
-          target = p;
-        }
-      }
-
-      if (rt.stage === "IDLE") {
-        rt.lockedAngle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
-        rt.stageTicksRemaining--;
-        if (rt.stageTicksRemaining <= 0 && bestDist <= spec.preferredRange + 150) {
-          const move = spec.moves[0];
-          const tell =
-            this.difficulty === "NIGHTMARE" && move.nightmareTellTicks
-              ? move.nightmareTellTicks
-              : move.tellTicks;
-          rt.activeMove = move;
-          rt.stage = "TELL";
-          rt.stageTicksRemaining = tell;
-          rt.stageTotalTicks = tell;
-          rt.lockedAngle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
-          const pt = this.clampArenaPoint(target.x, target.y, 50);
-          rt.lockedTargetX = pt.x;
-          rt.lockedTargetY = pt.y;
-          rt.hitPlayerIds.clear();
-        }
-        continue;
-      }
-
-      const move = rt.activeMove;
-      if (!move) {
-        rt.stage = "IDLE";
-        rt.stageTicksRemaining = 45;
-        continue;
-      }
-
-      if (rt.stage === "TELL") {
-        const elapsed = rt.stageTotalTicks - rt.stageTicksRemaining;
-        const progress = Math.max(0, Math.min(1, elapsed / Math.max(1, rt.stageTotalTicks)));
-        const isZone = move.shape === "TARGET_ZONE";
-        if (progress < 0.25) {
-          rt.lockedAngle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
-          const pt = this.clampArenaPoint(target.x, target.y, 50);
-          rt.lockedTargetX = pt.x;
-          rt.lockedTargetY = pt.y;
-        }
-
-        this.telegraphs.push({
-          id: `minor_${enemy.id}_${move.id}_tell`,
-          bossCreatureId: enemy.id,
-          moveId: move.id,
-          moveName: "",
-          answer: move.answer,
-          stage: "TELL",
-          progress,
-          shape: move.shape,
-          x: isZone ? rt.lockedTargetX : enemy.x,
-          y: isZone ? rt.lockedTargetY : enemy.y,
-          angle: rt.lockedAngle,
-          radius: move.radius,
-          arcRad: move.arcRad,
-          width: move.width,
-          length: move.shape === "LINE" ? move.radius : undefined,
-          targetX: isZone ? rt.lockedTargetX : undefined,
-          targetY: isZone ? rt.lockedTargetY : undefined,
-        });
-
-        rt.stageTicksRemaining--;
-        if (rt.stageTicksRemaining <= 0) {
-          rt.stage = "ACTIVE";
-          rt.stageTicksRemaining = move.activeTicks;
-          rt.stageTotalTicks = move.activeTicks;
-          rt.hitPlayerIds.clear();
-        }
-        continue;
-      }
-
-      if (rt.stage === "ACTIVE") {
-        const elapsed = rt.stageTotalTicks - rt.stageTicksRemaining;
-        const progress = Math.max(0, Math.min(1, elapsed / Math.max(1, rt.stageTotalTicks)));
-        const isZone = move.shape === "TARGET_ZONE";
-        this.telegraphs.push({
-          id: `minor_${enemy.id}_${move.id}_active`,
-          bossCreatureId: enemy.id,
-          moveId: move.id,
-          moveName: "",
-          answer: move.answer,
-          stage: "ACTIVE",
-          progress,
-          shape: move.shape,
-          x: isZone ? rt.lockedTargetX : enemy.x,
-          y: isZone ? rt.lockedTargetY : enemy.y,
-          angle: rt.lockedAngle,
-          radius: move.radius,
-          arcRad: move.arcRad,
-          width: move.width,
-          length: move.shape === "LINE" ? move.radius : undefined,
-          targetX: isZone ? rt.lockedTargetX : undefined,
-          targetY: isZone ? rt.lockedTargetY : undefined,
-        });
-
-        // Resolve hit against players
-        for (const p of alivePlayers) {
-          if (rt.hitPlayerIds.has(p.id)) continue;
-          let overlaps = false;
-          if (move.shape === "CONE") {
-            const dx = p.x - enemy.x;
-            const dy = p.y - enemy.y;
-            const d = Math.hypot(dx, dy);
-            if (
-              d <= move.radius + p.coreRadius * 0.5 &&
-              Math.abs(wrapAngleRad(Math.atan2(dy, dx) - rt.lockedAngle)) <= (move.arcRad ?? 1.4) * 0.5
-            ) {
-              overlaps = true;
-            }
-          } else if (move.shape === "TARGET_ZONE") {
-            if (Math.hypot(p.x - rt.lockedTargetX, p.y - rt.lockedTargetY) <= move.radius + p.coreRadius * 0.45) {
-              overlaps = true;
-            }
-          } else if (move.shape === "LINE") {
-            overlaps = this.pointOverlapsLine(
-              p.x,
-              p.y,
-              p.coreRadius * 0.5,
-              enemy.x,
-              enemy.y,
-              rt.lockedAngle,
-              move.radius,
-              move.width ?? 48
-            );
-          }
-
-          if (!overlaps) continue;
-          rt.hitPlayerIds.add(p.id);
-          if (p.iframeTicks > 0) {
-            this.emitCue("DASH_EVADE", p.x, p.y, 0.9, p.coreRadius + 18, "#38bdf8", "EVADED!", p.id, enemy.id);
-            continue;
-          }
-          const rawDmg =
-            move.damageFrac * p.maxHp * SIM_CONFIG.difficultyScaling[this.difficulty].damageMult;
-          const srcX = isZone ? rt.lockedTargetX : enemy.x;
-          const srcY = isZone ? rt.lockedTargetY : enemy.y;
-          this.applyDamage(p, rawDmg, findFacingPart(p, srcX, srcY), srcX, srcY, enemy, isZone);
-          const kdx = p.x - srcX;
-          const kdy = p.y - srcY;
-          const kd = Math.hypot(kdx, kdy) || 1;
-          applyImpulseAtWorldPoint(
-            p,
-            (kdx / kd) * p.totalMass * move.knockbackSpeed * 0.85,
-            (kdy / kd) * p.totalMass * move.knockbackSpeed * 0.85,
-            p.x,
-            p.y
-          );
-        }
-
-        rt.stageTicksRemaining--;
-        if (rt.stageTicksRemaining <= 0) {
-          rt.stage = "RECOVERY";
-          rt.stageTicksRemaining = move.recoveryTicks;
-          rt.stageTotalTicks = move.recoveryTicks;
-        }
-        continue;
-      }
-
-      if (rt.stage === "RECOVERY") {
-        rt.stageTicksRemaining--;
-        if (rt.stageTicksRemaining <= 0) {
-          rt.stage = "IDLE";
-          rt.activeMove = null;
-          rt.stageTicksRemaining = 55;
-          rt.stageTotalTicks = 55;
-        }
-      }
-    }
-  }
-
-  private pointOverlapsLine(
-    px: number,
-    py: number,
-    pRadius: number,
-    ox: number,
-    oy: number,
-    angle: number,
-    length: number,
-    width: number
-  ): boolean {
-    const dirX = Math.cos(angle);
-    const dirY = Math.sin(angle);
-    const dx = px - ox;
-    const dy = py - oy;
-    const along = dx * dirX + dy * dirY;
-    if (along < -pRadius || along > length + pRadius) return false;
-    const perp = Math.abs(-dx * dirY + dy * dirX);
-    return perp <= width * 0.5 + pRadius;
-  }
-
-  private resolveBossMoveHits(
-    boss: CreatureEntity,
-    move: BossMoveSpec,
-    currentRingRadius: number
-  ): void {
-    const alivePlayers = this.creatures.filter((c) => c.isPlayer && c.alive && !c.downed);
-    const weakened = this.isMoveWeakenedByBreakable(move.id);
-    const effRadius = move.radius * (weakened ? 0.86 : 1);
-    const dmgScale =
-      SIM_CONFIG.difficultyScaling[this.difficulty].damageMult *
-      (weakened ? 0.68 : 1.0) *
-      (this.bossState?.enraged ? 1.3 : 1.0);
-
-    for (const target of alivePlayers) {
-      if (this.bossMoveHitPlayerIds.has(target.id)) continue;
-
-      const dx = target.x - boss.x;
-      const dy = target.y - boss.y;
-      const dist = Math.hypot(dx, dy);
-
-      let overlaps = false;
-      let hitSrcX = boss.x;
-      let hitSrcY = boss.y;
-      let coopDmgMult =
-        this.getPlayers().length >= 2 && this.bossState?.bossId !== "TRAINING_DUMMY"
-          ? SIM_CONFIG.coopBossDamageMult
-          : 1.0;
-      let suppressKnockback = false;
-
-      if (move.coopMechanic === "SPREAD") {
-        if (alivePlayers.length <= 1) {
-          // Solo: fall back to move's native boss-centered CIRCLE or ground-anchored TARGET_ZONE!
-          const srcX = move.shape === "CIRCLE" ? boss.x : this.bossLockedTargetX;
-          const srcY = move.shape === "CIRCLE" ? boss.y : this.bossLockedTargetY;
-          if (Math.hypot(target.x - srcX, target.y - srcY) <= effRadius + target.coreRadius * 0.45) {
-            overlaps = true;
-            hitSrcX = srcX;
-            hitSrcY = srcY;
-          }
-        } else {
-          // Co-op: each player carries a spread circle; clean separation solves it (light splash), overlap punishes!
-          overlaps = true;
-          hitSrcX = target.x;
-          hitSrcY = target.y;
-          const overlappingAlly = alivePlayers.some(
-            (other) =>
-              other.id !== target.id &&
-              Math.hypot(other.x - target.x, other.y - target.y) <= effRadius * 1.65
-          );
-          coopDmgMult *= overlappingAlly ? 1.35 : 0.20;
-          if (!overlappingAlly) suppressKnockback = true;
-        }
-      } else if (move.coopMechanic === "STACK") {
-        const zdx = target.x - this.bossLockedTargetX;
-        const zdy = target.y - this.bossLockedTargetY;
-        if (Math.hypot(zdx, zdy) <= effRadius + target.coreRadius * 0.5) {
-          overlaps = true;
-          hitSrcX = this.bossLockedTargetX;
-          hitSrcY = this.bossLockedTargetY;
-          const stackedCount = alivePlayers.filter(
-            (p) => Math.hypot(p.x - this.bossLockedTargetX, p.y - this.bossLockedTargetY) <= effRadius + p.coreRadius * 0.5
-          ).length;
-          coopDmgMult *=
-            alivePlayers.length === 1 ? 0.58 : stackedCount >= 2 ? 0.28 : 1.15;
-        }
-      } else if (move.isMultiBarrage && this.bossBarrageZones.length > 0) {
-        for (const z of this.bossBarrageZones) {
-          if (Math.hypot(target.x - z.x, target.y - z.y) <= z.radius + target.coreRadius * 0.45) {
-            overlaps = true;
-            hitSrcX = z.x;
-            hitSrcY = z.y;
-            break;
-          }
-        }
-      } else if (move.shape === "CONE") {
-        const arc = move.arcRad ?? Math.PI * 0.55;
-        const coneAngle = move.isRearAttack
-          ? wrapAngleRad(boss.angle + Math.PI)
-          : this.bossLockedAngle;
-        if (dist <= effRadius + target.coreRadius * 0.6) {
-          const ang = Math.atan2(dy, dx);
-          if (Math.abs(wrapAngleRad(ang - coneAngle)) <= arc * 0.5) {
-            overlaps = true;
-          }
-        }
-      } else if (move.shape === "RING") {
-        const halfBand = (move.ringWidth ?? 48) * 0.5 + target.coreRadius * 0.52;
-        if (Math.abs(dist - currentRingRadius) <= halfBand) {
-          overlaps = true;
-        }
-      } else if (move.shape === "CIRCLE") {
-        if (dist <= effRadius + target.coreRadius * 0.55) {
-          overlaps = true;
-        }
-      } else if (move.shape === "TARGET_ZONE") {
-        const zdx = target.x - this.bossLockedTargetX;
-        const zdy = target.y - this.bossLockedTargetY;
-        if (Math.hypot(zdx, zdy) <= effRadius + target.coreRadius * 0.48) {
-          overlaps = true;
-          hitSrcX = this.bossLockedTargetX;
-          hitSrcY = this.bossLockedTargetY;
-        }
-      } else if (move.shape === "LINE") {
-        if (move.isBurrowCharge) {
-          // Exact Burrow Charge hitbox matching drawn dirt lane width (±width/2) & swept length!
-          const dirX = Math.cos(this.bossLockedAngle);
-          const dirY = Math.sin(this.bossLockedAngle);
-          const relX = target.x - this.bossChargeOriginX;
-          const relY = target.y - this.bossChargeOriginY;
-          const alongTarget = relX * dirX + relY * dirY;
-          const perpTarget = Math.abs(-relX * dirY + relY * dirX);
-          const alongPrev =
-            (this.bossChargePrevX - this.bossChargeOriginX) * dirX +
-            (this.bossChargePrevY - this.bossChargeOriginY) * dirY;
-          const alongNow =
-            (boss.x - this.bossChargeOriginX) * dirX +
-            (boss.y - this.bossChargeOriginY) * dirY;
-          const halfLaneW = (move.width ?? 112) * 0.5;
-          if (
-            perpTarget <= halfLaneW &&
-            alongTarget >= Math.max(0, Math.min(alongPrev, alongNow) - 24) &&
-            alongTarget <= Math.min(effRadius, Math.max(alongPrev, alongNow) + 28)
-          ) {
-            overlaps = true;
-          }
-        } else if (move.isChargeDash) {
-          if (dist <= boss.coreRadius + target.coreRadius + 24) {
-            overlaps = true;
-          }
-        } else {
-          overlaps = this.pointOverlapsLine(
-            target.x,
-            target.y,
-            target.coreRadius * 0.55,
-            boss.x,
-            boss.y,
-            this.bossLockedAngle,
-            effRadius,
-            move.width ?? 68
-          );
-        }
-      }
-
-      if (!overlaps) continue;
-
-      this.bossMoveHitPlayerIds.add(target.id);
-
-      // 1. Bastion Frontal Shield-Surge / Brace Parry & Block
-      const targetPlan = CORE_BODY_PLANS[target.coreBodyPlan];
-      if (
-        targetPlan.dashVariant === "BASTION_BRACE" &&
-        (target.braceTicks > 0 || target.dashActiveTicks > 0 || target.dashChargeTicks > 0)
-      ) {
-        const angleToBoss = Math.atan2(boss.y - target.y, boss.x - target.x);
-        const angleToSrc = Math.atan2(hitSrcY - target.y, hitSrcX - target.x);
-        const frontDiff = Math.min(
-          Math.abs(wrapAngleRad(angleToBoss - target.angle)),
-          Math.abs(wrapAngleRad(angleToSrc - target.angle))
-        );
-        if (frontDiff <= SIM_CONFIG.bastionBraceFrontArcRad * 0.5) {
-          const isPerfect =
-            target.dashActiveTicks > 0 ||
-            (target.braceTicks > 0 && target.braceElapsedTicks <= targetPlan.perfectBraceWindowTicks) ||
-            (target.dashChargeTicks > 0 && target.dashChargeTicks <= targetPlan.perfectBraceWindowTicks);
-          if (isPerfect) {
-            const bonusMult = 1 + (target.perfectBraceBonus ?? 0);
-            const isRealBoss = this.bossState?.bossId !== "TRAINING_DUMMY";
-            let dimMult = 1.0;
-            if (isRealBoss) {
-              // Rolling 10s diminishing returns + per-move stagger cap so co-op Bastion cannot chain-stagger!
-              const windowStart = this.tick - SIM_CONFIG.bastionPerfectBraceWindowTicks;
-              this.bossPerfectBraceRecentTicks = this.bossPerfectBraceRecentTicks.filter((tk) => tk >= windowStart);
-              const dimTable = SIM_CONFIG.bastionPerfectBraceDiminishMults;
-              dimMult = dimTable[Math.min(this.bossPerfectBraceRecentTicks.length, dimTable.length - 1)];
-              this.bossPerfectBraceRecentTicks.push(this.tick);
-            }
-            const rawStagger = move.staggerOnPerfectBrace * bonusMult * (target.staggerMult ?? 1) * dimMult;
-            const moveCap = move.staggerOnPerfectBrace * SIM_CONFIG.bastionPerfectBracePerMoveCapMult;
-            const staggerGain = isRealBoss
-              ? Math.max(0, Math.min(rawStagger, moveCap - this.bossMoveBraceStaggerAwarded))
-              : rawStagger;
-            this.bossMoveBraceStaggerAwarded += staggerGain;
-            const stats = this.matchStats.get(target.id);
-            if (stats) {
-              stats.perfectBraces++;
-              stats.staggerDealt += staggerGain;
-            }
-            if (staggerGain > 0) {
-              this.applyBossStagger(boss, staggerGain, target.x, target.y);
-            }
-            this.applyDamage(
-              boss,
-              SIM_CONFIG.bastionPerfectBraceCounterDmg * bonusMult * (target.damageMult ?? 1),
-              { kind: "CORE", organIndex: null, organId: null },
-              target.x,
-              target.y,
-              target,
-              false
-            );
-            if (target.dashCharges < target.dashMaxCharges) {
-              target.dashRechargeTicks = Math.max(
-                1,
-                Math.round(target.dashRechargeTicks * (1 - SIM_CONFIG.bastionPerfectBraceCdRefundFrac))
-              );
-            }
-            this.hitStopTicks = Math.max(this.hitStopTicks, 3);
-            this.emitCue(
-              "PERFECT_BRACE",
-              target.x,
-              target.y,
-              1.4,
-              target.coreRadius + 42,
-              "#facc15",
-              "PERFECT BRACE!",
-              target.id,
-              boss.id
-            );
-          } else {
-            this.applyBossStagger(boss, 12, target.x, target.y);
-            this.hitStopTicks = Math.max(this.hitStopTicks, 2);
-            this.emitCue(
-              "BRACE_BLOCK",
-              target.x,
-              target.y,
-              1.05,
-              target.coreRadius + 26,
-              "#f59e0b",
-              "BRACED!",
-              target.id,
-              boss.id
-            );
-          }
-          continue;
-        }
-      }
-
-      // 2. Universal Dash i-frames -> Evade!
-      if (target.iframeTicks > 0) {
-        const stats = this.matchStats.get(target.id);
-        if (stats) stats.perfectDodges++;
-        this.emitCue(
-          "DASH_EVADE",
-          target.x,
-          target.y,
-          1.15,
-          target.coreRadius + 24,
-          "#38bdf8",
-          "EVADED!",
-          target.id,
-          boss.id
-        );
-        continue;
-      }
-
-      // 3. Land the hit (and record in rewind buffer for guest 150ms dodge forgiveness)
-      const rawDamage = move.damageFrac * target.maxHp * dmgScale * coopDmgMult;
-      const hitPart = findFacingPart(target, hitSrcX, hitSrcY);
-      const preDowned = target.downed;
-      const applied = this.applyDamage(
-        target,
-        rawDamage,
-        hitPart,
-        hitSrcX,
-        hitSrcY,
-        boss,
-        move.shape === "TARGET_ZONE"
-      );
-
-      const kdx = target.x - hitSrcX;
-      const kdy = target.y - hitSrcY;
-      const kdist = Math.hypot(kdx, kdy);
-      const nx = kdist > 4 ? kdx / kdist : dist > 1e-4 ? dx / dist : Math.cos(this.bossLockedAngle);
-      const ny = kdist > 4 ? kdy / kdist : dist > 1e-4 ? dy / dist : Math.sin(this.bossLockedAngle);
-      const kbSpeed = suppressKnockback ? 0 : move.knockbackSpeed * targetPlan.bossKnockbackTakenMult;
-      const kbImpulse = target.totalMass * kbSpeed;
-      if (kbImpulse > 0) {
-        applyImpulseAtWorldPoint(target, nx * kbImpulse, ny * kbImpulse, target.x, target.y);
-      }
-
-      if (target.isRemoteGuest) {
-        this.recentBossHitsByPlayerId.set(target.id, {
-          tick: this.tick,
-          hitHostTimeMs: this.currentHostTimeMs,
-          bossId: boss.id,
-          damageApplied: applied,
-          wasDownedByHit: !preDowned && target.downed,
-          kbVxDelta: nx * kbSpeed,
-          kbVyDelta: ny * kbSpeed,
-        });
-      }
-
-      // Signature Grab Tether (Crusher Grab pin+crush+throw OR Abyssal Harpoon reel)
-      if (move.isGrabTether && !target.downed) {
-        this.bossGrabTethers = this.bossGrabTethers.filter((g) => g.targetCreatureId !== target.id);
-        const startDist = Math.max(95, dist);
-        const isCrush = Boolean(move.isCrushGrab);
-        this.bossGrabTethers.push({
-          id: this.nextEntityId++,
-          bossCreatureId: boss.id,
-          targetCreatureId: target.id,
-          ticksRemaining: isCrush ? 120 : 150,
-          maxTicks: isCrush ? 120 : 150,
-          startDist,
-          breakDist: isCrush ? Math.max(230, boss.coreRadius + target.coreRadius + 115) : Math.max(255, startDist + 115),
-          isCrushGrab: isCrush,
-          crushTickTimer: 22,
-          crushTickCount: 0,
-          pullBreakProgress: 0,
-        });
-        this.emitCue(
-          "HARPOON_LATCH",
-          target.x,
-          target.y,
-          1.25,
-          undefined,
-          "#f43f5e",
-          isCrush ? "PINNED! DASH OR PULL FREE" : "GRABBED! DASH OR PULL FREE",
-          boss.id,
-          target.id
-        );
-      }
-
-      this.hitStopTicks = Math.max(this.hitStopTicks, 2);
-      this.emitCue(
-        "BOSS_MOVE_HIT",
-        target.x,
-        target.y,
-        1.2,
-        undefined,
-        "#ea580c",
-        undefined,
-        boss.id,
-        target.id
-      );
-    }
   }
 
   /**
@@ -2957,273 +1361,6 @@ export class ArenaSimulation {
       rec.bossId
     );
     return true;
-  }
-
-  private stepBossGrabTethers(inputsByCreatureId: Map<number, ControlInput>): void {
-    if (this.bossGrabTethers.length === 0) return;
-    const next: BossGrabTether[] = [];
-    const dmgScale =
-      SIM_CONFIG.difficultyScaling[this.difficulty].damageMult *
-      (this.bossState?.enraged ? 1.3 : 1.0);
-    const mapSpec = ARENA_MAPS[this.mapId] ?? ARENA_MAPS.TRAINING_BASIN;
-
-    for (const gt of this.bossGrabTethers) {
-      gt.ticksRemaining--;
-      const boss = this.creatures.find((c) => c.id === gt.bossCreatureId);
-      const target = this.creatures.find((c) => c.id === gt.targetCreatureId);
-      if (!boss || !boss.alive || !target || !target.alive || target.downed) {
-        continue;
-      }
-
-      // Dash breaks Boss Grab Tether immediately! (Bastion Shield-Burst also breaks immediately on press)
-      const bastionBurstEscape =
-        target.coreBodyPlan === "BASTION" && target.dashChargeTicks > 0 && target.dashCharges > 0;
-      if (target.dashActiveTicks > 0 || bastionBurstEscape) {
-        if (bastionBurstEscape) {
-          target.dashChargeTicks = 0;
-          target.dashCharges = Math.max(0, target.dashCharges - 1);
-          const plan = CORE_BODY_PLANS[target.coreBodyPlan];
-          target.dashRechargeTicks = Math.max(
-            target.dashRechargeTicks,
-            Math.round(plan.dashCooldownTicks * (target.dashCooldownMult ?? 1))
-          );
-          target.iframeTicks = Math.max(target.iframeTicks, 12);
-          const awayX = target.x - boss.x;
-          const awayY = target.y - boss.y;
-          const ad = Math.hypot(awayX, awayY) || 1;
-          applyImpulseAtWorldPoint(
-            target,
-            (awayX / ad) * target.totalMass * 340,
-            (awayY / ad) * target.totalMass * 340,
-            target.x,
-            target.y
-          );
-        }
-        this.emitCue(
-          "DASH_EVADE",
-          target.x,
-          target.y,
-          1.1,
-          target.coreRadius + 28,
-          "#38bdf8",
-          gt.isCrushGrab ? "ESCAPED CLAW!" : "TETHER BROKEN!",
-          target.id,
-          boss.id
-        );
-        continue;
-      }
-
-      const dx = boss.x - target.x;
-      const dy = boss.y - target.y;
-      const dist = Math.hypot(dx, dy) || 1;
-
-      if (gt.isCrushGrab) {
-        // Check sustained pull-away or ally-assist break progress
-        const inp = inputsByCreatureId.get(target.id);
-        const awayX = -dx / dist;
-        const awayY = -dy / dist;
-        if (inp) {
-          const pullDot = inp.moveX * awayX + inp.moveY * awayY;
-          if (pullDot > 0.35) {
-            gt.pullBreakProgress = (gt.pullBreakProgress ?? 0) + 1 / 62;
-          }
-        }
-        if ((gt.pullBreakProgress ?? 0) >= 1 || dist >= gt.breakDist) {
-          applyImpulseAtWorldPoint(
-            target,
-            awayX * target.totalMass * 260,
-            awayY * target.totalMass * 260,
-            target.x,
-            target.y
-          );
-          this.emitCue(
-            "CALLOUT",
-            target.x,
-            target.y,
-            1.1,
-            undefined,
-            "#34d399",
-            "BROKE FREE!",
-            target.id,
-            boss.id
-          );
-          continue;
-        }
-
-        // Timer expired without escape -> CRUSHER THROW toward nearest rim hazard!
-        if (gt.ticksRemaining <= 0) {
-          let throwAng = Math.atan2(target.y, target.x);
-          if (mapSpec.rimHazards && mapSpec.rimHazards.length > 0) {
-            let bestDiff = Infinity;
-            const curAng = Math.atan2(target.y - boss.y, target.x - boss.x);
-            for (const hz of mapSpec.rimHazards) {
-              const dAng = Math.abs(wrapAngleRad(hz.angleRad - curAng));
-              if (dAng < bestDiff) {
-                bestDiff = dAng;
-                throwAng = hz.angleRad;
-              }
-            }
-          }
-          const plan = CORE_BODY_PLANS[target.coreBodyPlan];
-          const throwSpeed = 760 * plan.bossKnockbackTakenMult;
-          applyImpulseAtWorldPoint(
-            target,
-            Math.cos(throwAng) * target.totalMass * throwSpeed,
-            Math.sin(throwAng) * target.totalMass * throwSpeed,
-            target.x,
-            target.y
-          );
-          this.applyDamage(
-            target,
-            0.10 * target.maxHp * dmgScale,
-            { kind: "CORE", organIndex: null, organId: null },
-            boss.x,
-            boss.y,
-            boss,
-            false
-          );
-          this.hitStopTicks = Math.max(this.hitStopTicks, 3);
-          this.emitCue(
-            "BOSS_MOVE_HIT",
-            target.x,
-            target.y,
-            1.4,
-            target.coreRadius + 44,
-            "#f97316",
-            "CRUSHER THROW!",
-            boss.id,
-            target.id
-          );
-          continue;
-        }
-
-        // Pin target into Crusher Claw world position
-        const claw = this.bossState?.breakables.find((b) => b.id === "carapace_crusher_claw");
-        const pinX = claw
-          ? claw.worldX + Math.cos(boss.angle) * 18
-          : boss.x + Math.cos(boss.angle) * (boss.coreRadius + 36);
-        const pinY = claw
-          ? claw.worldY + Math.sin(boss.angle) * 18
-          : boss.y + Math.sin(boss.angle) * (boss.coreRadius + 36);
-        const pdx = pinX - target.x;
-        const pdy = pinY - target.y;
-        const pdist = Math.hypot(pdx, pdy);
-        if (pdist > 14) {
-          const pinForce = Math.min(target.totalMass * 920, target.totalMass * pdist * 14);
-          applyForceAtWorldPoint(
-            target,
-            (pdx / pdist) * pinForce - target.vx * target.totalMass * 2.2,
-            (pdy / pdist) * pinForce - target.vy * target.totalMass * 2.2,
-            target.x,
-            target.y
-          );
-        }
-
-        // Escalating crush ticks while pinned
-        gt.crushTickTimer = (gt.crushTickTimer ?? 22) - 1;
-        if (gt.crushTickTimer <= 0) {
-          gt.crushTickTimer = 24;
-          const cnt = gt.crushTickCount ?? 0;
-          gt.crushTickCount = cnt + 1;
-          const crushDmg = (0.038 + cnt * 0.014) * target.maxHp * dmgScale;
-          this.applyDamage(
-            target,
-            crushDmg,
-            { kind: "CORE", organIndex: null, organId: null },
-            pinX,
-            pinY,
-            boss,
-            false
-          );
-          this.emitCue(
-            "GRINDER_SHRED",
-            target.x,
-            target.y,
-            1.05,
-            target.coreRadius + 16,
-            "#fb7185",
-            "CRUSH!",
-            boss.id,
-            target.id
-          );
-        }
-
-        const timeFrac = 1 - gt.ticksRemaining / Math.max(1, gt.maxTicks);
-        const tensionFrac = Math.max(gt.pullBreakProgress ?? 0, timeFrac);
-        this.telegraphs.push({
-          id: `boss_grab_${gt.id}`,
-          bossCreatureId: boss.id,
-          moveId: "boss_grab_tether",
-          moveName: "CRUSHING! DASH OR PULL FREE",
-          answer: "BREAK_LINE",
-          stage: "ACTIVE",
-          progress: timeFrac,
-          shape: "TETHER",
-          x: pinX,
-          y: pinY,
-          angle: Math.atan2(target.y - pinY, target.x - pinX),
-          radius: Math.hypot(target.x - pinX, target.y - pinY),
-          targetX: target.x,
-          targetY: target.y,
-          tensionFrac,
-        });
-
-        next.push(gt);
-        continue;
-      }
-
-      // Standard Boss Harpoon Tether (Abyssal Angler)
-      if (gt.ticksRemaining <= 0) continue;
-
-      if (dist >= gt.breakDist) {
-        this.emitCue(
-          "CALLOUT",
-          target.x,
-          target.y,
-          1.0,
-          undefined,
-          "#34d399",
-          "BROKE FREE!",
-          target.id,
-          boss.id
-        );
-        continue;
-      }
-
-      if (dist > boss.coreRadius + target.coreRadius + 26) {
-        const pullForce = target.totalMass * 460;
-        applyForceAtWorldPoint(
-          target,
-          (dx / dist) * pullForce,
-          (dy / dist) * pullForce,
-          target.x,
-          target.y
-        );
-      }
-
-      const tensionFrac = Math.max(0, Math.min(1, (dist - 80) / Math.max(40, gt.breakDist - 80)));
-      this.telegraphs.push({
-        id: `boss_grab_${gt.id}`,
-        bossCreatureId: boss.id,
-        moveId: "boss_grab_tether",
-        moveName: "BREAK TETHER!",
-        answer: "BREAK_LINE",
-        stage: "ACTIVE",
-        progress: 1 - gt.ticksRemaining / gt.maxTicks,
-        shape: "TETHER",
-        x: boss.x,
-        y: boss.y,
-        angle: Math.atan2(target.y - boss.y, target.x - boss.x),
-        radius: dist,
-        targetX: target.x,
-        targetY: target.y,
-        tensionFrac,
-      });
-
-      next.push(gt);
-    }
-
-    this.bossGrabTethers = next;
   }
 
   private stepRimHazards(): void {
@@ -4068,9 +2205,9 @@ export class ArenaSimulation {
     this.telegraphs = [];
     if (!this.testDriveMode && this.runPhase !== "VICTORY" && this.runPhase !== "DEFEAT") {
       this.stepWaveProgression();
-      this.stepMinorEnemiesAI();
-      this.stepBossAI();
-      this.stepBossGrabTethers(inputsByCreatureId);
+      stepMinorEnemiesAI(this);
+      stepBossAI(this);
+      stepBossGrabTethers(this, inputsByCreatureId);
       this.stepRimHazards();
       this.stepDownAndRevive(inputsByCreatureId);
     }

@@ -1,0 +1,1044 @@
+/** Boss brain: target choice, move selection, telegraphs, and the tell/active/recovery state machine. */
+import { SIM_CONFIG } from "../config.ts";
+import { stepBossKinematicTranslate, wrapAngleRad } from "./physics.ts";
+import type { BossMoveSpec, BossTelegraph, CreatureEntity } from "./types.ts";
+import { resolveBossMoveHits } from "./bossHits.ts";
+import { DIFFICULTY_ORDER } from "./bosses/registry.ts";
+import type { ArenaSimulation } from "./engine.ts";
+
+/**
+ * Deterministic Threat Table (proximity + decaying damage + stickiness) with optional farthest-player override.
+ */
+function selectBossTarget(
+  sim: ArenaSimulation,
+  boss: CreatureEntity,
+  preferFarthest = false
+): { x: number; y: number; creatureId: number | null } {
+  const alivePlayers = sim.creatures.filter((c) => c.isPlayer && c.alive && !c.downed);
+  if (alivePlayers.length === 0) {
+    return { x: boss.x - 200, y: boss.y, creatureId: null };
+  }
+  if (alivePlayers.length === 1) {
+    const p = alivePlayers[0];
+    return { x: p.x, y: p.y, creatureId: p.id };
+  }
+
+  if (preferFarthest) {
+    let farP = alivePlayers[0];
+    let bestDist = -1;
+    for (const p of alivePlayers) {
+      const d = Math.hypot(p.x - boss.x, p.y - boss.y);
+      if (d > bestDist) {
+        bestDist = d;
+        farP = p;
+      }
+    }
+    return { x: farP.x, y: farP.y, creatureId: farP.id };
+  }
+
+  let chosen = alivePlayers[0];
+  let bestScore = -Infinity;
+  for (const p of alivePlayers) {
+    const dist = Math.hypot(p.x - boss.x, p.y - boss.y);
+    const dmgThreat = sim.threatByPlayerId.get(p.id) ?? 0;
+    const proximityScore = Math.max(0, 520 - dist) * 0.45;
+    const stickyBonus =
+      sim.threatStickyTargetId === p.id && sim.threatStickyTicks > 0 ? 120 : 0;
+    const totalScore = dmgThreat + proximityScore + stickyBonus;
+    if (totalScore > bestScore) {
+      bestScore = totalScore;
+      chosen = p;
+    }
+  }
+
+  if (chosen.id !== sim.threatStickyTargetId) {
+    sim.threatStickyTargetId = chosen.id;
+    sim.threatStickyTicks = 180;
+  }
+  return { x: chosen.x, y: chosen.y, creatureId: chosen.id };
+}
+
+function isMoveDisabledByBreakable(sim: ArenaSimulation, moveId: string): boolean {
+  if (!sim.bossState) return false;
+  const spec = sim.getActiveBossSpec();
+  for (const bSpec of spec.breakables) {
+    if (!bSpec.disablesMoveIds?.includes(moveId)) continue;
+    const bState = sim.bossState.breakables.find((s) => s.id === bSpec.id);
+    if (bState?.broken) return true;
+  }
+  return false;
+}
+
+export function isMoveWeakenedByBreakable(sim: ArenaSimulation, moveId: string): boolean {
+  if (!sim.bossState) return false;
+  const spec = sim.getActiveBossSpec();
+  for (const bSpec of spec.breakables) {
+    if (!bSpec.weakensMoveIds?.includes(moveId)) continue;
+    const bState = sim.bossState.breakables.find((s) => s.id === bSpec.id);
+    if (bState?.broken) return true;
+  }
+  return false;
+}
+
+function pickNextBossMove(
+  sim: ArenaSimulation,
+  boss: CreatureEntity,
+  targetDist: number,
+  targetAngleFromBoss: number
+): BossMoveSpec {
+  const spec = sim.getActiveBossSpec();
+  const bs = sim.bossState!;
+  if (spec.id === "TRAINING_DUMMY") {
+    const moves = spec.moves;
+    const barrage = moves.find((m) => m.id === "dummy_target_barrage");
+    if (barrage && targetDist > 340 && !sim.bossMoveCooldowns.has(barrage.id)) {
+      return barrage;
+    }
+    const next = moves[sim.bossMoveCursor % moves.length];
+    sim.bossMoveCursor++;
+    return next;
+  }
+
+  const rearAngle = wrapAngleRad(boss.angle + Math.PI);
+  const diffFromRear = Math.abs(wrapAngleRad(targetAngleFromBoss - rearAngle));
+  // Rear dwell arc (±63.25°) slightly exceeds weak-point arc (±57.5°) -> ZERO safe rear camping gap!
+  const isTargetInRear = diffFromRear <= bs.rearWeakArcRad * 0.55;
+  const behindTicks = bs.targetBehindTicks ?? 0;
+  const rearBurstReady = (bs.rearWeakpointDamageAccum ?? 0) >= boss.maxHp * 0.10;
+
+  // Priority 1: Immediate Shell-Snap Pivot counter after sustained rear weak-point burst!
+  if (isTargetInRear && rearBurstReady) {
+    const snapMove = spec.moves.find(
+      (m) =>
+        m.isRearCounterPivot &&
+        !isMoveDisabledByBreakable(sim, m.id) &&
+        !sim.bossMoveCooldowns.has(m.id) &&
+        !(m.id === sim.bossLastMoveId && sim.bossConsecutiveMoveCount >= 2)
+    );
+    if (snapMove) return snapMove;
+  }
+
+  const passesSideCheck = (m: BossMoveSpec): boolean => {
+    if (m.sideRequirement === "REAR") {
+      const minTicks = m.isRearCounterPivot && rearBurstReady ? 0 : (m.minBehindTicks ?? 0);
+      return isTargetInRear && targetDist <= m.radius + 95 && behindTicks >= minTicks;
+    }
+    if (m.sideRequirement === "FRONT") {
+      return !isTargetInRear;
+    }
+    return true;
+  };
+
+  const diffOrd = DIFFICULTY_ORDER[sim.difficulty];
+  let eligible = spec.moves.filter((m) => {
+    if (m.minPhase && bs.phase < m.minPhase) return false;
+    if (m.minDifficulty && diffOrd < DIFFICULTY_ORDER[m.minDifficulty]) return false;
+    if (isMoveDisabledByBreakable(sim, m.id)) return false;
+    if (sim.bossMoveCooldowns.has(m.id)) return false;
+    if (m.id === sim.bossLastMoveId && sim.bossConsecutiveMoveCount >= 2) return false;
+    if (!passesSideCheck(m)) return false;
+    return true;
+  });
+
+  // Priority 2: Guaranteed signature slot while the parts behind the signature moves are unbroken
+  const targetPlayer =
+    bs.targetCreatureId !== null
+      ? sim.creatures.find((c) => c.id === bs.targetCreatureId) ?? null
+      : null;
+  const targetSpeed = targetPlayer ? Math.hypot(targetPlayer.vx, targetPlayer.vy) : 250;
+  const signatureMoves = spec.moves.filter((m) => m.isSignature);
+  const signatureDue =
+    spec.signatureMoveInterval !== undefined &&
+    sim.bossMovesSinceSignature >= spec.signatureMoveInterval &&
+    !signatureMoves.some((m) => isMoveDisabledByBreakable(sim, m.id));
+
+  if (signatureDue && !isTargetInRear) {
+    const sigMoves = eligible.filter((m) => m.isSignature);
+    if (sigMoves.length > 0) {
+      eligible = sigMoves;
+    }
+  }
+
+  // Fallback NEVER drops sideRequirement (never whiffs a FRONT move at a player standing behind!)
+  let pool = eligible;
+  if (pool.length === 0) {
+    pool = spec.moves.filter((m) => {
+      if (m.minPhase && bs.phase < m.minPhase) return false;
+      if (m.minDifficulty && diffOrd < DIFFICULTY_ORDER[m.minDifficulty]) return false;
+      if (isMoveDisabledByBreakable(sim, m.id)) return false;
+      if (isTargetInRear) {
+        return m.sideRequirement !== "FRONT";
+      }
+      return m.sideRequirement !== "REAR";
+    });
+  }
+
+  const candidates =
+    pool.length > 0
+      ? pool
+      : spec.moves.filter((m) =>
+          isTargetInRear ? m.sideRequirement !== "FRONT" : m.sideRequirement !== "REAR"
+        );
+  const finalCandidates = candidates.length > 0 ? candidates : spec.moves;
+
+  let totalWeight = 0;
+  const weights = finalCandidates.map((m) => {
+    let w = m.weight;
+    if (m.sideRequirement === "REAR" && isTargetInRear) w *= 3.2;
+    if (m.isRearCounterPivot && rearBurstReady) w *= 3.5;
+    // Punish a front hunter who is hitting a breakable part or standing still
+    if (
+      m.punishExposedFrontWeightMult !== undefined &&
+      !isTargetInRear &&
+      targetDist <= m.radius + 20 &&
+      (sim.bossTicksSincePartHit <= 95 || targetSpeed < 165)
+    ) {
+      w *= m.punishExposedFrontWeightMult;
+    }
+    if (m.rangeBand === "CLOSE" && targetDist < 260) w *= 1.8;
+    else if (m.rangeBand === "CLOSE" && targetDist > 360) w *= 0.30;
+    else if (m.rangeBand === "FAR" && targetDist > 320) w *= 2.2;
+    else if (m.rangeBand === "FAR" && targetDist < 190) w *= 0.35;
+    else if (m.rangeBand === "MID" && targetDist >= 240 && targetDist <= 460) w *= 2.1;
+    else if (m.rangeBand === "MID" && targetDist < 170) w *= 0.45;
+    if (m.id === sim.bossLastMoveId) w *= 0.45;
+    totalWeight += w;
+    return w;
+  });
+
+  let roll = sim.prng.next() * totalWeight;
+  for (let i = 0; i < finalCandidates.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return finalCandidates[i];
+  }
+  return finalCandidates[0];
+}
+
+export function startBossMove(sim: ArenaSimulation, move: BossMoveSpec): void {
+  const boss = sim.getBoss();
+  if (!boss || !sim.bossState) return;
+  const target = selectBossTarget(sim, boss, Boolean(move.targetFarthest));
+  const tellTicks =
+    sim.difficulty === "NIGHTMARE"
+      ? move.nightmareTellTicks ??
+        Math.max(SIM_CONFIG.bossMinTellNightmareTicks, Math.round(move.tellTicks * 0.72))
+      : sim.difficulty === "HARD"
+      ? move.hardTellTicks ??
+        Math.max(SIM_CONFIG.bossMinTellNormalTicks, Math.round(move.tellTicks * 0.88))
+      : move.tellTicks;
+  sim.bossMoveBraceStaggerAwarded = 0;
+
+  if (move.id === sim.bossLastMoveId) {
+    sim.bossConsecutiveMoveCount++;
+  } else {
+    sim.bossLastMoveId = move.id;
+    sim.bossConsecutiveMoveCount = 1;
+  }
+
+  // Track the signature move rotation
+  if (move.isSignature) {
+    sim.bossMovesSinceSignature = 0;
+  } else if (move.sideRequirement === "FRONT" || move.sideRequirement === "ANY") {
+    sim.bossMovesSinceSignature++;
+  }
+
+  if (move.isRearCounterPivot) {
+    sim.bossState.rearWeakpointDamageAccum = 0;
+    sim.bossCounterPivotSideSign = sim.bossCounterPivotSideSign > 0 ? -1 : 1;
+  }
+
+  sim.bossState.stage = "TELL";
+  sim.bossState.activeMoveId = move.id;
+  sim.bossState.activeMoveName = move.name;
+  sim.bossState.activeMoveAnswer = move.answer;
+  sim.bossState.stageTicksRemaining = tellTicks;
+  sim.bossState.stageTotalTicks = tellTicks;
+  sim.bossState.targetCreatureId = target.creatureId;
+  sim.bossState.relocateTargetX = undefined;
+  sim.bossState.relocateTargetY = undefined;
+  sim.bossState.burrowSubmerged = Boolean(move.isBurrowCharge);
+  sim.bossState.burrowCrashRecovery = false;
+  sim.bossBarrageZones = [];
+
+  if (move.isPylonRelocate) {
+    // Pick the farthest anchor pylon as telegraphed relocation target
+    const pylons = sim.arenaToys.filter((t) => t.kind === "ANCHOR_PYLON");
+    let bestX = -boss.x * 0.7;
+    let bestY = -boss.y * 0.7;
+    let bestD = -1;
+    for (const p of pylons) {
+      const d = Math.hypot(p.x - boss.x, p.y - boss.y);
+      if (d > bestD) {
+        bestD = d;
+        bestX = p.x * 0.78;
+        bestY = p.y * 0.78;
+      }
+    }
+    const dest = sim.clampArenaPoint(bestX, bestY, boss.coreRadius + 55);
+    sim.bossState.relocateTargetX = dest.x;
+    sim.bossState.relocateTargetY = dest.y;
+    sim.bossLockedTargetX = dest.x;
+    sim.bossLockedTargetY = dest.y;
+    sim.bossLockedAngle = Math.atan2(dest.y - boss.y, dest.x - boss.x);
+  } else if (move.noPivot || move.isRearCounterPivot) {
+    // Hold facing rock-steady during TELL (Shell-Snap snaps 180° when ACTIVE begins!)
+    sim.bossLockedAngle = boss.angle;
+    const lockedPt = sim.clampArenaPoint(target.x, target.y, 60);
+    sim.bossLockedTargetX = lockedPt.x;
+    sim.bossLockedTargetY = lockedPt.y;
+  } else {
+    const baseAngle = Math.atan2(target.y - boss.y, target.x - boss.x);
+    if (move.shape === "CONE" && move.sideRequirement === "FRONT") {
+      // Clamp initial sweep aim near current body facing so floor telegraph and crab body never disagree
+      const delta = wrapAngleRad(baseAngle - boss.angle);
+      const clamped = Math.max(-0.52, Math.min(0.52, delta));
+      sim.bossLockedAngle = wrapAngleRad(boss.angle + clamped);
+    } else {
+      sim.bossLockedAngle = move.isRearAttack ? wrapAngleRad(baseAngle + Math.PI) : baseAngle;
+    }
+    const lockedPt = sim.clampArenaPoint(target.x, target.y, 60);
+    sim.bossLockedTargetX = lockedPt.x;
+    sim.bossLockedTargetY = lockedPt.y;
+  }
+
+  if (move.isBurrowCharge || move.isChargeDash) {
+    sim.bossChargeOriginX = boss.x;
+    sim.bossChargeOriginY = boss.y;
+    sim.bossChargePrevX = boss.x;
+    sim.bossChargePrevY = boss.y;
+  }
+
+  // Multi-zone Siege Barrage & velocity-leading Rubble Spit volleys
+  if (move.isMultiBarrage) {
+    const weakened = isMoveWeakenedByBreakable(sim, move.id);
+    const tierCount =
+      sim.difficulty === "NIGHTMARE"
+        ? move.nightmareBarrageCount ?? move.hardBarrageCount ?? move.barrageCount ?? 3
+        : sim.difficulty === "HARD"
+        ? move.hardBarrageCount ?? move.barrageCount ?? 3
+        : move.barrageCount ?? 3;
+    const count = Math.max(1, tierCount - (weakened ? 1 : 0));
+    const rad = move.radius * (weakened ? 0.85 : 1);
+    sim.bossBarrageZones.push({ x: sim.bossLockedTargetX, y: sim.bossLockedTargetY, radius: rad });
+
+    const shouldLead =
+      Boolean(move.leadBarrageVelocity) &&
+      (!move.leadBarrageMinDifficulty ||
+        DIFFICULTY_ORDER[sim.difficulty] >= DIFFICULTY_ORDER[move.leadBarrageMinDifficulty]);
+
+    if (shouldLead && count >= 2) {
+      const targetEntity =
+        target.creatureId !== null
+          ? sim.creatures.find((c) => c.id === target.creatureId) ?? null
+          : null;
+      const tvx = targetEntity?.vx ?? 0;
+      const tvy = targetEntity?.vy ?? 0;
+      const tSpd = Math.hypot(tvx, tvy);
+      // Lead target's movement direction (or orbit tangent if paused) to punish predictable ranged kiting
+      const leadAng =
+        tSpd > 35
+          ? Math.atan2(tvy, tvx)
+          : Math.atan2(sim.bossLockedTargetY - boss.y, sim.bossLockedTargetX - boss.x) + Math.PI * 0.5;
+      const leadDist = Math.max(rad * 1.52, Math.min(rad * 2.15, tSpd * 0.56));
+      const p2 = sim.clampArenaPoint(
+        sim.bossLockedTargetX + Math.cos(leadAng) * leadDist,
+        sim.bossLockedTargetY + Math.sin(leadAng) * leadDist,
+        70
+      );
+      sim.bossBarrageZones.push({ x: p2.x, y: p2.y, radius: rad * 0.94 });
+      for (let i = 2; i < count; i++) {
+        const altAng = leadAng + (i % 2 === 0 ? Math.PI * 0.74 : -Math.PI * 0.74);
+        const pt = sim.clampArenaPoint(
+          sim.bossLockedTargetX + Math.cos(altAng) * (rad * 1.68),
+          sim.bossLockedTargetY + Math.sin(altAng) * (rad * 1.68),
+          70
+        );
+        sim.bossBarrageZones.push({ x: pt.x, y: pt.y, radius: rad * 0.90 });
+      }
+    } else {
+      for (let i = 1; i < count; i++) {
+        const ang = (i * Math.PI * 2) / Math.max(2, count) + sim.tick * 0.03;
+        const offDist = rad * 1.72;
+        const pt = sim.clampArenaPoint(
+          sim.bossLockedTargetX + Math.cos(ang) * offDist,
+          sim.bossLockedTargetY + Math.sin(ang) * offDist,
+          70
+        );
+        sim.bossBarrageZones.push({ x: pt.x, y: pt.y, radius: rad * 0.92 });
+      }
+    }
+  }
+
+  sim.bossMoveHitPlayerIds.clear();
+
+  sim.emitCue(
+    "BOSS_TELL",
+    move.shape === "TARGET_ZONE" ? sim.bossLockedTargetX : boss.x,
+    move.shape === "TARGET_ZONE" ? sim.bossLockedTargetY : boss.y,
+    1.05,
+    move.radius,
+    move.answer === "DASH_THROUGH" ? "#38bdf8" : "#ea580c",
+    move.name,
+    boss.id
+  );
+}
+
+function buildBossTelegraphs(
+  sim: ArenaSimulation,
+  boss: CreatureEntity,
+  move: BossMoveSpec,
+  stage: "TELL" | "ACTIVE",
+  progress: number,
+  currentRingRadius: number
+): BossTelegraph[] {
+  const weakened = isMoveWeakenedByBreakable(sim, move.id);
+  const effRadius = move.radius * (weakened ? 0.86 : 1);
+
+  // Hard+ SPREAD: in 2P co-op each alive player carries a spread circle; in Solo, fall back to the move's native shape (boss-centered CIRCLE or ground-anchored TARGET_ZONE)
+  if (move.coopMechanic === "SPREAD") {
+    const alivePlayers = sim.creatures.filter((c) => c.isPlayer && c.alive && !c.downed);
+    if (alivePlayers.length >= 2) {
+      return alivePlayers.map((p, idx) => ({
+        id: `${boss.id}_${move.id}_spread_${idx}`,
+        bossCreatureId: boss.id,
+        moveId: move.id,
+        moveName: `${move.name} (SPREAD)`,
+        answer: "SPREAD",
+        stage,
+        progress,
+        shape: "TARGET_ZONE",
+        x: p.x,
+        y: p.y,
+        angle: 0,
+        radius: effRadius,
+        targetX: p.x,
+        targetY: p.y,
+      }));
+    }
+    const isBossCircle = move.shape === "CIRCLE";
+    return [
+      {
+        id: `${boss.id}_${move.id}_solo_${isBossCircle ? "circle" : "zone"}`,
+        bossCreatureId: boss.id,
+        moveId: move.id,
+        moveName: move.name,
+        answer: "MOVE_OUT",
+        stage,
+        progress,
+        shape: isBossCircle ? "CIRCLE" : "TARGET_ZONE",
+        x: isBossCircle ? boss.x : sim.bossLockedTargetX,
+        y: isBossCircle ? boss.y : sim.bossLockedTargetY,
+        angle: 0,
+        radius: effRadius,
+        targetX: isBossCircle ? boss.x : sim.bossLockedTargetX,
+        targetY: isBossCircle ? boss.y : sim.bossLockedTargetY,
+      },
+    ];
+  }
+
+  // Hard+ STACK: single shared target circle following target slightly then locking
+  if (move.coopMechanic === "STACK") {
+    return [
+      {
+        id: `${boss.id}_${move.id}_stack`,
+        bossCreatureId: boss.id,
+        moveId: move.id,
+        moveName: `${move.name} (STACK)`,
+        answer: "STACK",
+        stage,
+        progress,
+        shape: "TARGET_ZONE",
+        x: sim.bossLockedTargetX,
+        y: sim.bossLockedTargetY,
+        angle: 0,
+        radius: effRadius,
+        targetX: sim.bossLockedTargetX,
+        targetY: sim.bossLockedTargetY,
+      },
+    ];
+  }
+
+  // Multi-zone Siege Barrage
+  if (move.isMultiBarrage && sim.bossBarrageZones.length > 0) {
+    return sim.bossBarrageZones.map((z, idx) => ({
+      id: `${boss.id}_${move.id}_barrage_${idx}`,
+      bossCreatureId: boss.id,
+      moveId: move.id,
+      moveName: idx === 0 ? move.name : "",
+      answer: move.answer,
+      stage,
+      progress,
+      shape: "TARGET_ZONE",
+      x: z.x,
+      y: z.y,
+      angle: 0,
+      radius: z.radius,
+      targetX: z.x,
+      targetY: z.y,
+    }));
+  }
+
+  // Standard single telegraph (CONE / RING / CIRCLE / LINE / TARGET_ZONE)
+  const isZone = move.shape === "TARGET_ZONE";
+  const isBurrow = Boolean(move.isBurrowCharge);
+  const drawAngle = move.isRearAttack
+    ? wrapAngleRad(boss.angle + Math.PI)
+    : sim.bossLockedAngle;
+  const lineLen =
+    move.isPylonRelocate &&
+    sim.bossState?.relocateTargetX !== undefined &&
+    sim.bossState?.relocateTargetY !== undefined
+      ? Math.hypot(
+          sim.bossState.relocateTargetX - boss.x,
+          sim.bossState.relocateTargetY - boss.y
+        )
+      : effRadius;
+
+  return [
+    {
+      id: `${boss.id}_${move.id}_${stage}`,
+      bossCreatureId: boss.id,
+      moveId: move.id,
+      moveName: move.name,
+      answer: move.answer,
+      stage,
+      progress,
+      shape: move.shape,
+      x: isZone ? sim.bossLockedTargetX : isBurrow ? sim.bossChargeOriginX : boss.x,
+      y: isZone ? sim.bossLockedTargetY : isBurrow ? sim.bossChargeOriginY : boss.y,
+      angle: drawAngle,
+      radius: effRadius,
+      innerRadius: move.innerRadius,
+      currentRadius: move.shape === "RING" ? currentRingRadius : effRadius,
+      ringWidth: move.ringWidth,
+      arcRad: move.arcRad,
+      width: move.width,
+      length: move.shape === "LINE" ? lineLen : undefined,
+      isBurrowTrail: isBurrow,
+      targetX: isZone
+        ? sim.bossLockedTargetX
+        : move.isPylonRelocate
+        ? sim.bossState?.relocateTargetX
+        : undefined,
+      targetY: isZone
+        ? sim.bossLockedTargetY
+        : move.isPylonRelocate
+        ? sim.bossState?.relocateTargetY
+        : undefined,
+    },
+  ];
+}
+
+export function stepBossAI(sim: ArenaSimulation): void {
+  const boss = sim.getBoss();
+  const bs = sim.bossState;
+  if (!boss || !bs || !boss.alive) {
+    return;
+  }
+
+  const spec = sim.getActiveBossSpec();
+
+  // Update breakables flash & regrow timers
+  sim.syncBossBreakablesWorldTransforms(boss);
+  for (const b of bs.breakables) {
+    if (b.flashTicks > 0) b.flashTicks--;
+    if (b.broken) {
+      b.regrowTicksRemaining = Math.max(0, b.regrowTicksRemaining - 1);
+      if (b.regrowTicksRemaining <= 0) {
+        b.broken = false;
+        b.hp = Math.round(b.maxHp * 0.8);
+        sim.emitCue(
+          "BOSS_PART_REGROW",
+          b.worldX,
+          b.worldY,
+          1.1,
+          b.radius + 28,
+          "#fbbf24",
+          `${b.name.toUpperCase()} REGROWN`,
+          boss.id,
+          undefined,
+          b.organDropId
+        );
+      }
+    }
+  }
+
+  // Front armor crack countdown & idle crack-meter decay
+  if (bs.frontArmorCrackedTicks > 0) {
+    bs.frontArmorCrackedTicks--;
+  } else if (bs.frontArmorDamage > 0 && bs.frontArmorCrackThreshold > 0) {
+    bs.ticksSinceFrontArmorHit = (bs.ticksSinceFrontArmorHit ?? 0) + 1;
+    if (bs.ticksSinceFrontArmorHit >= SIM_CONFIG.bossFrontArmorCrackDecayDelayTicks) {
+      const decayPerTick =
+        bs.frontArmorCrackThreshold * SIM_CONFIG.bossFrontArmorCrackDecayPerSecFrac * SIM_CONFIG.dt;
+      bs.frontArmorDamage = Math.max(0, bs.frontArmorDamage - decayPerTick);
+    }
+  }
+
+  // Stagger decay after 3.0s without stagger input (makes topples an earned burst window)
+  if (bs.stage !== "STAGGERED" && bs.stagger > 0 && bs.bossId !== "TRAINING_DUMMY") {
+    bs.ticksSinceLastStagger = (bs.ticksSinceLastStagger ?? 0) + 1;
+    if (bs.ticksSinceLastStagger >= SIM_CONFIG.bossStaggerDecayDelayTicks) {
+      const decayPerTick =
+        bs.maxStagger * SIM_CONFIG.bossStaggerDecayPerSecFrac * SIM_CONFIG.dt;
+      bs.stagger = Math.max(0, bs.stagger - decayPerTick);
+    }
+  }
+
+  // Speed-driven locomotion phase for leg stride animation
+  const movedDist = Math.hypot(boss.x - sim.bossPrevX, boss.y - sim.bossPrevY);
+  const turnedDist = Math.abs(wrapAngleRad(boss.angle - sim.bossPrevAngle)) * boss.coreRadius;
+  bs.locomotionPhase = (bs.locomotionPhase ?? 0) + (movedDist + turnedDist * 0.85) * 0.055;
+  sim.bossPrevX = boss.x;
+  sim.bossPrevY = boss.y;
+  sim.bossPrevAngle = boss.angle;
+
+  // Threat decay & stickiness timer
+  if (sim.threatStickyTicks > 0) sim.threatStickyTicks--;
+  for (const [pid, val] of sim.threatByPlayerId.entries()) {
+    sim.threatByPlayerId.set(pid, val * 0.992);
+  }
+
+  // Phase 2 transition at phase2HpFrac (55% HP) — Carapace Tyrant sheds outer plates for faster turns
+  if (bs.phase === 1 && spec.phase2HpFrac > 0 && boss.hp / boss.maxHp <= spec.phase2HpFrac) {
+    bs.phase = 2;
+    if (spec.phase2ShellDamageMult !== undefined) {
+      bs.shellDamageMult =
+        sim.difficulty === "NIGHTMARE" && spec.nightmarePhase2ShellDamageMult !== undefined
+          ? spec.nightmarePhase2ShellDamageMult
+          : spec.phase2ShellDamageMult;
+      bs.phase2PlatesShed = true;
+    }
+    sim.emitCue(
+      "CALLOUT",
+      boss.x,
+      boss.y - boss.coreRadius - 26,
+      1.45,
+      boss.coreRadius + 84,
+      "#f97316",
+      spec.phase2ShellDamageMult !== undefined ? "PHASE 2 — PLATES SHED!" : "PHASE 2!",
+      boss.id
+    );
+  }
+
+  // Soft enrage at 2x target duration (real bosses only)
+  if (spec.id !== "TRAINING_DUMMY" && !bs.enraged) {
+    const targetSec = spec.targetDurationSec[sim.difficulty] ?? 150;
+    if (sim.getFightDurationSec() >= targetSec * 2.0) {
+      bs.enraged = true;
+      sim.emitCue(
+        "CALLOUT",
+        boss.x,
+        boss.y - boss.coreRadius - 28,
+        1.4,
+        boss.coreRadius + 90,
+        "#ef4444",
+        "ENRAGE!",
+        boss.id
+      );
+    }
+  }
+
+  // Decrement move & combo cooldowns
+  if (sim.bossComboCooldownTicks > 0) sim.bossComboCooldownTicks--;
+  for (const [id, cd] of sim.bossMoveCooldowns.entries()) {
+    if (cd > 1) sim.bossMoveCooldowns.set(id, cd - 1);
+    else sim.bossMoveCooldowns.delete(id);
+  }
+
+  const target = selectBossTarget(sim, boss, false);
+  bs.targetCreatureId = target.creatureId;
+
+  // Track claw hit recency & continuous rear-dwell time (aligned with weak-point arc -> zero safe gap!)
+  sim.bossTicksSincePartHit = Math.min(9999, sim.bossTicksSincePartHit + 1);
+  const toTargetDx = target.x - boss.x;
+  const toTargetDy = target.y - boss.y;
+  const toTargetDist = Math.hypot(toTargetDx, toTargetDy);
+  const toTargetAng = Math.atan2(toTargetDy, toTargetDx);
+  const rearAngle = wrapAngleRad(boss.angle + Math.PI);
+  const isBehind =
+    Math.abs(wrapAngleRad(toTargetAng - rearAngle)) <= bs.rearWeakArcRad * 0.55 &&
+    toTargetDist <= 380;
+  if (isBehind && bs.stage !== "STAGGERED") {
+    bs.targetBehindTicks = (bs.targetBehindTicks ?? 0) + 1;
+  } else {
+    bs.targetBehindTicks = Math.max(0, (bs.targetBehindTicks ?? 0) - 2);
+    bs.rearWeakpointDamageAccum = (bs.rearWeakpointDamageAccum ?? 0) * 0.992;
+  }
+
+  const activeMove = bs.activeMoveId
+    ? spec.moves.find((m) => m.id === bs.activeMoveId) ?? null
+    : null;
+
+  if (bs.stage === "STAGGERED") {
+    bs.burrowSubmerged = false;
+    bs.staggeredTicks = Math.max(0, bs.staggeredTicks - 1);
+    bs.stageTicksRemaining = bs.staggeredTicks;
+    if (bs.staggeredTicks <= 0) {
+      bs.stagger = 0;
+      bs.ticksSinceLastStagger = 0;
+      // Escalating stagger resistance after each topple on real bosses (stricter in co-op to prevent chain-staggers)
+      if (bs.bossId !== "TRAINING_DUMMY") {
+        const isCoop = sim.getPlayerCount() > 1;
+        const baseMax = bs.baseMaxStagger ?? bs.maxStagger;
+        const topples = bs.staggerCount ?? 1;
+        const perTopple = isCoop
+          ? SIM_CONFIG.bossCoopStaggerEscalationPerTopple
+          : SIM_CONFIG.bossStaggerEscalationPerTopple;
+        const capMult = isCoop
+          ? SIM_CONFIG.bossCoopStaggerEscalationCapMult
+          : SIM_CONFIG.bossStaggerEscalationCapMult;
+        const escMult = Math.min(capMult, 1 + topples * perTopple);
+        bs.maxStagger = Math.round(baseMax * escMult);
+      }
+      bs.stage = "IDLE";
+      bs.stageTicksRemaining = Math.round(spec.idlePauseTicks * 0.65);
+      bs.stageTotalTicks = bs.stageTicksRemaining;
+      if (sim.queuedBossMoveId) {
+        const queued = spec.moves.find((m) => m.id === sim.queuedBossMoveId);
+        sim.queuedBossMoveId = null;
+        if (queued) startBossMove(sim, queued);
+      }
+    }
+    return;
+  }
+
+  if (bs.stage === "IDLE") {
+    bs.burrowSubmerged = false;
+    bs.burrowCrashRecovery = false;
+    const dx = toTargetDx;
+    const dy = toTargetDy;
+    const dist = toTargetDist;
+
+    // Stepped shuffle turning with accelerating momentum when consecutive steps fail to square up!
+    if (spec.steppedTurnAngleRad && spec.steppedTurnAngleRad > 0) {
+      if ((bs.stepTurnPauseTicks ?? 0) > 0) {
+        bs.stepTurnPauseTicks = (bs.stepTurnPauseTicks ?? 0) - 1;
+      } else {
+        const angleErr = wrapAngleRad(toTargetAng - boss.angle);
+        if (Math.abs(angleErr) > 0.16) {
+          const misses = bs.stepTurnConsecutiveMisses ?? 0;
+          const stepAngle = spec.steppedTurnAngleRad * (1 + 0.28 * misses);
+          const stepMag = Math.min(Math.abs(angleErr), stepAngle);
+          sim.bossLockedAngle = wrapAngleRad(boss.angle + Math.sign(angleErr) * stepMag);
+          const remErr = Math.abs(angleErr) - stepMag;
+          if (remErr > 0.42) {
+            bs.stepTurnConsecutiveMisses = Math.min(3, misses + 1);
+          } else if (Math.abs(angleErr) <= 0.45) {
+            bs.stepTurnConsecutiveMisses = 0;
+          }
+          const pauseBase =
+            bs.phase === 2
+              ? spec.phase2SteppedTurnPauseTicks ?? 16
+              : spec.steppedTurnPauseTicks ?? 26;
+          const tierTurnMult = SIM_CONFIG.difficultyScaling[sim.difficulty].idlePauseMult;
+          const scaledPause = Math.max(7, Math.round(pauseBase * tierTurnMult * Math.pow(0.72, misses)));
+          bs.stepTurnPauseTicks = bs.enraged ? Math.max(6, Math.round(scaledPause * 0.75)) : scaledPause;
+        } else {
+          bs.stepTurnConsecutiveMisses = 0;
+        }
+      }
+    } else {
+      sim.bossLockedAngle = toTargetAng;
+    }
+
+    // Mobile boss pursuit during IDLE (stepped-turn bosses advance primarily when oriented forward)
+    if (spec.moveSpeed > 0 && dist > boss.coreRadius + 110) {
+      const frontAlign = Math.abs(wrapAngleRad(toTargetAng - boss.angle));
+      const alignMult = spec.steppedTurnAngleRad ? (frontAlign < Math.PI * 0.58 ? 1.0 : 0.45) : 1.0;
+      const speed =
+        spec.moveSpeed *
+        alignMult *
+        (bs.phase === 2 ? 1.15 : 1.0) *
+        (bs.enraged ? 1.2 : 1.0);
+      stepBossKinematicTranslate(
+        boss,
+        (dx / dist) * speed,
+        (dy / dist) * speed,
+        SIM_CONFIG.dt,
+        sim.arenaRadius
+      );
+    }
+
+    if (bs.autoCycleMoves) {
+      const rearCounter = spec.moves.find((m) => m.isRearCounterPivot);
+      // Cut the idle pause short if a flanker has dealt a heavy rear burst and the rear counter is ready
+      if (
+        rearCounter &&
+        isBehind &&
+        (bs.rearWeakpointDamageAccum ?? 0) >= boss.maxHp * 0.10 &&
+        !sim.bossMoveCooldowns.has(rearCounter.id)
+      ) {
+        bs.stageTicksRemaining = Math.min(bs.stageTicksRemaining, 5);
+      }
+      bs.stageTicksRemaining--;
+      if (bs.stageTicksRemaining <= 0) {
+        const nextMove = pickNextBossMove(sim, boss, dist, toTargetAng);
+        startBossMove(sim, nextMove);
+      }
+    }
+    return;
+  }
+
+  if (!activeMove) {
+    bs.stage = "IDLE";
+    bs.stageTicksRemaining = spec.idlePauseTicks;
+    bs.stageTotalTicks = spec.idlePauseTicks;
+    return;
+  }
+
+  if (bs.stage === "TELL") {
+    const elapsed = bs.stageTotalTicks - bs.stageTicksRemaining;
+    const progress = Math.max(0, Math.min(1, elapsed / Math.max(1, bs.stageTotalTicks)));
+
+    if (!activeMove.isPylonRelocate && !activeMove.noPivot && !activeMove.isRearCounterPivot) {
+      const trackTarget = selectBossTarget(sim, boss, Boolean(activeMove.targetFarthest));
+      if (activeMove.shape === "TARGET_ZONE" && !activeMove.isMultiBarrage) {
+        if (progress < 0.28) {
+          const lockedPt = sim.clampArenaPoint(trackTarget.x, trackTarget.y, 60);
+          sim.bossLockedTargetX = lockedPt.x;
+          sim.bossLockedTargetY = lockedPt.y;
+          sim.bossLockedAngle = Math.atan2(lockedPt.y - boss.y, lockedPt.x - boss.x);
+        }
+      } else if (activeMove.isBurrowCharge) {
+        if (progress < 0.22) {
+          sim.bossLockedAngle = Math.atan2(trackTarget.y - boss.y, trackTarget.x - boss.x);
+        }
+        sim.bossChargeOriginX = boss.x;
+        sim.bossChargeOriginY = boss.y;
+        sim.bossChargePrevX = boss.x;
+        sim.bossChargePrevY = boss.y;
+      } else if (activeMove.shape === "CONE" && activeMove.sideRequirement === "FRONT") {
+        // Lock cone early so crab body and floor wedge match 100% through tell
+        if (progress < 0.16) {
+          const ang = Math.atan2(trackTarget.y - boss.y, trackTarget.x - boss.x);
+          const delta = wrapAngleRad(ang - boss.angle);
+          sim.bossLockedAngle = wrapAngleRad(boss.angle + Math.max(-0.52, Math.min(0.52, delta)));
+        }
+      } else if (progress < 0.30 && !activeMove.isMultiBarrage) {
+        const ang = Math.atan2(trackTarget.y - boss.y, trackTarget.x - boss.x);
+        sim.bossLockedAngle = activeMove.isRearAttack ? wrapAngleRad(ang + Math.PI) : ang;
+      }
+    }
+
+    const tgs = buildBossTelegraphs(sim, boss, activeMove, "TELL", progress, activeMove.innerRadius ?? 90);
+    for (const tg of tgs) sim.telegraphs.push(tg);
+
+    bs.stageTicksRemaining--;
+    if (bs.stageTicksRemaining <= 0) {
+      bs.stage = "ACTIVE";
+      bs.stageTicksRemaining = activeMove.activeTicks;
+      bs.stageTotalTicks = activeMove.activeTicks;
+      sim.bossMoveHitPlayerIds.clear();
+      if (activeMove.isRearCounterPivot) {
+        // Snap 180° directly toward the flanker as the shock-jolt fires!
+        sim.bossLockedAngle = toTargetAng;
+        bs.stepTurnConsecutiveMisses = 0;
+        sim.emitCue(
+          "CALLOUT",
+          boss.x,
+          boss.y - boss.coreRadius - 24,
+          1.2,
+          activeMove.radius,
+          "#fb923c",
+          "SHELL-SNAP PIVOT!",
+          boss.id
+        );
+      }
+      if (activeMove.isBurrowCharge || activeMove.isChargeDash) {
+        sim.bossChargeOriginX = boss.x;
+        sim.bossChargeOriginY = boss.y;
+        sim.bossChargePrevX = boss.x;
+        sim.bossChargePrevY = boss.y;
+      }
+    }
+    return;
+  }
+
+  if (bs.stage === "ACTIVE") {
+    const elapsed = bs.stageTotalTicks - bs.stageTicksRemaining;
+    const progress = Math.max(0, Math.min(1, elapsed / Math.max(1, bs.stageTotalTicks)));
+    const innerR = activeMove.innerRadius ?? boss.coreRadius + 16;
+    const currentRadius =
+      activeMove.shape === "RING"
+        ? innerR + (activeMove.radius - innerR) * progress
+        : activeMove.radius;
+
+    // Active Boss Locomotion (Burrow Charge / Maw Lunge / Shell-Snap Sidestep / Pylon Relocate)
+    let burrowCrashed = false;
+    let crashLabel = "BURROW CRASH!";
+    let crashRecoveryTicks = 132; // ~2.2s slumped recovery when baited into rock or rim!
+
+    if (activeMove.isRearCounterPivot) {
+      // Brisk lateral skitter (~104px over 12 ticks) while snapping 180° to reset rear camping!
+      const sideAng = sim.bossLockedAngle + sim.bossCounterPivotSideSign * (Math.PI * 0.5);
+      stepBossKinematicTranslate(
+        boss,
+        Math.cos(sideAng) * 520,
+        Math.sin(sideAng) * 520,
+        SIM_CONFIG.dt,
+        sim.arenaRadius
+      );
+    } else if (activeMove.isChargeDash) {
+      sim.bossChargePrevX = boss.x;
+      sim.bossChargePrevY = boss.y;
+      const spd = activeMove.chargeSpeed ?? 960;
+      stepBossKinematicTranslate(
+        boss,
+        Math.cos(sim.bossLockedAngle) * spd,
+        Math.sin(sim.bossLockedAngle) * spd,
+        SIM_CONFIG.dt,
+        sim.arenaRadius
+      );
+
+      // Burrow Charge rock/rim crash punish (teaches baiting the crab into reef pillars!)
+      if (activeMove.isBurrowCharge) {
+        for (const toy of sim.arenaToys) {
+          if (toy.kind !== "REEF_ROCK") continue;
+          const dRock = Math.hypot(boss.x - toy.x, boss.y - toy.y);
+          if (dRock <= boss.coreRadius + toy.radius - 6) {
+            toy.flashTicks = 16;
+            burrowCrashed = true;
+            crashLabel = "ROCK CRASH! STUNNED!";
+            crashRecoveryTicks = 132;
+            break;
+          }
+        }
+        if (!burrowCrashed && Math.hypot(boss.x, boss.y) >= sim.arenaRadius - boss.coreRadius - 26) {
+          burrowCrashed = true;
+          crashLabel = "RIM CRASH! STUNNED!";
+          crashRecoveryTicks = 122;
+        }
+      }
+    } else if (
+      activeMove.isPylonRelocate &&
+      bs.relocateTargetX !== undefined &&
+      bs.relocateTargetY !== undefined
+    ) {
+      const rdx = bs.relocateTargetX - boss.x;
+      const rdy = bs.relocateTargetY - boss.y;
+      const rdist = Math.hypot(rdx, rdy);
+      if (rdist > 10) {
+        const stepSpd = Math.min(rdist / SIM_CONFIG.dt, 1150);
+        stepBossKinematicTranslate(
+          boss,
+          (rdx / rdist) * stepSpd,
+          (rdy / rdist) * stepSpd,
+          SIM_CONFIG.dt,
+          sim.arenaRadius
+        );
+      }
+    }
+
+    // Pylon Arc Wave visual beams to nearby pylons
+    if (activeMove.isPylonBeam && elapsed % 4 === 0) {
+      for (const toy of sim.arenaToys) {
+        if (toy.kind !== "ANCHOR_PYLON") continue;
+        sim.electricArcs.push({
+          id: sim.nextEntityId++,
+          sourceCreatureId: boss.id,
+          x1: boss.x,
+          y1: boss.y,
+          x2: toy.x,
+          y2: toy.y,
+          kind: "DISCHARGE",
+          ticksRemaining: 6,
+          color: "#818cf8",
+        });
+      }
+    }
+
+    const tgs = buildBossTelegraphs(sim, boss, activeMove, "ACTIVE", progress, currentRadius);
+    for (const tg of tgs) sim.telegraphs.push(tg);
+
+    resolveBossMoveHits(sim, boss, activeMove, currentRadius);
+
+    if (burrowCrashed) {
+      bs.burrowSubmerged = false;
+      bs.burrowCrashRecovery = true;
+      bs.stage = "RECOVERY";
+      bs.stageTicksRemaining = crashRecoveryTicks;
+      bs.stageTotalTicks = crashRecoveryTicks;
+      sim.bossMoveCooldowns.set(activeMove.id, activeMove.cooldownTicks);
+      sim.bossComboFollowUpId = null;
+      sim.hitStopTicks = Math.max(sim.hitStopTicks, 4);
+      sim.emitCue(
+        "REEF_BOUNCE",
+        boss.x,
+        boss.y,
+        1.45,
+        boss.coreRadius + 64,
+        "#fbbf24",
+        crashLabel,
+        boss.id,
+        boss.id
+      );
+      sim.applyBossStagger(boss, 34, boss.x, boss.y);
+      return;
+    }
+
+    bs.stageTicksRemaining--;
+    if (bs.stageTicksRemaining <= 0) {
+      const tierScale = SIM_CONFIG.difficultyScaling[sim.difficulty];
+      bs.burrowSubmerged = false;
+      bs.burrowCrashRecovery = false;
+      bs.stage = "RECOVERY";
+      const recScale = (bs.phase === 2 ? 0.92 : 1.0) * tierScale.recoveryMult;
+      bs.stageTicksRemaining = Math.max(
+        SIM_CONFIG.bossMinRecoveryTicks,
+        Math.round(activeMove.recoveryTicks * recScale)
+      );
+      bs.stageTotalTicks = bs.stageTicksRemaining;
+      bs.relocateTargetX = undefined;
+      bs.relocateTargetY = undefined;
+      sim.bossMoveCooldowns.set(activeMove.id, activeMove.cooldownTicks);
+      // Queue Hard/Nightmare combo follow-up move (with 5s internal combo cooldown & >=0.9s recovery breath!)
+      const comboMin = activeMove.comboMinDifficulty ?? "HARD";
+      if (
+        activeMove.comboFollowUpMoveId &&
+        sim.bossComboCooldownTicks <= 0 &&
+        DIFFICULTY_ORDER[sim.difficulty] >= DIFFICULTY_ORDER[comboMin] &&
+        !isMoveDisabledByBreakable(sim, activeMove.comboFollowUpMoveId)
+      ) {
+        sim.bossComboFollowUpId = activeMove.comboFollowUpMoveId;
+        bs.stageTicksRemaining = Math.max(54, bs.stageTicksRemaining);
+        bs.stageTotalTicks = bs.stageTicksRemaining;
+      } else {
+        sim.bossComboFollowUpId = null;
+      }
+    }
+    return;
+  }
+
+  if (bs.stage === "RECOVERY") {
+    bs.burrowSubmerged = false;
+    bs.stageTicksRemaining--;
+    if (bs.stageTicksRemaining <= 0) {
+      // Hard/Nightmare combo chain: fire follow-up move cleanly after legal >=900ms recovery!
+      if (sim.bossComboFollowUpId) {
+        let followId = sim.bossComboFollowUpId;
+        sim.bossComboFollowUpId = null;
+        sim.bossComboCooldownTicks = 390; // 6.5s cooldown between combo chains
+        // The target slipped behind: use the rear follow-up instead of whiffing a front one
+        const rearFollowId = activeMove.comboFollowUpMoveIdIfBehind;
+        if (rearFollowId && isBehind && !isMoveDisabledByBreakable(sim, rearFollowId)) {
+          followId = rearFollowId;
+        }
+        const followMove = spec.moves.find((m) => m.id === followId);
+        if (followMove && !isMoveDisabledByBreakable(sim, followMove.id)) {
+          startBossMove(sim, followMove);
+          return;
+        }
+      }
+      bs.stage = "IDLE";
+      bs.activeMoveId = null;
+      bs.activeMoveName = null;
+      bs.activeMoveAnswer = null;
+      bs.burrowCrashRecovery = false;
+      const tierScale = SIM_CONFIG.difficultyScaling[sim.difficulty];
+      const pauseScale = (bs.phase === 2 ? 0.8 : 1.0) * tierScale.idlePauseMult;
+      bs.stageTicksRemaining = Math.max(12, Math.round(spec.idlePauseTicks * pauseScale));
+      bs.stageTotalTicks = bs.stageTicksRemaining;
+    }
+  }
+}

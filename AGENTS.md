@@ -4,13 +4,13 @@ description: Binding architecture, boss design, organ/loot, physics safety, read
 
 # Abyssal Hunter — Agent & Engineering Rules
 
-Follow these guidelines whenever adding or modifying **bosses**, **minor enemies**, **player bodies**, **organs/synergies**, **progression/loot**, **netcode**, or **combat visuals** in Abyssal Hunter.
+Follow these guidelines whenever adding or modifying **bosses**, **minor enemies**, **player bodies**, **organs**, **progression/loot**, **netcode**, or **combat visuals** in Abyssal Hunter.
 
 ---
 
 ## 1. Core Direction & Scope Hygiene
 
-- **Pure Co-op PvE Boss Hunter (1–2 Players):** PvP modes (Duel, Chaos Pit, Draft Gauntlet, Live-Graft Pit, Sudden Death, Biomass Blooms, Mutations) are permanently cut. **Prefer deleting over flagging.** Never re-introduce PvP balance crutches or dead code paths.
+- **Pure Co-op PvE Boss Hunter (1–2 Players):** PvP modes (Duel, Chaos Pit, Draft Gauntlet, Live-Graft Pit, Sudden Death, Biomass Blooms, Mutations) are permanently cut, as are the Drifter body, adjacency synergies and the Calcified Spine organ. **Prefer deleting over flagging.** Never re-introduce PvP balance crutches or dead code paths.
 - **Data-Driven Configuration:** Boss stats, move timings, organ specs, Essence curves, drop odds, and movement feel constants live in config blocks (`src/config.ts`, `src/sim/bosses/*.ts`). UI descriptions and tooltips must derive directly from those constants.
 - **Tuning Discipline:** Whenever a default value from the brief is tuned during playtesting or bot runs, record the old value, new value, and measured rationale in `docs/TUNING_LOG.md`. Never silently alter locked decisions.
 
@@ -21,6 +21,8 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 All bosses and minor enemies MUST comply with the binding rules in [`docs/BOSS_DESIGN.md`](docs/BOSS_DESIGN.md):
 
 1. **Dedicated Boss Data & Art:** Each boss lives in `src/sim/bosses/<boss>.ts` (data) and `src/render/bosses/<boss>.ts` (procedural canvas renderer). Never reuse a player `CoreBodyPlanId` as a boss body.
+   - Shared boss logic lives in `src/sim/bossController.ts` (targeting, move selection, stage machine) and `src/sim/bossHits.ts` (hit shapes, braces, grabs). Escorts live in `src/sim/minorEnemyController.ts`.
+   - **No boss or move ids in shared code.** Express boss-specific behavior as fields on `BossSpec` / `BossMoveSpec` (e.g. `signatureMoveInterval`, `isSignature`, `punishExposedFrontWeightMult`, `comboFollowUpMoveIdIfBehind`) so any boss can use it. `TRAINING_DUMMY` is the only exception.
 2. **Tell → Active → Recovery:** Every boss and minor-enemy move encodes explicit `tellTicks`, `activeTicks`, `recoveryTicks`, and a single canonical `answer` (`MOVE_OUT`, `DASH_THROUGH`, `GET_BEHIND`, `GET_CLOSE`, `BREAK_LINE`, `BREAK_ORGAN`, `SPREAD`, `STACK`).
    - Minimum tell: **600ms (36 ticks)** on Normal/Hard, **450ms (27 ticks)** on Nightmare.
    - Minimum recovery: **800ms (48 ticks)** on all tiers.
@@ -33,17 +35,17 @@ All bosses and minor enemies MUST comply with the binding rules in [`docs/BOSS_D
 
 ## 3. Player Bodies, Organs, Rank & Item Level Contract
 
-1. **Three Player Bodies:** `LANCER` (articulated whip melee + 2-charge stagger dash), `BASTION` (rear shell DR + tap-to-Brace parry / hold-to-charge Siege Bull-Rush), `DRIFTER` (core synergy conduit + faster revive + out-of-combat regen + arrival Resonance Well `+35%` DMG; **ink decoy / taunt is permanently removed**). Fixed Biomass budget (`18`).
+1. **Two Player Bodies:** `LANCER` (articulated whip melee + 2-charge stagger dash), `BASTION` (rear shell DR + tap-to-Brace parry / hold-to-charge Siege Bull-Rush). Fixed Biomass budget (`18`).
 2. **Player Organs Are Invulnerable:** Player organs never take limb HP damage, never sever, and never drop edible scrap. All incoming player damage goes to Core HP, with defensive organs (`CHITIN_PLATE`, Bastion rear shell) mitigating damage from hits that strike them.
 3. **Organ Registry & Size/Depth Alignment:**
    - Every `OrganId` in `ALL_ORGAN_IDS` must define complete positive finite `biomassCost`, `mass`, and `radius`, non-negative `restitution` and `cooldownTicks`, and strict size-class ↔ depth alignment (`LARGE => 1`, `MEDIUM => 2`, `SMALL => 3`).
-   - Every `OrganId` must belong to **exactly one** boss's exclusive drop pool (12 organs = 3 bosses × 4 organs, zero overlap).
+   - Every `OrganId` must belong to **exactly one** boss's exclusive drop pool (`ORGAN_SPECS[id].bossPool`, zero overlap).
    - Every `OrganId` must document its explicit PvE role in `ORGAN_SPECS[id].description`.
    - New profiles start with a 4-item starter inventory (`2× JET_FLAGELLA`, `1× BONE_SPIKE`, `1× RECOIL_SPITTER`); Creature Lab gates placement to owned inventory copies and binds each placed node to a distinct owned item. Duplicate organs can be salvaged for Essence while protecting starter minimums.
 4. **Independent Rank & Item Level Axes:**
    - **Rank (1–3):** Merged via `3× R1 → R2` (`1.18×`), `2× R2 → R3` (`1.38×`). Every organ gains distinct physical/functional upgrades at Rank 2 and Rank 3 while keeping placement valid under `validateOrganPlacement`. **Never changes Biomass cost.**
    - **Item Level (1–3):** Tied to difficulty (Normal = 1, Hard = 2, Nightmare = 3; `+12%` organ damage/strength per step above 1). **Merging requires the exact same organ, exact same item level, AND exact same Apex status** (Apex merges ONLY with Apex; Apex grants `+15%` power, `-15%` cooldown, `+20%` stagger/part-break, and a pulsing golden aura).
-5. **Persistence, Skills & Migrations:** Player profile lives in `localStorage` under a versioned schema with pure migration functions tested for every historical version. First-time clears across all 9 hunts grant 1 skill point each (`9` total across the 3 bodies × 3 skill rows).
+5. **Persistence, Skills & Migrations:** Player profile lives in `localStorage` under a versioned schema with pure migration functions tested for every historical version. When an organ or body is cut, migration refunds it instead of silently dropping it. First-time clears across all 9 hunts grant 1 skill point each (`9` total, shared by both bodies).
 
 ---
 
@@ -74,5 +76,10 @@ npm run typecheck
 npm run build
 npm run sim:check
 ```
+
+`sim:check` runs two suites, which can also be run alone:
+
+- `npm run sim:contract` (seconds): timing, determinism, economy, netcode and mechanic rules. Run it after every change.
+- `npm run sim:balance` (under a minute, parallel): bot fights for both bodies across every boss, tier and mode. Cells with a `gate` in `src/verify/balance.ts` can fail the run. **Report-only cells are untuned content, not passing content**; give a cell a gate when you retune it. Never tune against `HOLDOUT_SEEDS`.
 
 At the end of each phase, also write `docs/phase-reports/phase-N.md` documenting what was built, what was cut, measured numbers, verification output, known issues, and tuning changes.

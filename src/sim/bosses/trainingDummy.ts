@@ -11,6 +11,7 @@ export const TRAINING_DUMMY_SPEC: BossSpec = {
   id: "TRAINING_DUMMY",
   name: "Abyssal Automaton",
   subtitle: "Calibration Target",
+  color: "#ea580c",
   mapId: "TRAINING_BASIN",
   coreRadius: 68,
   maxHp: 1200,

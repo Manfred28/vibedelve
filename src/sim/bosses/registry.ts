@@ -1,4 +1,4 @@
-import type { BossId, BossSpec } from "../types.ts";
+import type { BossDifficulty, BossId, BossSpec } from "../types.ts";
 import { ABYSSAL_ANGLER_SPEC } from "./abyssalAngler.ts";
 import { CARAPACE_TYRANT_SPEC } from "./carapaceTyrant.ts";
 import { SIEGE_SIPHON_SPEC } from "./siegeSiphon.ts";
@@ -23,3 +23,9 @@ export const ALL_BOSS_IDS: readonly BossId[] = [
   "SIEGE_SIPHON",
   "ABYSSAL_ANGLER",
 ];
+
+export const DIFFICULTY_ORDER: Record<BossDifficulty, number> = {
+  NORMAL: 0,
+  HARD: 1,
+  NIGHTMARE: 2,
+};

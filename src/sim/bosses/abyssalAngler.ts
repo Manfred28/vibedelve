@@ -11,6 +11,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   id: "ABYSSAL_ANGLER",
   name: "Abyssal Angler",
   subtitle: "Hadal Voltaic Predator",
+  color: "#6366f1",
   mapId: "ANGLER_RIFT",
   maxHp: 3350,
   coreRadius: 68,

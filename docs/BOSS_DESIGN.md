@@ -7,7 +7,7 @@ This document is the **binding design contract** for every boss and minor enemy 
 ## 1. Anatomy Contract (Every Boss)
 
 1. **Dedicated Boss Chassis & Renderer**
-   - Bosses are **never** built from a player `CoreBodyPlanId` (`LANCER`, `BASTION`, `DRIFTER`).
+   - Bosses are **never** built from a player `CoreBodyPlanId` (`LANCER`, `BASTION`).
    - Each boss is defined as pure data in `src/sim/bosses/<boss>.ts` and rendered by a dedicated procedural canvas module in `src/render/bosses/<boss>.ts` supporting explicit visual states: `IDLE`, `MOVE`, `TELL`, `ACTIVE`, `RECOVERY`, `STAGGERED`, `PART_BROKEN`, and `PART_REGROWING`.
    - Bosses are effectively immovable (`mass >= 1000` / infinite separation bias); touching a boss gently separates the player without contact damage unless an active contact move is executing.
 
@@ -81,7 +81,7 @@ This document is the **binding design contract** for every boss and minor enemy 
 
 13. **Difficulty Tier Scaling Without Readability Loss**
     - Normal → Hard → Nightmare escalate mechanically as well as numerically: tighter Hard/Nightmare tells *(within the Rule 7 minimums: `>= 600ms` Normal/Hard, `>= 450ms` Nightmare)*, faster turn/idle/recovery cadence (`>= 800ms` recovery always preserved), higher damage (`1.07×` Hard / `1.09×` Nightmare), stiffer Nightmare Phase 2 armor plates, velocity-leading Hard/Nightmare *Rubble Spit* barrages, and authored **Hard/Nightmare combo follow-up chains** (with a `>= 0.90s` recovery breath and `6.5s` combo cooldown).
-    - Co-op HP scales **per boss and per difficulty** (`coopHpMultByDifficulty`) against consistent Duo pacing targets, and Co-op crossfire moderation (`0.88×` boss move damage) plus rewarded `SPREAD`/`STACK` execution and Drifter's `1.5×` ally revive ensure Co-op is never harder than Solo.
+    - Co-op HP scales **per boss and per difficulty** (`coopHpMultByDifficulty`) against consistent Duo pacing targets, and Co-op crossfire moderation (`0.88×` boss move damage) and rewarded `SPREAD`/`STACK` execution ensure Co-op is never harder than Solo.
     - Difficulty tiers **never** shrink telegraph clarity, dim contrast, or hide floor indicators.
 
 14. **Fight-Length & Soft Enrage Targets**
@@ -110,14 +110,14 @@ This document is the **binding design contract** for every boss and minor enemy 
 
 - Boss threat is **100% deterministic and visible** via a target marker on the targeted hunter.
 - Threat score combines: proximity weight + decaying recent damage + stickiness timer (prevents rapid flip-flopping).
-- Specific moves may explicitly override threat to target the **farthest player** (anti-turret check). *(Drifter's Ink Decoy / taunt mechanic was permanently removed per user direction and replaced by Drifter's arrival Resonance Well.)*
-- **Mandatory Anti-Kite / Ranged-Threat Rule (All Real Bosses):** No boss may be passively farmed from long range without threat. Every real boss must actively close distance (mobile chassis, charges, or pylon relocations) **AND** carry at least one long-range pressure move (`rangeBand: "FAR"` — e.g., `Burrow Charge`, `Siege Barrage`, `Harpoon`) that specifically punishes stationary ranged campers (such as a Drifter holding position inside a Resonance Well).
+- Specific moves may explicitly override threat to target the **farthest player** (anti-turret check).
+- **Mandatory Anti-Kite / Ranged-Threat Rule (All Real Bosses):** No boss may be passively farmed from long range without threat. Every real boss must actively close distance (mobile chassis, charges, or pylon relocations) **AND** carry at least one long-range pressure move (`rangeBand: "FAR"` — e.g., `Burrow Charge`, `Siege Barrage`, `Harpoon`) that specifically punishes stationary ranged campers.
 
 ---
 
 ## 4. Boss Roster & Exclusive Loot Pools
 
-Every droppable organ belongs to **exactly one boss** (12 organs = 3 bosses × 4 organs).
+Every droppable organ belongs to **exactly one boss** (`ORGAN_SPECS[id].bossPool`).
 
 ### Boss 1: Carapace Tyrant *(Crab — Teaches Positioning & Route Choice)*
 - **Arena Palette & Hazards**: Cold Abyssal Trench (`#040b12` → `#091926`) with 3 mid-ring baiting **Reef Rocks** and 4 perimeter **Abyssal Urchin Beds** (punish rim hugging and Crusher Throws with 8.5% Core HP bursts + inward rebound).
@@ -132,15 +132,15 @@ Every droppable organ belongs to **exactly one boss** (12 organs = 3 bosses × 4
   - *Crusher Grab* — front grab line (`380px` reach, hard **`6.0s` cooldown cap** so front-route fights stay varied) that pins the hunter in its claw with escalating `CRUSH!` ticks and hurls them toward the nearest rim Urchin Bed if unescaped (`BREAK_LINE`, disabled when Crusher Claw broken; breaks via Dash / Bastion Shield-Burst, sustained pull-away, or ally assist).
   - *Tail Slam* — rear-only cone (`MOVE_OUT`, triggers after `0.8s` rear dwell, zero pivot).
   - *Shell-Snap Pivot* — rear burst/camp counter (`MOVE_OUT`, `205px` shock-jolt, triggers after `0.73s` rear dwell or `10%` rear weak-point HP burst); clamps rear vents during active frames, skitters laterally, and snaps `180°` to reset spacing.
-  - *Rubble Spit* — mid-range coral boulder barrage (`MOVE_OUT`, fires from any flank at the farthest hunter; 1 aimed boulder on Normal to pressure Resonance Wells fairly, upgrading to 2 velocity-leading boulders on Hard/Nightmare).
+  - *Rubble Spit* — mid-range coral boulder barrage (`MOVE_OUT`, fires from any flank at the farthest hunter; 1 aimed boulder on Normal, upgrading to 2 velocity-leading boulders on Hard/Nightmare).
   - *Burrow Charge* — submerges under the silt (`10.0s` cooldown), paints an exact-width `112px × 440px` anchored dirt trench matching its hitbox pixel-for-pixel (`MOVE_OUT`), and **crashes stunned** (~2.2s slumped recovery + bonus stagger) if baited into a Reef Rock or the arena rim. On **Hard+**, an un-crashed Burrow chains into *Claw Sweep* (or *Shell-Snap Pivot* if target is behind).
   - *Phase 2 — Shed Plates & Shell Quake* — sheds outer shell plates (`0.30×` Normal/Hard, `0.22×` Nightmare) for faster stepped turns + expanding shockwave ring (`DASH_THROUGH`); on **Nightmare P2**, *Shell Quake* chains into *Trench Crush* (`SPREAD`).
-- **Exclusive Drop Pool**: `CHITIN_PLATE`, `GRINDER_MAW`, `BONE_SPIKE`, `CALCIFIED_SPINE`.
+- **Exclusive Drop Pool**: `CHITIN_PLATE`, `GRINDER_MAW`, `BONE_SPIKE`.
 
 ### Boss 2: Siege Siphon *(Artillery — Teaches Closing Distance Under Fire)*
 - **Arena Palette**: Thermal Basalt Caldera (`#0e0908` → `#1c120d`, 3–4 ember anchor pylons).
 - **Fixed Rhythm**:
-  - *Siege*: Anchors in place firing velocity-leading 3-zone impact barrages (`MOVE_OUT` / `GET_CLOSE`, directly pressures distant Resonance Wells).
+  - *Siege*: Anchors in place firing velocity-leading 3-zone impact barrages (`MOVE_OUT` / `GET_CLOSE`, directly pressures distant targets).
   - *Relocate*: After sustained close pressure, telegraphs rapid reposition to a visible anchor pylon with the **destination highlighted during the tell**. On **Hard+**, chains straight into *Siege Barrage*.
   - *Point-Blank Blister Pop*: Close-range radial burst punishing careless hugging (`MOVE_OUT`); its recovery is the main melee punish window. On **Nightmare**, chains into *Thermal Vent* (`STACK`).
 - **Breakable Organs**: **Mortar Battery** (weakens barrages) and **Anchor** (disables *Pylon Relocate*).
@@ -166,5 +166,5 @@ Used exclusively in Phase 1 to validate movement precision, dash distance, i-fra
 - **Anatomy**: Immovable armored training construct with a rear weak-point arc and stagger meter.
 - **Move 1 — Sweeping Slam (`MOVE_OUT`)**: `100°` frontal cone, `750ms` tell (45 ticks), `167ms` active (10 ticks), `900ms` recovery (54 ticks).
 - **Move 2 — Pulse Ring (`DASH_THROUGH`)**: Expanding shockwave ring (`90px → 390px`) with a distinct amber-gold 360° launch charge ring at `90px`, `800ms` tell (48 ticks), `533ms` wave sweep (32 ticks), `950ms` recovery (57 ticks).
-- **Move 3 — Target Barrage (`MOVE_OUT`, `rangeBand: "FAR"`)**: Ranged `122px` ground impact zone locking onto the target's position to test ranged positioning and Drifter's Resonance Well (`767ms` tell / 46 ticks, `167ms` active / 10 ticks, `900ms` recovery / 54 ticks).
+- **Move 3 — Target Barrage (`MOVE_OUT`, `rangeBand: "FAR"`)**: Ranged `122px` ground impact zone locking onto the target's position to test ranged positioning (`767ms` tell / 46 ticks, `167ms` active / 10 ticks, `900ms` recovery / 54 ticks).
 

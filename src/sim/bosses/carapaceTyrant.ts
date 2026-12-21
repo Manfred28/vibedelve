@@ -14,6 +14,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   id: "CARAPACE_TYRANT",
   name: "Carapace Tyrant",
   subtitle: "Armored Abyssal Dredger",
+  color: "#d97706",
   mapId: "CARAPACE_TRENCH",
   maxHp: 3200,
   coreRadius: 72,
@@ -34,6 +35,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   maxStagger: 255,
   idlePauseTicks: 34,
   phase2HpFrac: 0.55,
+  signatureMoveInterval: 3,
   targetDurationSec: {
     NORMAL: 135,
     HARD: 195,
@@ -86,6 +88,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       damageFrac: 0.20,
       knockbackSpeed: 330,
       staggerOnPerfectBrace: 36,
+      isSignature: true,
       tiedBreakableId: "carapace_crusher_claw",
     },
     {
@@ -107,6 +110,8 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       damageFrac: 0.16,       // Lower upfront hit; real threat is pin crush ticks + rim throw!
       knockbackSpeed: 0,      // Pins target into claw instead of knocking them away
       staggerOnPerfectBrace: 40,
+      isSignature: true,
+      punishExposedFrontWeightMult: 2.2,
       tiedBreakableId: "carapace_crusher_claw",
       isGrabTether: true,
       isCrushGrab: true,
@@ -204,7 +209,8 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       isChargeDash: true,
       isBurrowCharge: true,
       chargeSpeed: 1100,
-      comboFollowUpMoveId: "carapace_claw_sweep", // Hard+: un-crashed Burrow chains into Claw Sweep (or Shell-Snap if behind)!
+      comboFollowUpMoveId: "carapace_claw_sweep", // Hard+: an un-crashed Burrow chains into Claw Sweep
+      comboFollowUpMoveIdIfBehind: "carapace_shell_snap",
       comboMinDifficulty: "HARD",
     },
     {

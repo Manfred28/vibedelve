@@ -197,4 +197,9 @@ Every non-locked default from the Co-op Boss Hunter Pivot Brief starts at its br
     - Siege Siphon: Hard Solo `10/10` (`200.5s`) / Duo `10/10` (`194.2s`), Nightmare Solo `9/10` (`250.5s`) / Duo `10/10` (`257.2s`).
     - Abyssal Angler: Hard Solo `8/10` (`222.8s`) / Duo `10/10` (`210.7s`), Nightmare Solo `8/10` (`256.7s`) / Duo `10/10` (`268.5s`).
 
-
+### Pre-V2 Cleanup — Drifter, Synergies & Calcified Spine Cut
+- **Behavior of Lancer, Bastion and all remaining organs is unchanged** (70 scripted fights hash identically before and after). The one side effect: escort enemies used Drifter's chassis values and now use Bastion's (lateral grip `1.14` → `1.12`).
+- **Hard, Nightmare and the Normal Siphon and Angler numbers above are obsolete.** They were tuned on a Drifter with two synergies. Without them, measured with expert bots over 10 seeds (boss phase, average over wins):
+  - Bastion is far too fast on Hard and Nightmare: Crab `67s` / `82s`, Siphon `72s` / `108s`, Angler `79s` / `125s`. Lancer: Crab `163s` / `171s`, Siphon `125s` / `131s`, Angler `157s` / `134s`.
+  - Bastion loses to Siege Siphon on Normal (`1/10`). It already did before the cut (`2/6`); the old suite never ran that matchup.
+- These cells are report-only in `src/verify/balance.ts` until the V2 roadmap retunes them. No values were changed to compensate.

@@ -267,6 +267,10 @@ export interface BossMoveSpec {
   knockbackSpeed: number;    // Fixed readable knockback velocity impulse scale
   staggerOnPerfectBrace: number;
   tiedBreakableId?: string;
+  /** Counts toward the boss's guaranteed signature slot (BossSpec.signatureMoveInterval). */
+  isSignature?: boolean;
+  /** Weight multiplier while a front target in range stands still or has just hit a breakable part. */
+  punishExposedFrontWeightMult?: number;
   minPhase?: 1 | 2;
   minDifficulty?: BossDifficulty;
   targetFarthest?: boolean;
@@ -290,6 +294,8 @@ export interface BossMoveSpec {
   isRearCounterPivot?: boolean;
   coopMechanic?: "STACK" | "SPREAD";
   comboFollowUpMoveId?: string;
+  /** Replaces comboFollowUpMoveId when the target ends up behind the boss. */
+  comboFollowUpMoveIdIfBehind?: string;
   comboMinDifficulty?: BossDifficulty;
 }
 
@@ -297,6 +303,7 @@ export interface BossSpec {
   id: BossId;
   name: string;
   subtitle: string;
+  color: string;
   mapId: ArenaMapId;
   maxHp: number;
   coreRadius: number;
@@ -317,6 +324,8 @@ export interface BossSpec {
   maxStagger: number;
   idlePauseTicks: number;
   phase2HpFrac: number;
+  /** After this many front moves without a signature move, the next one must be a signature move. */
+  signatureMoveInterval?: number;
   targetDurationSec: Record<BossDifficulty, number>;
   difficultyHpMultOverride?: Partial<Record<BossDifficulty, number>>;
   coopHpMultByDifficulty?: Partial<Record<BossDifficulty, number>>;
