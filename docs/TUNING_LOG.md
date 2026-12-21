@@ -267,3 +267,15 @@ Measured with the realistic bot at Expected gear on 10 tuning seeds, then confir
 - Trenches stop `60px` short of the crab, so they never cover the punish spot.
 - From Hard phase 2 the crab drifts home beyond `420px` from the middle. Before, phase 2 was fought at about `770px`, against the urchins; Lancer Hard went from `6/10` to `10/10` and Nightmare from `1/10` to `6/10` with this and better dash choices in the bots.
 - **Bots:** they now avoid urchins, dash through a ring that starts on top of them, break the vent, and bait the molted crab outward.
+
+### V2 Phase 6 — Siege Siphon and Abyssal Angler
+Measured with the realistic bot at Expected gear on 10 tuning seeds, then confirmed on holdout.
+
+- **Grabs never pulled.** Forces applied once per tick were cleared before every physics substep, so the harpoon and the crab's claw grab had no pull at all. Both now use `applyTickForce`. Their strengths are unchanged.
+- `rimHazardDamageFrac` `0.085` → `0.055`. Beds, trenches, pools and wires were Lancer's largest damage source on Nightmare (0.5–0.7 of class health per fight). Siphon Nightmare went from `6/10` to `9/10`, crab with Crusher Maul from `5/10` to `9/10`.
+- Crab Nightmare HP `3.0×` → `2.75×`. The working claw grab made holdout Lancer drop to `5/10`; it now wins `10/10`.
+- **Siphon:** `moveSpeed` `55` → `0`, replaced by covering fire. HP multipliers `2.85 / 5.95` → `2.2 / 3.0`. Siege Barrage tell `48 / 42 / 32` → `52 / 52 / 48`, radius `132` → `110`, damage `27%` → `22%`. Blister Pop damage `28%` → `24%`, weight `3.2` → `4.6`. Thermal Vent damage `30%` → `24%`, radius `150` → `140`. Bastion lost Hard `0/10` before this, almost only to attacks it cannot parry.
+- **Angler:** HP `3350` → `2900`, multipliers `1.9 / 3.0`. `moveSpeed` `155` → prowl at `200` px/s (`230` from Hard). `maxStagger` `250` → `190` and topple damage `2.0×` → `1.6×`: Bastion did 45% of its damage in topples and finished in half Lancer's time. Lure Flash radius `255` → `225`, damage `24%` → `20%`, Nightmare tell `30` → `38`. Rift Discharge `24%` → `18%`, Maw Lunge `27%` → `24%`.
+- Maw Lunge recovery is `84` ticks; other Angler and Siphon recoveries went down to `48–60`.
+- Co-op HP: Siphon Normal `2.05` → `2.8`; Angler `4.6 / 3.35 / 2.95` → `2.4 / 2.1 / 2.0`.
+- **Bots:** they sidestep or parry bolts, step out just before impact instead of at 62% of a tell, and swim to the cool ring.

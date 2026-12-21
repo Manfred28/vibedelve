@@ -132,9 +132,7 @@ Every boss gets `docs/bosses/<boss>.md`, written before its code and kept curren
 
 | Rule | Today | Closed in |
 |---|---|---|
-| Recovery about 25% of the fight | Crab 30% on Normal, 36–40% on Hard and Nightmare. Siphon and Angler still stand still for about two-thirds of a fight | Phase 6 |
-| Difficulty remixes | Done for the crab. Siphon and Angler Hard and Nightmare are mostly HP multipliers | Phase 6 |
-| Hard and Nightmare targets | Met and gated for the crab. Not met for Siphon and Angler | Phase 6 |
-| Boss files for Siphon and Angler | Not written. Their data files are the only record | Phase 6 |
+| Recovery about 25% of the fight | 30–37% on Normal, 34–43% on Hard and Nightmare. The Siphon fires and the Angler keeps gliding during most of it, so it is no longer idle time | Tuning after the playtest |
+| Hard at Entry gear, 20–40% wins for both classes | Uneven: Lancer does better than Bastion on every boss | Tuning after the playtest |
 
 Tests enforce the timing minimums, the single answer, break and regrow behavior, determinism, and zero NaN or out-of-bounds (`npm run sim:contract`).

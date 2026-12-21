@@ -50,7 +50,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   },
   difficultyHpMultOverride: {
     HARD: 1.9,
-    NIGHTMARE: 3,
+    NIGHTMARE: 2.75,
   },
   coopHpMultByDifficulty: {
     NORMAL: 2.20,
@@ -335,7 +335,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       guard: { openTicks: 200, riposte: { moveId: "carapace_pincer_jab", cooldownTicks: 540 } },
       reinforcements: { kind: "REEF_SCUTTLER", count: 1, everyTicks: 2700 },
       moveChanges: {
-        carapace_burrow_charge: { trail: { ticks: 480, armTicks: 30, width: 64 } },
+        carapace_burrow_charge: { trail: { kind: "URCHIN", ticks: 480, armTicks: 30, width: 64 } },
         carapace_pincer_jab: { comboFollowUpMoveId: "carapace_crusher_grab" },
       },
       // Molt: the rear grows spines, so the answer becomes baiting it into rocks

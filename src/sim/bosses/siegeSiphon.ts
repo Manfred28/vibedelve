@@ -1,11 +1,24 @@
 import { SIM_CONFIG } from "../../config.ts";
-import type { BossSpec } from "../types.ts";
+import type { BossCoveringFireSpec, BossSpec } from "../types.ts";
+
+const GUNS: BossCoveringFireSpec = {
+  partId: "siphon_mortar_battery",
+  everyTicks: 95,
+  windupTicks: 30,
+  shots: 1,
+  spreadRad: 0.2,
+  minRangePx: 300,
+  rangePx: 1300,
+  speed: 430,
+  radius: 15,
+  damageFrac: 0.1,
+  leadsTarget: false,
+};
 
 /**
- * Boss 2: Siege Siphon — Thermal Artillery Leviathan (Teaches Closing Distance Under Fire)
- * - Alternates Siege Barrages, Pylon Relocations (destination telegraphed), and Point-Blank Blister Pops.
- * - Two oversized breakable organs: Mortar Battery (weakens barrages) and Anchor Pincer (slows relocation).
- * - Anti-kite: multi-zone Siege Barrages directly punish distant kiting.
+ * Boss 2: Siege Siphon. Design: docs/bosses/siege-siphon.md.
+ * - Planted artillery that keeps firing at anyone out of reach, so the answer is to close in and stay.
+ * - Its only movement is Pylon Relocate. Breaking the Mortar Battery silences the guns.
  */
 export const SIEGE_SIPHON_SPEC: BossSpec = {
   id: "SIEGE_SIPHON",
@@ -14,8 +27,10 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   color: "#ef4444",
   mapId: "SIPHON_CALDERA",
   maxHp: 3100,
+  difficultyHpMultOverride: { HARD: 2.2, NIGHTMARE: 3.0 },
   coreRadius: 70,
-  moveSpeed: 55,
+  moveSpeed: 0, // Planted by design; Pylon Relocate is its only movement
+  coveringFire: GUNS,
   turnSpeed: 3.4,
   rearWeakArcRad: (108 * Math.PI) / 180,
   shellDamageMult: 0.24,
@@ -30,7 +45,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
     NIGHTMARE: 265,
   },
   coopHpMultByDifficulty: {
-    NORMAL: 2.05,
+    NORMAL: 2.8,
     HARD: 3.10,
     NIGHTMARE: 2.95,
   },
@@ -69,14 +84,14 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       rangeBand: "FAR",
       weight: 3.6,
       cooldownTicks: 110,
-      tellTicks: 48,          // 800ms
-      hardTellTicks: 42,      // 700ms
-      nightmareTellTicks: 32, // 533ms
+      tellTicks: 52,          // 867ms
+      hardTellTicks: 52,      // 867ms
+      nightmareTellTicks: 48, // 800ms
       activeTicks: 12,
-      recoveryTicks: 54,      // 900ms
+      recoveryTicks: 48,
       shape: "TARGET_ZONE",
-      radius: 132,
-      damageFrac: 0.27,
+      radius: 110,
+      damageFrac: 0.22,
       knockbackSpeed: 340,
       staggerOnPerfectParry: 32,
       tiedBreakableId: "siphon_mortar_battery",
@@ -93,16 +108,16 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       answer: "MOVE_OUT",
       parryable: true,
       rangeBand: "CLOSE",
-      weight: 3.2,
+      weight: 4.6,
       cooldownTicks: 120,
       tellTicks: 44,          // 733ms
       hardTellTicks: 38,      // 633ms
       nightmareTellTicks: 30, // 500ms
       activeTicks: 10,
-      recoveryTicks: 68,      // 1133ms generous melee punish window!
+      recoveryTicks: 56,
       shape: "CIRCLE",
       radius: 235,
-      damageFrac: 0.28,
+      damageFrac: 0.24,
       knockbackSpeed: 420,
       staggerOnPerfectParry: 40,
       comboFollowUpMoveId: "siphon_thermal_stack", // Nightmare: Blister Pop chains into Thermal Vent!
@@ -120,7 +135,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       hardTellTicks: 46,      // 767ms
       nightmareTellTicks: 35, // 583ms
       activeTicks: 18,
-      recoveryTicks: 56,      // 933ms
+      recoveryTicks: 48,
       shape: "LINE",
       radius: 560,
       width: 96,
@@ -143,7 +158,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       tellTicks: 50,          // 833ms
       nightmareTellTicks: 35, // 583ms
       activeTicks: 34,
-      recoveryTicks: 60,      // 1000ms
+      recoveryTicks: 48,
       shape: "RING",
       radius: 500,
       innerRadius: 96,
@@ -163,16 +178,62 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       weight: 2.0,
       cooldownTicks: 215,
       tellTicks: 58,          // 967ms
-      nightmareTellTicks: 42, // 700ms
+      nightmareTellTicks: 46, // 767ms
       activeTicks: 12,
-      recoveryTicks: 56,      // 933ms
+      recoveryTicks: 48,
       shape: "TARGET_ZONE",
-      radius: 150,
-      damageFrac: 0.30,
+      radius: 140,
+      damageFrac: 0.24,
       knockbackSpeed: 300,
       staggerOnPerfectParry: 36,
       minDifficulty: "HARD",
       coopMechanic: "STACK",
     },
+    {
+      id: "siphon_caldera_eruption",
+      name: "Caldera Eruption",
+      answer: "GET_CLOSE",
+      parryable: false,
+      rangeBand: "ANY",
+      weight: 0,
+      cooldownTicks: 0,
+      tellTicks: 210,         // 3.5s to cross the arena
+      hardTellTicks: 210,
+      nightmareTellTicks: 210,
+      activeTicks: 14,
+      recoveryTicks: 60,
+      shape: "CIRCLE",
+      radius: 2000,           // Reaches every point of the arena from anywhere in it
+      safeRadius: 250,
+      damageFrac: 0.55,
+      knockbackSpeed: 240,
+      staggerOnPerfectParry: 0,
+      minPhase: 2,
+      minDifficulty: "NIGHTMARE",
+      atHpFracs: [0.45, 0.2],
+      isUnavoidable: true,
+      openingMoveId: "siphon_pylon_relocate",
+    },
   ],
+  intendedCounters: {
+    HARD: ["RECOIL_SPITTER", "PIERCING_LUNGE", "GRAPPLE", "THORN_BUCKLER"],
+    NIGHTMARE: ["RECOIL_SPITTER", "PIERCING_LUNGE", "GRAPPLE", "THORN_BUCKLER"],
+  },
+  tiers: {
+    // "The caldera wakes"
+    HARD: {
+      coveringFire: { ...GUNS, shots: 3 },
+      moveChanges: {
+        siphon_siege_barrage: { pools: { kind: "THERMAL", ticks: 360, armTicks: 40, radiusFrac: 0.6 } },
+      },
+    },
+    // "Eruption"
+    NIGHTMARE: {
+      coveringFire: { ...GUNS, shots: 3, everyTicks: 90, speed: 470, leadsTarget: true },
+      maxComboFollowUps: 2,
+      moveChanges: {
+        siphon_siege_barrage: { pools: { kind: "THERMAL", ticks: 480, armTicks: 40, radiusFrac: 0.6 } },
+      },
+    },
+  },
 };

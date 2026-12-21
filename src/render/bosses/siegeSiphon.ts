@@ -149,6 +149,16 @@ export function drawSiegeSiphonBoss(
             c.fillRect(br * 0.15, offY - 4, br * 0.88, 8);
             c.strokeRect(br * 0.15, offY - 4, br * 0.88, 8);
           }
+          // The barrels heat up before covering fire
+          const heat = Math.min(1, (bossState.fireWindupTicks ?? 0) / 30);
+          if (heat > 0) {
+            c.fillStyle = `rgba(255, 247, 237, ${(heat * 0.95).toFixed(2)})`;
+            for (const offY of [-10, 0, 10]) {
+              c.beginPath();
+              c.arc(br * 1.05, offY, 3 + heat * 5, 0, Math.PI * 2);
+              c.fill();
+            }
+          }
         } else {
           // Oversized Bio-Anchor Grapple Clamp
           c.fillStyle = b.flashTicks > 0 ? "#ffffff" : "#0f766e";

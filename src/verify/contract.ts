@@ -22,7 +22,7 @@ import { ARENA_MAPS } from "../sim/maps.ts";
 import { buildLoadoutBlueprint, createStarterBlueprint, equipOrgan } from "../sim/loadout.ts";
 import { getEffectiveOrganPowerMult } from "../sim/organPower.ts";
 import { ORGAN_PLUGINS } from "../sim/organs.ts";
-import { createArenaToyEntity, wrapAngleRad } from "../sim/physics.ts";
+import { createArenaToyEntity, getBaseMaxHp, wrapAngleRad } from "../sim/physics.ts";
 import type {
   ControlInput,
   CoreBodyPlanId,
@@ -40,6 +40,7 @@ import {
 import { runEconomyChecks } from "./economyChecks.ts";
 import { runHunterChecks } from "./hunterChecks.ts";
 import { runTierChecks } from "./tierChecks.ts";
+import { runBossPatternChecks } from "./bossPatternChecks.ts";
 import { runSkillChecks } from "./skillChecks.ts";
 
 interface BodyFeelMetrics {
@@ -1488,8 +1489,12 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
     }
   }
   assert(sawUrchinCue, "Swimming into Carapace Trench north Abyssal Urchin Bed must trigger URCHIN BED! rim hazard");
-  const hpAfterUrchin = rimSim.getPlayer().hp;
-  assert(hpAfterUrchin < rimSim.getPlayer().maxHp - 15, "Urchin Bed must deal ~11% Core HP burst damage");
+  const urchinVictim = rimSim.getPlayer();
+  const urchinLoss = (urchinVictim.maxHp - urchinVictim.hp) / getBaseMaxHp(urchinVictim);
+  assert(
+    Math.abs(urchinLoss - SIM_CONFIG.rimHazardDamageFrac) < 0.005,
+    `An Urchin Bed must cost ${SIM_CONFIG.rimHazardDamageFrac} of class health, cost ${urchinLoss.toFixed(3)}`
+  );
 
   // 19E. Zero rear-arc gap (±52° weak point fills targetBehindTicks), Shell-Snap Pivot 180° re-face,
   //      NEVER whiffing FRONT move when target is behind
@@ -1702,6 +1707,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
 
 runHunterChecks();
 runTierChecks();
+runBossPatternChecks();
 runEconomyChecks();
 runSkillChecks();
 

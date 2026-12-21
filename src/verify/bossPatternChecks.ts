@@ -1,0 +1,224 @@
+/** Contract checks for the mechanics of the Siege Siphon and the Abyssal Angler. */
+import { getBossSpec } from "../sim/bosses/tiers.ts";
+import { ArenaSimulation } from "../sim/engine.ts";
+import { createStarterBlueprint } from "../sim/loadout.ts";
+import { getBaseMaxHp } from "../sim/physics.ts";
+import type { BossDifficulty, BossId, CreatureEntity } from "../sim/types.ts";
+import { assert, makeInput, runCheck } from "./harness.ts";
+
+const CORE = { kind: "CORE", organIndex: null, organId: null } as const;
+
+function fight(bossId: BossId, difficulty: BossDifficulty, autoCycleBossMoves = false): ArenaSimulation {
+  return new ArenaSimulation({
+    seed: 777,
+    playerBlueprint: createStarterBlueprint("BASTION"),
+    bossId,
+    difficulty,
+    skipWaves: true,
+    autoCycleBossMoves,
+  });
+}
+
+/** Steps with the player held `dist` px from the boss (or free, if null). */
+function run(sim: ArenaSimulation, ticks: number, dist: number | null, onTick: (p: CreatureEntity) => void = () => {}): void {
+  const p = sim.getPlayer();
+  for (let t = 0; t < ticks; t++) {
+    const boss = sim.getBoss()!;
+    if (dist !== null) {
+      const inward = Math.atan2(-boss.y, -boss.x);
+      p.x = boss.x + Math.cos(inward) * dist;
+      p.y = boss.y + Math.sin(inward) * dist;
+      p.vx = 0;
+      p.vy = 0;
+    }
+    sim.step(makeInput());
+    onTick(p);
+  }
+}
+
+function checkCoveringFire(): void {
+  const { coveringFire: fire } = getBossSpec("SIEGE_SIPHON", "NORMAL");
+  const shots = (dist: number, isBroken = false): number => {
+    const sim = fight("SIEGE_SIPHON", "NORMAL", true);
+    const seen = new Set<number>();
+    run(sim, 240, dist, (p) => {
+      p.hp = p.maxHp;
+      const battery = sim.getBossState()!.breakables.find((b) => b.id === fire!.partId)!;
+      battery.broken = isBroken;
+      battery.regrowTicksRemaining = isBroken ? 999 : 0;
+      for (const b of sim.getSnapshot().projectiles) if (b.kind === "BOSS_BOLT") seen.add(b.id);
+    });
+    return seen.size;
+  };
+  assert(shots(560) > 0, "The guns must fire at a distant hunter");
+  assert(shots(fire!.minRangePx - 60) === 0, "The guns must not fire inside their minimum range");
+  assert(shots(560, true) === 0, "A broken battery must silence the guns");
+}
+
+function checkPools(): void {
+  const pools = (difficulty: BossDifficulty): ArenaSimulation => {
+    const sim = fight("SIEGE_SIPHON", difficulty);
+    sim.triggerBossMove("siphon_siege_barrage");
+    run(sim, 80, 500);
+    return sim;
+  };
+  assert(pools("NORMAL").getBossState()!.seabedHazards.length === 0, "Normal barrages must not leave pools");
+  const sim = pools("HARD");
+  const [pool] = sim.getBossState()!.seabedHazards;
+  assert(pool?.kind === "THERMAL", "Hard barrages must leave thermal pools");
+  const p = sim.getPlayer();
+  const hp = p.hp;
+  for (let t = 0; t < pool.totalTicks && p.hp === hp; t++) {
+    p.x = pool.x1 + pool.width * 0.3;
+    p.y = pool.y1;
+    sim.step(makeInput());
+  }
+  assert(p.hp < hp, "Standing in an armed pool must hurt");
+  run(sim, pool.totalTicks, null);
+  assert(sim.getBossState()!.seabedHazards.length === 0, "Pools must cool down");
+}
+
+/** Health lost to a move, as a share of class health, with the player held at a distance. */
+function lossAt(sim: ArenaSimulation, moveId: string, dist: number): number {
+  const p = sim.getPlayer();
+  const boss = sim.getBoss()!;
+  boss.x = 0;
+  boss.y = 0;
+  const hp = p.hp;
+  sim.triggerBossMove(moveId);
+  run(sim, 230, dist, () => {
+    p.iframeTicks = 0;
+  });
+  return (hp - p.hp) / getBaseMaxHp(p);
+}
+
+function checkEruption(): void {
+  const spec = getBossSpec("SIEGE_SIPHON", "NIGHTMARE", 2);
+  const move = spec.moves.find((m) => m.safeRadius !== undefined)!;
+  const near = lossAt(fight("SIEGE_SIPHON", "NIGHTMARE"), move.id, move.safeRadius! - 40);
+  const far = lossAt(fight("SIEGE_SIPHON", "NIGHTMARE"), move.id, 700);
+  assert(near === 0, `The cool ring must be safe, lost ${near.toFixed(2)}`);
+  assert(far > 0.4 && far < 1, `Outside the ring must hurt but not kill, lost ${far.toFixed(2)}`);
+
+  // Once per threshold, right after a relocation
+  const sim = fight("SIEGE_SIPHON", "NIGHTMARE", true);
+  const boss = sim.getBoss()!;
+  boss.hp = boss.maxHp * 0.44;
+  const order: string[] = [];
+  run(sim, 60 * 40, null, (p) => {
+    p.hp = p.maxHp;
+    const id = sim.getBossState()!.activeMoveId;
+    if (id && order.at(-1) !== id) order.push(id);
+  });
+  const at = order.indexOf(move.id);
+  assert(at > 0 && order[at - 1] === move.openingMoveId, `The eruption must follow its opening move, got ${order.join(" > ")}`);
+  assert(order.filter((id) => id === move.id).length === 1, "One passed threshold must give one eruption");
+}
+
+function checkProwl(): void {
+  const sim = fight("ABYSSAL_ANGLER", "NORMAL");
+  const { prowl } = getBossSpec("ABYSSAL_ANGLER", "NORMAL");
+  const boss = sim.getBoss()!;
+  const p = sim.getPlayer();
+  p.x = 0;
+  p.y = 0;
+  let path = 0;
+  let last = { x: boss.x, y: boss.y };
+  run(sim, 600, null, () => {
+    path += Math.hypot(boss.x - last.x, boss.y - last.y);
+    last = { x: boss.x, y: boss.y };
+  });
+  const dist = Math.hypot(boss.x - p.x, boss.y - p.y);
+  assert(path > prowl!.speed * 5, `The Angler must keep moving, covered ${path.toFixed(0)}px in 10s`);
+  assert(Math.abs(dist - prowl!.radiusPx) < 120, `The Angler must hold its circling distance, was ${dist.toFixed(0)}px away`);
+
+  sim.triggerBossMove("angler_maw_lunge");
+  for (let t = 0; t < 200 && sim.getBossState()!.stage !== "RECOVERY"; t++) sim.step(makeInput());
+  const rest = { x: boss.x, y: boss.y };
+  run(sim, 60, null);
+  assert(Math.hypot(boss.x - rest.x, boss.y - rest.y) < 5, "A finished Maw Lunge must leave the Angler beached");
+}
+
+function checkLiveWire(): void {
+  const kinds = (difficulty: BossDifficulty) => {
+    const sim = fight("ABYSSAL_ANGLER", difficulty);
+    sim.triggerBossMove("angler_maw_lunge");
+    run(sim, 100, null);
+    return sim.getBossState()!.seabedHazards.map((h) => h.kind).join();
+  };
+  assert(kinds("NORMAL") === "", "Normal lunges must not leave a wire");
+  assert(kinds("HARD").startsWith("LIVE_WIRE"), "Hard lunges must leave a live wire");
+}
+
+function checkMaw(): void {
+  const move = getBossSpec("ABYSSAL_ANGLER", "NIGHTMARE", 2).moves.find((m) => m.pullAccel)!;
+  const bitten = lossAt(fight("ABYSSAL_ANGLER", "NIGHTMARE"), move.id, 200);
+  assert(bitten > 0.4 && bitten < 1, `The bite must hurt but not kill, lost ${bitten.toFixed(2)}`);
+  assert(lossAt(fight("ABYSSAL_ANGLER", "NIGHTMARE"), move.id, move.radius + 80) === 0, "Outside the bite must be safe");
+
+  const pulled = fight("ABYSSAL_ANGLER", "NIGHTMARE");
+  const boss = pulled.getBoss()!;
+  const p = pulled.getPlayer();
+  boss.x = 0;
+  boss.y = 0;
+  p.x = 600;
+  p.y = 0;
+  pulled.triggerBossMove(move.id);
+  run(pulled, 150, null);
+  assert(Math.hypot(p.x - boss.x, p.y - boss.y) < 540, "The inhale must drag an idle hunter in");
+
+  // Swimming alone must be enough to get out from point blank
+  const swim = fight("ABYSSAL_ANGLER", "NIGHTMARE");
+  const swimmer = swim.getPlayer();
+  const mouth = swim.getBoss()!;
+  for (const toy of swim.arenaToys) toy.y += 3000;
+  mouth.x = 0;
+  mouth.y = 0;
+  swimmer.x = 130;
+  swimmer.y = 0;
+  const hp = swimmer.hp;
+  swim.triggerBossMove(move.id);
+  for (let t = 0; t < 230; t++) swim.step(makeInput({ moveX: 1, moveY: 0 }));
+  assert(swimmer.hp === hp, "A Bastion must be able to swim out of the pull without a dash");
+
+  const choked = fight("ABYSSAL_ANGLER", "NIGHTMARE");
+  const lure = choked.getBossState()!.breakables.find((b) => b.id === move.interruptPartId)!;
+  lure.broken = true;
+  choked.triggerBossMove(move.id);
+  choked.step(makeInput());
+  assert(!lure.broken && lure.hp < lure.maxHp, "A broken lure must regrow, weakened, for the attempt");
+  choked.applyDamage(choked.getBoss()!, lure.maxHp * 10, CORE, lure.worldX, lure.worldY, choked.getPlayer());
+  choked.step(makeInput());
+  assert(choked.getBossState()!.stage === "STAGGERED", "Breaking the lure must choke the bite and topple the boss");
+}
+
+function checkGrabsPull(): void {
+  const drag = (bossId: BossId, moveId: string, start: number): number => {
+    const sim = fight(bossId, "NORMAL");
+    const boss = sim.getBoss()!;
+    const p = sim.getPlayer();
+    for (const toy of sim.arenaToys) toy.y += 3000;
+    boss.x = 0;
+    boss.y = 0;
+    boss.angle = 0;
+    p.x = start;
+    p.y = 0;
+    sim.triggerBossMove(moveId);
+    for (let t = 0; t < 120 && sim.bossGrabTethers.length === 0; t++) sim.step(makeInput());
+    assert(sim.bossGrabTethers.length > 0, `${moveId} must catch an idle hunter`);
+    run(sim, 70, null);
+    return start - Math.hypot(p.x - boss.x, p.y - boss.y);
+  };
+  assert(drag("ABYSSAL_ANGLER", "angler_harpoon_snare", 380) > 50, "The harpoon must reel a hunter in");
+  assert(drag("CARAPACE_TYRANT", "carapace_crusher_grab", 190) > 30, "The claw grab must hold a hunter at the claw");
+}
+
+export function runBossPatternChecks(): void {
+  runCheck("Covering fire: only at range, and silenced with the battery", checkCoveringFire);
+  runCheck("Thermal pools: only from Hard, they hurt, and they cool down", checkPools);
+  runCheck("Caldera Eruption: the cool ring is safe, thresholds fire once", checkEruption);
+  runCheck("Prowl: the Angler keeps circling and beaches after a lunge", checkProwl);
+  runCheck("Grabs: the harpoon and the claw really pull", checkGrabsPull);
+  runCheck("Live wire: only from Hard", checkLiveWire);
+  runCheck("Abyssal Maw: pull, bite, swim out, and choking it", checkMaw);
+}

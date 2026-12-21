@@ -10,7 +10,7 @@ import {
   getPerfectParryTicks,
   resolvePerfectParry,
 } from "./parry.ts";
-import { applyForceAtWorldPoint, applyImpulseAtWorldPoint, getBaseMaxHp, wrapAngleRad } from "./physics.ts";
+import { applyTickForce, applyImpulseAtWorldPoint, getBaseMaxHp, wrapAngleRad } from "./physics.ts";
 import type { BossMoveSpec, ControlInput, CreatureEntity } from "./types.ts";
 import { hasSkill, isAnchored, noteEvade, noteGrabEscape } from "./skillEffects.ts";
 import { isMoveWeakenedByBreakable } from "./bossController.ts";
@@ -129,7 +129,8 @@ export function resolveBossMoveHits(
         overlaps = true;
       }
     } else if (move.shape === "CIRCLE") {
-      if (dist <= effRadius + target.coreRadius * 0.55) {
+      const isSpared = move.safeRadius !== undefined && dist <= move.safeRadius;
+      if (dist <= effRadius + target.coreRadius * 0.55 && !isSpared) {
         overlaps = true;
       }
     } else if (move.shape === "TARGET_ZONE") {
@@ -448,12 +449,10 @@ export function stepBossGrabTethers(sim: ArenaSimulation, inputsByCreatureId: Ma
       const pdist = Math.hypot(pdx, pdy);
       if (pdist > 14) {
         const pinForce = Math.min(target.totalMass * 920, target.totalMass * pdist * 14);
-        applyForceAtWorldPoint(
+        applyTickForce(
           target,
           (pdx / pdist) * pinForce - target.vx * target.totalMass * 2.2,
-          (pdy / pdist) * pinForce - target.vy * target.totalMass * 2.2,
-          target.x,
-          target.y
+          (pdy / pdist) * pinForce - target.vy * target.totalMass * 2.2
         );
       }
 
@@ -550,13 +549,7 @@ export function stepBossGrabTethers(sim: ArenaSimulation, inputsByCreatureId: Ma
 
     if (dist > boss.coreRadius + target.coreRadius + 26 && !isAnchored(target)) {
       const pullForce = target.totalMass * 460;
-      applyForceAtWorldPoint(
-        target,
-        (dx / dist) * pullForce,
-        (dy / dist) * pullForce,
-        target.x,
-        target.y
-      );
+      applyTickForce(target, (dx / dist) * pullForce, (dy / dist) * pullForce);
     }
 
     const tensionFrac = Math.max(0, Math.min(1, (dist - 80) / Math.max(40, gt.breakDist - 80)));

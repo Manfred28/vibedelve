@@ -1,9 +1,8 @@
 /** Boss brain: target choice, move selection, telegraphs, and the tell/active/recovery state machine. */
 import { SIM_CONFIG } from "../config.ts";
-import { getBossTurnLead, stepBossKinematicTranslate, wrapAngleRad } from "./physics.ts";
+import { stepBossKinematicTranslate, wrapAngleRad } from "./physics.ts";
 import type {
   BossMoveSpec,
-  BossSkitterSpec,
   BossSpec,
   BossTelegraph,
   CreatureEntity,
@@ -13,7 +12,9 @@ import { getTelegraphStyle } from "./telegraphStyle.ts";
 import { updateParryWindow } from "./parry.ts";
 import { SKILL_CONFIG } from "./skills.ts";
 import { DIFFICULTY_ORDER } from "./bosses/registry.ts";
-import { leaveTrench } from "./arenaHazards.ts";
+import { leavePools, leaveTrench } from "./arenaHazards.ts";
+import { stepCoveringFire } from "./bossFire.ts";
+import { prowlAroundTarget, skitterToTarget } from "./bossMovement.ts";
 import { closeFortressVents, startFortress } from "./bossFortress.ts";
 import { getGuardBrokenFrac } from "./bossGuard.ts";
 import type { ArenaSimulation } from "./engine.ts";
@@ -342,6 +343,12 @@ export function startBossMove(sim: ArenaSimulation, move: BossMoveSpec, forcedTa
     sim.bossChargePrevY = boss.y;
   }
   if (move.fortress) startFortress(sim, boss, move.fortress);
+  const interruptPart = sim.bossState.breakables.find((b) => b.id === move.interruptPartId);
+  if (interruptPart?.broken) {
+    interruptPart.broken = false;
+    interruptPart.regrowTicksRemaining = 0;
+    interruptPart.hp = Math.round(interruptPart.maxHp * SIM_CONFIG.interruptPartRegrowFrac);
+  }
 
   // Multi-zone Siege Barrage & velocity-leading Rubble Spit volleys
   if (move.isMultiBarrage) {
@@ -551,6 +558,8 @@ function buildBossTelegraphs(
       angle: drawAngle,
       radius: effRadius,
       innerRadius: move.innerRadius,
+      safeRadius: move.safeRadius,
+      isPulling: move.pullAccel !== undefined && stage === "TELL",
       currentRadius: move.shape === "RING" ? currentRingRadius : effRadius,
       ringWidth: move.ringWidth,
       arcRad: move.arcRad,
@@ -592,45 +601,6 @@ function stepBossGuard(sim: ArenaSimulation, boss: CreatureEntity, spec: BossSpe
       const off = wrapAngleRad(Math.atan2(p.y - boss.y, p.x - boss.x) - boss.angle);
       return Math.abs(off) < Math.PI - bs.rearWeakArcRad * 0.5;
     });
-}
-
-/** Slides sideways toward the side the target is on while turning at a limited rate. */
-function skitterToTarget(
-  sim: ArenaSimulation,
-  boss: CreatureEntity,
-  skitter: BossSkitterSpec,
-  targetAngle: number,
-  targetDist: number
-): void {
-  const bs = sim.bossState!;
-  const fromCenter = Math.hypot(boss.x, boss.y);
-  if (skitter.homeRadiusPx !== undefined && fromCenter > skitter.homeRadiusPx) {
-    const drift = skitter.speed * 0.8;
-    stepBossKinematicTranslate(
-      boss,
-      (-boss.x / fromCenter) * drift,
-      (-boss.y / fromCenter) * drift,
-      SIM_CONFIG.dt,
-      sim.arenaRadius
-    );
-  }
-  const pace = (bs.phase === 2 ? skitter.phase2Mult : 1) * (bs.enraged ? 1.2 : 1);
-  const err = wrapAngleRad(targetAngle - boss.angle);
-  const lead = getBossTurnLead(skitter.turnRateRad * pace, sim.getBossTurnStiffness());
-  sim.bossLockedAngle = wrapAngleRad(
-    boss.angle + Math.max(-lead, Math.min(lead, err))
-  );
-  if (Math.abs(err) < 0.12) return;
-  const side = Math.sign(err) * Math.min(1, Math.abs(err) / 0.5);
-  // A target hugging the shell is outrun by the turn; sliding matters at range
-  const speed = skitter.speed * pace * side * Math.min(1, targetDist / 200);
-  stepBossKinematicTranslate(
-    boss,
-    -Math.sin(boss.angle) * speed,
-    Math.cos(boss.angle) * speed,
-    SIM_CONFIG.dt,
-    sim.arenaRadius
-  );
 }
 
 const COMBO_COOLDOWN_TICKS = 390;
@@ -811,6 +781,8 @@ export function stepBossAI(sim: ArenaSimulation): void {
     return;
   }
 
+  stepCoveringFire(sim, boss, target, activeMove);
+
   if (bs.stage === "IDLE") {
     bs.burrowSubmerged = false;
     bs.burrowCrashRecovery = false;
@@ -820,6 +792,8 @@ export function stepBossAI(sim: ArenaSimulation): void {
 
     if (spec.skitter) {
       skitterToTarget(sim, boss, spec.skitter, toTargetAng, dist);
+    } else if (spec.prowl && target.creatureId !== null) {
+      prowlAroundTarget(sim, boss, spec.prowl, target, 1);
     } else {
       sim.bossLockedAngle = toTargetAng;
     }
@@ -843,7 +817,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
       const move = spec.moves.find((m) => m.id === riposte.moveId);
       if (move && !isMoveDisabledByBreakable(sim, move.id)) {
         sim.bossRiposteCooldownTicks = riposte.cooldownTicks;
-        sim.emitCue("CALLOUT", boss.x, boss.y - boss.coreRadius - 24, 1.1, undefined, "#fb923c", "RIPOSTE!", boss.id);
+        sim.emitCue("CALLOUT", boss.x, boss.y - boss.coreRadius - 24, 1.1, undefined, "#fb923c", `COUNTER: ${move.name.toUpperCase()}`, boss.id);
         startBossMove(sim, move, riposteTargetId);
         return;
       }
@@ -852,7 +826,13 @@ export function stepBossAI(sim: ArenaSimulation): void {
     if (bs.autoCycleMoves) {
       const checkMove = takeHpTriggeredMove(sim, boss);
       if (checkMove) {
-        startBossMove(sim, checkMove);
+        const opening = spec.moves.find((m) => m.id === checkMove.openingMoveId);
+        if (opening && !isMoveDisabledByBreakable(sim, opening.id)) {
+          sim.bossForcedFollowUpId = checkMove.id;
+          startBossMove(sim, opening);
+        } else {
+          startBossMove(sim, checkMove);
+        }
         return;
       }
       const rearCounter = spec.moves.find((m) => m.isRearCounterPivot && isMoveInTier(sim, m));
@@ -1080,6 +1060,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
     if (bs.stageTicksRemaining <= 0) {
       const tierScale = SIM_CONFIG.difficultyScaling[sim.difficulty];
       if (activeMove.isChargeDash) leaveTrench(sim, boss, activeMove);
+      leavePools(sim, activeMove);
       bs.burrowSubmerged = false;
       bs.burrowCrashRecovery = false;
       bs.stage = "RECOVERY";
@@ -1094,7 +1075,10 @@ export function stepBossAI(sim: ArenaSimulation): void {
       sim.bossMoveCooldowns.set(activeMove.id, activeMove.cooldownTicks);
       // Queue Hard/Nightmare combo follow-up move (with 5s internal combo cooldown & >=0.9s recovery breath!)
       const comboMin = activeMove.comboMinDifficulty ?? "HARD";
-      if (
+      if (sim.bossForcedFollowUpId) {
+        sim.bossComboFollowUpId = sim.bossForcedFollowUpId;
+        sim.bossForcedFollowUpId = null;
+      } else if (
         activeMove.comboFollowUpMoveId &&
         sim.bossComboCooldownTicks <= 0 &&
         DIFFICULTY_ORDER[sim.difficulty] >= DIFFICULTY_ORDER[comboMin] &&
@@ -1103,7 +1087,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
         sim.bossComboFollowUpId = activeMove.comboFollowUpMoveId;
         const next = spec.moves.find((m) => m.id === activeMove.comboFollowUpMoveId);
         sim.emitCue("CALLOUT", boss.x, boss.y - boss.coreRadius - 24, 1.05, undefined, "#fb923c", `COMBO: ${next?.name.toUpperCase()}`, boss.id);
-        bs.stageTicksRemaining = Math.max(54, bs.stageTicksRemaining);
+        bs.stageTicksRemaining = activeMove.comboRecoveryTicks ?? Math.max(54, bs.stageTicksRemaining);
         bs.stageTotalTicks = bs.stageTicksRemaining;
       } else {
         sim.bossComboFollowUpId = null;
@@ -1114,6 +1098,9 @@ export function stepBossAI(sim: ArenaSimulation): void {
   }
 
   if (bs.stage === "RECOVERY") {
+    if (spec.prowl && !activeMove.isChargeDash && !activeMove.pullAccel && target.creatureId !== null) {
+      prowlAroundTarget(sim, boss, spec.prowl, target, spec.prowl.recoveryMult);
+    }
     bs.burrowSubmerged = false;
     bs.stageTicksRemaining--;
     if (bs.stageTicksRemaining <= 0) {

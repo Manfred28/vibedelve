@@ -5,7 +5,7 @@ import type { Loadout } from "../sim/loadout.ts";
 import { wrapAngleRad } from "../sim/physics.ts";
 import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
-import { getRimHazards } from "../sim/arenaHazards.ts";
+import { getHazardExit, getRimHazards, isOnSeabedHazard } from "../sim/arenaHazards.ts";
 import { computePlayerModifiers } from "../sim/progression.ts";
 import type {
   BossDifficulty,
@@ -16,7 +16,6 @@ import type {
   CreatureBlueprint,
   CreatureEntity,
   PlayerModifiers,
-  SeabedTrench,
   SimSnapshot,
 } from "../sim/types.ts";
 import { getGearProfile, type GearLevel } from "./gearProfiles.ts";
@@ -58,6 +57,31 @@ function isInTelegraph(p: { x: number; y: number }, tg: BossTelegraph, margin: n
     default:
       return dist < tg.radius + margin;
   }
+}
+
+/** A hostile bolt about to connect: how soon, and which way clears its path. */
+function findIncomingBolt(
+  snap: SimSnapshot,
+  p: CreatureEntity,
+  delayTicks: number
+): { ticks: number; x: number; y: number; angle: number } | null {
+  let best: { ticks: number; x: number; y: number; angle: number } | null = null;
+  for (const b of snap.projectiles) {
+    if (b.kind !== "BOSS_BOLT" || snap.creatures.some((c) => c.id === b.ownerCreatureId && c.isPlayer)) continue;
+    const speed = Math.hypot(b.vx, b.vy) || 1;
+    const dirX = b.vx / speed;
+    const dirY = b.vy / speed;
+    const relX = p.x - (b.x + (b.vx * delayTicks) / 60);
+    const relY = p.y - (b.y + (b.vy * delayTicks) / 60);
+    const along = relX * dirX + relY * dirY;
+    const cross = -relX * dirY + relY * dirX;
+    if (along < 0 || Math.abs(cross) > b.radius + p.coreRadius + 12) continue;
+    const ticks = ((along - b.radius - p.coreRadius) / speed) * 60;
+    if (ticks > 50 || (best && best.ticks <= ticks)) continue;
+    const side = cross >= 0 ? 1 : -1;
+    best = { ticks, x: -dirY * side, y: dirX * side, angle: Math.atan2(-dirY, -dirX) };
+  }
+  return best;
 }
 
 /** Escorts worth chasing. A charging named check comes first. */
@@ -137,15 +161,6 @@ function isInUrchinBed(snap: SimSnapshot, x: number, y: number, margin: number):
   );
 }
 
-function isInTrench(t: SeabedTrench, x: number, y: number, margin: number): boolean {
-  const len = Math.hypot(t.x2 - t.x1, t.y2 - t.y1) || 1;
-  const dirX = (t.x2 - t.x1) / len;
-  const dirY = (t.y2 - t.y1) / len;
-  const along = (x - t.x1) * dirX + (y - t.y1) * dirY;
-  const cross = -(x - t.x1) * dirY + (y - t.y1) * dirX;
-  return along > -margin && along < len + margin && Math.abs(cross) < t.width * 0.5 + margin;
-}
-
 /** Turns a dash that would end among urchins to the nearest direction that does not. */
 function aimDashClear(snap: SimSnapshot, p: CreatureEntity, moveX: number, moveY: number): { x: number; y: number } {
   const dashPx = CORE_BODY_PLANS[p.coreBodyPlan].dashDistancePx * 1.1;
@@ -155,7 +170,7 @@ function aimDashClear(snap: SimSnapshot, p: CreatureEntity, moveX: number, moveY
     const isClear = [0.5, 0.75, 1].every((f) => {
       const x = p.x + dir.x * dashPx * f;
       const y = p.y + dir.y * dashPx * f;
-      return !isInUrchinBed(snap, x, y, 24) && !snap.boss?.trenches.some((t) => isInTrench(t, x, y, 16));
+      return !isInUrchinBed(snap, x, y, 24) && !snap.boss?.seabedHazards.some((h) => isOnSeabedHazard(h, x, y, 16));
     });
     if (isClear) return dir;
   }
@@ -181,15 +196,11 @@ function steerAroundHazards(
     move.y -= (nextY / r) * 2.2;
   }
 
-  for (const t of bs.trenches) {
-    const len = Math.hypot(t.x2 - t.x1, t.y2 - t.y1) || 1;
-    const dirX = (t.x2 - t.x1) / len;
-    const dirY = (t.y2 - t.y1) / len;
-    if (!isInTrench(t, p.x, p.y, reach) && !isInTrench(t, nextX, nextY, reach)) continue;
-    const cross = -(p.x - t.x1) * dirY + (p.y - t.y1) * dirX;
-    const side = cross >= 0 ? 1 : -1;
-    move.x += -dirY * side * 2.2;
-    move.y += dirX * side * 2.2;
+  for (const h of bs.seabedHazards) {
+    if (!isOnSeabedHazard(h, p.x, p.y, reach) && !isOnSeabedHazard(h, nextX, nextY, reach)) continue;
+    const exit = getHazardExit(h, p.x, p.y);
+    move.x += exit.x * 2.2;
+    move.y += exit.y * 2.2;
   }
   const spec = getBossSpec(bs.bossId, bs.difficulty, bs.phase);
   const bossR = Math.hypot(boss.x, boss.y);
@@ -419,8 +430,28 @@ export function computeHunterBotInput(
   let zoneEscY = 0;
   let zoneOverlapCount = 0;
 
+  const bolt = findIncomingBolt(snap, p, 0);
+  if (bolt && canGuard) {
+    aimX = p.x + Math.cos(bolt.angle) * 200;
+    aimY = p.y + Math.sin(bolt.angle) * 200;
+    if (bolt.ticks <= 4) wantGuard = true;
+  } else if (bolt) {
+    moveX = bolt.x * 1.4 + moveX * 0.5;
+    moveY = bolt.y * 1.4 + moveY * 0.5;
+  }
   for (const tg of snap.telegraphs) {
     if (tg.answer === "BREAK_ORGAN") continue;
+    if (tg.safeRadius !== undefined) {
+      // The whole arena is about to burn except the water next to the boss
+      const d = Math.hypot(p.x - tg.x, p.y - tg.y);
+      if (d > tg.safeRadius - 60) {
+        inImmediateDanger = true;
+        moveX = (tg.x - p.x) / Math.max(1, d);
+        moveY = (tg.y - p.y) / Math.max(1, d);
+        if (d > tg.safeRadius + 120 && p.dashCharges > 0) wantDash = true;
+      }
+      continue;
+    }
     if (canGuard && tg.parryable && tg.shape !== "TETHER" && isInTelegraph(p, tg, 42)) {
       // Face the attack, hold ground, and parry when the window opens
       inImmediateDanger = true;
@@ -692,8 +723,34 @@ export function computeRealisticHunterBotInput(
   let zoneEscX = 0;
   let zoneEscY = 0;
   let zoneDangerCount = 0;
+  // A human times the short step for the moment of impact, and is a little off each time
+  const isStepTime = (tg: BossTelegraph): boolean => {
+    const left = getTellTicksLeft(delayedSnap, tg);
+    if (left === null) return false;
+    return left - delayTicks <= 2 + (((delayedSnap.tick + left) * 7919) % 8);
+  };
+  const bolt = findIncomingBolt(delayedSnap, liveSelf, delayTicks);
+  if (bolt && canGuard) {
+    aimX = liveSelf.x + Math.cos(bolt.angle) * 200;
+    aimY = liveSelf.y + Math.sin(bolt.angle) * 200;
+    if (bolt.ticks <= 3 + ((delayedSnap.tick * 7919) % 14) && liveSelf.guardTicks === 0) wantGuard = true;
+  } else if (bolt) {
+    moveX = bolt.x * 1.4 + moveX * 0.5;
+    moveY = bolt.y * 1.4 + moveY * 0.5;
+  }
   for (const tg of delayedSnap.telegraphs) {
     if (tg.answer === "BREAK_ORGAN") continue;
+    if (tg.safeRadius !== undefined) {
+      // The whole arena is about to burn except the water next to the boss
+      const d = Math.hypot(liveSelf.x - tg.x, liveSelf.y - tg.y);
+      if (d > tg.safeRadius - 60) {
+        inDanger = true;
+        moveX = (tg.x - liveSelf.x) / Math.max(1, d);
+        moveY = (tg.y - liveSelf.y) / Math.max(1, d);
+        if (d > tg.safeRadius + 120 && liveSelf.dashCharges > 0) wantDash = true;
+      }
+      continue;
+    }
     if (canGuard && tg.parryable && tg.shape !== "TETHER" && isInTelegraph(liveSelf, tg, 40)) {
       inDanger = true;
       aimX = tg.x;
@@ -728,7 +785,7 @@ export function computeRealisticHunterBotInput(
         zoneEscY += ((liveSelf.y - tg.y) / Math.max(1, dz)) * w;
         zoneDangerCount++;
         // Bastion's short step only helps right at impact
-        const readyToDash = canGuard ? tg.progress > 0.62 : true;
+        const readyToDash = canGuard ? isStepTime(tg) : true;
         if (readyToDash && liveSelf.dashCharges > 0 && dz < tg.radius + 10) wantDash = true;
       }
     } else if (tg.shape === "CONE" && tg.stage === "TELL") {
@@ -742,7 +799,7 @@ export function computeRealisticHunterBotInput(
         const escAng = tg.angle + (ad >= 0 ? 1 : -1) * (ha + 0.42);
         moveX = Math.cos(escAng);
         moveY = Math.sin(escAng);
-        if (tg.progress > (canGuard ? 0.62 : 0.06) && liveSelf.dashCharges > 0) wantDash = true;
+        if ((canGuard ? isStepTime(tg) : tg.progress > 0.06) && liveSelf.dashCharges > 0) wantDash = true;
       }
     } else if (tg.shape === "LINE" && (tg.stage === "TELL" || (tg.stage === "ACTIVE" && !tg.isBurrowTrail))) {
       const lx = Math.cos(tg.angle);
@@ -757,8 +814,8 @@ export function computeRealisticHunterBotInput(
         const sign = cross >= 0 ? 1 : -1;
         moveX = -ly * sign;
         moveY = lx * sign;
-        const dashAt = canGuard ? 0.62 : 0.08;
-        if ((tg.stage === "ACTIVE" || tg.progress > dashAt) && liveSelf.dashCharges > 0) wantDash = true;
+        const isTime = tg.stage === "ACTIVE" || (canGuard ? isStepTime(tg) : tg.progress > 0.08);
+        if (isTime && liveSelf.dashCharges > 0) wantDash = true;
       }
     } else if (tg.shape === "TETHER") {
       inDanger = true;

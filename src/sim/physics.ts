@@ -400,6 +400,14 @@ export function applyImpulseAtWorldPoint(
   clampBodyVelocities(body);
 }
 
+/**
+ * A force held for one whole tick. Use it outside the physics substeps, where `applyForceAtWorldPoint`
+ * has no effect because every substep starts by clearing the accumulated forces.
+ */
+export function applyTickForce(body: CreatureEntity, fx: number, fy: number): void {
+  applyImpulseAtWorldPoint(body, fx * SIM_CONFIG.dt, fy * SIM_CONFIG.dt, body.x, body.y);
+}
+
 export function applyForceToProjectile(
   proj: ProjectileEntity,
   fx: number,

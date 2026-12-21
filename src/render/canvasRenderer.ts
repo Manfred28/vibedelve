@@ -9,7 +9,8 @@ import type {
   CreatureEntity,
   ElectricArcVisual,
   MountedOrganState,
-  SeabedTrench,
+  SeabedHazard,
+  SeabedHazardKind,
   SimSnapshot,
 } from "../sim/types.ts";
 import { drawAbyssalAnglerBoss } from "./bosses/abyssalAngler.ts";
@@ -18,6 +19,7 @@ import { drawMinorEnemy } from "./bosses/minorEnemies.ts";
 import { drawSiegeSiphonBoss } from "./bosses/siegeSiphon.ts";
 import { drawTrainingDummyBoss } from "./bosses/trainingDummy.ts";
 import type { ParticlePool } from "./particles.ts";
+import { TELEGRAPH_STYLES } from "../sim/telegraphStyle.ts";
 import { drawBossTelegraphs, drawParryWindowFlash } from "./telegraphs.ts";
 
 export interface CameraState {
@@ -201,8 +203,8 @@ export function renderArenaSnapshot(
   // 2. Physical Arena Geometry (Reef Rocks & Anchor Pylons)
   drawArenaToys(ctx, snapshot.arenaToys, timeSec);
 
-  // 3. Urchin trenches on the seabed
-  if (snapshot.boss) drawTrenches(ctx, snapshot.boss.trenches, timeSec);
+  // 3. Trenches, pools and live wires on the seabed
+  if (snapshot.boss) drawSeabedHazards(ctx, snapshot.boss.seabedHazards, timeSec);
 
   // 4. Grapple and grab cables
   drawTethers(ctx, snapshot, timeSec);
@@ -603,30 +605,66 @@ function drawUrchin(ctx: CanvasRenderingContext2D, x: number, y: number, radius:
   ctx.stroke();
 }
 
-/** Urchin trenches. They sprout while arming and sink away in their last second. */
-function drawTrenches(ctx: CanvasRenderingContext2D, trenches: readonly SeabedTrench[], timeSec: number): void {
-  for (const t of trenches) {
-    const len = Math.hypot(t.x2 - t.x1, t.y2 - t.y1);
-    if (len < 1) continue;
-    const isArming = t.armTicks > 0;
-    const life = Math.min(1, t.ticksRemaining / 60);
+const HAZARD_COLORS: Record<SeabedHazardKind, { fill: string; border: string }> = {
+  URCHIN: { fill: "rgba(127, 18, 77, 0.5)", border: "rgba(251, 113, 133, 0.85)" },
+  THERMAL: { fill: "rgba(154, 52, 18, 0.55)", border: "rgba(251, 146, 60, 0.9)" },
+  LIVE_WIRE: { fill: "rgba(67, 56, 202, 0.45)", border: "rgba(199, 210, 254, 0.9)" },
+};
+
+/** Damaging strips and pools. They grow while arming and fade in their last second. */
+function drawSeabedHazards(ctx: CanvasRenderingContext2D, hazards: readonly SeabedHazard[], timeSec: number): void {
+  for (const h of hazards) {
+    const len = Math.hypot(h.x2 - h.x1, h.y2 - h.y1);
+    const isPool = len < 1;
+    const isArming = h.armTicks > 0;
+    const life = Math.min(1, h.ticksRemaining / 60);
     const grow = isArming ? 0.45 : 0.4 + 0.6 * life;
-    const half = t.width * 0.5;
+    const half = h.width * 0.5;
+    const { fill, border } = HAZARD_COLORS[h.kind];
     ctx.save();
-    ctx.translate(t.x1, t.y1);
-    ctx.rotate(Math.atan2(t.y2 - t.y1, t.x2 - t.x1));
+    ctx.translate(h.x1, h.y1);
+    ctx.rotate(Math.atan2(h.y2 - h.y1, h.x2 - h.x1));
     ctx.globalAlpha = isArming ? 0.6 : 0.35 + 0.65 * life;
-    ctx.fillStyle = "rgba(127, 18, 77, 0.5)";
-    ctx.fillRect(0, -half, len, t.width);
-    ctx.strokeStyle = "rgba(251, 113, 133, 0.85)";
+    ctx.beginPath();
+    if (isPool) ctx.arc(0, 0, half, 0, Math.PI * 2);
+    else ctx.rect(0, -half, len, h.width);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = border;
     ctx.lineWidth = 3;
     ctx.setLineDash([12, 8]);
-    ctx.strokeRect(0, -half, len, t.width);
+    ctx.stroke();
     ctx.setLineDash([]);
-    const count = Math.max(2, Math.round(len / 46));
-    for (let k = 0; k < count; k++) {
-      const y = (((k * 37) % 10) / 10 - 0.45) * t.width * 0.55;
-      drawUrchin(ctx, ((k + 0.5) / count) * len, y, (11 + (k % 3) * 2) * grow, timeSec * 0.35 + k);
+    if (h.kind === "URCHIN") {
+      const count = Math.max(2, Math.round(len / 46));
+      for (let k = 0; k < count; k++) {
+        const y = (((k * 37) % 10) / 10 - 0.45) * h.width * 0.55;
+        drawUrchin(ctx, ((k + 0.5) / count) * len, y, (11 + (k % 3) * 2) * grow, timeSec * 0.35 + k);
+      }
+    } else if (h.kind === "THERMAL") {
+      // Bubbles rising through the hot water
+      ctx.lineWidth = 2;
+      for (let k = 0; k < 9; k++) {
+        const t = (timeSec * 0.8 + k * 0.37) % 1;
+        const a = k * 2.4;
+        const r = half * 0.82 * Math.sqrt(((k * 29) % 10) / 10 + 0.05);
+        ctx.strokeStyle = `rgba(254, 215, 170, ${(0.9 * (1 - t)).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * r, Math.sin(a) * r, 2 + t * 9 * grow, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    } else {
+      // A jagged arc running down the middle
+      const flicker = Math.floor(timeSec * 14);
+      ctx.strokeStyle = "rgba(224, 231, 255, 0.95)";
+      ctx.lineWidth = 3 * grow;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (let x = 22, k = 1; x < len; x += 22, k++) {
+        ctx.lineTo(x, ((((k * 53 + flicker * 31) % 20) - 10) / 10) * half * 0.6);
+      }
+      ctx.lineTo(len, 0);
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -2555,7 +2593,7 @@ function drawProjectiles(
       ctx.stroke();
       ctx.restore();
     } else if (p.kind === "BOSS_BOLT") {
-      // Enemy bolts are dark with a hard outline; one a player sent back turns violet
+      // Enemy bolts carry the parryable yellow; one a player sent back turns violet
       const isReflected = snapshot.creatures.some((c) => c.id === p.ownerCreatureId && c.isPlayer);
       ctx.save();
       ctx.translate(p.x, p.y);
@@ -2567,8 +2605,8 @@ function drawProjectiles(
       ctx.lineTo(0, p.radius * 0.8);
       ctx.fill();
       ctx.fillStyle = isReflected ? "#c4b5fd" : "#1c0a05";
-      ctx.strokeStyle = isReflected ? "#ffffff" : "#fb923c";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = isReflected ? "#ffffff" : TELEGRAPH_STYLES.PARRYABLE.color;
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.moveTo(p.radius * 1.3, 0);
       ctx.lineTo(0, p.radius);

@@ -2,7 +2,7 @@
 import { SIM_CONFIG } from "../config.ts";
 import { ARENA_MAPS } from "./maps.ts";
 import { applyImpulseAtWorldPoint, getBaseMaxHp, wrapAngleRad } from "./physics.ts";
-import type { ArenaRimHazardSpec, BossMoveSpec, BossRuntimeState, CreatureEntity } from "./types.ts";
+import type { ArenaRimHazardSpec, BossMoveSpec, BossRuntimeState, CreatureEntity, SeabedHazard, SeabedHazardKind } from "./types.ts";
 import type { ArenaSimulation } from "./engine.ts";
 
 /** Beds never close the whole rim: a quarter each leaves four beds touching. */
@@ -26,6 +26,56 @@ export function getRimHazards(
 /** Seabed kept clear in front of the boss, so its trench never blocks the punish window. */
 const TRENCH_END_GAP_PX = 60;
 
+const HAZARD_LABELS: Record<SeabedHazardKind, string> = {
+  URCHIN: "URCHIN TRENCH!",
+  THERMAL: "THERMAL POOL!",
+  LIVE_WIRE: "LIVE WIRE!",
+};
+
+export function isOnSeabedHazard(h: SeabedHazard, x: number, y: number, margin: number): boolean {
+  const len = Math.hypot(h.x2 - h.x1, h.y2 - h.y1);
+  const half = h.width * 0.5 + margin;
+  if (len < 1) return Math.hypot(x - h.x1, y - h.y1) <= half;
+  const dirX = (h.x2 - h.x1) / len;
+  const dirY = (h.y2 - h.y1) / len;
+  const along = (x - h.x1) * dirX + (y - h.y1) * dirY;
+  const cross = -(x - h.x1) * dirY + (y - h.y1) * dirX;
+  return along >= -Math.max(0, margin) && along <= len + Math.max(0, margin) && Math.abs(cross) <= half;
+}
+
+/** The shortest way off a hazard. */
+export function getHazardExit(h: SeabedHazard, x: number, y: number): { x: number; y: number } {
+  const len = Math.hypot(h.x2 - h.x1, h.y2 - h.y1);
+  if (len < 1) {
+    const d = Math.hypot(x - h.x1, y - h.y1);
+    return d < 1 ? { x: 1, y: 0 } : { x: (x - h.x1) / d, y: (y - h.y1) / d };
+  }
+  const nx = -(h.y2 - h.y1) / len;
+  const ny = (h.x2 - h.x1) / len;
+  const side = (x - h.x1) * nx + (y - h.y1) * ny >= 0 ? 1 : -1;
+  return { x: nx * side, y: ny * side };
+}
+
+/** Leaves a pool where every zone of a barrage landed. */
+export function leavePools(sim: ArenaSimulation, move: BossMoveSpec): void {
+  const { pools } = move;
+  if (!pools || !sim.bossState) return;
+  for (const z of sim.bossBarrageZones) {
+    sim.bossState.seabedHazards.push({
+      id: sim.nextEntityId++,
+      kind: pools.kind,
+      x1: z.x,
+      y1: z.y,
+      x2: z.x,
+      y2: z.y,
+      width: z.radius * 2 * pools.radiusFrac,
+      armTicks: pools.armTicks,
+      ticksRemaining: pools.ticks,
+      totalTicks: pools.ticks,
+    });
+  }
+}
+
 /** Leaves a trench along the path the boss just charged. */
 export function leaveTrench(sim: ArenaSimulation, boss: CreatureEntity, move: BossMoveSpec): void {
   const trail = move.trail;
@@ -35,8 +85,9 @@ export function leaveTrench(sim: ArenaSimulation, boss: CreatureEntity, move: Bo
   const travelled = Math.hypot(dx, dy);
   const keep = 1 - (boss.coreRadius + TRENCH_END_GAP_PX) / Math.max(1, travelled);
   if (keep <= 0) return;
-  sim.bossState.trenches.push({
+  sim.bossState.seabedHazards.push({
     id: sim.nextEntityId++,
+    kind: trail.kind,
     x1: sim.bossChargeOriginX,
     y1: sim.bossChargeOriginY,
     x2: sim.bossChargeOriginX + dx * keep,
@@ -65,11 +116,11 @@ export function stepArenaHazards(sim: ArenaSimulation): void {
     bs.rimCreepPx = Math.min(creep.maxPx, bs.rimCreepPx + creep.pxPerSec * SIM_CONFIG.dt);
   }
   if (bs) {
-    for (const t of bs.trenches) {
-      t.ticksRemaining--;
-      if (t.armTicks > 0) t.armTicks--;
+    for (const h of bs.seabedHazards) {
+      h.ticksRemaining--;
+      if (h.armTicks > 0) h.armTicks--;
     }
-    bs.trenches = bs.trenches.filter((t) => t.ticksRemaining > 0);
+    bs.seabedHazards = bs.seabedHazards.filter((h) => h.ticksRemaining > 0);
   }
 
   for (const [pid, cd] of sim.hazardCooldownByPlayerId.entries()) {
@@ -78,8 +129,8 @@ export function stepArenaHazards(sim: ArenaSimulation): void {
   }
 
   const beds = getRimHazards(sim.mapId, bs);
-  const trenches = bs?.trenches.filter((t) => t.armTicks <= 0) ?? [];
-  if (beds.length === 0 && trenches.length === 0) return;
+  const armed = bs?.seabedHazards.filter((h) => h.armTicks <= 0) ?? [];
+  if (beds.length === 0 && armed.length === 0) return;
 
   for (const c of sim.creatures) {
     if (!c.isPlayer || !c.alive || c.downed || c.iframeTicks > 0) continue;
@@ -97,16 +148,10 @@ export function stepArenaHazards(sim: ArenaSimulation): void {
       continue;
     }
 
-    for (const t of trenches) {
-      const len = Math.hypot(t.x2 - t.x1, t.y2 - t.y1) || 1;
-      const dirX = (t.x2 - t.x1) / len;
-      const dirY = (t.y2 - t.y1) / len;
-      const along = (c.x - t.x1) * dirX + (c.y - t.y1) * dirY;
-      const cross = -(c.x - t.x1) * dirY + (c.y - t.y1) * dirX;
-      if (along < 0 || along > len || Math.abs(cross) > t.width * 0.5 + c.coreRadius * 0.4) continue;
-      const side = cross >= 0 ? 1 : -1;
-      hurt(sim, c, t.x1 + dirX * along, t.y1 + dirY * along, -dirY * side, dirX * side, "URCHIN TRENCH!");
-      break;
+    const hazard = armed.find((h) => isOnSeabedHazard(h, c.x, c.y, c.coreRadius * 0.4));
+    if (hazard) {
+      const exit = getHazardExit(hazard, c.x, c.y);
+      hurt(sim, c, c.x - exit.x * 30, c.y - exit.y * 30, exit.x, exit.y, HAZARD_LABELS[hazard.kind]);
     }
   }
 }

@@ -146,16 +146,16 @@ function checkGuardTiers(): void {
   const hard = fight("HARD");
   run(hard, 30, () => false);
   strike(hard, FRONT);
-  assert(run(hard, 5, (s) => hasLabel(s, "RIPOSTE")), "Hard: hitting the raised guard must draw a riposte");
+  assert(run(hard, 5, (s) => hasLabel(s, "COUNTER")), "Hard: hitting the raised guard must draw a riposte");
   assert(hard.getBossState()!.activeMoveId === getBossSpec("CARAPACE_TYRANT", "HARD").guard!.riposte!.moveId, "Riposte used the wrong move");
   run(hard, 260, (s) => s.boss?.stage === "IDLE" && s.boss.activeMoveId === null);
   strike(hard, FRONT);
-  assert(!run(hard, 5, (s) => hasLabel(s, "RIPOSTE")), "Hard: riposte must respect its cooldown");
+  assert(!run(hard, 5, (s) => hasLabel(s, "COUNTER")), "Hard: riposte must respect its cooldown");
 
   const normal = fight("NORMAL");
   run(normal, 30, () => false);
   strike(normal, FRONT);
-  assert(!run(normal, 5, (s) => hasLabel(s, "RIPOSTE")), "Normal must not riposte");
+  assert(!run(normal, 5, (s) => hasLabel(s, "COUNTER")), "Normal must not riposte");
 
   // Nightmare: one broken claw half-opens the front, both open it
   const nm = fight("NIGHTMARE");
@@ -190,9 +190,9 @@ function checkTrench(): void {
     run(sim, 200, (s) => s.boss?.stage === "RECOVERY");
     return sim;
   };
-  assert(chargeTrenches("NORMAL").getBossState()!.trenches.length === 0, "Normal charges must not leave trenches");
+  assert(chargeTrenches("NORMAL").getBossState()!.seabedHazards.length === 0, "Normal charges must not leave trenches");
   const sim = chargeTrenches("HARD");
-  const [trench] = sim.getBossState()!.trenches;
+  const [trench] = sim.getBossState()!.seabedHazards;
   assert(trench, "Hard: Burrow Charge must leave a trench");
   const p = sim.getPlayer();
   const place = () => {
@@ -206,7 +206,7 @@ function checkTrench(): void {
   run(sim, trench.armTicks + 2, () => (place(), p.hp < hp));
   assert(p.hp < hp, "An armed trench must hurt");
   run(sim, trench.totalTicks + 5, () => false);
-  assert(sim.getBossState()!.trenches.length === 0, "Trenches must close again");
+  assert(sim.getBossState()!.seabedHazards.length === 0, "Trenches must close again");
 }
 
 function checkRimCreep(): void {

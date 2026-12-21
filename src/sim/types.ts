@@ -275,6 +275,33 @@ export interface BossSkitterSpec {
   homeRadiusPx?: number;
 }
 
+/** A boss that circles its target between attacks, and more slowly while it recovers. */
+export interface BossProwlSpec {
+  radiusPx: number;
+  speed: number;
+  turnRateRad: number;
+  phase2Mult: number;
+  /** Pace during recovery. Charges always end in a full stop. */
+  recoveryMult: number;
+  reverseTicks: readonly [min: number, max: number];
+}
+
+/** Bolts fired at a target outside `minRangePx` while the boss idles or recovers. */
+export interface BossCoveringFireSpec {
+  /** The part the bolts come from. Breaking it silences the guns. */
+  partId: string;
+  everyTicks: number;
+  windupTicks: number;
+  shots: number;
+  spreadRad: number;
+  minRangePx: number;
+  rangePx: number;
+  speed: number;
+  radius: number;
+  damageFrac: number;
+  leadsTarget: boolean;
+}
+
 /** A charge that only ends early when its vent breaks. See `bossFortress.ts`. */
 export interface BossFortressSpec {
   /** Exists only during the charge. Its HP is a share of the boss's solo HP. */
@@ -287,9 +314,12 @@ export interface BossFortressSpec {
   adds: { kind: MinorEnemyKind; count: number };
 }
 
-/** A line of urchins on the seabed. */
-export interface SeabedTrench {
+export type SeabedHazardKind = "URCHIN" | "THERMAL" | "LIVE_WIRE";
+
+/** A damaging strip of seabed, or a round pool of diameter `width` when both ends are the same point. */
+export interface SeabedHazard {
   id: number;
+  kind: SeabedHazardKind;
   x1: number;
   y1: number;
   x2: number;
@@ -357,8 +387,20 @@ export interface BossMoveSpec {
   /** Replaces comboFollowUpMoveId when the target ends up behind the boss. */
   comboFollowUpMoveIdIfBehind?: string;
   comboMinDifficulty?: BossDifficulty;
-  /** A charge leaves a damaging trench along its path. */
-  trail?: { ticks: number; armTicks: number; width: number };
+  /** A charge leaves a damaging strip along its path. */
+  trail?: { kind: SeabedHazardKind; ticks: number; armTicks: number; width: number };
+  /** Every zone of a barrage leaves a damaging pool. */
+  pools?: { kind: SeabedHazardKind; ticks: number; armTicks: number; radiusFrac: number };
+  /** A blast that spares everyone this close to the boss. */
+  safeRadius?: number;
+  /** Pulls hunters toward the boss during the tell, in px/s². */
+  pullAccel?: number;
+  /** Breaking this part during the tell chokes the move and topples the boss. It regrows for the attempt. */
+  interruptPartId?: string;
+  /** Used right before this move when HP triggers it, unless a broken part disables it. */
+  openingMoveId?: string;
+  /** Shorter recovery while a combo goes on, so only its last move leaves the full opening. */
+  comboRecoveryTicks?: number;
   /** Never picked at random: used once each time boss HP falls below one of these shares. */
   atHpFracs?: readonly number[];
   /** Dashes, steps and guards do not avoid it. Only for named checks. */
@@ -387,6 +429,8 @@ export interface BossSpec {
   moveSpeed: number;         // 0 for immovable Training Dummy / anchored Siege Siphon
   turnSpeed: number;
   skitter?: BossSkitterSpec;
+  prowl?: BossProwlSpec;
+  coveringFire?: BossCoveringFireSpec;
   guard?: BossGuardSpec;
   phase2ShellDamageMult?: number;
   nightmarePhase2ShellDamageMult?: number;
@@ -458,6 +502,8 @@ export interface BossTelegraph {
   targetY?: number;
   length?: number;           // For LINE / TETHER telegraphs
   tensionFrac?: number;      // 0..1 for BREAK_LINE tether visual
+  safeRadius?: number;       // Standing this close to the boss is safe
+  isPulling?: boolean;       // Hunters are being dragged in
   isBurrowTrail?: boolean;   // True for Carapace Tyrant submerged dirt trail
 }
 
@@ -507,7 +553,9 @@ export interface BossRuntimeState {
   challengeTicks: number;
   relocateTargetX?: number;
   relocateTargetY?: number;
-  trenches: SeabedTrench[];
+  seabedHazards: SeabedHazard[];
+  /** How long the covering-fire barrels have been glowing. 0 = not about to fire. */
+  fireWindupTicks: number;
   rimCreepPx: number;
 }
 

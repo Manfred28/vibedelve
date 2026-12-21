@@ -1,11 +1,19 @@
 import { SIM_CONFIG } from "../../config.ts";
-import type { BossSpec } from "../types.ts";
+import type { BossProwlSpec, BossSpec } from "../types.ts";
+
+const PROWL: BossProwlSpec = {
+  radiusPx: 270,
+  speed: 200,
+  turnRateRad: 1.5,
+  phase2Mult: 1.15,
+  recoveryMult: 0.35,
+  reverseTicks: [150, 300],
+};
 
 /**
- * Boss 3: Abyssal Angler — Voltaic Tether Predator (Teaches Breaking Free & Partner Rescue)
- * - Signature Harpoon with >=700ms aim-line tell reels caught hunter in; breaks via pull-away or Dash.
- * - Two oversized breakable organs: Voltaic Lure (weakens Lure Flash / Pylon Tether) and Harpoon Tendril (disables Harpoon).
- * - Anti-kite: long-range Harpoon + fast Maw Lunge relentlessly punish distant campers.
+ * Boss 3: Abyssal Angler. Design: docs/bosses/abyssal-angler.md.
+ * - The most mobile boss: it circles its prey and keeps gliding while it recovers.
+ * - It only lies still after a Maw Lunge. That is the opening.
  */
 export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   id: "ABYSSAL_ANGLER",
@@ -13,15 +21,17 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   subtitle: "Hadal Voltaic Predator",
   color: "#6366f1",
   mapId: "ANGLER_RIFT",
-  maxHp: 3350,
+  maxHp: 2900,
+  difficultyHpMultOverride: { HARD: 1.9, NIGHTMARE: 3.0 },
   coreRadius: 68,
-  moveSpeed: 155,
+  moveSpeed: 0, // It prowls instead
+  prowl: PROWL,
   turnSpeed: 3.8,
   rearWeakArcRad: (110 * Math.PI) / 180,
   shellDamageMult: 0.22,
   weakPointDamageMult: 1.55,
-  staggeredDamageMult: 2.0,
-  maxStagger: 250,
+  staggeredDamageMult: 1.6,
+  maxStagger: 190,
   idlePauseTicks: 32,
   phase2HpFrac: 0.55,
   targetDurationSec: {
@@ -30,9 +40,9 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
     NIGHTMARE: 275,
   },
   coopHpMultByDifficulty: {
-    NORMAL: 4.6,
-    HARD: 3.35,
-    NIGHTMARE: 2.95,
+    NORMAL: 2.4,
+    HARD: 2.1,
+    NIGHTMARE: 2.0,
   },
   waveCount: 2,
   minorEnemyKinds: ["SPARK_EEL", "VENT_SPITTER"],
@@ -72,7 +82,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       tellTicks: 46,          // 767ms (>=600ms aim-line tell)
       nightmareTellTicks: 32, // 533ms
       activeTicks: 14,
-      recoveryTicks: 60,      // 1000ms
+      recoveryTicks: 48,
       shape: "LINE",
       radius: 560,
       width: 64,
@@ -92,12 +102,13 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       weight: 3.0,
       cooldownTicks: 120,
       tellTicks: 44,          // 733ms
-      nightmareTellTicks: 30, // 500ms
+      hardTellTicks: 44,      // 733ms
+      nightmareTellTicks: 38, // 633ms
       activeTicks: 12,
-      recoveryTicks: 56,      // 933ms
+      recoveryTicks: 48,
       shape: "CIRCLE",
-      radius: 255,
-      damageFrac: 0.24,
+      radius: 225,
+      damageFrac: 0.20,
       knockbackSpeed: 360,
       staggerOnPerfectParry: 38,
       tiedBreakableId: "angler_voltaic_lure",
@@ -114,11 +125,11 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       hardTellTicks: 39,      // 650ms
       nightmareTellTicks: 30, // 500ms
       activeTicks: 22,
-      recoveryTicks: 66,      // 1100ms
+      recoveryTicks: 84,
       shape: "LINE",
       radius: 440,
       width: 104,
-      damageFrac: 0.27,
+      damageFrac: 0.24,
       knockbackSpeed: 390,
       staggerOnPerfectParry: 44,
       isChargeDash: true,
@@ -138,7 +149,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       hardTellTicks: 43,      // 717ms
       nightmareTellTicks: 33, // 550ms
       activeTicks: 32,
-      recoveryTicks: 60,      // 1000ms
+      recoveryTicks: 48,
       shape: "RING",
       radius: 520,
       innerRadius: 96,
@@ -163,14 +174,59 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       tellTicks: 54,          // 900ms
       nightmareTellTicks: 38, // 633ms
       activeTicks: 12,
-      recoveryTicks: 56,      // 933ms
+      recoveryTicks: 48,
       shape: "TARGET_ZONE",
       radius: 142,
-      damageFrac: 0.24,
+      damageFrac: 0.18,
       knockbackSpeed: 320,
       staggerOnPerfectParry: 36,
       minDifficulty: "HARD",
       coopMechanic: "SPREAD",
     },
+    {
+      id: "angler_abyssal_maw",
+      name: "Abyssal Maw",
+      answer: "BREAK_LINE",
+      parryable: true,
+      rangeBand: "ANY",
+      weight: 0,
+      cooldownTicks: 0,
+      tellTicks: 210,         // 3.5s of being pulled in
+      hardTellTicks: 210,
+      nightmareTellTicks: 210,
+      activeTicks: 10,
+      recoveryTicks: 84,
+      shape: "CIRCLE",
+      radius: 310,
+      damageFrac: 0.55,
+      knockbackSpeed: 460,
+      staggerOnPerfectParry: 60,
+      minPhase: 2,
+      minDifficulty: "NIGHTMARE",
+      atHpFracs: [0.42, 0.18],
+      pullAccel: 600,
+      interruptPartId: "angler_voltaic_lure",
+    },
   ],
+  intendedCounters: {
+    HARD: ["VOLATILE_BLISTER", "VOLTAIC_NODE", "GRAPPLE", "INK_CLOAK"],
+    NIGHTMARE: ["VOLATILE_BLISTER", "VOLTAIC_NODE", "GRAPPLE", "INK_CLOAK"],
+  },
+  tiers: {
+    // "The water is live"
+    HARD: {
+      prowl: { ...PROWL, speed: 230, reverseTicks: [100, 220] },
+      moveChanges: {
+        angler_maw_lunge: { trail: { kind: "LIVE_WIRE", ticks: 360, armTicks: 30, width: 56 } },
+      },
+    },
+    // "Feeding frenzy"
+    NIGHTMARE: {
+      prowl: { ...PROWL, speed: 230, reverseTicks: [100, 220], phase2Mult: 1.3 },
+      maxComboFollowUps: 2,
+      moveChanges: {
+        angler_maw_lunge: { comboFollowUpMoveId: "angler_maw_lunge", comboRecoveryTicks: 48 },
+      },
+    },
+  },
 };

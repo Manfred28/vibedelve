@@ -306,6 +306,62 @@ function drawArenaCharge(ctx: CanvasRenderingContext2D, t: BossTelegraph, style:
   }
 }
 
+/** A blast that spares the water around the boss: danger everywhere, and a calm ring to swim into. */
+function drawSafeRingBlast(ctx: CanvasRenderingContext2D, t: BossTelegraph, style: TelegraphStyle, timeSec: number): void {
+  const safe = t.safeRadius!;
+  const active = t.stage === "ACTIVE";
+  ctx.fillStyle = rgba(style.color, active ? 0.6 * (1 - t.progress * 0.6) : 0.08 + t.progress * 0.26);
+  ctx.beginPath();
+  ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+  ctx.arc(0, 0, safe, 0, Math.PI * 2, true);
+  ctx.fill();
+
+  ctx.strokeStyle = "rgba(4, 11, 18, 0.6)";
+  ctx.lineWidth = 12;
+  ctx.beginPath();
+  ctx.arc(0, 0, safe, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([16, 10]);
+  ctx.strokeStyle = style.color;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (active) return;
+  // Countdown on the ring, and arrows leading in
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(0, 0, safe, -Math.PI / 2, -Math.PI / 2 + t.progress * Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    for (let i = 0; i < 4; i++) {
+      const r = safe + 50 + i * 130 - ((timeSec * 130) % 130);
+      if (r < safe + 16) continue;
+      drawChevron(ctx, Math.cos(a) * r, Math.sin(a) * r, a + Math.PI, 14);
+    }
+  }
+}
+
+/** Streaks rushing toward the mouth while a boss drags hunters in. */
+function drawPull(ctx: CanvasRenderingContext2D, t: BossTelegraph, timeSec: number): void {
+  ctx.strokeStyle = "rgba(199, 210, 254, 0.5)";
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = "round";
+  for (let k = 0; k < 28; k++) {
+    const a = k * 2.399;
+    const along = 1 - ((timeSec * (0.7 + t.progress) + k * 0.31) % 1);
+    const r = t.radius * 0.3 + along * t.radius * 1.9;
+    const len = 26 + 30 * t.progress;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    ctx.lineTo(Math.cos(a) * (r + len), Math.sin(a) * (r + len));
+    ctx.stroke();
+  }
+}
+
 export function drawBossTelegraphs(
   ctx: CanvasRenderingContext2D,
   telegraphs: readonly BossTelegraph[],
@@ -315,8 +371,10 @@ export function drawBossTelegraphs(
     const style = getTelegraphStyle(t);
     ctx.save();
     ctx.translate(t.x, t.y);
+    if (t.isPulling) drawPull(ctx, t, timeSec);
     if (t.shape === "TETHER") drawGrabTether(ctx, t, timeSec);
     else if (t.answer === "BREAK_ORGAN") drawArenaCharge(ctx, t, style, timeSec);
+    else if (t.safeRadius !== undefined) drawSafeRingBlast(ctx, t, style, timeSec);
     else if (t.shape === "RING") drawRingTelegraph(ctx, t, style, timeSec);
     else drawAreaTelegraph(ctx, t, style, timeSec);
     ctx.restore();

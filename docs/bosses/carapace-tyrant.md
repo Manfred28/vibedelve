@@ -140,11 +140,11 @@ Realistic bot, solo, wins and average length on tuning / holdout seeds:
 
 | | Lancer | Bastion | Duo (either host) |
 |---|---|---|---|
-| Normal, starting gear | 10 / 10, 139s / 135s | 10 / 10, 166s / 171s | 10, 160–180s |
-| Hard, Expected gear | 10 / 10, 273s / 274s | 10 / 10, 207s / 218s | 10, 225–241s |
-| Nightmare, Expected gear | 8 / 6, 258s / 269s | 7 / 8, 264s / 269s | 10, 280–292s |
+| Normal, starting gear | 10 / 10, 139s / 134s | 10 / 10, 167s / 167s | 10, 160–180s |
+| Hard, Expected gear | 10 / 10, 269s / 290s | 10 / 10, 205s / 217s | 10, 225–241s |
+| Nightmare, Expected gear | 9 / 10, 235s / 236s | 10 / 10, 252s / 238s | 10, 256–267s |
 
-- **Other gear.** Entry gear wins Hard 8 times in 10 as Lancer and never as Bastion, and never wins Nightmare. Overgeared fights last 133–151s.
+- **Other gear.** Entry gear wins Hard 9 times in 10 as Lancer and never as Bastion; on Nightmare it is 0 and 3. Overgeared fights last 133–151s.
 - **Shell Fortress.** At least four full loadouts per class win Nightmare at least 7 times in 10. The weak ones are Recoil Spitter on Lancer (2) and Thorn Buckler on Bastion (3).
 - **Missed target.** Recovery takes 30% of the fight on Normal and 36–40% above, against a 25% goal. The crash recoveries and combo pauses are part of it.
 

@@ -1,0 +1,103 @@
+# Abyssal Angler
+
+**Status:** designed and built in phase 6. Structure follows [`carapace-tyrant.md`](carapace-tyrant.md).
+
+## 1. Purpose
+
+Third and last boss of every tier. The crab taught position and the Siphon taught approach. The Angler takes both away: it does not stay where you got to.
+
+## 2. The question and its answers
+
+"How do you fight something that will not hold still?"
+
+- **Lancer:** keep pace with it, and turn its Maw Lunge into your opening. It beaches itself after every missed lunge.
+- **Bastion:** you cannot catch it, so let it come. Parry the lunge, and parry the harpoon.
+- **Either:** the harpoon drags you to its mouth, and also brings you into reach. Break its Tendril to stop it, or use it.
+
+## 3. Availability
+
+From the ledger in `ORGANS.md`. Normal may assume Recoil Spitter, Volatile Blister, Piercing Lunge, Thorn Buckler and the crab and Siphon skill rows. Hard and Nightmare may assume every organ.
+
+## 4. Anatomy
+
+| Part | Size, HP | A break | Material |
+|---|---|---|---|
+| Shell | 22% damage | — | Angler shard, on kill |
+| Tail glands (rear, 110°) | 1.55× | Weak point | — |
+| Voltaic Lure | 30px, 11% | Shrinks Lure Flash and Pylon Arc Wave; ends Abyssal Maw | Lure Filament |
+| Harpoon Tendril | 30px, 11% | No Abyssal Harpoon | Tendril Barb |
+
+## 5. Locomotion identity
+
+**The most mobile boss.** Between attacks it circles its prey at a fixed distance and turns around now and then. It keeps gliding, slower, while it recovers. The one time it lies still is after a Maw Lunge: that is the punish window, and it is the longest in the game outside a crash.
+
+It never moves during a tell whose floor shape is attached to its body.
+
+## 6. Moves
+
+| Move | Tier | Answer | Lancer | Bastion | Parryable |
+|---|---|---|---|---|---|
+| Abyssal Harpoon | Normal | `BREAK_LINE` | Sidestep; if caught, dash | Parry the hook, or ride it in | Yes |
+| Lure Flash | Normal | `MOVE_OUT` | Leave the circle | Leave on the tell | No |
+| Maw Lunge | Normal | `GET_BEHIND` | Sidestep, then hit the beached rear | Parry | Yes |
+| Pylon Arc Wave (phase 2) | Normal | `DASH_THROUGH` | Dash through the ring | Step through | No |
+| Rift Discharge | Hard | `SPREAD` | Leave it alone, split up in co-op | Same | No |
+| Abyssal Maw | Nightmare | `BREAK_LINE` | Swim out of the pull | Parry the bite | Yes |
+
+Damage is a share of the class's health before Essence.
+
+| Move | Tell N / H / NM | Active | Recovery | Damage |
+|---|---|---|---|---|
+| Abyssal Harpoon | 46 / 40 / 32 | 14 | 48 | 24% |
+| Lure Flash | 44 / 44 / 38 | 12 | 48 | 20% |
+| Maw Lunge | 45 / 39 / 30 | 22 | 84, or 48 inside a frenzy | 24% |
+| Pylon Arc Wave | 50 / 43 / 33 | 32 | 48 | 25% |
+| Rift Discharge | 48 / 38 (H / NM) | 12 | 48 | 18% |
+| Abyssal Maw | 210 (NM) | 10 | 84 | 55% |
+
+## 7. Tier remix
+
+| | Hard: "the water is live" | Nightmare: "feeding frenzy" |
+|---|---|---|
+| Movement | Circles faster and turns around more often | Faster again in phase 2 |
+| Terrain | Maw Lunge leaves a live wire for 6s | Same |
+| Combos | Maw Lunge into Lure Flash, so greed at the front is punished | Lunges chain up to three times, each re-aimed with a full tell. The beaching comes after the last one |
+| New moves | Rift Discharge | — |
+| Named check | — | Abyssal Maw |
+| Co-op | Rift Discharge wants the hunters apart | One hunter baits the frenzy while the other waits for the beaching |
+
+Why: Hard makes the safe place change. Nightmare makes the opening something you wait for.
+
+**Abyssal Maw:** twice in phase 2, at set HP thresholds, the Angler opens its mouth and pulls everything toward it for 3.5s, then bites. Three answers: swim and dash out of the bite, parry it, or hit the glowing Lure until it breaks, which chokes the bite and topples the boss. The Lure regrows for the attempt if it was broken.
+
+## 8. Intended counter-organs
+
+- **Volatile Blister** pays off once per beaching.
+- **Voltaic Node** charges while you keep up with it.
+- **Grapple** follows it and pulls free of the Maw.
+- **Ink Cloak** negates one bite or one lunge.
+
+None may be mandatory.
+
+## 9. Deviations from the framework
+
+- Maw Lunge's recovery is long on purpose. It is the only planted time the boss has.
+
+## 10. Targets
+
+The tier targets in `BOSS_DESIGN.md` apply unchanged.
+
+Measured in phase 6 with bots, ten fights each, solo at Expected gear. Wins and boss-phase seconds, tuning then holdout:
+
+| | Lancer | Bastion |
+|---|---|---|
+| Normal | 10 and 10 wins, 171s and 194s | 10 and 10 wins, 118s and 115s |
+| Hard | 10 and 10 wins, 191s and 183s | 7 and 8 wins, 182s and 191s |
+| Nightmare | 8 and 7 wins, 228s and 228s | 10 and 10 wins, 227s and 221s |
+
+Open: Lancer takes about 1.5× as long as Bastion on Normal, at the edge of the class spread. Recovery is 32–43% of the fight, most of it spent gliding.
+
+## 11. Risks and tuning history
+
+- Chasing can become tedious. The circle is centred on its target, so it is always one dash away, and it attacks more often than the Siphon.
+- History: `docs/TUNING_LOG.md`.

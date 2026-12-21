@@ -46,6 +46,12 @@ const TUNED_TIERS: ReadonlyArray<{
   { bossId: "CARAPACE_TYRANT", difficulty: "NORMAL", gear: "STARTER", bossSec: [100, 200] },
   { bossId: "CARAPACE_TYRANT", difficulty: "HARD", gear: "EXPECTED", bossSec: [170, 300] },
   { bossId: "CARAPACE_TYRANT", difficulty: "NIGHTMARE", gear: "EXPECTED", bossSec: [220, 330] },
+  { bossId: "SIEGE_SIPHON", difficulty: "NORMAL", gear: "EXPECTED", bossSec: [100, 200] },
+  { bossId: "SIEGE_SIPHON", difficulty: "HARD", gear: "EXPECTED", bossSec: [150, 300] },
+  { bossId: "SIEGE_SIPHON", difficulty: "NIGHTMARE", gear: "EXPECTED", bossSec: [170, 330] },
+  { bossId: "ABYSSAL_ANGLER", difficulty: "NORMAL", gear: "EXPECTED", bossSec: [100, 200] },
+  { bossId: "ABYSSAL_ANGLER", difficulty: "HARD", gear: "EXPECTED", bossSec: [150, 300] },
+  { bossId: "ABYSSAL_ANGLER", difficulty: "NIGHTMARE", gear: "EXPECTED", bossSec: [170, 330] },
 ];
 
 /** The named check must not ask for one build: three full loadouts per class have to pass it. */

@@ -56,6 +56,7 @@ import {
 } from "./skillEffects.ts";
 import { startBossMove, stepBossAI } from "./bossController.ts";
 import { stepBossGrabTethers } from "./bossHits.ts";
+import { stepBossPull } from "./bossMovement.ts";
 import { stepMinorEnemiesAI } from "./minorEnemyController.ts";
 import type {
   ArenaMapId,
@@ -240,6 +241,11 @@ export class ArenaSimulation {
   /** Enemies already struck by each player's current Piercing Lunge. */
   private lungeHitIds = new Map<number, Set<number>>();
   /** @internal */ bossComboFollowUpId: string | null = null;
+  /** @internal The HP-triggered move that follows its opening move whatever the combo rules say. */
+  bossForcedFollowUpId: string | null = null;
+  /** @internal */ bossProwlSide = 1;
+  /** @internal */ bossProwlTurnTicks = 120;
+  /** @internal */ bossFireCooldownTicks = 60;
   /** @internal */ bossComboCooldownTicks = 0;
   /** @internal */ queuedBossMoveId: string | null = null;
   /** @internal */ threatByPlayerId = new Map<number, number>();
@@ -592,7 +598,8 @@ export class ArenaSimulation {
       rearWidenTicks: 0,
       challengerId: null,
       challengeTicks: 0,
-      trenches: [],
+      seabedHazards: [],
+      fireWindupTicks: 0,
       rimCreepPx: 0,
     };
 
@@ -790,6 +797,7 @@ export class ArenaSimulation {
       this.bossBarrageZones = [];
       this.bossGrabTethers = [];
       this.bossComboFollowUpId = null;
+      this.bossForcedFollowUpId = null;
       closeFortressVents(this);
       this.telegraphs = this.telegraphs.filter((t) => t.bossCreatureId !== boss.id);
       this.bossMoveHitPlayerIds.clear();
@@ -841,6 +849,11 @@ export class ArenaSimulation {
         attacker?.id,
         boss.id
       );
+
+      const move = this.getActiveBossSpec().moves.find((m) => m.id === this.bossState!.activeMoveId);
+      if (this.bossState.stage === "TELL" && move?.interruptPartId === breakable.id) {
+        this.applyBossStagger(boss, this.bossState.maxStagger, breakable.worldX, breakable.worldY);
+      }
     }
   }
 
@@ -2174,6 +2187,7 @@ export class ArenaSimulation {
       stepMinorEnemiesAI(this);
       stepBossAI(this);
       stepBossGrabTethers(this, inputsByCreatureId);
+      stepBossPull(this);
       stepArenaHazards(this);
       this.stepDownAndRevive(inputsByCreatureId);
     }
@@ -2329,7 +2343,7 @@ export class ArenaSimulation {
         ? {
             ...this.bossState,
             breakables: this.bossState.breakables.map((b) => ({ ...b })),
-            trenches: this.bossState.trenches.map((t) => ({ ...t })),
+            seabedHazards: this.bossState.seabedHazards.map((h) => ({ ...h })),
           }
         : null,
       winnerId: this.runPhase === "VICTORY" ? "PLAYERS" : this.runPhase === "DEFEAT" ? "BOSS" : null,

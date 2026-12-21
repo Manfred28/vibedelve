@@ -450,9 +450,11 @@ export const SIM_CONFIG = {
   bossStaggerDecayPerSecFrac: 0.095,        // Decays ~9.5% of maxStagger per second when idle
   bossGuardDecayDelayTicks: 300,            // 5s without frontal hits before a guard meter drains
   bossGuardDecayPerSecFrac: 0.08,
-  rimHazardDamageFrac: 0.085,           // 8.5% max HP when knocked/thrown into rim urchin beds
+  rimHazardDamageFrac: 0.055,           // Share of class health per touch of an urchin bed, trench, pool or wire
   rimHazardCooldownTicks: 45,
   rimHazardReboundSpeed: 310,
+  /** HP of a part that regrows so hunters can break it to interrupt a move. */
+  interruptPartRegrowFrac: 0.5,
 
   // Rank, Item Level, Apex & Netcode Constants
   ilvlPowerBonusPerStep: 0.12,

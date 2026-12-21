@@ -101,19 +101,17 @@ A build holds each organ once, so a Lancer with two mobility slots combines Jet 
 |---|---|---|---|
 | Bone Spike | Short punish windows | — | Armored fronts |
 | Crusher Maul | Guards and armor | Crab guard meter | Fast, mobile bosses |
-| Recoil Spitter | `BREAK_ORGAN`; distance | Crab claws | Bosses that close in fast |
+| Recoil Spitter | `BREAK_ORGAN`; distance | Crab claws, Siphon Mortar Battery | Bosses that close in fast |
 | Grinder Maw | Long punish windows | Crab front | Anything that forces you off |
 | Jet Flagella | `MOVE_OUT`, `DASH_THROUGH` | — | — |
-| Piercing Lunge | `GET_BEHIND` | Bosses with a weak rear | Rear counters (Tail Slam) |
-| Grapple | `GET_CLOSE`, ally rescue | Crab after Burrow Charge; Siphon at range | — |
+| Piercing Lunge | `GET_BEHIND` | Bosses with a weak rear; Siphon at range | Rear counters (Tail Slam) |
+| Grapple | `GET_CLOSE`, ally rescue | Crab after Burrow Charge; Siphon at range; Angler | — |
 | Chitin Plate | Parryable moves | — | Unparryable zones |
-| Thorn Buckler | Parryable moves | Bosses with frequent single hits | Unparryable zones |
+| Thorn Buckler | Parryable moves | Siphon covering fire | Unparryable zones |
 | Bumper Sac | Adds, guard meters | Crab guard, Shell Fortress | Range |
-| Volatile Blister | Damage checks | Crab guard, Shell Fortress | Short windows while it regrows |
-| Voltaic Node | Fights that keep you moving | — | Long planted punishes |
-| Ink Cloak | Any single hit | — | Multi-hit attacks |
-
-Siphon and Angler counters are confirmed when their boss files are written (phase 6).
+| Volatile Blister | Damage checks | Crab guard, Shell Fortress, beached Angler | Short windows while it regrows |
+| Voltaic Node | Fights that keep you moving | Angler | Long planted punishes |
+| Ink Cloak | Any single hit | Angler Maw Lunge and Abyssal Maw | Multi-hit attacks |
 
 ## Availability ledger
 
