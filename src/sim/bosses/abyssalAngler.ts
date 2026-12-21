@@ -40,7 +40,6 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
     {
       id: "angler_voltaic_lure",
       name: "Voltaic Lure",
-      organDropId: "VOLTAIC_NODE",
       localX: 56,
       localY: -36,
       radius: 30,
@@ -52,7 +51,6 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
     {
       id: "angler_harpoon_tendril",
       name: "Harpoon Tendril",
-      organDropId: "GRAPPLE",
       localX: 56,
       localY: 36,
       radius: 30,

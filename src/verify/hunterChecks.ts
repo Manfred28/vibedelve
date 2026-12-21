@@ -310,7 +310,7 @@ function checkSlots(): void {
   const lunge = buildLoadoutBlueprint("LANCER", { mobility1: "PIERCING_LUNGE" });
   assert(getEquipError(lunge, "mobility2", "PIERCING_LUNGE"), "Active organs must not be doubled");
   const jets = buildLoadoutBlueprint("LANCER", { mobility1: "JET_FLAGELLA" });
-  assert(!getEquipError(jets, "mobility2", "JET_FLAGELLA"), "Jet Flagella may be doubled");
+  assert(getEquipError(jets, "mobility2", "JET_FLAGELLA"), "One Jet Flagella per build");
 
   // A tampered peer blueprint is rebuilt from its slots
   const good = createStarterBlueprint("BASTION");

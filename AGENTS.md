@@ -37,15 +37,18 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 3. **Organ Registry:**
    - Every `OrganId` declares exactly one `slot` type in `ORGAN_SPECS`, with positive finite `mass` and `radius` and non-negative `restitution` and `cooldownTicks`. A blueprint node only stores its slot id; `src/sim/loadout.ts` takes position and facing from the hardpoint.
    - Aimed organs aim at the cursor, whatever their hardpoint.
-   - Only organs in `STACKABLE_ORGAN_IDS` may be equipped twice.
-   - Every `OrganId` must belong to **exactly one** boss's exclusive drop pool (`ORGAN_SPECS[id].bossPool`, zero overlap).
+   - No organ can be equipped twice.
+   - Every organ is themed on one boss (`ORGAN_SPECS[id].sourceBoss`: recipe shards and Apex trait) and lists its `recipeParts`. Recipes may only use bosses met by then.
    - Every `OrganId` must document its explicit PvE role in `ORGAN_SPECS[id].description`.
-   - New profiles start with one `BONE_SPIKE`, `JET_FLAGELLA` and `CHITIN_PLATE`. Creature Lab only equips owned copies and binds each slot to a distinct owned item. Duplicate organs can be salvaged for Essence while protecting starter minimums.
-4. **Independent Rank & Item Level Axes:**
-   - **Rank (1–3):** Merged via `3× R1 → R2` (`1.18×`), `2× R2 → R3` (`1.38×`). Every organ gains distinct physical/functional upgrades at Rank 2 and Rank 3.
-   - **Item Level (1–3):** Tied to difficulty (Normal = 1, Hard = 2, Nightmare = 3; `+12%` organ damage/strength per step above 1). **Merging requires the exact same organ, exact same item level, AND exact same Apex status** (Apex merges ONLY with Apex; Apex grants `+15%` power, `-15%` cooldown, `+20%` stagger/part-break, and a pulsing golden aura).
+   - New profiles own `BONE_SPIKE`, `JET_FLAGELLA` and `CHITIN_PLATE`. The hub only equips crafted organs. A profile holds at most one of each organ.
+4. **Crafting** (`src/sim/economy.ts`, costs in `ECONOMY_CONFIG`, materials in `src/sim/materials.ts`):
+   - A kill gives shards, every part break gives that part's material, and three breaks of one part in a fight guarantee its rare. Rewards are rolled per player from shared break counts.
+   - **Rank (1–3)** changes how an organ works, not just its numbers. **Item level (1–3)** is the tier its materials came from, `+12%` per level. **Apex** needs Rank 3 and rares, and adds the boss's trait (`APEX_TRAITS`).
+   - Essence stats stop at a ceiling set by first clears: 40% after Normal, 70% after Hard, 100% after Nightmare.
+   - Bot gear comes from `src/verify/gearProfiles.ts`, which replays hunts through these rules. Never type gear in by hand.
 5. **Parry:** every damaging boss and minor-enemy move declares `parryable`, and its telegraph style is derived from it (`src/sim/telegraphStyle.ts`). Yellow `#F0E442` means parryable and is used for nothing else. Timing lives in `CORE_BODY_PLANS.BASTION.guard`; read it through `getGuardParams`.
-6. **Persistence, Skills & Migrations:** Player profile lives in `localStorage` under a versioned schema with pure migration functions tested for every historical version. When an organ or body is cut, migration refunds it instead of silently dropping it. First-time clears across all 9 hunts grant 1 skill point each (`9` total, shared by both bodies).
+6. **Persistence, Skills & Migrations:** Player profile lives in `localStorage` under a versioned schema with pure migration functions tested for every historical version. When an organ or body is cut, migration refunds it instead of silently dropping it.
+7. **Skills:** one row per boss and class, opened by its Normal clear, holding one of two nodes. Hard and Nightmare clears each allow one of the node's two modifiers. Data and text in `src/sim/skills.ts`, behavior in `src/sim/skillEffects.ts`, one check per node in `src/verify/skillChecks.ts`.
 
 ---
 

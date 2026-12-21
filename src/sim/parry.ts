@@ -1,11 +1,20 @@
 /** What a parry does to the attacker, and when a parryable attack will land. */
 import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
-import { consumeGuard } from "./guard.ts";
+import { consumeGuard, evaluateGuard, getGuardParams, getParryCounterMult } from "./guard.ts";
+import { getBreakerMult } from "./organPower.ts";
+import { SKILL_CONFIG } from "./skills.ts";
+import { hasSkill, notePerfectParry, reflectProjectile } from "./skillEffects.ts";
 import { ORGAN_PLUGINS } from "./organs.ts";
 import type { ArenaSimulation } from "./engine.ts";
-import type { BossMoveSpec, CreatureEntity } from "./types.ts";
+import type { BossMoveSpec, CreatureEntity, ProjectileEntity } from "./types.ts";
 
 export const PARRY_COLOR = "#F0E442";
+/** What a perfect parry needs to know about the attack. */
+export type ParriedMove = Pick<
+  BossMoveSpec,
+  "staggerOnPerfectParry" | "parryOpensGuard" | "tiedBreakableId"
+>;
+
 const TICK_MS = 1000 / SIM_CONFIG.tickRate;
 
 function popupPoint(target: CreatureEntity, attacker: CreatureEntity): { x: number; y: number } {
@@ -18,21 +27,29 @@ function withLead(sim: ArenaSimulation, label: string, leadMs: number): string {
   return sim.isTraining() ? `${label} ${Math.round(leadMs)}ms` : label;
 }
 
+/** How early this player may press for a perfect parry. Classes without a guard see Bastion's window. */
+export function getPerfectParryTicks(player: CreatureEntity): number {
+  return (getGuardParams(player) ?? CORE_BODY_PLANS.BASTION.guard!).perfectTicks;
+}
+
 /** Negates the hit, staggers the attacker and lets the equipped weapon counter. */
 export function resolvePerfectParry(
   sim: ArenaSimulation,
   target: CreatureEntity,
   attacker: CreatureEntity,
-  move: Pick<BossMoveSpec, "staggerOnPerfectParry" | "parryOpensGuard">,
+  move: ParriedMove,
   leadMs = target.guardTicks * TICK_MS
 ): void {
-  const { staggerOnPerfectParry } = move;
+  const guardOrgan = target.organs.find((o) => ORGAN_SPECS[o.node.organId].slot === "GUARD");
+  const shatterMult = hasSkill(target, "shatter") ? 1 + SKILL_CONFIG.shatterBonus : 1;
+  const staggerOnPerfectParry =
+    move.staggerOnPerfectParry * shatterMult * getBreakerMult(guardOrgan?.node);
   consumeGuard(target, "PERFECT");
   target.dashStrikeTicks = 0;
-  const powerMult = 1 + (target.perfectParryBonus ?? 0);
+  notePerfectParry(sim, target);
 
   if (attacker.isBoss) {
-    let stagger = staggerOnPerfectParry * powerMult * (target.staggerMult ?? 1);
+    let stagger = staggerOnPerfectParry * (target.staggerMult ?? 1);
     if (!sim.isTraining()) {
       // Diminishing returns and a per-move cap stop chain-staggers, also with two Bastions
       const windowStart = sim.tick - SIM_CONFIG.perfectParryDiminishWindowTicks;
@@ -68,6 +85,13 @@ export function resolvePerfectParry(
   sim.tagLastCueParryLead(leadMs);
 
   const weapon = target.organs.find((o) => ORGAN_SPECS[o.node.organId].slot === "WEAPON");
+  let powerMult = getParryCounterMult(target);
+  if (target.skillState.anchorReady) powerMult *= 1 + SKILL_CONFIG.anchorCounter;
+  target.skillState.anchorReady = false;
+  sim.counterHit = {
+    partId: hasSkill(target, "shatter:A") ? move.tiedBreakableId : undefined,
+    partDamageMult: shatterMult,
+  };
   const counter = weapon && ORGAN_PLUGINS[weapon.node.organId]?.onPerfectParry;
   if (weapon && counter) {
     counter(sim.createOrganHookContext(), target, weapon, attacker, powerMult);
@@ -81,20 +105,22 @@ export function resolvePerfectParry(
       target
     );
   }
+  sim.counterHit = null;
 }
 
 /** Popup and stagger for a good parry. The reduced damage and rally are applied with the hit. */
 export function announceGoodParry(
   sim: ArenaSimulation,
   target: CreatureEntity,
-  attacker: CreatureEntity
+  attacker: CreatureEntity,
+  stagger: number = SIM_CONFIG.goodParryStagger
 ): void {
   const leadMs = target.guardTicks * TICK_MS;
   consumeGuard(target, "GOOD");
   const stats = sim.matchStats.get(target.id);
   if (stats) stats.goodParries++;
   if (attacker.isBoss) {
-    sim.applyBossStagger(attacker, SIM_CONFIG.goodParryStagger, target.x, target.y);
+    sim.applyBossStagger(attacker, stagger, target.x, target.y);
   }
   const at = popupPoint(target, attacker);
   sim.emitCue(
@@ -109,6 +135,43 @@ export function announceGoodParry(
     attacker.id
   );
   sim.tagLastCueParryLead(leadMs);
+}
+
+/** Guarding an enemy projectile. A perfect parry destroys it; there is nothing in reach to counter. */
+export function resolveProjectileGuard(
+  sim: ArenaSimulation,
+  target: CreatureEntity,
+  p: ProjectileEntity,
+  owner: CreatureEntity
+): "STOPPED" | "REFLECTED" | { damageMult: number; grantsRally: boolean } {
+  const params = getGuardParams(target);
+  // Judge by where it came from: it may already overlap the body
+  const speed = Math.hypot(p.vx, p.vy) || 1;
+  const from = { x: target.x - (p.vx / speed) * 60, y: target.y - (p.vy / speed) * 60 };
+  const result = evaluateGuard(target, [from]);
+  if (!params || !result) return { damageMult: 1, grantsRally: false };
+
+  if (hasSkill(target, "advancing_guard:A")) {
+    target.skillState.surge = Math.min(SKILL_CONFIG.surgeHits, target.skillState.surge + 1);
+  }
+  if (result === "HELD") {
+    announceHeldGuard(sim, target, owner);
+    return { damageMult: 1 - params.heldDamageReduction, grantsRally: false };
+  }
+  if (result === "GOOD") {
+    announceGoodParry(sim, target, owner, 0);
+    return { damageMult: 1 - params.goodDamageReduction, grantsRally: true };
+  }
+  const leadMs = target.guardTicks * TICK_MS;
+  consumeGuard(target, "PERFECT");
+  notePerfectParry(sim, target);
+  const stats = sim.matchStats.get(target.id);
+  if (stats) stats.perfectParries++;
+  sim.emitCue("PARRY_PERFECT", p.x, p.y, 1.2, target.coreRadius + 34, PARRY_COLOR, withLead(sim, "PERFECT", leadMs), target.id, owner.id);
+  sim.tagLastCueParryLead(leadMs);
+  if (!hasSkill(target, "advancing_guard:B")) return "STOPPED";
+  reflectProjectile(sim, p, target);
+  return "REFLECTED";
 }
 
 export function announceHeldGuard(
@@ -188,13 +251,11 @@ export function updateParryWindow(
   hitPlayerIds: ReadonlySet<number>
 ): boolean {
   if (!move.parryable) return false;
-  let best = Infinity;
+  let open = false;
   for (const p of sim.creatures) {
     if (!p.isPlayer || !p.alive || p.downed || hitPlayerIds.has(p.id)) continue;
-    best = Math.min(best, estimateTicksToImpact(attacker, p, move, ticksToActive));
+    open ||= estimateTicksToImpact(attacker, p, move, ticksToActive) <= getPerfectParryTicks(p);
   }
-  const perfect = CORE_BODY_PLANS.BASTION.guard!.perfectTicks;
-  const open = best <= perfect;
   if (!open) {
     sim.openParryWindows.delete(attacker.id);
   } else if (!sim.openParryWindows.has(attacker.id)) {

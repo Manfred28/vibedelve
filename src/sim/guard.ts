@@ -3,8 +3,10 @@
  * This file only touches one creature's own state, so the guest predictor can run it too.
  * What a parry does to the attacker lives in parry.ts.
  */
-import { CORE_BODY_PLANS, ORGAN_SPECS, type GuardSpec } from "../config.ts";
+import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG, type GuardSpec } from "../config.ts";
 import { wrapAngleRad } from "./angles.ts";
+import { hasApexTrait } from "./organPower.ts";
+import { SKILL_CONFIG } from "./skills.ts";
 import type { CoreBodyPlanId, CreatureEntity, OrganNode } from "./types.ts";
 
 export type ParryResult = "PERFECT" | "GOOD" | "HELD";
@@ -12,7 +14,10 @@ export type ParryResult = "PERFECT" | "GOOD" | "HELD";
 /** The body's innate guard timing, changed by the equipped guard organ. */
 export function getGuardParams(body: CreatureEntity): GuardSpec | null {
   if (body.isBoss || body.minorEnemyKind) return null;
-  return getBuildGuardParams(body.coreBodyPlan, body.organs.map((o) => o.node));
+  const params = getBuildGuardParams(body.coreBodyPlan, body.organs.map((o) => o.node));
+  return params && body.skills.includes("advancing_guard")
+    ? { ...params, moveSpeedMult: SKILL_CONFIG.advanceMoveMult }
+    : params;
 }
 
 export function getBuildGuardParams(
@@ -24,14 +29,28 @@ export function getBuildGuardParams(
   if (!base || !organ) return base;
   const spec = ORGAN_SPECS[organ.organId];
   const rank = organ.rank ?? 1;
-  const reduction =
-    (spec.guardReductionBonus ?? 0) + (rank - 1) * 0.05 + (organ.isApex ? 0.05 : 0);
+  const reduction = spec.guardReductionBonus
+    ? spec.guardReductionBonus + (rank - 1) * 0.05 + (organ.isApex ? 0.05 : 0)
+    : 0;
   return {
     ...base,
-    goodTicks: base.goodTicks + (spec.guardGoodTicksBonus ?? 0) + (rank === 3 ? 3 : 0),
+    perfectTicks: base.perfectTicks + (spec.guardPerfectTicksBonus ?? 0),
+    goodTicks:
+      base.goodTicks +
+      (spec.guardGoodTicksBonus ? spec.guardGoodTicksBonus + (rank === 3 ? 3 : 0) : 0),
+    whiffLockoutTicks: hasApexTrait(organ, "SIEGE_SIPHON")
+      ? Math.round(base.whiffLockoutTicks * SIM_CONFIG.apexCooldownMult)
+      : base.whiffLockoutTicks,
     goodDamageReduction: Math.min(0.85, base.goodDamageReduction + reduction),
     heldDamageReduction: Math.min(0.6, base.heldDamageReduction + reduction),
   };
+}
+
+/** Multiplier the guard organ puts on the weapon's counter after a perfect parry. */
+export function getParryCounterMult(body: CreatureEntity): number {
+  const organ = body.organs.find((o) => ORGAN_SPECS[o.node.organId].slot === "GUARD")?.node;
+  const base = organ ? ORGAN_SPECS[organ.organId].parryCounterMult : undefined;
+  return base ? base + ((organ!.rank ?? 1) - 1) * SIM_CONFIG.parryCounterMultPerRank : 1;
 }
 
 /**

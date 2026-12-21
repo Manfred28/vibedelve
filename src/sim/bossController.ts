@@ -11,6 +11,7 @@ import type {
 import { resolveBossMoveHits } from "./bossHits.ts";
 import { getTelegraphStyle } from "./telegraphStyle.ts";
 import { updateParryWindow } from "./parry.ts";
+import { SKILL_CONFIG } from "./skills.ts";
 import { DIFFICULTY_ORDER } from "./bosses/registry.ts";
 import type { ArenaSimulation } from "./engine.ts";
 
@@ -26,8 +27,9 @@ function selectBossTarget(
   if (alivePlayers.length === 0) {
     return { x: boss.x - 200, y: boss.y, creatureId: null };
   }
-  if (alivePlayers.length === 1) {
-    const p = alivePlayers[0];
+  const challenger = sim.getChallenger();
+  if (alivePlayers.length === 1 || challenger) {
+    const p = challenger ?? alivePlayers[0];
     return { x: p.x, y: p.y, creatureId: p.id };
   }
 
@@ -114,7 +116,8 @@ function pickNextBossMove(
   const rearAngle = wrapAngleRad(boss.angle + Math.PI);
   const diffFromRear = Math.abs(wrapAngleRad(targetAngleFromBoss - rearAngle));
   // Rear dwell arc (±63.25°) slightly exceeds weak-point arc (±57.5°) -> ZERO safe rear camping gap!
-  const isTargetInRear = diffFromRear <= bs.rearWeakArcRad * 0.55;
+  // A challenged boss answers from the front even when the target is behind it
+  const isTargetInRear = diffFromRear <= bs.rearWeakArcRad * 0.55 && !sim.getChallenger();
   const behindTicks = bs.targetBehindTicks ?? 0;
   const rearBurstReady = (bs.rearWeakpointDamageAccum ?? 0) >= boss.maxHp * 0.10;
 
@@ -625,15 +628,18 @@ export function stepBossAI(sim: ArenaSimulation): void {
           b.radius + 28,
           "#fbbf24",
           `${b.name.toUpperCase()} REGROWN`,
-          boss.id,
-          undefined,
-          b.organDropId
+          boss.id
         );
       }
     }
   }
 
   stepBossGuard(sim, boss, spec);
+
+  if (bs.challengeTicks > 0) bs.challengeTicks--;
+  if (bs.rearWidenTicks > 0) bs.rearWidenTicks--;
+  bs.rearWeakArcRad =
+    spec.rearWeakArcRad + (bs.rearWidenTicks > 0 ? SKILL_CONFIG.flankWidenRad : 0);
 
   // Stagger decay after 3.0s without stagger input (makes topples an earned burst window)
   if (bs.stage !== "STAGGERED" && bs.stagger > 0 && bs.bossId !== "TRAINING_DUMMY") {

@@ -1,5 +1,7 @@
 import { ALL_ORGAN_IDS, CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { wrapAngleRad } from "../sim/physics.ts";
+import { createSkillState } from "../sim/skillEffects.ts";
+import type { SkillId } from "../sim/skills.ts";
 import type {
   ArenaMapId,
   ArenaToyKind,
@@ -33,6 +35,7 @@ function r2(n: number): number {
 const TOY_KINDS: readonly ArenaToyKind[] = ["REEF_ROCK", "ANCHOR_PYLON"];
 const PROJ_KINDS: readonly ProjectileKind[] = [
   "ACID_GLOB",
+  "BOSS_BOLT",
   "GRAPPLE_HOOK",
 ];
 const ARC_KINDS: readonly ElectricArcVisual["kind"][] = [
@@ -82,6 +85,8 @@ const CUE_KINDS: readonly SimEventCueKind[] = [
   "WAVE_CLEAR",
   "HUNT_VICTORY",
   "HUNT_DEFEAT",
+  "SKILL_PROC",
+  "PROJECTILE_DEFLECT",
   "CALLOUT",
 ];
 
@@ -109,6 +114,7 @@ export interface PackedCreatureMeta {
   color: string;
   coreBodyPlan: CoreBodyPlanId;
   organs: OrganNode[];
+  skills?: readonly SkillId[];
   maxHp: number;
   coreRadius: number;
   boundingRadius: number;
@@ -132,8 +138,8 @@ export interface SnapshotMeta {
 // [cooldownTicks, maxCooldownTicks, disabledTicks, flashTicks, tipSpeed, charge, actionTicks]
 export type PackedOrganTuple = [number, number, number, number, number, number, number];
 
-// [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks], or 0 when all are zero
-export type PackedStatusTuple = [number, number, number, number, number];
+// [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks, surge, speedTicks, lastBreathUses], or 0 when all are zero
+export type PackedStatusTuple = [number, number, number, number, number, number, number, number];
 
 // [id, x, y, vx, vy, angle, angularVelocity, hp, flags, hitFlashTicks, wobblePhase, wobbleAmp, dashCharges, dashActiveTicks, iframeTicks, guardTicks, tailAngleOffset, organsCompact, status]
 export type PackedCreatureTuple = [
@@ -205,6 +211,7 @@ function buildSnapshotMeta(snapshot: SimSnapshot): SnapshotMeta {
         localY: r1(o.node.localY),
         mountAngleRad: r2(o.node.mountAngleRad),
       })),
+      ...(c.skills.length > 0 ? { skills: c.skills } : {}),
       maxHp: c.maxHp,
       coreRadius: c.coreRadius,
       boundingRadius: r1(c.boundingRadius),
@@ -264,6 +271,9 @@ export class SnapshotPacker {
         c.rallyTicks,
         c.cloakTicks,
         c.lungeChargeTicks,
+        c.skillState.surge,
+        c.skillState.speedTicks,
+        c.skillState.lastBreathUses,
       ];
 
       return [
@@ -463,8 +473,9 @@ export class SnapshotUnpacker {
         };
       });
 
-      const [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks] =
-        packedStatus || [0, 0, 0, 0, 0];
+      const [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks, surge, speedTicks, lastBreathUses] =
+        packedStatus || [0, 0, 0, 0, 0, 0, 0, 0];
+      const skills = cm.skills ?? [];
       const rvEntry = packed.rv?.find((r) => r[0] === id);
       creatures.push({
         id,
@@ -506,7 +517,7 @@ export class SnapshotUnpacker {
         maxHp: cm.maxHp,
         organs,
         dashCharges,
-        dashMaxCharges: plan.dashMaxCharges,
+        dashMaxCharges: plan.dashMaxCharges + (skills.includes("third_wind") ? 1 : 0),
         dashRechargeTicks: 0,
         dashMaxRechargeTicks: plan.dashCooldownTicks,
         dashActiveTicks,
@@ -527,6 +538,8 @@ export class SnapshotUnpacker {
         lungeChargeTicks,
         lungeActive: (flags & FLAG_LUNGE_ACTIVE) !== 0,
         lungePower: 0,
+        skills,
+        skillState: { ...createSkillState(skills), surge, speedTicks, lastBreathUses },
         recentBlastHitTicks: 0,
         tailAngleOffset,
         tailAngularVelocity: 0,

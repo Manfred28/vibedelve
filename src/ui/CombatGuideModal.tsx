@@ -11,7 +11,7 @@ import {
   Anchor,
   Zap,
 } from "lucide-react";
-import { ALL_ORGAN_IDS, CORE_BODY_PLANS, SIM_CONFIG } from "../config.ts";
+import { ALL_ORGAN_IDS, CORE_BODY_PLANS, ECONOMY_CONFIG, SIM_CONFIG } from "../config.ts";
 import { CARAPACE_TYRANT_SPEC } from "../sim/bosses/carapaceTyrant.ts";
 import { TRAINING_DUMMY_SPEC } from "../sim/bosses/trainingDummy.ts";
 import { TutorialShotCanvas, type TutorialShotId } from "./TutorialShotStage.tsx";
@@ -132,16 +132,16 @@ const GUIDE_ENTRIES: GuideEntry[] = [
   },
   {
     id: "voltaic-ink",
-    title: "Merging & Progression",
+    title: "Crafting & Progression",
     category: "HUB META LOOP",
     icon: Zap,
     summary:
-      "Merge 3× Rank 1 → Rank 2 and 2× Rank 2 → Rank 3 (same ilvl; Apex merges only with Apex) for physical/functional upgrades, salvage surplus organs for Essence, and unlock up to 9 Class Skills across both bodies via first clears.",
+      `Break boss parts for their materials: ${ECONOMY_CONFIG.breaksForRare} breaks of one part in a hunt guarantee its rare material. Craft and rank up organs in the hub, and spend Essence on stats up to the limit your clears allow.`,
     lookFor:
-      "Physical organ growth at R2/R3, and golden pulsing APEX halos (-15% CD & +20% stagger).",
+      "Organs grow at Rank 2 and 3. Apex organs glow gold. The dots next to a boss part count its breaks.",
     howToUse:
-      "Clear Carapace Tyrant, Siege Siphon, and Abyssal Angler across Normal, Hard (ilvl 2), and Nightmare (ilvl 3 + Apex). Your slot buttons are left-click, right-click, Q and E.",
-    stats: `${ALL_ORGAN_IDS.length} Organs · 9 First-Clear Skill Points`,
+      "Clear a boss on Normal to open its skill row; Hard and Nightmare add modifiers and give stronger materials. Your slot buttons are left-click, right-click, Q and E.",
+    stats: `${ALL_ORGAN_IDS.length} Organs · 12 Skills`,
   },
 ];
 

@@ -13,7 +13,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { ALL_CORE_BODY_PLAN_IDS, CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
+import { ALL_CORE_BODY_PLAN_IDS, CORE_BODY_PLANS, ECONOMY_CONFIG, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { soundEngine } from "../audio/soundEngine.ts";
 import { GuestSelfPredictor } from "../net/guestPredictor.ts";
 import type { P2PNetworkManager } from "../net/network.ts";
@@ -37,6 +37,8 @@ import { getGuardParams } from "../sim/guard.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
 import { createArenaToyEntity } from "../sim/physics.ts";
 import { getTelegraphStyle } from "../sim/telegraphStyle.ts";
+import { isSurgeReady } from "../sim/skillEffects.ts";
+import { SKILL_CONFIG } from "../sim/skills.ts";
 import type {
   BossBreakableState,
   BossRuntimeState,
@@ -77,6 +79,7 @@ export interface CoopHuntSession {
   remotePeerIds: readonly string[];
   localCreatureId: number;
   allyBlueprint?: CreatureBlueprint;
+  allyModifiers?: PlayerModifiers;
   allyName?: string;
   guestInputQueueRef: React.MutableRefObject<import("../net/guestPredictor.ts").HostGuestInputQueue>;
   incomingSnapshotsRef: React.MutableRefObject<PackedSnapshot[]>;
@@ -85,13 +88,13 @@ export interface CoopHuntSession {
 export interface RunCompletePayload {
   victory: boolean;
   durationSec: number;
-  breaksAchieved: number;
+  breaksByPart: Record<string, number>;
 }
 
 interface ArenaViewProps {
   blueprintsByBody: Record<CoreBodyPlanId, CreatureBlueprint>;
   activeBody: CoreBodyPlanId;
-  playerModifiers?: PlayerModifiers;
+  modifiersByBody: Record<CoreBodyPlanId, PlayerModifiers>;
   bossId: BossId;
   difficulty: BossDifficulty;
   runSeed: number;
@@ -113,6 +116,7 @@ interface HudBreakableItem {
   maxHp: number;
   broken: boolean;
   regrowTicksRemaining: number;
+  timesBroken: number;
 }
 
 interface HudSlot {
@@ -144,6 +148,16 @@ function getSlotReadyFrac(p: CreatureEntity, slotId: string): number {
     return 1 - Math.min(1, organ.actionTicks / SIM_CONFIG.spikeThrustCooldownTicks);
   }
   return organ.maxCooldownTicks > 0 ? 1 - organ.cooldownTicks / organ.maxCooldownTicks : 1;
+}
+
+/** Skill state worth showing between fights' other prompts. */
+function getSkillNote(p: CreatureEntity): string | null {
+  const s = p.skillState;
+  if (isSurgeReady(p)) return "SURGE READY";
+  if (s.surge > 0) return `SURGE ${s.surge}/${SKILL_CONFIG.surgeHits}`;
+  if (s.speedTicks > 0) return "THIRD WIND";
+  if (p.skills.includes("last_breath")) return s.lastBreathUses > 0 ? "LAST BREATH READY" : "LAST BREATH USED";
+  return null;
 }
 
 function getBossGuard(bs: BossRuntimeState | null, spec: BossSpec): HudSnapshot["bossGuard"] {
@@ -191,6 +205,7 @@ interface HudSnapshot {
   cloaked: boolean;
   slots: HudSlot[];
   dashStrikeActive: boolean;
+  skillNote: string | null;
   bossPresent: boolean;
   bossName: string;
   bossHp: number;
@@ -220,7 +235,7 @@ interface HudSnapshot {
 export const ArenaView: React.FC<ArenaViewProps> = ({
   blueprintsByBody,
   activeBody,
-  playerModifiers,
+  modifiersByBody,
   bossId,
   difficulty,
   runSeed,
@@ -253,6 +268,8 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
 
   const blueprintsRef = useRef(blueprintsByBody);
   blueprintsRef.current = blueprintsByBody;
+  const modifiersRef = useRef(modifiersByBody);
+  modifiersRef.current = modifiersByBody;
   const onRunCompleteRef = useRef(onRunComplete);
   onRunCompleteRef.current = onRunComplete;
 
@@ -281,6 +298,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
     cloaked: false,
     slots: [],
     dashStrikeActive: false,
+    skillNote: null,
     bossPresent: isTraining,
     bossName: bossSpec.name,
     bossHp: bossSpec.maxHp,
@@ -344,6 +362,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
   useEffect(() => {
     runReportedRef.current = false;
     const initialBp = blueprintsRef.current[activeBody];
+    const playerModifiers = modifiersRef.current[activeBody];
     const mapId = bossSpec.mapId;
     const mapSpec = ARENA_MAPS[mapId] ?? ARENA_MAPS.TRAINING_BASIN;
 
@@ -387,6 +406,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
         playerBlueprint: initialBp,
         allyBlueprint: coopSession?.allyBlueprint,
         playerModifiers,
+        allyModifiers: coopSession?.allyModifiers,
         bossId,
         mapId,
         difficulty,
@@ -584,7 +604,9 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
           onRunCompleteRef.current?.({
             victory: renderSnap.runPhase === "VICTORY",
             durationSec: renderSnap.tick / SIM_CONFIG.tickRate,
-            breaksAchieved: renderSnap.boss?.totalBreaks ?? 0,
+            breaksByPart: Object.fromEntries(
+              (renderSnap.boss?.breakables ?? []).map((b) => [b.id, b.timesBroken])
+            ),
           });
         }
 
@@ -655,6 +677,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                 maxHp: Math.ceil(b.maxHp),
                 broken: b.broken,
                 regrowTicksRemaining: b.regrowTicksRemaining,
+                timesBroken: b.timesBroken,
               })
             );
 
@@ -707,6 +730,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                 };
               }),
               dashStrikeActive: p.dashStrikeTicks > 0,
+              skillNote: getSkillNote(p),
               bossPresent: Boolean(bossCreature && bossState),
               bossName: bossState?.name ?? bossSpec.name,
               bossHp: Math.ceil(bossCreature?.hp ?? 0),
@@ -752,13 +776,13 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
       soundEngine.unlock();
       onSwitchBody(body);
       const bp = blueprintsRef.current[body];
-      simRef.current?.swapPlayerBlueprint(bp, playerModifiers);
+      simRef.current?.swapPlayerBlueprint(bp, modifiersRef.current[body]);
       metricsRef.current.lastStopMs = null;
       metricsRef.current.lastStopPx = null;
       metricsRef.current.lastDashPx = null;
       soundEngine.play("UI_CLICK", 0.6);
     },
-    [onSwitchBody, playerModifiers]
+    [onSwitchBody]
   );
 
   const handleTriggerMove = useCallback((moveId: string) => {
@@ -969,6 +993,21 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                         <span className={b.broken ? "text-slate-400 line-through" : "text-sky-200"}>
                           {b.name}
                         </span>
+                        {!isTraining && (
+                          <span
+                            className="flex items-center gap-1"
+                            aria-label={`Broken ${b.timesBroken} times. ${ECONOMY_CONFIG.breaksForRare} guarantee a rare material`}
+                          >
+                            {Array.from({ length: ECONOMY_CONFIG.breaksForRare }, (_, i) => (
+                              <span
+                                key={i}
+                                className={`w-1.5 h-1.5 rounded-full border border-amber-300 ${
+                                  i < b.timesBroken ? "bg-amber-300" : ""
+                                }`}
+                              />
+                            ))}
+                          </span>
+                        )}
                         <span className="tabular-nums text-slate-400">
                           {b.broken ? `Regrow ${regrowSec}s` : `${b.hp}/${b.maxHp}`}
                         </span>
@@ -1188,6 +1227,8 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               <span className="text-sky-300 font-semibold">I-FRAMES</span>
             ) : hud.dashStrikeActive ? (
               <span className="text-cyan-300 font-semibold">DASH-STRIKE</span>
+            ) : hud.skillNote ? (
+              <span className="text-slate-200 font-semibold">{hud.skillNote}</span>
             ) : null}
           </div>
         </div>

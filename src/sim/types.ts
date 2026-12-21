@@ -1,3 +1,5 @@
+import type { HuntBossId } from "./materials.ts";
+import type { SkillId, SkillNodeId } from "./skills.ts";
 export type CoreBodyPlanId = "LANCER" | "BASTION";
 
 export type BossId =
@@ -31,6 +33,7 @@ export type OrganId =
   | "PIERCING_LUNGE"   // Mobility: hold to charge, drive through the boss
   | "GRAPPLE"          // Mobility: cursor-aimed hook for bosses, terrain and allies
   | "CHITIN_PLATE"     // Guard: wider good parry window, stronger reduction
+  | "THORN_BUCKLER"    // Guard: shorter perfect window, stronger counter
   | "BUMPER_SAC"       // Ability: short-range shockwave
   | "VOLATILE_BLISTER" // Ability: cooldown burst damage
   | "VOLTAIC_NODE"     // Ability: charges while moving fast, then discharges a bolt
@@ -208,7 +211,6 @@ export interface ElectricArcVisual {
 export interface BossBreakableSpec {
   id: string;
   name: string;
-  organDropId: OrganId;
   localX: number;
   localY: number;
   radius: number;
@@ -222,7 +224,6 @@ export interface BossBreakableSpec {
 export interface BossBreakableState {
   id: string;
   name: string;
-  organDropId: OrganId;
   localX: number;
   localY: number;
   worldX: number;
@@ -354,6 +355,8 @@ export interface BossSpec {
   moves: readonly BossMoveSpec[];
   waveCount: number;
   minorEnemyKinds: readonly MinorEnemyKind[];
+  /** Organs the boss file names as answers. Each must be craftable before the tier that needs it. */
+  intendedCounters?: Partial<Record<BossDifficulty, readonly OrganId[]>>;
 }
 
 export type MinorEnemyKind = "REEF_SCUTTLER" | "VENT_SPITTER" | "SPARK_EEL";
@@ -437,6 +440,11 @@ export interface BossRuntimeState {
   guardOpenTicks: number;
   ticksSinceGuardHit: number;
   enraged: boolean;
+  /** Flanker's Edge: the rear weak arc is wider while this runs. */
+  rearWidenTicks: number;
+  /** Challenge: this player holds the boss's attention while it runs. */
+  challengerId: number | null;
+  challengeTicks: number;
   relocateTargetX?: number;
   relocateTargetY?: number;
 }
@@ -528,9 +536,36 @@ export interface CreatureEntity {
   organCooldownMult?: number;
   dashCooldownMult?: number;
   thrustMult?: number;
-  perfectParryBonus?: number;
+  /** Active skill nodes and modifiers (see skills.ts). */
+  skills: readonly SkillId[];
+  skillState: SkillState;
   // Host dodge rewind metadata
   lastDashClientTimestampMs?: number;
+}
+
+/** Timers behind the skill nodes, in ticks. Cooldowns count down, `ticksSince*` count up. */
+export interface SkillState {
+  flankRefundCooldown: number;
+  ticksSinceDash: number;
+  speedTicks: number;
+  lineTicks: number;
+  dashedAtBoss: boolean;
+  dashedFromFront: boolean;
+  fullMomentumTicks: number;
+  slipFreeCooldown: number;
+  lastBreathUses: number;
+  lastBreathRecharge: number;
+  /** Whether a second use still has to start recharging. */
+  lastBreathSpare: boolean;
+  lastBreathDamageTicks: number;
+  surge: number;
+  /** The guard was held long enough to boost the next counter. */
+  anchorReady: boolean;
+  /** The current rally window has Anchor's extra time. */
+  anchorRally: boolean;
+  ticksSincePerfectParry: number;
+  /** Apex "Hunger" heal cooldown. */
+  hungerCooldown: number;
 }
 
 export interface TetherConstraint {
@@ -550,6 +585,7 @@ export interface TetherConstraint {
 
 export type ProjectileKind =
   | "ACID_GLOB"
+  | "BOSS_BOLT"
   | "GRAPPLE_HOOK";
 
 export interface ProjectileEntity {
@@ -562,6 +598,7 @@ export interface ProjectileEntity {
   vx: number;
   vy: number;
   radius: number;
+  /** For enemy projectiles, a share of the target's max HP. */
   damage: number;
   knockback: number;
   ticksRemaining: number;
@@ -612,6 +649,8 @@ export type SimEventCueKind =
   | "WAVE_CLEAR"
   | "HUNT_VICTORY"
   | "HUNT_DEFEAT"
+  | "SKILL_PROC"
+  | "PROJECTILE_DEFLECT"
   | "CALLOUT";
 
 export interface SimEventCue {
@@ -691,22 +730,42 @@ export type EssenceStatId =
   | "staggerPower"
   | "organCooldown";
 
-export interface OwnedOrganItem {
-  instanceId: string;
-  organId: OrganId;
+/** An organ the player has crafted. There is one of each. */
+export interface OwnedOrgan {
   rank: OrganRank;
   ilvl: OrganIlvl;
   isApex: boolean;
 }
 
-export interface ClassSkillNode {
-  id: string;
-  body: CoreBodyPlanId;
-  row: 1 | 2 | 3;
-  name: string;
-  description: string;
-  effectSummary: string;
+export type MaterialId =
+  | "CARAPACE_SHARD"
+  | "CRUSHER_CLAW"
+  | "PINCER_BLADE"
+  | "PRISTINE_CRUSHER"
+  | "PRISTINE_PINCER"
+  | "SIPHON_MEMBRANE"
+  | "MORTAR_BLADDER"
+  | "CLAMP_TOOTH"
+  | "PRIMED_BLADDER"
+  | "FLAWLESS_TOOTH"
+  | "ABYSSAL_SCALE"
+  | "LURE_FILAMENT"
+  | "TENDRIL_BARB"
+  | "LIVING_FILAMENT"
+  | "PERFECT_BARB";
+
+/** Material counts keyed by `materialKey(id, tier)`. */
+export type MaterialStock = Record<string, number>;
+
+export type SkillModId = "A" | "B";
+
+/** A skill row's chosen node and its active modifiers. */
+export interface SkillPick {
+  nodeId: SkillNodeId;
+  mods: SkillModId[];
 }
+
+export type SkillRows = Partial<Record<HuntBossId, SkillPick>>;
 
 export interface PlayerModifiers {
   hpMult: number;
@@ -716,35 +775,29 @@ export interface PlayerModifiers {
   staggerMult: number;
   organCooldownMult: number;
   extraDashCharges: number;
-  perfectParryBonus: number;
-  reviveSpeedMult: number;
+  skills: SkillId[];
 }
 
 export interface PlayerProfile {
   schemaVersion: number;
   activeBody: CoreBodyPlanId;
   blueprintsByBody: Record<CoreBodyPlanId, CreatureBlueprint>;
-  inventory: OwnedOrganItem[];
+  organs: Partial<Record<OrganId, OwnedOrgan>>;
+  materials: MaterialStock;
   essence: number;
   essenceInvested: Record<EssenceStatId, number>;
   /** 0..9 linear boss-difficulty clears unlocked (0 = Carapace Normal unlocked, 9 = all cleared) */
   progressionStep: number;
-  /** Keys like "CARAPACE_TYRANT:NORMAL" recording first clears (each grants 1 skill point per body) */
+  /** Keys like "CARAPACE_TYRANT:NORMAL". They open skill rows and raise the Essence ceiling. */
   firstClears: string[];
-  /** Selected skill node IDs per body (max 1 per row, gated by unlocked skill points) */
-  selectedSkills: Record<CoreBodyPlanId, string[]>;
+  skills: Record<CoreBodyPlanId, SkillRows>;
   selectedBossId: BossId;
   selectedDifficulty: BossDifficulty;
   totalHuntsCompleted: number;
 }
 
-export interface LootDropSummary {
-  item: OwnedOrganItem;
-  source: "PRIMARY" | "BONUS";
-  autoMergedInto?: OwnedOrganItem;
-}
-
-export interface LootRollResult {
+/** What one player takes home from a hunt. */
+export interface HuntResult {
   victory: boolean;
   bossId: BossId;
   difficulty: BossDifficulty;
@@ -752,8 +805,7 @@ export interface LootRollResult {
   breaksAchieved: number;
   essenceEarned: number;
   isFirstClear: boolean;
-  unlockedNextStepLabel?: string;
-  drops: LootDropSummary[];
+  materials: Array<{ id: MaterialId; tier: OrganIlvl; count: number; note?: string }>;
 }
 
 export interface NetLatencyProfile {

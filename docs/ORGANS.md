@@ -2,7 +2,7 @@
 
 One entry per organ, kept current with the code. Numbers live in `ORGAN_SPECS` and `SIM_CONFIG` (`src/config.ts`); this file records identity and intent.
 
-**Status:** slots and every organ below are in the game, except **Thorn Buckler** (phase 4). Crafting sources arrive in phase 4; today each organ drops whole from one boss.
+**Status:** slots, every organ below, crafting and Apex traits are in the game.
 
 ## Slot model
 
@@ -57,6 +57,44 @@ One entry per organ, kept current with the code. Numbers live in `ORGAN_SPECS` a
 
 **Cut:** Calcified Spine, Mirror Shell and Living Carapace. Harpoon Tendril and Bio-Anchor merge into Grapple. Ink Vent becomes Ink Cloak.
 
+## Crafting
+
+| Step | Part materials | Shards | Rares |
+|---|---|---|---|
+| Craft (Rank 1) | 3 | 5 | |
+| Rank 2 | 5 | 10 | |
+| Rank 3 | 8 | | 2 |
+| Next item level | 3 | 5 | |
+| Apex (needs Rank 3) | | 10 | 4 |
+
+Shards come from the organ's boss. Parts:
+
+| Organ | Parts |
+|---|---|
+| Bone Spike | Pincer Blade |
+| Chitin Plate | Crusher Claw |
+| Bumper Sac | Pincer Blade |
+| Crusher Maul | Crusher Claw |
+| Thorn Buckler | Clamp Tooth, Pincer Blade |
+| Jet Flagella | Clamp Tooth |
+| Piercing Lunge | Clamp Tooth, Pincer Blade |
+| Recoil Spitter | Mortar Bladder |
+| Volatile Blister | Mortar Bladder |
+| Grinder Maw | Tendril Barb, Crusher Claw |
+| Grapple | Tendril Barb |
+| Voltaic Node | Lure Filament |
+| Ink Cloak | Lure Filament |
+
+A build holds each organ once, so a Lancer with two mobility slots combines Jet Flagella with Piercing Lunge or Grapple.
+
+**Apex traits** depend on the organ's boss. Every Apex organ also gains 15% power.
+
+| Boss | Trait | Effect |
+|---|---|---|
+| Carapace Tyrant | Breaker | +25% stagger, part damage and guard-meter damage |
+| Siege Siphon | Pressurized | 20% shorter cooldown |
+| Abyssal Angler | Hunger | Landing it heals 2.5% of max HP, at most once every 3s |
+
 ## Matchups
 
 | Organ | Answers | Declared counter to | Weak against |
@@ -88,7 +126,7 @@ Which organs a player can have before each step. Boss files design against this.
 | Angler Normal | Recoil Spitter, Volatile Blister, Piercing Lunge, Thorn Buckler |
 | Crab Hard and later | Grinder Maw, Grapple, Voltaic Node, Ink Cloak |
 
-Until crafting exists (phase 4), organs drop whole from one boss each, set by `ORGAN_SPECS[id].bossPool`. Phase 4 adds a check that every intended counter is craftable before the step that relies on it.
+`sim:contract` checks that every counter a boss lists in `intendedCounters` can be crafted before the step that relies on it.
 
 ## Evaluating a new organ
 

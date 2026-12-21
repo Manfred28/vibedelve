@@ -7,10 +7,12 @@ import {
   announceGoodParry,
   announceHeldGuard,
   explainMissedParry,
+  getPerfectParryTicks,
   resolvePerfectParry,
 } from "./parry.ts";
 import { applyForceAtWorldPoint, applyImpulseAtWorldPoint, wrapAngleRad } from "./physics.ts";
 import type { BossMoveSpec, ControlInput, CreatureEntity } from "./types.ts";
+import { hasSkill, isAnchored, noteEvade, noteGrabEscape } from "./skillEffects.ts";
 import { isMoveWeakenedByBreakable } from "./bossController.ts";
 import type { ArenaSimulation, BossGrabTether } from "./engine.ts";
 
@@ -187,6 +189,8 @@ export function resolveBossMoveHits(
     const targetPlan = CORE_BODY_PLANS[target.coreBodyPlan];
 
     // 1. Guard: the hit can come from the boss or from where its effect lands
+    const isGrabProof = target.guardTicks > 0 && hasSkill(target, "unbreakable:B");
+    const anchored = isAnchored(target);
     const guardResult = move.parryable
       ? evaluateGuard(target, [boss, { x: hitSrcX, y: hitSrcY }])
       : null;
@@ -197,19 +201,7 @@ export function resolveBossMoveHits(
 
     // 2. Universal Dash i-frames -> Evade!
     if (target.iframeTicks > 0) {
-      const stats = sim.matchStats.get(target.id);
-      if (stats) stats.perfectDodges++;
-      sim.emitCue(
-        "DASH_EVADE",
-        target.x,
-        target.y,
-        1.15,
-        target.coreRadius + 24,
-        "#38bdf8",
-        "EVADED!",
-        target.id,
-        boss.id
-      );
+      noteEvade(sim, target, boss);
       continue;
     }
 
@@ -249,7 +241,7 @@ export function resolveBossMoveHits(
     const kdist = Math.hypot(kdx, kdy);
     const nx = kdist > 4 ? kdx / kdist : dist > 1e-4 ? dx / dist : Math.cos(sim.bossLockedAngle);
     const ny = kdist > 4 ? kdy / kdist : dist > 1e-4 ? dy / dist : Math.sin(sim.bossLockedAngle);
-    const kbSpeed = suppressKnockback ? 0 : move.knockbackSpeed * targetPlan.bossKnockbackTakenMult * guardKnockbackMult;
+    const kbSpeed = suppressKnockback || anchored ? 0 : move.knockbackSpeed * targetPlan.bossKnockbackTakenMult * guardKnockbackMult;
     const kbImpulse = target.totalMass * kbSpeed;
     if (kbImpulse > 0) {
       applyImpulseAtWorldPoint(target, nx * kbImpulse, ny * kbImpulse, target.x, target.y);
@@ -269,7 +261,7 @@ export function resolveBossMoveHits(
     }
 
     // Signature Grab Tether (Crusher Grab pin+crush+throw OR Abyssal Harpoon reel)
-    if (move.isGrabTether && !target.downed && guardResult !== "GOOD") {
+    if (move.isGrabTether && !target.downed && guardResult !== "GOOD" && !isGrabProof) {
       sim.bossGrabTethers = sim.bossGrabTethers.filter((g) => g.targetCreatureId !== target.id);
       const startDist = Math.max(95, dist);
       const isCrush = Boolean(move.isCrushGrab);
@@ -294,7 +286,7 @@ export function resolveBossMoveHits(
         1.25,
         undefined,
         "#f43f5e",
-        isCrush ? `PINNED! ${escapeHint(target)}` : `GRABBED! ${escapeHint(target)}`,
+        isCrush ? `PINNED! ${escapeHint(target)}` : `GRABBED! ${escapeHint(target, false)}`,
         boss.id,
         target.id
       );
@@ -318,8 +310,10 @@ export function resolveBossMoveHits(
 /** Stagger from perfectly parrying a crush tick. */
 const GRAB_ESCAPE_STAGGER = 24;
 
-function escapeHint(target: CreatureEntity): string {
-  return getGuardParams(target) ? "PARRY THE CRUSH OR STEP" : "DASH OR PULL FREE";
+function escapeHint(target: CreatureEntity, isCrush = true): string {
+  if (!getGuardParams(target)) return "DASH OR PULL FREE";
+  if (hasSkill(target, "unbreakable")) return "PRESS GUARD";
+  return isCrush ? "PARRY THE CRUSH OR STEP" : "STEP OR PULL FREE";
 }
 
 export function stepBossGrabTethers(sim: ArenaSimulation, inputsByCreatureId: Map<number, ControlInput>): void {
@@ -338,10 +332,11 @@ export function stepBossGrabTethers(sim: ArenaSimulation, inputsByCreatureId: Ma
       continue;
     }
 
-    // A dash, step or lunge breaks any grab. A tether that only pulls also breaks on a fresh guard press.
-    const guardBreaksPull = !gt.isCrushGrab && target.guardTicks === 1;
-    if (target.dashActiveTicks > 0 || guardBreaksPull) {
-      if (guardBreaksPull) target.guardBlocked = true;
+    // A dash, step or lunge breaks any grab, and so does a fresh guard press with Unbreakable
+    const guardBreaks = target.guardTicks === 1 && hasSkill(target, "unbreakable");
+    if (target.dashActiveTicks > 0 || guardBreaks) {
+      if (guardBreaks) target.guardBlocked = true;
+      noteGrabEscape(sim, target, boss, gt.pinBreakableId, guardBreaks ? "GUARD" : "DASH");
       sim.emitCue(
         "DASH_EVADE",
         target.x,
@@ -518,7 +513,7 @@ export function stepBossGrabTethers(sim: ArenaSimulation, inputsByCreatureId: Ma
         moveName: `CRUSHING! ${escapeHint(target)}`,
         answer: "BREAK_LINE",
         parryable: true,
-        parryWindowOpen: (gt.crushTickTimer ?? 22) <= CORE_BODY_PLANS.BASTION.guard!.perfectTicks,
+        parryWindowOpen: (gt.crushTickTimer ?? 22) <= getPerfectParryTicks(target),
         stage: "ACTIVE",
         progress: timeFrac,
         shape: "TETHER",
@@ -553,7 +548,7 @@ export function stepBossGrabTethers(sim: ArenaSimulation, inputsByCreatureId: Ma
       continue;
     }
 
-    if (dist > boss.coreRadius + target.coreRadius + 26) {
+    if (dist > boss.coreRadius + target.coreRadius + 26 && !isAnchored(target)) {
       const pullForce = target.totalMass * 460;
       applyForceAtWorldPoint(
         target,

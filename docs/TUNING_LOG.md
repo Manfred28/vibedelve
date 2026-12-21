@@ -244,3 +244,13 @@ Measured on Crab Normal with the starting loadout, 10 tuning seeds, then confirm
 - Crusher Claw HP `11%` → `13%`, Pincer `10%`. At `10%` and `7.5%` both claws stayed broken for most of a Bastion fight.
 - **Result, holdout:** realistic Lancer `10/10` at `135s`, Bastion `10/10` at `170s`; expert `97s` and `105s`.
 - **Weapons on Crab Normal** (realistic, Lancer / Bastion): Bone Spike `140s` / `169s`, Crusher Maul `138s` / `167s`, Grinder Maw `111s` / `114s`, Recoil Spitter `207s` / `223s`. The Maul breaks about twice as many claws as the Spike for Bastion (`8.9` against `5.1`).
+
+### V2 Phase 4 — Crafting, Essence, Skills
+Costs and yields are the brief's starting targets, in `ECONOMY_CONFIG`. New or changed values:
+
+- **One of each organ per build.** Two Jet Flagella (a dash 20% longer) are no longer possible; one gives `+10%`.
+- **Item level step:** 3 parts and 5 shards. The brief gave no price; this matches crafting the organ again.
+- **Apex:** Rank 3 plus 10 shards and 4 rares. Traits replace the old flat `-15%` cooldown and `+20%` stagger: Breaker `+25%`, Pressurized `-20%`, Hunger `2.5%` heal per 3s.
+- **Essence:** 65 per kill, 18 per break, 50 on a first clear; `1.6×` on Hard, `2.4×` on Nightmare. Ceilings rise 10 points per clear from 10%, which gives 40 / 70 / 100% after each tier.
+- **Thorn Buckler:** perfect window `11` → `7` ticks, counter `2×`, `+0.35×` per rank.
+- **Grab escape:** pressing guard no longer breaks a grab for every Bastion. It is the Unbreakable skill.

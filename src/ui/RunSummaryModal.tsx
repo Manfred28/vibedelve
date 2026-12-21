@@ -1,19 +1,25 @@
 import React from "react";
 import { Award, RotateCcw, Sparkles, Trophy, Undo2 } from "lucide-react";
-import { ORGAN_SPECS } from "../config.ts";
+import { ALL_ORGAN_IDS, ORGAN_SPECS } from "../config.ts";
 import { BOSS_SPECS } from "../sim/bosses/registry.ts";
-import { getEffectiveOrganPowerMult } from "../sim/organPower.ts";
-import type { LootRollResult } from "../sim/types.ts";
-import { OrganIcon } from "./OrganIcons.tsx";
+import { canAfford, getCraftRecipe } from "../sim/economy.ts";
+import { MATERIAL_SPECS } from "../sim/materials.ts";
+import { getNextHunt } from "../sim/progression.ts";
+import type { HuntResult, PlayerProfile } from "../sim/types.ts";
+import { MaterialIcon } from "./MaterialIcon.tsx";
+import { TIER_LABELS } from "./slotLabels.ts";
 
 interface RunSummaryModalProps {
-  result: LootRollResult;
+  result: HuntResult;
+  /** After the rewards were added. */
+  profile: PlayerProfile;
   onHuntAgain: () => void;
   onReturnToHub: () => void;
 }
 
 export const RunSummaryModal: React.FC<RunSummaryModalProps> = ({
   result,
+  profile,
   onHuntAgain,
   onReturnToHub,
 }) => {
@@ -21,6 +27,15 @@ export const RunSummaryModal: React.FC<RunSummaryModalProps> = ({
   const mins = Math.floor(result.durationSec / 60);
   const secs = Math.floor(result.durationSec % 60);
   const timeStr = `${mins}:${secs.toString().padStart(2, "0")}`;
+
+  const nextHunt = result.isFirstClear ? getNextHunt(result.bossId, result.difficulty) : undefined;
+  const craftable = ALL_ORGAN_IDS.filter((id) => {
+    const owned = profile.organs[id];
+    return (owned ? (["RANK", "LEVEL", "APEX"] as const) : (["CRAFT"] as const)).some((action) => {
+      const recipe = getCraftRecipe(id, owned, action);
+      return recipe && canAfford(profile.materials, recipe);
+    });
+  });
 
   return (
     <div className="fixed inset-0 z-50 bg-[#02070d]/82 backdrop-blur-sm flex items-center justify-center p-4">
@@ -46,8 +61,7 @@ export const RunSummaryModal: React.FC<RunSummaryModalProps> = ({
                 {bossSpec.name}
               </h2>
               <div className="text-xs text-slate-400 mt-0.5 font-mono tabular-nums">
-                {result.difficulty} · {timeStr} · {result.breaksAchieved} organ break
-                {result.breaksAchieved === 1 ? "" : "s"}
+                {result.difficulty} · {timeStr} · {result.breaksAchieved} part{result.breaksAchieved === 1 ? "" : "s"} broken
               </div>
             </div>
             {result.victory && (
@@ -63,7 +77,7 @@ export const RunSummaryModal: React.FC<RunSummaryModalProps> = ({
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-cyan-300" />
               <span className="text-sm text-slate-200 font-medium">
-                {result.victory ? "Essence Harvested" : "Consolation Essence"}
+                Essence
               </span>
             </div>
             <span className="font-mono font-bold text-lg tabular-nums text-cyan-200">
@@ -75,81 +89,41 @@ export const RunSummaryModal: React.FC<RunSummaryModalProps> = ({
             <div className="p-3 rounded-xl bg-amber-500/12 border border-amber-400/40 flex items-start gap-2.5">
               <Award className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
               <div className="text-xs text-amber-100 leading-relaxed">
-                <span className="font-semibold">First Clear Bonus:</span> +1 Class Skill Point unlocked
-                {result.unlockedNextStepLabel
-                  ? ` · Next hunt unlocked: ${result.unlockedNextStepLabel}`
-                  : ""}
+                <span className="font-semibold">First clear.</span>{" "}
+                {result.difficulty === "NORMAL"
+                  ? `The ${bossSpec.name} skill row is open`
+                  : "You can add another skill modifier"}
+                , and every stat's Essence limit went up.
+                {nextHunt ? ` Next hunt: ${BOSS_SPECS[nextHunt.bossId].name}, ${nextHunt.difficulty.toLowerCase()}.` : ""}
               </div>
             </div>
           )}
 
-          {/* Personal Organ Drops */}
           <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Personal Organ Drops
-              </span>
-              <span className="text-[11px] text-slate-500">
-                Rolled independently per hunter
-              </span>
-            </div>
-
-            {result.drops.length === 0 ? (
-              <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800/80 text-xs text-slate-400">
-                {result.victory
-                  ? "No organ specimen survived intact this hunt. Break oversized boss organs to boost drop chances."
-                  : "Defeat the boss to harvest intact organ specimens."}
+            <span className="text-xs font-semibold text-slate-400">Materials</span>
+            {result.materials.length === 0 && (
+              <p className="text-xs text-slate-300">
+                None this time. Broken parts give their material even when the hunt fails.
+              </p>
+            )}
+            {result.materials.map((m) => (
+              <div key={m.id} className="flex items-center gap-3 text-sm">
+                <MaterialIcon id={m.id} className="w-6 h-6 shrink-0" />
+                <span className="flex-1 min-w-0 text-slate-100">
+                  {MATERIAL_SPECS[m.id].name}
+                  <span className="text-xs text-slate-400">
+                    {" "}
+                    {TIER_LABELS[m.tier]}
+                    {m.note ? `, ${m.note.toLowerCase()}` : ""}
+                  </span>
+                </span>
+                <span className="font-mono tabular-nums text-cyan-200">+{m.count}</span>
               </div>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {result.drops.map((drop) => {
-                  const spec = ORGAN_SPECS[drop.item.organId];
-                  const mult = getEffectiveOrganPowerMult(
-                    drop.item.rank,
-                    drop.item.ilvl,
-                    drop.item.isApex
-                  );
-                  return (
-                    <div
-                      key={drop.item.instanceId}
-                      className={`p-3 rounded-xl border flex items-center gap-3 ${
-                        drop.item.isApex
-                          ? "bg-amber-500/12 border-amber-400/60"
-                          : "bg-[#091826] border-slate-800"
-                      }`}
-                    >
-                      <div
-                        className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                        style={{
-                          backgroundColor: `${spec.accentColor}22`,
-                          border: `1px solid ${spec.accentColor}66`,
-                        }}
-                      >
-                        <OrganIcon organId={drop.item.organId} className="w-5 h-5" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-display font-bold text-slate-100 truncate">
-                            {spec.name}
-                          </span>
-                          <span className="font-mono text-xs tabular-nums text-cyan-200 shrink-0">
-                            R{drop.item.rank} · ilvl {drop.item.ilvl}
-                            {drop.item.isApex ? " · APEX" : ""}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-400 flex items-center justify-between">
-                          <span>
-                            {drop.source === "BONUS" ? "Breakable Bonus Drop" : "Boss Trophy Drop"}
-                          </span>
-                          <span className="font-mono text-emerald-300 tabular-nums">
-                            {Math.round(mult * 100)}% Power
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+            ))}
+            {craftable.length > 0 && (
+              <p className="text-xs text-emerald-200 pt-1">
+                Ready to craft or upgrade: {craftable.map((id) => ORGAN_SPECS[id].name).join(", ")}
+              </p>
             )}
           </div>
 

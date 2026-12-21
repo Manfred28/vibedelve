@@ -6,6 +6,7 @@ import { findFacingPart } from "./organs.ts";
 import { announceGoodParry, announceHeldGuard, explainMissedParry, resolvePerfectParry, updateParryWindow } from "./parry.ts";
 import { applyImpulseAtWorldPoint, wrapAngleRad } from "./physics.ts";
 import { pointOverlapsLine } from "./bossHits.ts";
+import { isAnchored, noteEvade } from "./skillEffects.ts";
 import type { ArenaSimulation } from "./engine.ts";
 
 export function stepMinorEnemiesAI(sim: ArenaSimulation): void {
@@ -168,7 +169,7 @@ export function stepMinorEnemiesAI(sim: ArenaSimulation): void {
           continue;
         }
         if (p.iframeTicks > 0) {
-          sim.emitCue("DASH_EVADE", p.x, p.y, 0.9, p.coreRadius + 18, "#38bdf8", "EVADED!", p.id, enemy.id);
+          noteEvade(sim, p, enemy);
           continue;
         }
         if (sim.tryCloakNegate(p, enemy)) continue;
@@ -195,6 +196,7 @@ export function stepMinorEnemiesAI(sim: ArenaSimulation): void {
           sim.grantRally(p, applied);
           continue;
         }
+        if (isAnchored(p)) continue;
         const kdx = p.x - srcX;
         const kdy = p.y - srcY;
         const kd = Math.hypot(kdx, kdy) || 1;

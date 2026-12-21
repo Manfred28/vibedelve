@@ -9,7 +9,7 @@ import {
   launchPiercingLunge,
   wrapAngleRad,
 } from "./physics.ts";
-import { getEffectiveOrganPowerMult } from "./organPower.ts";
+import { getBreakerMult, getEffectiveOrganPowerMult, hasApexTrait } from "./organPower.ts";
 import type {
   BossBreakableState,
   ContactEvent,
@@ -168,7 +168,7 @@ function organStaggerMult(creature: CreatureEntity, organ: MountedOrganState): n
   const { rank, ilvl, isApex } = organ.node;
   return (
     getEffectiveOrganPowerMult(rank, ilvl, isApex) *
-    (isApex ? 1 + SIM_CONFIG.apexStaggerBonus : 1) *
+    getBreakerMult(organ.node) *
     (creature.staggerMult ?? 1)
   );
 }
@@ -179,7 +179,7 @@ export function scaleOrganCooldown(
   baseTicks: number,
   minTicks = 5
 ): number {
-  const apexMult = organ.node.isApex ? SIM_CONFIG.apexCooldownMult : 1;
+  const apexMult = hasApexTrait(organ.node, "SIEGE_SIPHON") ? SIM_CONFIG.apexCooldownMult : 1;
   return Math.max(minTicks, Math.round(baseTicks * (creature.organCooldownMult ?? 1) * apexMult));
 }
 

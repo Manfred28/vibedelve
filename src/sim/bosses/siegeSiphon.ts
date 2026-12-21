@@ -40,7 +40,6 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
     {
       id: "siphon_mortar_battery",
       name: "Mortar Battery",
-      organDropId: "RECOIL_SPITTER",
       localX: 42,
       localY: -46,
       radius: 32,
@@ -52,7 +51,6 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
     {
       id: "siphon_anchor_clamp",
       name: "Anchor Clamp",
-      organDropId: "PIERCING_LUNGE",
       localX: 42,
       localY: 46,
       radius: 30,

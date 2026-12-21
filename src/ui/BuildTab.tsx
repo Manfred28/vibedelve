@@ -3,6 +3,7 @@ import { Lock, Play, RefreshCw, X } from "lucide-react";
 import {
   ALL_CORE_BODY_PLAN_IDS,
   ALL_ORGAN_IDS,
+  APEX_TRAITS,
   CORE_BODY_PLANS,
   ORGAN_SPECS,
   SIM_CONFIG,
@@ -17,14 +18,10 @@ import {
 import { ParticlePool } from "../render/particles.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import { getBuildGuardParams } from "../sim/guard.ts";
-import { createStarterBlueprint, equipOrgan, getEquipError, unequipSlot } from "../sim/loadout.ts";
+import { createStarterBlueprint, equipOrgan, unequipSlot } from "../sim/loadout.ts";
 import { computeBlueprintPhysicsPreview } from "../sim/organs.ts";
-import {
-  bindBlueprintToOwnedInventory,
-  computePlayerModifiers,
-  getBestOwnedOrganItem,
-  getUnusedOwnedCount,
-} from "../sim/progression.ts";
+import { BOSS_SPECS } from "../sim/bosses/registry.ts";
+import { computePlayerModifiers } from "../sim/progression.ts";
 import type {
   ControlScheme,
   CoreBodyPlanId,
@@ -33,7 +30,7 @@ import type {
   PlayerProfile,
 } from "../sim/types.ts";
 import { OrganIcon } from "./OrganIcons.tsx";
-import { BINDING_LABELS, BOSS_POOL_LABELS } from "./slotLabels.ts";
+import { BINDING_LABELS } from "./slotLabels.ts";
 import { useKeyboardInput } from "./useKeyboardInput.ts";
 
 interface BuildTabProps {
@@ -308,17 +305,13 @@ export const BuildTab: React.FC<BuildTabProps> = ({
   const handleEquip = useCallback(
     (organId: OrganId) => {
       soundEngine.unlock();
-      // With no spare copy, move the one already on the build into this slot
-      const hasSpare =
-        getUnusedOwnedCount(profile.inventory, blueprint, organId) > 0 &&
-        !getEquipError(blueprint, slot.slotId, organId);
+      // An organ already on the build moves into this slot
       const elsewhere = blueprint.organs.find((o) => o.organId === organId && o.nodeId !== slot.slotId);
-      const base = !hasSpare && elsewhere ? unequipSlot(blueprint, elsewhere.nodeId) : blueprint;
-      const next = equipOrgan(base, slot.slotId, organId);
-      onUpdateBlueprint(bindBlueprintToOwnedInventory(next, profile.inventory));
+      const base = elsewhere ? unequipSlot(blueprint, elsewhere.nodeId) : blueprint;
+      onUpdateBlueprint(equipOrgan(base, slot.slotId, organId));
       soundEngine.play("ORGAN_SNAP", 0.7);
     },
-    [blueprint, onUpdateBlueprint, profile.inventory, slot.slotId]
+    [blueprint, onUpdateBlueprint, slot.slotId]
   );
 
   const handleClear = useCallback(
@@ -458,7 +451,7 @@ export const BuildTab: React.FC<BuildTabProps> = ({
           </div>
           {organOptions.map((organId) => {
             const spec = ORGAN_SPECS[organId];
-            const best = getBestOwnedOrganItem(profile.inventory, organId);
+            const owned = profile.organs[organId];
             const isEquipped = equipped?.organId === organId;
             const elsewhere = blueprint.organs.find(
               (o) => o.organId === organId && o.nodeId !== slot.slotId
@@ -466,7 +459,7 @@ export const BuildTab: React.FC<BuildTabProps> = ({
             return (
               <button
                 key={organId}
-                disabled={!best || testDriveMode}
+                disabled={!owned || testDriveMode}
                 aria-pressed={isEquipped}
                 onClick={() => !isEquipped && handleEquip(organId)}
                 onMouseEnter={() => setHoveredOrganId(organId)}
@@ -474,32 +467,32 @@ export const BuildTab: React.FC<BuildTabProps> = ({
                 className={`p-2 rounded-xl border flex items-center gap-2.5 text-left transition-colors ${
                   isEquipped
                     ? "bg-cyan-500/12 border-cyan-400/70 cursor-default"
-                    : best && !testDriveMode
+                    : owned && !testDriveMode
                       ? "bg-[#091826]/80 border-slate-800 hover:border-cyan-400/50 cursor-pointer"
                       : "bg-[#07121d]/50 border-slate-800/60 cursor-not-allowed"
                 }`}
               >
                 <span
-                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${best ? "" : "opacity-45"}`}
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${owned ? "" : "opacity-45"}`}
                   style={{ backgroundColor: `${spec.accentColor}1c`, border: `1px solid ${spec.accentColor}55` }}
                 >
                   <OrganIcon organId={organId} className="w-4 h-4" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={`block text-xs font-semibold ${best ? "text-slate-100" : "text-slate-400"}`}>
+                  <span className={`block text-xs font-semibold ${owned ? "text-slate-100" : "text-slate-400"}`}>
                     {spec.name}
                   </span>
                   <span className="block text-[11px] text-slate-400">
-                    {!best
-                      ? `Drops from ${BOSS_POOL_LABELS[spec.bossPool]}`
+                    {!owned
+                      ? `Craft it from ${BOSS_SPECS[spec.sourceBoss].name} materials`
                       : isEquipped
                         ? "Equipped"
-                        : elsewhere && getUnusedOwnedCount(profile.inventory, blueprint, organId) <= 0
+                        : elsewhere
                           ? "In your other slot. Click to move it here"
-                          : `Rank ${best.rank}, level ${best.ilvl}${best.isApex ? ", Apex" : ""}`}
+                          : `Rank ${owned.rank}, level ${owned.ilvl}${owned.isApex ? ", Apex" : ""}`}
                   </span>
                 </span>
-                {!best && <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />}
+                {!owned && <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />}
               </button>
             );
           })}
@@ -512,7 +505,10 @@ export const BuildTab: React.FC<BuildTabProps> = ({
             <ul className="text-[11px] text-slate-400 leading-snug flex flex-col gap-1 mt-0.5">
               <li>{ORGAN_SPECS[inspected].rankPhysicalDesc[0]}</li>
               <li>{ORGAN_SPECS[inspected].rankPhysicalDesc[1]}</li>
-              <li>{ORGAN_SPECS[inspected].apexTraitDesc}</li>
+              <li>
+                Apex: {APEX_TRAITS[ORGAN_SPECS[inspected].sourceBoss].name}.{" "}
+                {APEX_TRAITS[ORGAN_SPECS[inspected].sourceBoss].description}
+              </li>
             </ul>
           </div>
         )}

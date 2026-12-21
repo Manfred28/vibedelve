@@ -137,6 +137,15 @@ export const OrganIcon: React.FC<OrganIconProps> = ({
           <circle cx="16.6" cy="18.4" r="1.2" fill="#e2e8f0" />
         </svg>
       );
+    case "THORN_BUCKLER":
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" className={className}>
+          <path d="M20 8L26.5 5.5L23 11.5M23 14H27M20 20L26.5 22.5L23 16.5" stroke="#e9d5ff" strokeWidth="1.8" strokeLinejoin="round" />
+          <circle cx="13" cy="14" r="9" fill="#581c87" stroke={color} strokeWidth="1.8" />
+          <circle cx="13" cy="14" r="5" stroke="#e9d5ff" strokeWidth="1.2" opacity="0.7" />
+          <circle cx="13" cy="14" r="1.8" fill="#f5f3ff" />
+        </svg>
+      );
     case "PIERCING_LUNGE":
       return (
         <svg width={size} height={size} viewBox="0 0 28 28" fill="none" className={className}>

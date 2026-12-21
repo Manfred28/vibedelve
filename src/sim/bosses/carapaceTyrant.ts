@@ -63,7 +63,6 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     {
       id: "carapace_crusher_claw",
       name: "Crusher Claw",
-      organDropId: "CRUSHER_MAUL",
       localX: 60,
       localY: -72,
       radius: 46, // ~2.2x Grinder Maw's 21px radius (brief target: 2–3x player organ scale)
@@ -76,7 +75,6 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     {
       id: "carapace_pincer",
       name: "Pincer",
-      organDropId: "BUMPER_SAC",
       localX: 66,
       localY: 62,
       radius: 32,

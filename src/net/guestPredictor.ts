@@ -9,6 +9,7 @@ import {
   wrapAngleRad,
 } from "../sim/physics.ts";
 import { stepCreatureGuard } from "../sim/guard.ts";
+import { getDashDistanceMult, isSurgeReady, stepSkillTimers } from "../sim/skillEffects.ts";
 import { isSlotHeld } from "../sim/loadout.ts";
 import { ORGAN_PLUGINS, stepPiercingLunge } from "../sim/organs.ts";
 import type {
@@ -194,9 +195,15 @@ export class GuestSelfPredictor {
       body.dashWasPressed = input.dash;
 
       // Same order as the host: dash, guard, dash timers, then organs
-      if (dashJustPressed) triggerCreatureDash(body, input);
+      if (dashJustPressed) {
+        const boss = this.enemies.find((e) => e.isBoss);
+        const distanceMult = getDashDistanceMult(body, input, boss);
+        const isSurge = isSurgeReady(body);
+        if (triggerCreatureDash(body, input, { distanceMult }) && isSurge) body.skillState.surge = 0;
+      }
       stepCreatureGuard(body, input.altFire);
       stepCreatureDashTimers(body);
+      stepSkillTimers(body);
       for (const org of body.organs) {
         if (org.node.organId !== "PIERCING_LUNGE") continue;
         const held = isSlotHeld(body.coreBodyPlan, org.node.nodeId, input);
@@ -316,6 +323,12 @@ export class GuestSelfPredictor {
       guardWasPressed: this.ackedInput?.altFire ?? false,
       lungeChargeTicks: auth.lungeChargeTicks,
       lungeActive: auth.lungeActive,
+      skillState: {
+        ...this.predicted.skillState,
+        surge: auth.skillState.surge,
+        speedTicks: auth.skillState.speedTicks,
+        lastBreathUses: auth.skillState.lastBreathUses,
+      },
       hitFlashTicks: auth.hitFlashTicks,
       tailAngleOffset: auth.tailAngleOffset,
       organs: this.predicted.organs.map((o, idx) => ({

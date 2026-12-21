@@ -23,32 +23,11 @@ import { buildLoadoutBlueprint, createStarterBlueprint, equipOrgan } from "../si
 import { getEffectiveOrganPowerMult } from "../sim/organPower.ts";
 import { ORGAN_PLUGINS } from "../sim/organs.ts";
 import { createArenaToyEntity, wrapAngleRad } from "../sim/physics.ts";
-import {
-  CURRENT_PROFILE_SCHEMA_VERSION,
-  LINEAR_HUNT_STEPS,
-  STARTER_MIN_ORGAN_COUNTS,
-  applyLootToProfile,
-  bindBlueprintToOwnedInventory,
-  canSelectClassSkill,
-  createDefaultProfile,
-  createStarterInventory,
-  getBossExclusiveDropPool,
-  getOrganSalvageEssence,
-  getRemainingSkillPoints,
-  getTotalSkillPoints,
-  isHuntUnlocked,
-  mergeOwnedOrgans,
-  migratePlayerProfile,
-  rollPersonalBossLoot,
-  salvageOwnedOrgan,
-  selectClassSkill,
-} from "../sim/progression.ts";
 import type {
   ControlInput,
   CoreBodyPlanId,
   CreatureBlueprint,
   OrganId,
-  OwnedOrganItem,
   PlayerProfile,
 } from "../sim/types.ts";
 import {
@@ -58,7 +37,9 @@ import {
   makeInput,
   runCheck,
 } from "./harness.ts";
+import { runEconomyChecks } from "./economyChecks.ts";
 import { runHunterChecks } from "./hunterChecks.ts";
+import { runSkillChecks } from "./skillChecks.ts";
 
 interface BodyFeelMetrics {
   body: CoreBodyPlanId;
@@ -179,9 +160,8 @@ function measureBodyFeel(body: CoreBodyPlanId): BodyFeelMetrics {
   const endP = dashSim.getPlayer();
   const dashPx = Math.hypot(endP.x - startX, endP.y - startY);
 
-  // 3. Measure dash with every mobility slot holding a Jet Flagella (Bastion has none)
-  let jetBp = bareBp;
-  for (const h of plan.hardpoints) jetBp = equipOrgan(jetBp, h.slotId, "JET_FLAGELLA");
+  // 3. Measure dash with a Jet Flagella (Bastion has no mobility slot)
+  const jetBp = equipOrgan(bareBp, "mobility1", "JET_FLAGELLA");
   const jetSim = new ArenaSimulation({
     seed: 1003,
     playerBlueprint: jetBp,
@@ -238,13 +218,12 @@ function measureBodyFeel(body: CoreBodyPlanId): BodyFeelMetrics {
 console.log("\n=== Abyssal Hunter (Co-op Boss Hunter) — Contract checks ===\n");
 
 // ----------------------------------------------------------------------------
-// Invariant 1: Organ & Boss Pool Registry Integrity
+// Invariant 1: Organ Registry Integrity
 // ----------------------------------------------------------------------------
-runCheck("Invariant 1: Organ specs, exclusive boss pools, and plugins", () => {
-  assert(ALL_ORGAN_IDS.length === 12, `Expected 12 organs, found ${ALL_ORGAN_IDS.length}`);
+runCheck("Invariant 1: Organ specs and plugins", () => {
+  assert(ALL_ORGAN_IDS.length === 13, `Expected 13 organs, found ${ALL_ORGAN_IDS.length}`);
   assert(ALL_CORE_BODY_PLAN_IDS.length === 2, `Expected 2 body plans, found ${ALL_CORE_BODY_PLAN_IDS.length}`);
 
-  const poolCounts: Record<string, number> = {};
   const slotTypes = new Set(ALL_CORE_BODY_PLAN_IDS.flatMap((b) => CORE_BODY_PLANS[b].hardpoints.map((h) => h.type)));
 
   for (const id of ALL_ORGAN_IDS) {
@@ -256,7 +235,6 @@ runCheck("Invariant 1: Organ specs, exclusive boss pools, and plugins", () => {
     assert(Number.isFinite(spec.cooldownTicks) && spec.cooldownTicks >= 0, `${id}: invalid cooldownTicks`);
     assert(slotTypes.has(spec.slot), `${id}: no body has a ${spec.slot} slot`);
     assert(spec.description.length > 40, `${id}: description must explain its role`);
-    poolCounts[spec.bossPool] = (poolCounts[spec.bossPool] ?? 0) + 1;
     // Guard organs act through getGuardParams instead of a plugin
     assert(spec.slot === "GUARD" || ORGAN_PLUGINS[id], `Missing ORGAN_PLUGINS[${id}]`);
     assert(
@@ -264,10 +242,6 @@ runCheck("Invariant 1: Organ specs, exclusive boss pools, and plugins", () => {
       `${id}: every weapon needs a parry counter`
     );
   }
-
-  assert(poolCounts.CARAPACE_TYRANT === 4, `CARAPACE_TYRANT pool expected 4, got ${poolCounts.CARAPACE_TYRANT}`);
-  assert(poolCounts.SIEGE_SIPHON === 4, `SIEGE_SIPHON pool expected 4, got ${poolCounts.SIEGE_SIPHON}`);
-  assert(poolCounts.ABYSSAL_ANGLER === 4, `ABYSSAL_ANGLER pool expected 4, got ${poolCounts.ABYSSAL_ANGLER}`);
 });
 
 // ----------------------------------------------------------------------------
@@ -365,12 +339,12 @@ runCheck("Invariant 5: Movement Feel Checklist (braking <= 250ms, crisp dash dis
     assert(m.dashPx >= 70 && m.dashPx <= 320, `${body} dashPx=${m.dashPx.toFixed(1)} out of sensible range`);
     if (!CORE_BODY_PLANS[body].hardpoints.some((h) => h.type === "MOBILITY")) continue;
     assert(
-      m.dashWithJetsPx > m.dashPx * 1.15,
-      `${body} 2x Jet Flagella should noticeably extend dash (${m.dashWithJetsPx.toFixed(1)} vs ${m.dashPx.toFixed(1)})`
+      m.dashWithJetsPx > m.dashPx * 1.08,
+      `${body} Jet Flagella should noticeably extend dash (${m.dashWithJetsPx.toFixed(1)} vs ${m.dashPx.toFixed(1)})`
     );
     assert(
       m.dashCooldownWithJetsSec < m.dashCooldownSec,
-      `${body} 2x Jet Flagella should reduce dash cooldown (${m.dashCooldownWithJetsSec.toFixed(2)}s vs ${m.dashCooldownSec.toFixed(2)}s)`
+      `${body} Jet Flagella should reduce dash cooldown (${m.dashCooldownWithJetsSec.toFixed(2)}s vs ${m.dashCooldownSec.toFixed(2)}s)`
     );
   }
 });
@@ -555,7 +529,7 @@ runCheck("Invariant 10: Every organ at every rank survives active fire + dash + 
     buildLoadoutBlueprint("LANCER", { weapon: "BONE_SPIKE", mobility1: "JET_FLAGELLA", mobility2: "GRAPPLE", ability1: "VOLTAIC_NODE" }),
     buildLoadoutBlueprint("LANCER", { weapon: "RECOIL_SPITTER", mobility1: "PIERCING_LUNGE", mobility2: "JET_FLAGELLA", ability1: "INK_CLOAK" }),
     buildLoadoutBlueprint("BASTION", { weapon: "GRINDER_MAW", guard: "CHITIN_PLATE", ability1: "BUMPER_SAC", ability2: "VOLATILE_BLISTER" }),
-    buildLoadoutBlueprint("BASTION", { weapon: "CRUSHER_MAUL", guard: "CHITIN_PLATE" }),
+    buildLoadoutBlueprint("BASTION", { weapon: "CRUSHER_MAUL", guard: "THORN_BUCKLER" }),
   ];
   const covered = new Set(builds.flatMap((b) => b.organs.map((o) => o.organId)));
   assert(ALL_ORGAN_IDS.every((id) => covered.has(id)), "Every organ must be in a stress build");
@@ -965,346 +939,6 @@ runCheck("Invariant 15: Solo 1 self-revive per fight, co-op 2.0s ally revive cha
   }
   assert(p1Downed, "Co-op test setup failed to down Player 1");
   assert(p1RevivedByAlly, "Standing co-op ally staying within revive radius must revive downed teammate");
-});
-
-// ----------------------------------------------------------------------------
-// Invariant 16: Progression, Strict Apex Merge, Salvage, Inventory Gating, 9-Pt Skills, Physical Ranks & Apex Traits
-// ----------------------------------------------------------------------------
-runCheck("Invariant 16: Strict Apex merge, salvage, starter inventory gating, 9-pt skills, physical rank/Apex effects & migration", () => {
-  // 16A. Starter inventory (3 items) & blueprint ownership binding
-  const starterInv = createStarterInventory();
-  assert(starterInv.length === 3, `Starter inventory must have exactly 3 items, got ${starterInv.length}`);
-  const starterCounts: Partial<Record<OrganId, number>> = {};
-  for (const it of starterInv) {
-    starterCounts[it.organId] = (starterCounts[it.organId] ?? 0) + 1;
-  }
-  assert(
-    starterCounts.JET_FLAGELLA === 1 &&
-      starterCounts.BONE_SPIKE === 1 &&
-      starterCounts.CHITIN_PLATE === 1,
-    "Starter inventory must be strictly 1x JET_FLAGELLA, 1x BONE_SPIKE, 1x CHITIN_PLATE"
-  );
-
-  // Blueprint containing an unowned organ (VOLTAIC_NODE) must have it stripped when bound to starter inventory
-  const illegalBp = buildLoadoutBlueprint("LANCER", {
-    weapon: "BONE_SPIKE",
-    ability1: "VOLTAIC_NODE",
-    mobility1: "JET_FLAGELLA",
-    mobility2: "JET_FLAGELLA",
-  });
-  const boundBp = bindBlueprintToOwnedInventory(illegalBp, starterInv);
-  assert(
-    !boundBp.organs.some((o) => o.organId === "VOLTAIC_NODE"),
-    "bindBlueprintToOwnedInventory must strip unowned organs"
-  );
-  assert(boundBp.organs.length === 2, `Only the owned Spike and one Jet may stay, got ${boundBp.organs.length}`);
-  // Distinct owned-copy binding: 1 R2 Apex Jet + 1 R1 Jet must bind to distinct ranks rather than cloning the best copy twice
-  const mixedJetInv: OwnedOrganItem[] = [
-    { instanceId: "j_apex", organId: "JET_FLAGELLA", rank: 2, ilvl: 2, isApex: true },
-    { instanceId: "j_plain", organId: "JET_FLAGELLA", rank: 1, ilvl: 1, isApex: false },
-    { instanceId: "s_1", organId: "BONE_SPIKE", rank: 1, ilvl: 1, isApex: false },
-  ];
-  const boundMixed = bindBlueprintToOwnedInventory(illegalBp, mixedJetInv);
-  const mountedJets = boundMixed.organs.filter((o) => o.organId === "JET_FLAGELLA");
-  assert(
-    mountedJets.length === 2 &&
-      mountedJets.filter((j) => j.isApex).length === 1 &&
-      mountedJets.filter((j) => !j.isApex).length === 1,
-    "Each mounted organ must consume a distinct owned copy (1 Apex + 1 plain, never cloning 1 Apex twice)"
-  );
-
-  // 16B. Strict Apex merging (never mix Apex with non-Apex) + deterministic instanceId
-  const mixedInv: OwnedOrganItem[] = [
-    { instanceId: "a1", organId: "BONE_SPIKE", rank: 1, ilvl: 3, isApex: false },
-    { instanceId: "a2", organId: "BONE_SPIKE", rank: 1, ilvl: 3, isApex: true },
-    { instanceId: "a3", organId: "BONE_SPIKE", rank: 1, ilvl: 3, isApex: false },
-  ];
-  const badMix = mergeOwnedOrgans(mixedInv, "BONE_SPIKE", 3, 1, false);
-  assert(badMix.mergedItem === null, "Mixing 1 Apex + 2 non-Apex must NOT merge");
-  const badMixApex = mergeOwnedOrgans(mixedInv, "BONE_SPIKE", 3, 1, true);
-  assert(badMixApex.mergedItem === null, "1 Apex copy alone must NOT merge with non-Apex copies");
-
-  const apexInv: OwnedOrganItem[] = [
-    { instanceId: "x1", organId: "BONE_SPIKE", rank: 1, ilvl: 3, isApex: true },
-    { instanceId: "x2", organId: "BONE_SPIKE", rank: 1, ilvl: 3, isApex: true },
-    { instanceId: "x3", organId: "BONE_SPIKE", rank: 1, ilvl: 3, isApex: true },
-    { instanceId: "x4", organId: "BONE_SPIKE", rank: 2, ilvl: 3, isApex: true },
-  ];
-  const m1a = mergeOwnedOrgans(apexInv, "BONE_SPIKE", 3, 1, true);
-  const m1b = mergeOwnedOrgans(apexInv, "BONE_SPIKE", 3, 1, true);
-  assert(m1a.mergedItem && m1a.mergedItem.rank === 2 && m1a.mergedItem.isApex, "3x R1 Apex must merge into 1x R2 Apex");
-  assert(
-    m1a.mergedItem!.instanceId === m1b.mergedItem?.instanceId,
-    "mergeOwnedOrgans must produce deterministic instanceId (no Date.now()/Math.random())"
-  );
-  const m2 = mergeOwnedOrgans(m1a.nextInventory, "BONE_SPIKE", 3, 2, true);
-  assert(m2.mergedItem && m2.mergedItem.rank === 3 && m2.mergedItem.isApex, "2x R2 Apex must merge into 1x R3 Apex");
-  assert(
-    getEffectiveOrganPowerMult(3, 3, true) > getEffectiveOrganPowerMult(2, 3, false) &&
-      getEffectiveOrganPowerMult(2, 3, false) > getEffectiveOrganPowerMult(1, 1, false),
-    "Power multiplier must increase strictly with rank, ilvl, and Apex"
-  );
-
-  // 16C. Salvage for Essence + Starter Minimum Guard
-  let prof = createDefaultProfile();
-  const blockedSalvage = salvageOwnedOrgan(prof, prof.inventory[0].instanceId);
-  assert(blockedSalvage.essenceGained === 0 && blockedSalvage.nextProfile.inventory.length === prof.inventory.length, "Salvage must block dropping below STARTER_MIN_ORGAN_COUNTS");
-  assert(STARTER_MIN_ORGAN_COUNTS.JET_FLAGELLA === 1, "Starter min must preserve 1x JET_FLAGELLA");
-  const extraDrop: OwnedOrganItem = {
-    instanceId: "extra_claw_r2_apex",
-    organId: "GRINDER_MAW",
-    rank: 2,
-    ilvl: 2,
-    isApex: true,
-  };
-  const profWithExtra: PlayerProfile = { ...prof, inventory: [...prof.inventory, extraDrop] };
-  const expectedEssence = getOrganSalvageEssence(extraDrop);
-  const salvaged = salvageOwnedOrgan(profWithExtra, extraDrop.instanceId);
-  assert(
-    salvaged.essenceGained === expectedEssence &&
-      salvaged.nextProfile.essence === profWithExtra.essence + expectedEssence &&
-      !salvaged.nextProfile.inventory.some((i) => i.instanceId === extraDrop.instanceId),
-    "Salvaging an extra organ must remove it and grant deterministic Essence"
-  );
-
-  // 16D. Essence diminishing returns
-  const d1 = evaluateEssenceBonus(ESSENCE_CURVE_CONFIG.damage, 100);
-  const d2 = evaluateEssenceBonus(ESSENCE_CURVE_CONFIG.damage, 200) - d1;
-  const dMax = evaluateEssenceBonus(ESSENCE_CURVE_CONFIG.damage, 100000);
-  assert(d1 > d2 && d2 > 0, "Essence stat curve must exhibit diminishing returns");
-  assert(dMax <= ESSENCE_CURVE_CONFIG.damage.cap + 1e-6, "Essence bonus must stay <= asymptotic cap");
-
-  // 16E. 9-step linear unlock + first-clear drop guarantee ONLY on CARAPACE_TYRANT:NORMAL
-  assert(LINEAR_HUNT_STEPS.length === 9, "Expected 9 linear hunt steps");
-  assert(isHuntUnlocked(prof.progressionStep, "CARAPACE_TYRANT", "NORMAL"), "Step 0 unlocked initially");
-  assert(!isHuntUnlocked(prof.progressionStep, "SIEGE_SIPHON", "NORMAL"), "Step 1 locked until Step 0 cleared");
-
-  const pool = new Set(getBossExclusiveDropPool("CARAPACE_TYRANT"));
-  assert(pool.size === 4, "Carapace Tyrant exclusive pool must contain 4 organs");
-  const roll = rollPersonalBossLoot({
-    seed: 7777,
-    bossId: "CARAPACE_TYRANT",
-    difficulty: "NORMAL",
-    victory: true,
-    breaksAchieved: 0,
-    durationSec: 125,
-    existingFirstClears: prof.firstClears,
-    currentProgressionStep: prof.progressionStep,
-  });
-  assert(roll.isFirstClear && roll.drops.length >= 1, "First CARAPACE_TYRANT:NORMAL clear must guarantee >=1 drop");
-  assert(
-    !prof.inventory.some((i) => i.organId === roll.drops[0].item.organId),
-    "The guaranteed first drop must be an organ the player does not own yet"
-  );
-  for (const d of roll.drops) {
-    assert(pool.has(d.item.organId), `Drop ${d.item.organId} is outside CARAPACE_TYRANT exclusive pool`);
-  }
-  prof = applyLootToProfile(prof, roll);
-  assert(prof.progressionStep === 1, "Clearing Step 0 must advance progressionStep to 1");
-  assert(isHuntUnlocked(prof.progressionStep, "SIEGE_SIPHON", "NORMAL"), "Siege Siphon Normal must now be unlocked");
-
-  // Verify SIEGE_SIPHON:NORMAL first clear does NOT force a guaranteed primary drop (0-break runs can roll 0 drops)
-  let sawZeroDropFirstClear = false;
-  let sawNonZeroFirstClear = false;
-  for (let s = 1; s <= 40; s++) {
-    const r = rollPersonalBossLoot({
-      seed: 44000 + s * 31,
-      bossId: "SIEGE_SIPHON",
-      difficulty: "NORMAL",
-      victory: true,
-      breaksAchieved: 0,
-      durationSec: 135,
-      existingFirstClears: ["CARAPACE_TYRANT:NORMAL"],
-      currentProgressionStep: 1,
-    });
-    if (r.drops.length === 0) sawZeroDropFirstClear = true;
-    else sawNonZeroFirstClear = true;
-  }
-  assert(
-    sawZeroDropFirstClear && sawNonZeroFirstClear,
-    "Non-opening first clears (SIEGE_SIPHON:NORMAL) must use standard RNG drop odds, not forced 100% guarantee"
-  );
-
-  // 16F. 9-point cross-body skill budget (1 point per unique first clear across all 9 hunts)
-  let skillProf: PlayerProfile = {
-    ...createDefaultProfile(),
-    firstClears: [
-      "CARAPACE_TYRANT:NORMAL",
-      "SIEGE_SIPHON:NORMAL",
-      "ABYSSAL_ANGLER:NORMAL",
-    ],
-  };
-  assert(getTotalSkillPoints(skillProf) === 3, "3 first clears must grant 3 skill points");
-  skillProf = selectClassSkill(skillProf, "LANCER", "lancer_r1_whip");
-  skillProf = selectClassSkill(skillProf, "LANCER", "lancer_r2_dashcd");
-  skillProf = selectClassSkill(skillProf, "LANCER", "lancer_r3_triple");
-  assert(getRemainingSkillPoints(skillProf) === 0, "Spending 3 skills leaves 0 points");
-  assert(
-    !canSelectClassSkill(skillProf, "BASTION", "bastion_r1_hull"),
-    "4th skill pick must be blocked when only 3 skill points earned"
-  );
-  // Swapping within an already-purchased row must remain free
-  assert(
-    canSelectClassSkill(skillProf, "LANCER", "lancer_r1_stagger"),
-    "Swapping an already-unlocked row must be free"
-  );
-
-  // With all 9 first clears, player can unlock all 3 rows on both bodies (6 nodes)
-  let fullSkillProf: PlayerProfile = {
-    ...createDefaultProfile(),
-    firstClears: LINEAR_HUNT_STEPS.map((s) => `${s.bossId}:${s.difficulty}`),
-  };
-  assert(getTotalSkillPoints(fullSkillProf) === 9, "All 9 first clears must grant 9 skill points");
-  fullSkillProf = selectClassSkill(fullSkillProf, "LANCER", "lancer_r1_whip");
-  fullSkillProf = selectClassSkill(fullSkillProf, "LANCER", "lancer_r2_dashcd");
-  fullSkillProf = selectClassSkill(fullSkillProf, "LANCER", "lancer_r3_triple");
-  fullSkillProf = selectClassSkill(fullSkillProf, "BASTION", "bastion_r1_hull");
-  fullSkillProf = selectClassSkill(fullSkillProf, "BASTION", "bastion_r2_parry");
-  fullSkillProf = selectClassSkill(fullSkillProf, "BASTION", "bastion_r3_siege");
-  assert(getRemainingSkillPoints(fullSkillProf) === 3, "All 6 skill rows across both bodies must be purchasable from 9 points");
-
-  // 16G. Physical/Functional Rank Upgrades & Apex Functional Traits
-  const r1SpitterBp = createRangedTestCreature();
-  const r3SpitterBp: CreatureBlueprint = {
-    ...r1SpitterBp,
-    organs: r1SpitterBp.organs.map((o) => ({ ...o, rank: 3, ilvl: 1, isApex: false })),
-  };
-  const apexSpitterBp: CreatureBlueprint = {
-    ...r1SpitterBp,
-    organs: r1SpitterBp.organs.map((o) => ({ ...o, rank: 1, ilvl: 1, isApex: true })),
-  };
-
-  const simR1 = new ArenaSimulation({
-    seed: 7801,
-    playerBlueprint: r1SpitterBp,
-    bossId: "TRAINING_DUMMY",
-    autoCycleBossMoves: false,
-  });
-  const simR3 = new ArenaSimulation({
-    seed: 7801,
-    playerBlueprint: r3SpitterBp,
-    bossId: "TRAINING_DUMMY",
-    autoCycleBossMoves: false,
-  });
-  const simApex = new ArenaSimulation({
-    seed: 7801,
-    playerBlueprint: apexSpitterBp,
-    bossId: "TRAINING_DUMMY",
-    autoCycleBossMoves: false,
-  });
-
-  // Physical radius scaling on Rank 3 organ
-  const spikeRadius = (rank: 1 | 3): number => {
-    const bp = createStarterBlueprint("LANCER");
-    bp.organs[0].rank = rank;
-    return new ArenaSimulation({ seed: 7802, playerBlueprint: bp }).getPlayer().organs[0].radius;
-  };
-  assert(spikeRadius(3) > spikeRadius(1) * 1.3, "Rank 3 Bone Spike must physically grow");
-
-  // Rank 3 Spitter functional Twin-Spread (2 projectiles vs 1) & Apex -15% CD
-  const snapR1Fire = simR1.step(makeInput({ firePrimary: true, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-  const snapR3Fire = simR3.step(makeInput({ firePrimary: true, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-  simApex.step(makeInput({ firePrimary: true, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-  assert(
-    snapR1Fire.projectiles.length === 1 && snapR3Fire.projectiles.length === 2,
-    `Rank 3 Spitter must fire Twin-Spread (2 globs), got R1=${snapR1Fire.projectiles.length}, R3=${snapR3Fire.projectiles.length}`
-  );
-  const r1Cd = simR1.getPlayer().organs[0].maxCooldownTicks;
-  const apexCd = simApex.getPlayer().organs[0].maxCooldownTicks;
-  assert(
-    apexCd < r1Cd,
-    `Apex organ must reduce cooldown by ~15% (Apex CD=${apexCd} vs non-Apex CD=${r1Cd})`
-  );
-
-  // Let both R1 non-Apex and R1 Apex projectiles hit the boss and confirm Apex deals more stagger
-  for (let t = 0; t < 45; t++) {
-    simR1.step(makeInput({ aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-    simApex.step(makeInput({ aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
-  }
-  const r1Stag = simR1.getBossState()?.stagger ?? 0;
-  const apexStag = simApex.getBossState()?.stagger ?? 0;
-  assert(
-    apexStag > r1Stag * 1.15,
-    `Apex organ must deal +20% stagger buildup (Apex=${apexStag.toFixed(2)} vs non-Apex=${r1Stag.toFixed(2)})`
-  );
-
-  // 16H. Corrupted / partial save migration safety
-  const migrated = migratePlayerProfile({
-    activeBody: "UNKNOWN_OLD_BODY",
-    essence: -50,
-    inventory: [{ instanceId: "bad", organId: "NONEXISTENT" }],
-    progressionStep: 99,
-  });
-  assert(migrated.schemaVersion === CURRENT_PROFILE_SCHEMA_VERSION, "Migrated profile must stamp the current schemaVersion");
-  assert(migrated.activeBody === "LANCER", "Invalid body falls back to LANCER");
-  assert(migrated.essence === 0, "Negative essence clamped to 0");
-  assert(migrated.inventory.length === 3, "Empty/invalid inventory restores exact 3-item starter inventory");
-  assert(migrated.progressionStep === 9, "Progression step clamped to max 9");
-
-  // v1 save from before Drifter and Calcified Spine were cut
-  const fromV1 = migratePlayerProfile({
-    schemaVersion: 1,
-    activeBody: "DRIFTER",
-    essence: 100,
-    inventory: [
-      ...createStarterInventory(),
-      { instanceId: "spine_a", organId: "CALCIFIED_SPINE", rank: 1, ilvl: 1, isApex: false },
-      { instanceId: "spine_b", organId: "CALCIFIED_SPINE", rank: 2, ilvl: 2, isApex: false },
-    ],
-    firstClears: ["CARAPACE_TYRANT:NORMAL"],
-    selectedSkills: { LANCER: [], BASTION: [], DRIFTER: ["drifter_r1_well"] },
-  });
-  const spineRefund =
-    getOrganSalvageEssence({ rank: 1, ilvl: 1, isApex: false }) +
-    getOrganSalvageEssence({ rank: 2, ilvl: 2, isApex: false });
-  assert(fromV1.activeBody === "LANCER", "A v1 Drifter save must fall back to LANCER");
-  assert(fromV1.inventory.length === 3, "Retired organs must leave the inventory");
-  assert(fromV1.essence === 100 + spineRefund, `Retired organs must refund ${spineRefund} Essence, got ${fromV1.essence - 100}`);
-  assert(getRemainingSkillPoints(fromV1) === 1, "Drifter skill picks must return their points");
-  assert(migratePlayerProfile(fromV1).essence === fromV1.essence, "Re-migrating a migrated save must not refund twice");
-
-  // v2 save: freeform builds and the old roster
-  const oldNode = (organId: string, nodeId: string) => ({
-    nodeId, parentId: "CORE", organId, localX: 30, localY: 0, mountAngleRad: 0, depth: 1,
-  });
-  const fromV2 = migratePlayerProfile({
-    schemaVersion: 2,
-    activeBody: "LANCER",
-    essence: 40,
-    inventory: [
-      { instanceId: "j1", organId: "JET_FLAGELLA", rank: 1, ilvl: 1, isApex: false },
-      { instanceId: "j2", organId: "JET_FLAGELLA", rank: 1, ilvl: 1, isApex: false },
-      { instanceId: "s1", organId: "BONE_SPIKE", rank: 1, ilvl: 1, isApex: false },
-      { instanceId: "r1", organId: "RECOIL_SPITTER", rank: 1, ilvl: 1, isApex: false },
-      { instanceId: "h1", organId: "HARPOON_TENDRIL", rank: 2, ilvl: 2, isApex: false },
-      { instanceId: "b1", organId: "BIO_ANCHOR", rank: 1, ilvl: 1, isApex: false },
-      { instanceId: "i1", organId: "INK_VENT", rank: 1, ilvl: 3, isApex: true },
-    ],
-    blueprintsByBody: {
-      LANCER: {
-        id: "x", name: "Old Build", color: "#38bdf8", coreBodyPlan: "LANCER",
-        organs: ["RECOIL_SPITTER", "BONE_SPIKE", "HARPOON_TENDRIL", "JET_FLAGELLA", "JET_FLAGELLA", "INK_VENT"].map(
-          (id, i) => oldNode(id, `n${i}`)
-        ),
-      },
-    },
-  });
-  const counts = (id: OrganId) => fromV2.inventory.filter((i) => i.organId === id).length;
-  assert(counts("GRAPPLE") === 2 && counts("INK_CLOAK") === 1, "Harpoon, Anchor and Ink Vent must become Grapple and Ink Cloak");
-  assert(fromV2.inventory.find((i) => i.instanceId === "h1")?.rank === 2, "Converted organs must keep their rank");
-  assert(counts("RECOIL_SPITTER") === 1 && counts("CHITIN_PLATE") === 1, "Owned organs stay and the new starter guard is added");
-  const slotsOf = (b: CreatureBlueprint) => Object.fromEntries(b.organs.map((o) => [o.nodeId, o.organId]));
-  const lancerSlots = slotsOf(fromV2.blueprintsByBody.LANCER);
-  assert(
-    lancerSlots.weapon === "RECOIL_SPITTER" && lancerSlots.mobility1 === "GRAPPLE" &&
-      lancerSlots.mobility2 === "JET_FLAGELLA" && lancerSlots.ability1 === "INK_CLOAK",
-    `Freeform build must move onto slots in order, got ${JSON.stringify(lancerSlots)}`
-  );
-  assert(slotsOf(fromV2.blueprintsByBody.BASTION).guard === "CHITIN_PLATE", "Bastion must get its starter guard");
-  assert(
-    JSON.stringify(migratePlayerProfile(JSON.parse(JSON.stringify(fromV2)))) === JSON.stringify(fromV2),
-    "Loading a current save must not change it"
-  );
 });
 
 // ----------------------------------------------------------------------------
@@ -2066,12 +1700,14 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
 });
 
 runHunterChecks();
+runEconomyChecks();
+runSkillChecks();
 
 
 // Print Phase 1 Movement Feel Table
 console.log("\n=== Phase 1 Movement & Dash Feel Measurements ===");
 console.log(
-  "| Body    | Cruise (px/s) | Stop (ms) | Stop (px) | Dash (px) | Dash (ms) | CD (s) | i-Frame (ms) | 2x Jet Dash (px) | 2x Jet CD (s) |"
+  "| Body    | Cruise (px/s) | Stop (ms) | Stop (px) | Dash (px) | Dash (ms) | CD (s) | i-Frame (ms) | Jet Dash (px) | Jet CD (s) |"
 );
 console.log(
   "|---------|---------------|-----------|-----------|-----------|-----------|--------|--------------|------------------|---------------|"

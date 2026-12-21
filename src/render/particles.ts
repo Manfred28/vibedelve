@@ -591,6 +591,8 @@ export class ParticlePool {
         }
         break;
       }
+      case "PROJECTILE_DEFLECT":
+      case "SKILL_PROC":
       case "GUARD_BLOCK":
       case "PARRY_GOOD":
       case "PARRY_COUNTER":

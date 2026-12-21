@@ -1,13 +1,9 @@
 /** Headless player bots, their gear profiles, and the single-fight trial runner. */
 import { CORE_BODY_PLANS } from "../config.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
-import { STARTER_LOADOUTS, buildLoadoutBlueprint, type Loadout } from "../sim/loadout.ts";
+import type { Loadout } from "../sim/loadout.ts";
 import { wrapAngleRad } from "../sim/physics.ts";
-import {
-  LINEAR_HUNT_STEPS,
-  computePlayerModifiers,
-  createDefaultProfile,
-} from "../sim/progression.ts";
+import { computePlayerModifiers } from "../sim/progression.ts";
 import type {
   BossDifficulty,
   BossId,
@@ -19,114 +15,19 @@ import type {
   PlayerModifiers,
   SimSnapshot,
 } from "../sim/types.ts";
+import { getGearProfile, type GearLevel } from "./gearProfiles.ts";
 import { makeInput } from "./harness.ts";
 
-export type GearTier = "STARTER" | "NORMAL" | "HARD" | "NIGHTMARE";
-
-/** What a player can own before each Normal boss, and from Hard on. */
-const LOADOUTS: Record<"AFTER_CRAB" | "AFTER_SIPHON", Record<CoreBodyPlanId, Loadout>> = {
-  AFTER_CRAB: {
-    LANCER: { ...STARTER_LOADOUTS.LANCER, ability1: "BUMPER_SAC" },
-    BASTION: { ...STARTER_LOADOUTS.BASTION, ability1: "BUMPER_SAC" },
-  },
-  AFTER_SIPHON: {
-    LANCER: { ...STARTER_LOADOUTS.LANCER, mobility2: "PIERCING_LUNGE", ability1: "VOLATILE_BLISTER" },
-    BASTION: { ...STARTER_LOADOUTS.BASTION, ability1: "BUMPER_SAC", ability2: "VOLATILE_BLISTER" },
-  },
-};
-
-function pickLoadout(body: CoreBodyPlanId, tier: GearTier, bossContext?: BossId): Loadout {
-  if (tier === "STARTER" || (tier === "NORMAL" && bossContext === "CARAPACE_TYRANT")) {
-    return STARTER_LOADOUTS[body];
-  }
-  if (tier === "NORMAL" && bossContext === "SIEGE_SIPHON") return LOADOUTS.AFTER_CRAB[body];
-  return LOADOUTS.AFTER_SIPHON[body];
-}
-
-function makeTieredBuild(
+function makeBuild(
   body: CoreBodyPlanId,
-  tier: GearTier,
-  bossContext?: BossId,
-  loadout: Loadout = pickLoadout(body, tier, bossContext)
+  params: Pick<BotTrialParams, "bossId" | "difficulty" | "gear">,
+  loadout?: Loadout
 ): { blueprint: CreatureBlueprint; modifiers: PlayerModifiers } {
-  const rank: 1 | 2 | 3 = tier === "NIGHTMARE" ? 3 : tier === "HARD" ? 2 : 1;
-  const ilvl: 1 | 2 | 3 = tier === "NIGHTMARE" ? 3 : tier === "HARD" ? 2 : 1;
-  const isApex = tier === "NIGHTMARE";
-
-  const rawBp = buildLoadoutBlueprint(body, loadout);
-  const blueprint: CreatureBlueprint = {
-    ...rawBp,
-    organs: rawBp.organs.map((o, idx) => ({
-      ...o,
-      rank,
-      ilvl,
-      isApex: isApex && idx < 3,
-    })),
+  const profile = getGearProfile(body, params.bossId, params.difficulty, params.gear, loadout);
+  return {
+    blueprint: profile.blueprintsByBody[body],
+    modifiers: computePlayerModifiers(profile, body),
   };
-
-  let prof = createDefaultProfile();
-  if (tier === "NORMAL" && bossContext === "SIEGE_SIPHON") {
-    // 1 Normal clear (Carapace Tyrant) -> 1 skill point + modest Essence
-    prof = {
-      ...prof,
-      essenceInvested: { coreHp: 20, damage: 25, thrust: 0, dashCooldown: 15, staggerPower: 0, organCooldown: 15 },
-      firstClears: ["CARAPACE_TYRANT:NORMAL"],
-      selectedSkills: {
-        LANCER: ["lancer_r1_whip"],
-        BASTION: ["bastion_r1_hull"],
-      },
-    };
-  } else if (tier === "NORMAL" && bossContext === "ABYSSAL_ANGLER") {
-    // 2 Normal clears -> 2 skill points + modest Essence
-    prof = {
-      ...prof,
-      essenceInvested: { coreHp: 35, damage: 45, thrust: 15, dashCooldown: 25, staggerPower: 15, organCooldown: 25 },
-      firstClears: ["CARAPACE_TYRANT:NORMAL", "SIEGE_SIPHON:NORMAL"],
-      selectedSkills: {
-        LANCER: ["lancer_r1_whip", "lancer_r2_dashcd"],
-        BASTION: ["bastion_r1_hull", "bastion_r2_parry"],
-      },
-    };
-  } else if (tier === "HARD") {
-    prof = {
-      ...prof,
-      essenceInvested: {
-        coreHp: 115,
-        damage: 130,
-        thrust: 55,
-        dashCooldown: 75,
-        staggerPower: 55,
-        organCooldown: 70,
-      },
-      firstClears: [
-        "CARAPACE_TYRANT:NORMAL",
-        "SIEGE_SIPHON:NORMAL",
-        "ABYSSAL_ANGLER:NORMAL",
-      ],
-      selectedSkills: {
-        LANCER: ["lancer_r1_whip", "lancer_r2_dashcd", "lancer_r3_cadence"],
-        BASTION: ["bastion_r1_hull", "bastion_r2_parry", "bastion_r3_bulwark"],
-      },
-    };
-  } else if (tier === "NIGHTMARE") {
-    prof = {
-      ...prof,
-      essenceInvested: {
-        coreHp: 210,
-        damage: 240,
-        thrust: 100,
-        dashCooldown: 140,
-        staggerPower: 110,
-        organCooldown: 150,
-      },
-      firstClears: LINEAR_HUNT_STEPS.map((s) => `${s.bossId}:${s.difficulty}`),
-      selectedSkills: {
-        LANCER: ["lancer_r1_whip", "lancer_r2_dashcd", "lancer_r3_cadence"],
-        BASTION: ["bastion_r1_hull", "bastion_r2_parry", "bastion_r3_bulwark"],
-      },
-    };
-  }
-  return { blueprint, modifiers: computePlayerModifiers(prof, body) };
 }
 
 /** Whether a point is inside a telegraph, with a safety margin. */
@@ -738,11 +639,11 @@ export interface BotTrialParams {
   bossId: BossId;
   difficulty: BossDifficulty;
   mode: "SOLO" | "DUO";
-  tier: GearTier;
+  gear: GearLevel;
   seed: number;
-  /** Player 1's class. In DUO the ally is always a Bastion with the same gear tier. */
+  /** Player 1's class. In DUO the ally is always a Bastion with the same gear level. */
   body: CoreBodyPlanId;
-  /** Replaces player 1's usual loadout for the tier. */
+  /** Replaces player 1's usual organs. */
   loadout?: Loadout;
   maxSec?: number;
   /** 0 = expert bot (perfect information). 15 = realistic bot (~250ms reaction delay). */
@@ -768,8 +669,8 @@ export interface BotTrialResult {
 }
 
 export function runBotTrial(params: BotTrialParams): BotTrialResult {
-  const p1Build = makeTieredBuild(params.body, params.tier, params.bossId, params.loadout);
-  const p2Build = params.mode === "DUO" ? makeTieredBuild("BASTION", params.tier, params.bossId) : undefined;
+  const p1Build = makeBuild(params.body, params, params.loadout);
+  const p2Build = params.mode === "DUO" ? makeBuild("BASTION", params) : undefined;
   const sim = new ArenaSimulation({
     seed: params.seed,
     playerBlueprint: p1Build.blueprint,

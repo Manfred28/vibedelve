@@ -1,6 +1,7 @@
 import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { getGuardParams } from "../sim/guard.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
+import { createSkillState } from "../sim/skillEffects.ts";
 import type {
   ArenaToyEntity,
   CreatureBlueprint,
@@ -2281,6 +2282,35 @@ function drawMountedOrgan(
       break;
     }
 
+    case "THORN_BUCKLER": {
+      // Small round shield ringed with barbs that point outward
+      ctx.lineJoin = "round";
+      ctx.fillStyle = isFlashing ? "#ffffff" : "#e9d5ff";
+      for (const ang of [-1.05, -0.52, 0, 0.52, 1.05]) {
+        const c = Math.cos(ang);
+        const s = Math.sin(ang);
+        ctx.beginPath();
+        ctx.moveTo(c * (r - 2) - s * 3.6, s * (r - 2) + c * 3.6);
+        ctx.lineTo(c * (r + 11), s * (r + 11));
+        ctx.lineTo(c * (r - 2) + s * 3.6, s * (r - 2) - c * 3.6);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = isFlashing ? "#ffffff" : "#581c87";
+      ctx.strokeStyle = spec.accentColor;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(233, 213, 255, 0.7)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
+      ctx.stroke();
+      break;
+    }
+
     case "PIERCING_LUNGE": {
       // Folded lance: a long keel blade with two swept fins
       const ready = organ.cooldownTicks === 0;
@@ -2484,6 +2514,30 @@ function drawProjectiles(
       ctx.lineTo(-4.5, -7);
       ctx.lineTo(-1, 0);
       ctx.lineTo(-4.5, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else if (p.kind === "BOSS_BOLT") {
+      // Enemy bolts are dark with a hard outline; one a player sent back turns violet
+      const isReflected = snapshot.creatures.some((c) => c.id === p.ownerCreatureId && c.isPlayer);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(angle);
+      ctx.fillStyle = isReflected ? "rgba(167, 139, 250, 0.4)" : "rgba(249, 115, 22, 0.4)";
+      ctx.beginPath();
+      ctx.moveTo(0, -p.radius * 0.8);
+      ctx.lineTo(-p.radius * 3.6, 0);
+      ctx.lineTo(0, p.radius * 0.8);
+      ctx.fill();
+      ctx.fillStyle = isReflected ? "#c4b5fd" : "#1c0a05";
+      ctx.strokeStyle = isReflected ? "#ffffff" : "#fb923c";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(p.radius * 1.3, 0);
+      ctx.lineTo(0, p.radius);
+      ctx.lineTo(-p.radius, 0);
+      ctx.lineTo(0, -p.radius);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -2766,6 +2820,8 @@ export function renderBlueprintPreviewCanvas(
     downed: false,
     inAbyssalCurrent: false,
     lastThrottle: 0.5,
+    skills: [],
+    skillState: createSkillState([]),
   };
 
   const span = Math.max(150, maxReach * 2.25);

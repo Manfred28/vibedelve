@@ -1,4 +1,4 @@
-import type { SlotBinding } from "../sim/types.ts";
+import type { OrganIlvl, SlotBinding } from "../sim/types.ts";
 
 /** How each slot button is written in the UI. */
 export const BINDING_LABELS: Readonly<Record<SlotBinding, string>> = {
@@ -8,8 +8,9 @@ export const BINDING_LABELS: Readonly<Record<SlotBinding, string>> = {
   E: "E",
 };
 
-export const BOSS_POOL_LABELS: Readonly<Record<string, string>> = {
-  CARAPACE_TYRANT: "Carapace Tyrant",
-  SIEGE_SIPHON: "Siege Siphon",
-  ABYSSAL_ANGLER: "Abyssal Angler",
+/** Which difficulty a material tier or item level comes from. */
+export const TIER_LABELS: Readonly<Record<OrganIlvl, string>> = {
+  1: "Normal",
+  2: "Hard",
+  3: "Nightmare",
 };

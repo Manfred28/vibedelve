@@ -29,8 +29,27 @@ import {
 import { SeededPRNG } from "./prng.ts";
 import { addRally, evaluateGuard, stepCreatureGuard, stepRally } from "./guard.ts";
 import { isSlotHeld } from "./loadout.ts";
-import { getEffectiveOrganPowerMult } from "./organPower.ts";
-import { noteGuardPress, resolvePerfectParry } from "./parry.ts";
+import { getBreakerMult, getEffectiveOrganPowerMult, hasApexTrait } from "./organPower.ts";
+import { noteGuardPress, resolvePerfectParry, resolveProjectileGuard, type ParriedMove } from "./parry.ts";
+import { SKILL_CONFIG } from "./skills.ts";
+import {
+  canSlipFree,
+  getChallengeDamageMult,
+  getChallengeProtectionMult,
+  getDashDistanceMult,
+  getSkillDamageMult,
+  getStaggerExtensionTicks,
+  hasSkill,
+  isAnchored,
+  isSurgeReady,
+  noteDashStarted,
+  noteEvade,
+  noteWeakPointHit,
+  stepFlankDash,
+  stepSkillTimers,
+  tryLastBreath,
+  trySlipstream,
+} from "./skillEffects.ts";
 import { startBossMove, stepBossAI } from "./bossController.ts";
 import { stepBossGrabTethers } from "./bossHits.ts";
 import { stepMinorEnemiesAI } from "./minorEnemyController.ts";
@@ -128,9 +147,8 @@ export interface RecentPlayerBossHit {
   wasDownedByHit: boolean;
   kbVxDelta: number;
   kbVyDelta: number;
-  /** Set when the move could have been parried: the stagger a perfect parry would have dealt. */
   /** Set when the move could have been parried. */
-  parriedMove?: Pick<BossMoveSpec, "staggerOnPerfectParry" | "parryOpensGuard">;
+  parriedMove?: ParriedMove;
 }
 
 function createEmptyMatchStats(): CreatureMatchStats {
@@ -223,6 +241,9 @@ export class ArenaSimulation {
   /** @internal */ threatByPlayerId = new Map<number, number>();
   /** @internal */ threatStickyTargetId: number | null = null;
   /** @internal */ threatStickyTicks = 0;
+  /** @internal Set while a weapon counters a perfect parry. */
+  counterHit: { partId?: string; partDamageMult: number } | null = null;
+  private playerModifiers?: PlayerModifiers;
   private rimHazardCooldownByPlayerId = new Map<number, number>();
 
   // Host 150ms-capped dodge rewind buffer for guest late-arriving dash i-frames
@@ -236,6 +257,7 @@ export class ArenaSimulation {
     this.difficulty = options.difficulty ?? "NORMAL";
     this.testDriveMode = Boolean(options.testDriveMode);
     this.skipWaves = Boolean(options.skipWaves);
+    this.playerModifiers = options.playerModifiers;
     this.dragEnabled = options.dragEnabled ?? true;
     this.autoCycleBossMoves = options.autoCycleBossMoves ?? true;
     this.prng = new SeededPRNG(options.seed);
@@ -461,7 +483,6 @@ export class ArenaSimulation {
       return {
         id: b.id,
         name: b.name,
-        organDropId: b.organDropId,
         localX: b.localX,
         localY: b.localY,
         worldX: spawnX,
@@ -527,6 +548,9 @@ export class ArenaSimulation {
       guardOpenTicks: 0,
       ticksSinceGuardHit: 0,
       enraged: false,
+      rearWidenTicks: 0,
+      challengerId: null,
+      challengeTicks: 0,
     };
 
     this.syncBossBreakablesWorldTransforms(boss);
@@ -558,6 +582,13 @@ export class ArenaSimulation {
   getBoss(): CreatureEntity | null {
     if (!this.bossState) return null;
     return this.creatures.find((c) => c.id === this.bossState!.creatureId) ?? null;
+  }
+
+  /** The player whose Challenge currently holds the boss, if any. */
+  getChallenger(): CreatureEntity | undefined {
+    const bs = this.bossState;
+    if (!bs || bs.challengeTicks <= 0) return undefined;
+    return this.creatures.find((c) => c.id === bs.challengerId && c.alive && !c.downed);
   }
 
   getBossState(): BossRuntimeState | null {
@@ -594,6 +625,7 @@ export class ArenaSimulation {
   swapPlayerBlueprint(bp: CreatureBlueprint, modifiers?: PlayerModifiers): void {
     const oldPlayer = this.creatures[0];
     if (!oldPlayer) return;
+    this.playerModifiers = modifiers;
     const replacement = createCreatureEntity({
       id: oldPlayer.id,
       blueprint: bp,
@@ -624,6 +656,7 @@ export class ArenaSimulation {
       isPlayer: true,
       isHuman: true,
       teamId: 1,
+      modifiers: this.playerModifiers,
       x: this.testDriveMode ? 0 : -340,
       y: this.testDriveMode ? 0 : 40,
       angle: 0,
@@ -705,9 +738,10 @@ export class ArenaSimulation {
       this.bossState.activeMoveAnswer = null;
       this.bossState.burrowSubmerged = false;
       this.bossState.burrowCrashRecovery = false;
-      this.bossState.staggeredTicks = SIM_CONFIG.bossStaggerToppleTicks;
-      this.bossState.stageTicksRemaining = SIM_CONFIG.bossStaggerToppleTicks;
-      this.bossState.stageTotalTicks = SIM_CONFIG.bossStaggerToppleTicks;
+      const toppleTicks = SIM_CONFIG.bossStaggerToppleTicks + getStaggerExtensionTicks(this);
+      this.bossState.staggeredTicks = toppleTicks;
+      this.bossState.stageTicksRemaining = toppleTicks;
+      this.bossState.stageTotalTicks = toppleTicks;
       this.bossState.relocateTargetX = undefined;
       this.bossState.relocateTargetY = undefined;
       this.bossBarrageZones = [];
@@ -761,10 +795,27 @@ export class ArenaSimulation {
         "#38bdf8",
         `${breakable.name.toUpperCase()} BROKEN!`,
         attacker?.id,
-        boss.id,
-        breakable.organDropId
+        boss.id
       );
     }
+  }
+
+  /** @internal Hits a boss part directly, or the body when the part is broken or unknown. */
+  strikeBossPart(
+    boss: CreatureEntity,
+    partId: string | undefined,
+    damage: number,
+    attacker: CreatureEntity
+  ): void {
+    const part = this.bossState?.breakables.find((b) => b.id === partId && !b.broken);
+    this.applyDamage(
+      boss,
+      damage * (attacker.damageMult ?? 1),
+      { kind: "CORE", organIndex: null, organId: null },
+      part?.worldX ?? attacker.x,
+      part?.worldY ?? attacker.y,
+      attacker
+    );
   }
 
   /** @internal */ applyDamage(
@@ -789,6 +840,8 @@ export class ArenaSimulation {
 
     let dmg = rawDamage * this.getMomentumDamageMult(attacker);
     let effectiveStagger = staggerAmount;
+    let isWeakPointHit = false;
+    const sourceNode = attacker?.organs.find((o) => o.node.organId === sourceOrganId)?.node;
 
     // AoE consecutive blast dampening
     if (isAoEBlast && target.recentBlastHitTicks > 0) {
@@ -808,14 +861,23 @@ export class ArenaSimulation {
           hitBreakable = b;
         }
       }
+      const aimedPart = this.bossState.breakables.find(
+        (b) => b.id === this.counterHit?.partId && !b.broken
+      );
+      if (aimedPart) hitBreakable = aimedPart;
 
       const guard = this.getActiveBossSpec().guard;
       const isGuardOpen = this.bossState.guardOpenTicks > 0;
-      const guardFill = dmg * (sourceOrganId ? (ORGAN_SPECS[sourceOrganId].guardFillMult ?? 1) : 1);
+      const breakerMult = getBreakerMult(sourceNode);
+      const guardFill =
+        dmg * breakerMult * (sourceOrganId ? (ORGAN_SPECS[sourceOrganId].guardFillMult ?? 1) : 1);
       if (hitBreakable) {
         this.bossTicksSincePartHit = 0;
-        const basePartBreakMult = sourceOrganId ? (ORGAN_SPECS[sourceOrganId].partDamageMult ?? 1) : 1;
-        this.applyDamageToBossBreakable(target, hitBreakable, dmg * basePartBreakMult, attacker);
+        const partMult =
+          breakerMult *
+          (sourceOrganId ? (ORGAN_SPECS[sourceOrganId].partDamageMult ?? 1) : 1) *
+          (this.counterHit?.partDamageMult ?? 1);
+        this.applyDamageToBossBreakable(target, hitBreakable, dmg * partMult, attacker);
         if (guard) this.fillBossGuard(target, guardFill * guard.partDamageFillMult, attacker);
       }
 
@@ -841,6 +903,7 @@ export class ArenaSimulation {
           } else {
             dmg *= this.bossState.weakPointDamageMult;
             effectiveStagger *= 1.5;
+            isWeakPointHit = true;
             this.bossState.rearWeakpointDamageAccum =
               (this.bossState.rearWeakpointDamageAccum ?? 0) + dmg;
             this.emitCue(
@@ -890,6 +953,8 @@ export class ArenaSimulation {
         }
       }
 
+      dmg *= getChallengeDamageMult(this);
+
       // Accumulate deterministic threat for player attacker
       if (attacker && attacker.isPlayer) {
         const prev = this.threatByPlayerId.get(attacker.id) ?? 0;
@@ -928,7 +993,19 @@ export class ArenaSimulation {
       }
     }
 
-    const applied = Math.max(0.5, dmg);
+    if (attacker?.isPlayer) {
+      const isWeapon = sourceOrganId !== undefined && ORGAN_SPECS[sourceOrganId].slot === "WEAPON";
+      dmg *= getSkillDamageMult(attacker, { isWeapon, isWeakPoint: isWeakPointHit });
+      if (isWeakPointHit) noteWeakPointHit(attacker);
+      if (hasApexTrait(sourceNode, "ABYSSAL_ANGLER")) this.feedHunger(attacker);
+    } else if (target.isPlayer) {
+      dmg *= getChallengeProtectionMult(this, target);
+    }
+
+    let applied = Math.max(0.5, dmg);
+    if (target.isPlayer && applied >= target.hp && tryLastBreath(this, target, sourceX, sourceY)) {
+      applied = Math.max(0, target.hp - 1);
+    }
     target.hp = Math.max(0, target.hp - applied);
     target.hitFlashTicks = 8;
     if (isAoEBlast) {
@@ -1042,6 +1119,9 @@ export class ArenaSimulation {
   /** @internal */ tryCloakNegate(target: CreatureEntity, attacker?: CreatureEntity): boolean {
     if (!target.isPlayer || target.cloakTicks <= 0) return false;
     target.cloakTicks = 0;
+    if (hasApexTrait(target.organs.find((o) => o.node.organId === "INK_CLOAK")?.node, "ABYSSAL_ANGLER")) {
+      this.feedHunger(target);
+    }
     this.emitCue(
       "CLOAK_NEGATE",
       target.x,
@@ -1057,16 +1137,34 @@ export class ArenaSimulation {
     return true;
   }
 
+  /** Apex "Hunger" trait: heals on a hit or a negated one, with a cooldown. */
+  private feedHunger(player: CreatureEntity): void {
+    if (player.skillState.hungerCooldown > 0) return;
+    player.skillState.hungerCooldown = SIM_CONFIG.apexHungerCooldownTicks;
+    this.healCreature(player, player.maxHp * SIM_CONFIG.apexHungerHealFrac);
+    this.emitCue("RALLY_HEAL", player.x, player.y, 0.8, undefined, "#34d399", undefined, player.id, player.id);
+  }
+
   private getMomentumDamageMult(attacker?: CreatureEntity): number {
     if (!attacker?.isPlayer) return 1;
     const bonus = CORE_BODY_PLANS[attacker.coreBodyPlan].momentumDamageBonus;
+    if (attacker.skillState.fullMomentumTicks > 0) return 1 + bonus;
     const speed = Math.hypot(attacker.vx, attacker.vy);
     const { momentumMinSpeed: min, momentumFullSpeed: full } = SIM_CONFIG;
     return 1 + bonus * Math.max(0, Math.min(1, (speed - min) / (full - min)));
   }
 
   /** @internal */ grantRally(player: CreatureEntity, lostHp: number): void {
-    if (!player.downed) addRally(player, lostHp, SIM_CONFIG.rallyWindowTicks);
+    if (player.downed) return;
+    let rally = lostHp;
+    if (hasSkill(player, "perfect_recovery:A")) {
+      const healed = lostHp * SKILL_CONFIG.recoveryRallyFrac;
+      this.healCreature(player, healed);
+      rally -= healed;
+    }
+    const isAnchorRally = hasSkill(player, "anchor:B");
+    player.skillState.anchorRally = isAnchorRally;
+    addRally(player, rally, isAnchorRally ? SKILL_CONFIG.anchorRallyTicks : SIM_CONFIG.rallyWindowTicks);
   }
 
   private healFromRally(player: CreatureEntity, damageDealt: number): void {
@@ -1110,7 +1208,7 @@ export class ArenaSimulation {
     );
   }
 
-  private healCreature(target: CreatureEntity, amount: number): void {
+  /** @internal */ healCreature(target: CreatureEntity, amount: number): void {
     if (!target.alive || target.downed || amount <= 0) return;
     const before = target.hp;
     target.hp = Math.min(target.maxHp, target.hp + amount);
@@ -1179,11 +1277,10 @@ export class ArenaSimulation {
       organ.node.ilvl,
       organ.node.isApex
     );
-    const apexStagMult = organ.node.isApex ? 1 + SIM_CONFIG.apexStaggerBonus : 1.0;
     const chargeFrac = (organ.charge ?? 0) / 100;
     const dmg = (spec.voltaicZapDamage ?? 46) * chargeFrac * organMult * (owner.damageMult ?? 1);
     const stag =
-      (spec.voltaicZapStagger ?? 16) * chargeFrac * organMult * (owner.staggerMult ?? 1) * apexStagMult;
+      (spec.voltaicZapStagger ?? 16) * chargeFrac * organMult * (owner.staggerMult ?? 1);
     organ.cooldownTicks = scaleOrganCooldown(owner, organ, spec.cooldownTicks, 10);
     organ.maxCooldownTicks = organ.cooldownTicks;
     organ.charge = 0;
@@ -1334,26 +1431,13 @@ export class ArenaSimulation {
     this.bossGrabTethers = this.bossGrabTethers.filter((g) => g.targetCreatureId !== player.id);
 
     const stats = this.matchStats.get(player.id);
-    if (stats) {
-      stats.damageTaken = Math.max(0, stats.damageTaken - rec.damageApplied);
-      if (kind === "DODGE") stats.perfectDodges++;
-    }
+    if (stats) stats.damageTaken = Math.max(0, stats.damageTaken - rec.damageApplied);
     this.recentBossHitsByPlayerId.delete(player.id);
     if (kind === "PARRY" && attacker) {
       resolvePerfectParry(this, player, attacker, rec.parriedMove!, leadBeforeHitMs);
       return true;
     }
-    this.emitCue(
-      "DASH_EVADE",
-      player.x,
-      player.y,
-      1.2,
-      player.coreRadius + 28,
-      "#38bdf8",
-      "EVADED!",
-      player.id,
-      rec.bossId
-    );
+    noteEvade(this, player, attacker);
     return true;
   }
 
@@ -1593,6 +1677,11 @@ export class ArenaSimulation {
       }
       if (consumed) continue;
 
+      if (!owner?.isPlayer) {
+        if (!this.stepEnemyProjectile(p, owner)) remaining.push(p);
+        continue;
+      }
+
       for (const target of this.creatures) {
         if (!target.alive || target.id === p.ownerCreatureId) continue;
         if (owner && owner.isPlayer && target.isPlayer) {
@@ -1636,11 +1725,12 @@ export class ArenaSimulation {
         const nx = p.vx / speed;
         const ny = p.vy / speed;
 
-        const srcOrgan =
-          owner && p.sourceNodeId
-            ? owner.organs.find((o) => o.node.nodeId === p.sourceNodeId)
-            : undefined;
-        const apexStagMult = srcOrgan?.node.isApex ? 1 + SIM_CONFIG.apexStaggerBonus : 1.0;
+        if (p.kind === "BOSS_BOLT") {
+          // A reflected bolt
+          this.applyDamage(target, p.damage, hitPart, p.x, p.y, owner, false, undefined, 8);
+          consumed = true;
+          break;
+        }
 
         if (p.kind === "GRAPPLE_HOOK" && owner && p.sourceNodeId) {
           this.latchGrappleToCreature(owner, p.sourceNodeId, target);
@@ -1658,7 +1748,7 @@ export class ArenaSimulation {
           owner,
           false,
           "RECOIL_SPITTER",
-          (ORGAN_SPECS.RECOIL_SPITTER.spitterStagger ?? 4) * apexStagMult * (owner?.staggerMult ?? 1)
+          (ORGAN_SPECS.RECOIL_SPITTER.spitterStagger ?? 4) * (owner?.staggerMult ?? 1)
         );
         if (!target.immovable) {
           applyImpulseAtWorldPoint(target, nx * p.knockback, ny * p.knockback, p.x, p.y);
@@ -1688,6 +1778,69 @@ export class ArenaSimulation {
     }
 
     this.projectiles = remaining;
+  }
+
+  /** @internal Fires a bolt from an enemy. `damageFrac` is a share of the target's max HP. */
+  spawnEnemyBolt(
+    owner: CreatureEntity,
+    bolt: { x: number; y: number; angle: number; speed: number; radius: number; damageFrac: number; ticks: number; knockback?: number }
+  ): void {
+    this.projectiles.push({
+      id: this.nextEntityId++,
+      ownerCreatureId: owner.id,
+      kind: "BOSS_BOLT",
+      x: bolt.x,
+      y: bolt.y,
+      vx: Math.cos(bolt.angle) * bolt.speed,
+      vy: Math.sin(bolt.angle) * bolt.speed,
+      radius: bolt.radius,
+      damage: bolt.damageFrac,
+      knockback: bolt.knockback ?? 160,
+      ticksRemaining: bolt.ticks,
+      hitCreatureIds: [],
+    });
+  }
+
+  /** Resolves an enemy bolt against players. Returns true when it is used up. */
+  private stepEnemyProjectile(p: ProjectileEntity, owner?: CreatureEntity): boolean {
+    if (!owner?.alive) return true;
+    const players = this.creatures.filter((c) => c.isPlayer && c.alive && !c.downed);
+    for (const target of players) {
+      if (trySlipstream(this, target, p)) return true;
+      if (p.ownerCreatureId === target.id) return false;
+    }
+    for (const target of players) {
+      if (p.hitCreatureIds?.includes(target.id)) continue;
+      if (Math.hypot(p.x - target.x, p.y - target.y) > p.radius + target.coreRadius) continue;
+      if (target.iframeTicks > 0) {
+        p.hitCreatureIds?.push(target.id);
+        noteEvade(this, target, owner);
+        continue;
+      }
+      const anchored = isAnchored(target);
+      const guard = resolveProjectileGuard(this, target, p, owner);
+      if (guard === "REFLECTED") return false;
+      if (guard === "STOPPED") return true;
+      const applied = this.applyDamage(
+        target,
+        p.damage * target.maxHp * guard.damageMult,
+        findFacingPart(target, p.x, p.y),
+        p.x,
+        p.y,
+        owner
+      );
+      if (guard.grantsRally) this.grantRally(target, applied);
+      if (guard.damageMult === 1 && !anchored) {
+        const speed = Math.hypot(p.vx, p.vy) || 1;
+        const push = p.knockback * target.totalMass * CORE_BODY_PLANS[target.coreBodyPlan].bossKnockbackTakenMult;
+        applyImpulseAtWorldPoint(target, (p.vx / speed) * push, (p.vy / speed) * push, target.x, target.y);
+      }
+      if (applied > 0) {
+        this.emitCue("BOSS_MOVE_HIT", target.x, target.y, 0.9, undefined, "#ea580c", undefined, owner.id, target.id);
+      }
+      return true;
+    }
+    return false;
   }
 
   private getGrappleReelMult(owner: CreatureEntity, sourceNodeId: string): number {
@@ -1969,7 +2122,11 @@ export class ArenaSimulation {
         c.dashWasPressed = input.dash;
 
         if (c.downed && dashJustPressed) this.tryHonorGuestRewind(c, input, "DODGE");
-        if (!c.downed && dashJustPressed && triggerCreatureDash(c, input)) {
+        const free = dashJustPressed && canSlipFree(this, c);
+        const isSurge = isSurgeReady(c);
+        const distanceMult = dashJustPressed ? getDashDistanceMult(c, input, this.getBoss()) : 1;
+        if (!c.downed && dashJustPressed && triggerCreatureDash(c, input, { distanceMult, free })) {
+          noteDashStarted(this, c, input, free, isSurge);
           this.tryHonorGuestRewind(c, input, "DODGE");
           const stats = this.matchStats.get(c.id);
           if (stats) stats.dashesUsed++;
@@ -1987,6 +2144,8 @@ export class ArenaSimulation {
           if (c.downed) c.guardTicks = 0;
         }
         if (!c.downed) stepCreatureDashTimers(c);
+        stepSkillTimers(c);
+        stepFlankDash(this, c);
       }
 
       if (c.isPlayer && !c.downed) {
@@ -2152,6 +2311,7 @@ export class ArenaSimulation {
       waveBannerLabel: this.waveBannerLabel,
       creatures: this.creatures.map((c) => ({
         ...c,
+        skillState: { ...c.skillState },
         organs: c.organs.map((o) => ({ ...o, node: { ...o.node } })),
       })),
       arenaToys: this.arenaToys.map((t) => ({ ...t })),

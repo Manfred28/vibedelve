@@ -9,6 +9,7 @@ import type {
   CoreBodyPlanId,
   CreatureBlueprint,
   NetLatencyProfile,
+  PlayerModifiers,
 } from "../sim/types.ts";
 import {
   NetworkDiagnostics,
@@ -58,6 +59,8 @@ export interface LobbyMember {
   isHost: boolean;
   color: string;
   blueprint: CreatureBlueprint;
+  /** Essence and skills. The host simulates both hunters, so it needs the guest's. */
+  modifiers: PlayerModifiers;
   ready: boolean;
   connected: boolean;
 }
@@ -146,6 +149,7 @@ export type NetMessage =
       name: string;
       isHost: boolean;
       blueprint: CreatureBlueprint;
+      modifiers: PlayerModifiers;
       ready: boolean;
     }
   | {
@@ -161,9 +165,10 @@ export type NetMessage =
       };
     }
   | {
-      type: "blueprintSync";
+      type: "buildSync";
       peerId: string;
       blueprint: CreatureBlueprint;
+      modifiers: PlayerModifiers;
     }
   | {
       type: "readyState";

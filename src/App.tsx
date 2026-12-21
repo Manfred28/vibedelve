@@ -16,16 +16,14 @@ import {
   type RoomConfig,
 } from "./net/network.ts";
 import type { PackedSnapshot } from "./net/snapshotCodec.ts";
+import { rollHuntRewards } from "./sim/economy.ts";
 import {
-  applyLootToProfile,
-  bindBlueprintToOwnedInventory,
+  applyHuntResult,
+  bindBlueprintToOwned,
   computePlayerModifiers,
   loadPlayerProfile,
-  mergeOwnedOrgans,
-  rollPersonalBossLoot,
-  salvageOwnedOrgan,
+  sanitizePeerModifiers,
   savePlayerProfile,
-  selectClassSkill,
 } from "./sim/progression.ts";
 import { createStarterBlueprint } from "./sim/loadout.ts";
 import type {
@@ -34,11 +32,8 @@ import type {
   ControlScheme,
   CoreBodyPlanId,
   CreatureBlueprint,
-  EssenceStatId,
-  LootRollResult,
+  HuntResult,
   NetLatencyProfile,
-  OrganId,
-  OrganIlvl,
   PlayerProfile,
 } from "./sim/types.ts";
 import {
@@ -105,7 +100,7 @@ export function App() {
   const [activeBossId, setActiveBossId] = useState<BossId>("CARAPACE_TYRANT");
   const [activeDifficulty, setActiveDifficulty] = useState<BossDifficulty>("NORMAL");
   const [runSeed, setRunSeed] = useState<number>(4201);
-  const [runSummary, setRunSummary] = useState<LootRollResult | null>(null);
+  const [runSummary, setRunSummary] = useState<HuntResult | null>(null);
 
   const [controlScheme, setControlScheme] = useState<ControlScheme>(loadControlScheme);
   const [muted, setMuted] = useState(() => soundEngine.isMuted());
@@ -150,8 +145,11 @@ export function App() {
     savePlayerProfile(profile);
   }, [profile]);
 
-  const playerModifiers = useMemo(
-    () => computePlayerModifiers(profile, profile.activeBody),
+  const modifiersByBody = useMemo(
+    () => ({
+      LANCER: computePlayerModifiers(profile, "LANCER"),
+      BASTION: computePlayerModifiers(profile, "BASTION"),
+    }),
     [profile]
   );
 
@@ -195,7 +193,10 @@ export function App() {
     (roomName: string, playerName: string, isHost: boolean) => {
       handleLeaveRoom();
       const localPeerId = localPeerIdRef.current;
-      const bp = profileRef.current.blueprintsByBody[profileRef.current.activeBody];
+      const getOwnBuild = () => ({
+        blueprint: profileRef.current.blueprintsByBody[profileRef.current.activeBody],
+        modifiers: computePlayerModifiers(profileRef.current, profileRef.current.activeBody),
+      });
 
       const initialConfig: RoomConfig = {
         mode: "COOP_HUNT",
@@ -214,7 +215,7 @@ export function App() {
         name: playerName,
         isHost,
         color: isHost ? PLAYER_COLORS[0] : PLAYER_COLORS[1],
-        blueprint: bp,
+        ...getOwnBuild(),
         ready: isHost,
         connected: true,
       };
@@ -229,10 +230,10 @@ export function App() {
         onMessage: (msg: NetMessage, fromPeerId: string) => {
           if (msg.type === "hello") {
             if (isHost) {
-              const safeBp = sanitizePeerBlueprint(
-                msg.blueprint,
-                PLAYER_COLORS[1]
-              );
+              const build = {
+                blueprint: sanitizePeerBlueprint(msg.blueprint, PLAYER_COLORS[1]),
+                modifiers: sanitizePeerModifiers(msg.modifiers),
+              };
               setCoopMembers((prev) => {
                 if (prev.length >= 2 && !prev.some((m) => m.peerId === msg.peerId)) {
                   net.sendControl(
@@ -245,7 +246,7 @@ export function App() {
                 const next = exists
                   ? prev.map((m) =>
                       m.peerId === msg.peerId
-                        ? { ...m, name: msg.name, blueprint: safeBp, ready: msg.ready, connected: true }
+                        ? { ...m, name: msg.name, ...build, ready: msg.ready, connected: true }
                         : m
                     )
                   : [
@@ -255,7 +256,7 @@ export function App() {
                         name: msg.name,
                         isHost: false,
                         color: PLAYER_COLORS[1],
-                        blueprint: safeBp,
+                        ...build,
                         ready: msg.ready,
                         connected: true,
                       },
@@ -274,15 +275,15 @@ export function App() {
               membersRef.current = msg.members;
               setCoopNote(null);
             }
-          } else if (msg.type === "blueprintSync") {
+          } else if (msg.type === "buildSync") {
             if (isHost) {
-              const safeBp = sanitizePeerBlueprint(
-                msg.blueprint,
-                PLAYER_COLORS[1]
-              );
+              const build = {
+                blueprint: sanitizePeerBlueprint(msg.blueprint, PLAYER_COLORS[1]),
+                modifiers: sanitizePeerModifiers(msg.modifiers),
+              };
               setCoopMembers((prev) => {
                 const next = prev.map((m) =>
-                  m.peerId === msg.peerId ? { ...m, blueprint: safeBp } : m
+                  m.peerId === msg.peerId ? { ...m, ...build } : m
                 );
                 membersRef.current = next;
                 broadcastLobbySync(next, roomConfigRef.current);
@@ -385,13 +386,12 @@ export function App() {
       if (!isHost) {
         // Send hello immediately + repeat once after 900ms for WebRTC/MQTT handshake
         const sendHello = () => {
-          const curBp = profileRef.current.blueprintsByBody[profileRef.current.activeBody];
           net.sendControl({
             type: "hello",
             peerId: localPeerId,
             name: playerName,
             isHost: false,
-            blueprint: curBp,
+            ...getOwnBuild(),
             ready: false,
           });
         };
@@ -502,6 +502,7 @@ export function App() {
       remotePeerIds: guestMember ? [guestMember.peerId] : [],
       localCreatureId: 1,
       allyBlueprint: guestMember?.blueprint,
+      allyModifiers: guestMember?.modifiers,
       allyName: guestMember?.name,
       guestInputQueueRef,
       incomingSnapshotsRef,
@@ -538,71 +539,39 @@ export function App() {
   }, []);
 
   // Profile & Hub Actions
-  const syncBlueprintToCoop = useCallback((bp: CreatureBlueprint) => {
+  const activeBlueprint = profile.blueprintsByBody[profile.activeBody];
+  const activeModifiers = modifiersByBody[profile.activeBody];
+  useEffect(() => {
     const net = netRef.current;
     if (!net) return;
+    const build = { blueprint: activeBlueprint, modifiers: activeModifiers };
     if (net.isHost) {
-      setCoopMembers((prev) => {
-        const next = prev.map((m) =>
-          m.peerId === net.localPeerId ? { ...m, blueprint: bp } : m
-        );
-        membersRef.current = next;
-        broadcastLobbySync(next, roomConfigRef.current);
-        return next;
-      });
+      const next = membersRef.current.map((m) => (m.peerId === net.localPeerId ? { ...m, ...build } : m));
+      membersRef.current = next;
+      setCoopMembers(next);
+      broadcastLobbySync(next, roomConfigRef.current);
     } else {
-      net.sendControl({
-        type: "blueprintSync",
-        peerId: net.localPeerId,
-        blueprint: bp,
-      });
+      net.sendControl({ type: "buildSync", peerId: net.localPeerId, ...build });
     }
-  }, [broadcastLobbySync]);
+  }, [activeBlueprint, activeModifiers, broadcastLobbySync]);
 
-  const handleSelectBody = useCallback(
-    (plan: CoreBodyPlanId) => {
-      setProfile((prev) => {
-        const next = { ...prev, activeBody: plan };
-        syncBlueprintToCoop(next.blueprintsByBody[plan]);
-        return next;
-      });
-    },
-    [syncBlueprintToCoop]
-  );
+  const handleSelectBody = useCallback((plan: CoreBodyPlanId) => {
+    setProfile((prev) => ({ ...prev, activeBody: plan }));
+  }, []);
 
-  const handleUpdateActiveBlueprint = useCallback(
-    (bp: CreatureBlueprint) => {
-      setProfile((prev) => {
-        const bound = bindBlueprintToOwnedInventory(bp, prev.inventory);
-        syncBlueprintToCoop(bound);
-        return {
-          ...prev,
-          blueprintsByBody: {
-            ...prev.blueprintsByBody,
-            [bound.coreBodyPlan]: bound,
-          },
-        };
-      });
-    },
-    [syncBlueprintToCoop]
-  );
+  const handleUpdateBlueprint = useCallback((bp: CreatureBlueprint) => {
+    setProfile((prev) => ({
+      ...prev,
+      blueprintsByBody: {
+        ...prev.blueprintsByBody,
+        [bp.coreBodyPlan]: bindBlueprintToOwned(bp, prev.organs),
+      },
+    }));
+  }, []);
 
   const handleResetToStarter = useCallback(() => {
-    setProfile((prev) => {
-      const starter = bindBlueprintToOwnedInventory(
-        createStarterBlueprint(prev.activeBody),
-        prev.inventory
-      );
-      syncBlueprintToCoop(starter);
-      return {
-        ...prev,
-        blueprintsByBody: {
-          ...prev.blueprintsByBody,
-          [prev.activeBody]: starter,
-        },
-      };
-    });
-  }, [syncBlueprintToCoop]);
+    handleUpdateBlueprint(createStarterBlueprint(profileRef.current.activeBody));
+  }, [handleUpdateBlueprint]);
 
   const handleSelectHunt = useCallback((bossId: BossId, difficulty: BossDifficulty) => {
     setProfile((prev) => ({
@@ -632,81 +601,23 @@ export function App() {
     setScreen("ARENA");
   }, []);
 
-  const handleMergeOrgans = useCallback(
-    (organId: OrganId, ilvl: OrganIlvl, fromRank: 1 | 2, isApex: boolean) => {
-      setProfile((prev) => {
-        const { nextInventory, mergedItem } = mergeOwnedOrgans(
-          prev.inventory,
-          organId,
-          ilvl,
-          fromRank,
-          isApex
-        );
-        if (!mergedItem) return prev;
-        const nextBlueprints: Record<CoreBodyPlanId, CreatureBlueprint> = {
-          LANCER: bindBlueprintToOwnedInventory(prev.blueprintsByBody.LANCER, nextInventory),
-          BASTION: bindBlueprintToOwnedInventory(prev.blueprintsByBody.BASTION, nextInventory),
-        };
-        return {
-          ...prev,
-          inventory: nextInventory,
-          blueprintsByBody: nextBlueprints,
-        };
-      });
-    },
-    []
-  );
-
-  const handleSalvageOrgan = useCallback((instanceId: string) => {
-    setProfile((prev) => salvageOwnedOrgan(prev, instanceId).nextProfile);
-  }, []);
-
-  const handleInvestEssence = useCallback((statId: EssenceStatId, amount: number) => {
-    setProfile((prev) => {
-      if (prev.essence < amount) return prev;
-      return {
-        ...prev,
-        essence: prev.essence - amount,
-        essenceInvested: {
-          ...prev.essenceInvested,
-          [statId]: (prev.essenceInvested[statId] ?? 0) + amount,
-        },
-      };
-    });
-  }, []);
-
-  const handleSelectSkill = useCallback((body: CoreBodyPlanId, skillId: string) => {
-    setProfile((prev) => selectClassSkill(prev, body, skillId));
-  }, []);
-
-  const handleRespecSkills = useCallback((body: CoreBodyPlanId) => {
-    setProfile((prev) => ({
-      ...prev,
-      selectedSkills: {
-        ...prev.selectedSkills,
-        [body]: [],
-      },
-    }));
-  }, []);
-
   const handleRunComplete = useCallback(
     (payload: RunCompletePayload) => {
       const cur = profileRef.current;
       const personalSeed =
         (runSeed ^ hashStringSeed(localPeerIdRef.current) ^ (cur.totalHuntsCompleted * 2654435761)) >>>
         0;
-      const roll = rollPersonalBossLoot({
+      const result = rollHuntRewards({
         seed: personalSeed,
         bossId: activeBossId,
         difficulty: activeDifficulty,
         victory: payload.victory,
-        breaksAchieved: payload.breaksAchieved,
+        breaksByPart: payload.breaksByPart,
         durationSec: payload.durationSec,
-        existingFirstClears: cur.firstClears,
-        currentProgressionStep: cur.progressionStep,
+        firstClears: cur.firstClears,
       });
-      setProfile((prev) => applyLootToProfile(prev, roll));
-      setRunSummary(roll);
+      setProfile((prev) => applyHuntResult(prev, result));
+      setRunSummary(result);
     },
     [activeBossId, activeDifficulty, runSeed]
   );
@@ -745,15 +656,11 @@ export function App() {
           coopConnected={coopConnected}
           coopMemberCount={coopMembers.length}
           onSelectBody={handleSelectBody}
-          onUpdateBlueprint={handleUpdateActiveBlueprint}
+          onUpdateBlueprint={handleUpdateBlueprint}
           onResetToStarter={handleResetToStarter}
           onSelectHunt={handleSelectHunt}
           onLaunchHunt={handleLaunchSoloHunt}
-          onMergeOrgans={handleMergeOrgans}
-          onSalvageOrgan={handleSalvageOrgan}
-          onInvestEssence={handleInvestEssence}
-          onSelectSkill={handleSelectSkill}
-          onRespecSkills={handleRespecSkills}
+          onUpdateProfile={setProfile}
           onOpenCoopRoom={() => setCoopModalOpen(true)}
           onToggleMute={handleToggleMute}
           onOpenSettings={() => setSettingsOpen(true)}
@@ -767,7 +674,7 @@ export function App() {
         <ArenaView
           blueprintsByBody={profile.blueprintsByBody}
           activeBody={profile.activeBody}
-          playerModifiers={playerModifiers}
+          modifiersByBody={modifiersByBody}
           bossId={activeBossId}
           difficulty={activeDifficulty}
           runSeed={runSeed}
@@ -793,6 +700,7 @@ export function App() {
       {runSummary && (
         <RunSummaryModal
           result={runSummary}
+          profile={profile}
           onHuntAgain={() => {
             setRunSummary(null);
             if (coopSession?.role === "HOST") {

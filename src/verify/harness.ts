@@ -33,6 +33,5 @@ export function createRangedTestCreature(): CreatureBlueprint {
   return buildLoadoutBlueprint("LANCER", {
     weapon: "RECOIL_SPITTER",
     mobility1: "JET_FLAGELLA",
-    mobility2: "JET_FLAGELLA",
   });
 }

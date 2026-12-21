@@ -3,7 +3,6 @@ import {
   CORE_BODY_PLANS,
   ORGAN_SPECS,
   SIM_CONFIG,
-  STACKABLE_ORGAN_IDS,
   type HardpointSpec,
 } from "../config.ts";
 import type {
@@ -61,10 +60,7 @@ export function getEquipError(
   const spec = ORGAN_SPECS[organId];
   if (!spec) return "Unknown organ";
   if (spec.slot !== hardpoint.type) return `${spec.name} does not fit a ${hardpoint.label} slot`;
-  if (
-    !STACKABLE_ORGAN_IDS.has(organId) &&
-    blueprint.organs.some((o) => o.organId === organId && o.nodeId !== slotId)
-  ) {
+  if (blueprint.organs.some((o) => o.organId === organId && o.nodeId !== slotId)) {
     return `Only one ${spec.name} per build`;
   }
   return null;

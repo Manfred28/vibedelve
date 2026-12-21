@@ -6,6 +6,8 @@ import {
 } from "../config.ts";
 import { wrapAngleRad } from "./angles.ts";
 import { getGuardParams } from "./guard.ts";
+import { SKILL_CONFIG } from "./skills.ts";
+import { createSkillState, isAnchored } from "./skillEffects.ts";
 import type {
   ArenaToyEntity,
   ArenaToyKind,
@@ -59,6 +61,7 @@ export function getCreatureThrustMultiplier(body: CreatureEntity): number {
   if (body.downed) {
     mult *= 0.34;
   }
+  if (body.skillState.speedTicks > 0) mult *= 1 + SKILL_CONFIG.thirdWindSpeed;
   return mult;
 }
 
@@ -79,7 +82,7 @@ export function computeEffectiveDashParams(body: CreatureEntity): {
     const rank = org.node.rank ?? 1;
     const rankDistExtra = rank === 3 ? 0.06 : rank === 2 ? 0.03 : 0;
     const rankCdExtra = rank === 3 ? 0.03 : 0;
-    const apexCdExtra = org.node.isApex ? 0.04 : 0;
+    const apexCdExtra = org.node.isApex ? 0.08 : 0;
     distBonusRaw += (jetSpec.dashDistanceBonusFrac ?? 0.1) + rankDistExtra;
     cdReduceRaw += (jetSpec.dashCooldownReduceFrac ?? 0.08) + rankCdExtra + apexCdExtra;
   }
@@ -235,7 +238,7 @@ export function createCreatureEntity(params: {
     alive: true,
     downed: false,
     reviveProgressTicks: 0,
-    reviveTotalTicks: Math.round(SIM_CONFIG.allyReviveTicks / Math.max(0.5, mods?.reviveSpeedMult ?? 1)),
+    reviveTotalTicks: SIM_CONFIG.allyReviveTicks,
     selfRevivesRemaining: params.selfRevives ?? 0,
     inAbyssalCurrent: false,
     lastThrottle: 0,
@@ -244,7 +247,8 @@ export function createCreatureEntity(params: {
     organCooldownMult: mods?.organCooldownMult ?? 1,
     dashCooldownMult: mods?.dashCooldownMult ?? 1,
     thrustMult: mods?.thrustMult ?? 1,
-    perfectParryBonus: mods?.perfectParryBonus ?? 0,
+    skills: mods?.skills ?? [],
+    skillState: createSkillState(mods?.skills ?? []),
   };
 
   recomputeMassProperties(creature);
@@ -423,7 +427,7 @@ export function bounceProjectileOffToy(
 }
 
 /** Direction of a dash or lunge: movement keys, then the cursor in MOUSE_AIM, then facing. */
-function getDashDirection(body: CreatureEntity, input: ControlInput): { x: number; y: number } {
+export function getDashDirection(body: CreatureEntity, input: ControlInput): { x: number; y: number } {
   const moveLen = Math.hypot(input.moveX, input.moveY);
   if (moveLen > 0.08) return { x: input.moveX / moveLen, y: input.moveY / moveLen };
   if (input.scheme === "MOUSE_AIM") {
@@ -473,15 +477,24 @@ function launchBurst(
   body.dashTargetSpeed = targetSpeed;
 }
 
-/** Lancer dash or Bastion step. Returns true if it activated this tick. */
-export function triggerCreatureDash(body: CreatureEntity, input: ControlInput): boolean {
+/** Lancer dash or Bastion step. Returns true if it activated this tick. A free dash needs no charge. */
+export function triggerCreatureDash(
+  body: CreatureEntity,
+  input: ControlInput,
+  { distanceMult = 1, free = false }: { distanceMult?: number; free?: boolean } = {}
+): boolean {
   if (!body.alive || body.downed || body.immovable) return false;
-  if (body.dashCharges <= 0 || body.dashActiveTicks > 0) return false;
+  if ((body.dashCharges <= 0 && !free) || body.dashActiveTicks > 0) return false;
 
   const params = computeEffectiveDashParams(body);
-  launchBurst(body, getDashDirection(body, input), params.distancePx, params.durationTicks);
+  launchBurst(
+    body,
+    getDashDirection(body, input),
+    params.distancePx * distanceMult,
+    params.durationTicks
+  );
 
-  body.dashCharges -= 1;
+  if (!free) body.dashCharges -= 1;
   body.dashMaxCharges = params.maxCharges;
   body.dashMaxRechargeTicks = params.cooldownTicks;
   if (body.dashRechargeTicks <= 0) body.dashRechargeTicks = params.cooldownTicks;
@@ -489,6 +502,30 @@ export function triggerCreatureDash(body: CreatureEntity, input: ControlInput): 
   body.dashStrikeTicks = CORE_BODY_PLANS[body.coreBodyPlan].dashStrikeWindowTicks;
   body.lungeChargeTicks = 0;
   return true;
+}
+
+/** An automatic dash that spends every charge. */
+export function launchEscapeDash(
+  body: CreatureEntity,
+  angle: number,
+  distancePx: number,
+  iframeTicks: number
+): void {
+  const params = computeEffectiveDashParams(body);
+  launchBurst(body, { x: Math.cos(angle), y: Math.sin(angle) }, distancePx, params.durationTicks);
+  body.dashCharges = 0;
+  body.dashMaxRechargeTicks = params.cooldownTicks;
+  body.dashRechargeTicks = params.cooldownTicks;
+  body.iframeTicks = Math.max(body.iframeTicks, iframeTicks);
+  body.lungeActive = false;
+  body.lungeChargeTicks = 0;
+}
+
+/** Sends a projectile in a new direction at the same speed. */
+export function redirectProjectile(proj: ProjectileEntity, angle: number): void {
+  const speed = Math.hypot(proj.vx, proj.vy);
+  proj.vx = Math.cos(angle) * speed;
+  proj.vy = Math.sin(angle) * speed;
 }
 
 /**
@@ -1087,7 +1124,7 @@ export function stepPhysicsSubsteps(params: {
       }
 
       // Arena current lanes
-      if (options?.currentLanes && !c.immovable) {
+      if (options?.currentLanes && !c.immovable && !isAnchored(c)) {
         for (let l = 0; l < options.currentLanes.length; l++) {
           const lane = options.currentLanes[l];
           const dx = c.x - lane.x;

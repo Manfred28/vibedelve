@@ -1,6 +1,7 @@
 import type {
   BossId,
   CoreBodyPlanId,
+  MaterialId,
   OrganId,
   SlotBinding,
   SlotType,
@@ -76,13 +77,15 @@ export interface OrganSpec {
   id: OrganId;
   name: string;
   shortLabel: string;
-  bossPool: Exclude<BossId, "TRAINING_DUMMY">; // Exclusive single-boss drop pool
+  /** The boss this organ is themed on: recipe shards come from it, and so does the Apex trait. */
+  sourceBoss: Exclude<BossId, "TRAINING_DUMMY">;
+  /** Part materials in the recipe. They may come from several bosses. */
+  recipeParts: readonly MaterialId[];
   slot: SlotType;
   role: string;
   keybindHint: string;
   description: string;
   rankPhysicalDesc: readonly [string, string]; // [Rank 2 upgrade, Rank 3 upgrade]
-  apexTraitDesc: string;
   accentColor: string;
   mass: number;
   radius: number;
@@ -141,6 +144,9 @@ export interface OrganSpec {
   blisterRegrowTicks?: number;
   guardGoodTicksBonus?: number;
   guardReductionBonus?: number;
+  guardPerfectTicksBonus?: number;
+  /** Damage multiplier on the weapon's counter after a perfect parry. */
+  parryCounterMult?: number;
   voltaicZapRange?: number;
   voltaicZapDamage?: number;
   voltaicZapStagger?: number;
@@ -448,19 +454,15 @@ export const SIM_CONFIG = {
   rimHazardCooldownTicks: 45,
   rimHazardReboundSpeed: 310,
 
-  // Loot, Rank, Item Level & Netcode Constants
+  // Rank, Item Level, Apex & Netcode Constants
   ilvlPowerBonusPerStep: 0.12,
   rankPowerMults: [1.0, 1.18, 1.38] as readonly [number, number, number],
   apexPowerBonus: 0.15,
-  apexCooldownMult: 0.85,    // Apex trait: -15% organ cooldown
-  apexStaggerBonus: 0.20,    // Apex trait: +20% stagger & part-break buildup
-  dropPrimaryBaseChance: 0.35,
-  dropPrimaryPerBreakChance: 0.15,
-  dropPrimaryCapChance: 0.95,
-  dropSecondaryBaseChance: 0.15,
-  dropSecondaryPerBreakChance: 0.10,
-  dropApexBaseChance: 0.04,
-  dropApexPerBreakChance: 0.02,
+  parryCounterMultPerRank: 0.35, // Thorn Buckler ranks
+  apexCooldownMult: 0.80,        // Siphon trait
+  apexStaggerBonus: 0.25,        // Crab trait: stagger, part damage and guard-meter fill
+  apexHungerHealFrac: 0.025,     // Angler trait: heal on hit
+  apexHungerCooldownTicks: 180,
   hostDodgeRewindCapMs: 150,   // Guest dashes and parries
   guestReconcileBlendMs: 100,
   guestReconcileSnapPx: 160,
@@ -490,7 +492,8 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     id: "BONE_SPIKE",
     name: "Bone Spike",
     shortLabel: "Spike",
-    bossPool: "CARAPACE_TYRANT",
+    sourceBoss: "CARAPACE_TYRANT",
+    recipeParts: ["PINCER_BLADE"],
     slot: "WEAPON",
     role: "Burst Melee",
     keybindHint: "Contact · LMB thrust",
@@ -500,7 +503,6 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
       "R2: +18% longer spike",
       "R3: +36% longer spike & faster strikes",
     ],
-    apexTraitDesc: "Apex: -15% strike CD & +20% stagger",
     accentColor: "#f8fafc",
     mass: 2.2,
     radius: 11,
@@ -514,7 +516,8 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     id: "CHITIN_PLATE",
     name: "Chitin Plate",
     shortLabel: "Plate",
-    bossPool: "CARAPACE_TYRANT",
+    sourceBoss: "CARAPACE_TYRANT",
+    recipeParts: ["CRUSHER_CLAW"],
     slot: "GUARD",
     role: "Baseline Guard",
     keybindHint: "RMB guard & parry",
@@ -524,7 +527,6 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
       "R2: good parries and held guards stop 5% more damage",
       "R3: good parries and held guards stop 10% more damage & +50ms good window",
     ],
-    apexTraitDesc: "Apex: stops a further 5% damage",
     accentColor: "#94a3b8",
     mass: 6.5,
     radius: 17,
@@ -537,7 +539,8 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     id: "BUMPER_SAC",
     name: "Bumper Sac",
     shortLabel: "Bumper",
-    bossPool: "CARAPACE_TYRANT",
+    sourceBoss: "CARAPACE_TYRANT",
+    recipeParts: ["PINCER_BLADE"],
     slot: "ABILITY",
     role: "Stagger Shockwave",
     keybindHint: "Ability button",
@@ -547,7 +550,6 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
       "R2: +20% shockwave radius & +12% push",
       "R3: +40% shockwave radius & +24% push",
     ],
-    apexTraitDesc: "Apex: -15% CD & +20% stagger",
     accentColor: "#f59e0b",
     mass: 2.6,
     radius: 14,
@@ -563,14 +565,14 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     id: "CRUSHER_MAUL",
     name: "Crusher Maul",
     shortLabel: "Maul",
-    bossPool: "CARAPACE_TYRANT",
+    sourceBoss: "CARAPACE_TYRANT",
+    recipeParts: ["CRUSHER_CLAW"],
     slot: "WEAPON",
     role: "Guard Breaker",
     keybindHint: "Hold LMB, release to slam",
     description:
       "A crab claw on a haft. Hold to raise it and release to slam the ground in front of you: slow, with huge stagger. Fills guard meters fastest. Perfect parry: a ground-slam shockwave.",
     rankPhysicalDesc: ["R2: +14% wider slam", "R3: +28% wider slam & 15% faster wind-up"],
-    apexTraitDesc: "Apex: -15% CD & +20% stagger",
     accentColor: "#d97706",
     mass: 6.5,
     radius: 19,
@@ -587,21 +589,41 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
   },
 
   // === Siege Siphon ===
+  THORN_BUCKLER: {
+    id: "THORN_BUCKLER",
+    name: "Thorn Buckler",
+    shortLabel: "Buckler",
+    sourceBoss: "SIEGE_SIPHON",
+    recipeParts: ["CLAMP_TOOTH", "PINCER_BLADE"],
+    slot: "GUARD",
+    role: "Riposte Guard",
+    keybindHint: "RMB guard & parry",
+    description:
+      "A small barbed guard for exact timing: the perfect-parry window is shorter, but the counter it earns hits twice as hard.",
+    rankPhysicalDesc: ["R2: counters deal 2.35x damage", "R3: counters deal 2.7x damage"],
+    accentColor: "#c084fc",
+    mass: 3.4,
+    radius: 14,
+    restitution: 0.3,
+    cooldownTicks: 0,
+    guardPerfectTicksBonus: -4,
+    parryCounterMult: 2,
+  },
   JET_FLAGELLA: {
     id: "JET_FLAGELLA",
     name: "Jet Flagella",
     shortLabel: "Jet",
-    bossPool: "SIEGE_SIPHON",
+    sourceBoss: "SIEGE_SIPHON",
+    recipeParts: ["CLAMP_TOOTH"],
     slot: "MOBILITY",
     role: "Dash Upgrade",
     keybindHint: "Passive",
     description:
-      "Thruster that adds swim acceleration and upgrades your dash (+10% distance, -8% recharge time each). You can equip two.",
+      "Thruster that adds swim acceleration and upgrades your dash (+10% distance, -8% recharge time).",
     rankPhysicalDesc: [
       "R2: +15% swim thrust & +3% dash reach",
       "R3: +30% swim thrust, +6% dash reach & -3% dash CD",
     ],
-    apexTraitDesc: "Apex: +12% burst thrust & -4% dash CD",
     accentColor: "#38bdf8",
     mass: 1.5,
     radius: 10.5,
@@ -615,7 +637,8 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     id: "PIERCING_LUNGE",
     name: "Piercing Lunge",
     shortLabel: "Lunge",
-    bossPool: "SIEGE_SIPHON",
+    sourceBoss: "SIEGE_SIPHON",
+    recipeParts: ["CLAMP_TOOTH", "PINCER_BLADE"],
     slot: "MOBILITY",
     role: "Charged Pass-Through",
     keybindHint: "Hold Q / E, release",
@@ -625,7 +648,6 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
       "R2: +12% lunge distance",
       "R3: +24% lunge distance",
     ],
-    apexTraitDesc: "Apex: -15% CD & +20% stagger",
     accentColor: "#fb923c",
     mass: 2.6,
     radius: 12,
@@ -643,7 +665,8 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     id: "RECOIL_SPITTER",
     name: "Recoil Spitter",
     shortLabel: "Spitter",
-    bossPool: "SIEGE_SIPHON",
+    sourceBoss: "SIEGE_SIPHON",
+    recipeParts: ["MORTAR_BLADDER"],
     slot: "WEAPON",
     role: "Ranged Part-Breaker",
     keybindHint: "LMB, aims at cursor",
@@ -653,7 +676,6 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
       "R2: +20% larger glob & pierces +1 target",
       "R3: Twin shot (2 angled piercing globs)",
     ],
-    apexTraitDesc: "Apex: -15% fire CD & +20% stagger",
     accentColor: "#a3e635",
     mass: 2.4,
     radius: 13,
@@ -672,7 +694,8 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     id: "VOLATILE_BLISTER",
     name: "Volatile Blister",
     shortLabel: "Blister",
-    bossPool: "SIEGE_SIPHON",
+    sourceBoss: "SIEGE_SIPHON",
+    recipeParts: ["MORTAR_BLADDER"],
     slot: "ABILITY",
     role: "Cooldown Burst",
     keybindHint: "Ability button",
@@ -682,7 +705,6 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
       "R2: +18% blast radius & -1s regrow time",
       "R3: +36% blast radius & -2s regrow time",
     ],
-    apexTraitDesc: "Apex: -15% regrow time & +20% stagger",
     accentColor: "#ef4444",
     mass: 2.0,
     radius: 13,
@@ -702,7 +724,8 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     id: "GRINDER_MAW",
     name: "Grinder Maw",
     shortLabel: "Maw",
-    bossPool: "ABYSSAL_ANGLER",
+    sourceBoss: "ABYSSAL_ANGLER",
+    recipeParts: ["TENDRIL_BARB", "CRUSHER_CLAW"],
     slot: "WEAPON",
     role: "Sustained Shredder",
     keybindHint: "Contact · Hold LMB to clamp",
@@ -712,7 +735,6 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
       "R2: +14% wider jaws & faster chew",
       "R3: +28% wider jaws & rapid shred",
     ],
-    apexTraitDesc: "Apex: -15% chew CD & +20% stagger",
     accentColor: "#fb7185",
     mass: 5.5,
     radius: 21,
@@ -729,7 +751,8 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     id: "GRAPPLE",
     name: "Grapple",
     shortLabel: "Grapple",
-    bossPool: "ABYSSAL_ANGLER",
+    sourceBoss: "ABYSSAL_ANGLER",
+    recipeParts: ["TENDRIL_BARB"],
     slot: "MOBILITY",
     role: "Gap-Closer & Rescue",
     keybindHint: "Q / E, aims at cursor",
@@ -739,7 +762,6 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
       "R2: +20% range & +15% reel strength",
       "R3: +40% range & +30% reel strength",
     ],
-    apexTraitDesc: "Apex: -15% CD",
     accentColor: "#2dd4bf",
     mass: 2.3,
     radius: 13,
@@ -755,7 +777,8 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     id: "VOLTAIC_NODE",
     name: "Voltaic Node",
     shortLabel: "Voltaic",
-    bossPool: "ABYSSAL_ANGLER",
+    sourceBoss: "ABYSSAL_ANGLER",
+    recipeParts: ["LURE_FILAMENT"],
     slot: "ABILITY",
     role: "Momentum Bolt",
     keybindHint: "Ability button when charged",
@@ -765,7 +788,6 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
       "R2: +22% range & +20% faster charge",
       "R3: +44% range & chains to a 2nd target",
     ],
-    apexTraitDesc: "Apex: -15% CD & +20% stagger",
     accentColor: "#818cf8",
     mass: 1.6,
     radius: 10.5,
@@ -780,7 +802,8 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     id: "INK_CLOAK",
     name: "Ink Cloak",
     shortLabel: "Cloak",
-    bossPool: "ABYSSAL_ANGLER",
+    sourceBoss: "ABYSSAL_ANGLER",
+    recipeParts: ["LURE_FILAMENT"],
     slot: "ABILITY",
     role: "Negate One Hit",
     keybindHint: "Ability button",
@@ -790,7 +813,6 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
       "R2: +0.25s cloak & -2s CD",
       "R3: +0.5s cloak & -4s CD",
     ],
-    apexTraitDesc: "Apex: -15% CD",
     accentColor: "#a855f7",
     mass: 2.1,
     radius: 13,
@@ -802,8 +824,43 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
 
 export const ALL_ORGAN_IDS: readonly OrganId[] = Object.keys(ORGAN_SPECS) as OrganId[];
 
-/** Organs a class may equip more than once. Everything else is limited to one copy per build. */
-export const STACKABLE_ORGAN_IDS: ReadonlySet<OrganId> = new Set<OrganId>(["JET_FLAGELLA"]);
+/** The bonus trait every Apex organ carries, set by the boss it is themed on. */
+export const APEX_TRAITS: Record<OrganSpec["sourceBoss"], { name: string; description: string }> = {
+  CARAPACE_TYRANT: {
+    name: "Breaker",
+    description: `+${Math.round(SIM_CONFIG.apexStaggerBonus * 100)}% stagger, part damage and guard-meter damage.`,
+  },
+  SIEGE_SIPHON: {
+    name: "Pressurized",
+    description: `${Math.round((1 - SIM_CONFIG.apexCooldownMult) * 100)}% shorter cooldown. A Jet recharges the dash faster, a Buckler recovers sooner from a missed parry.`,
+  },
+  ABYSSAL_ANGLER: {
+    name: "Hunger",
+    description: `Hitting with it, latching on or negating a hit heals ${SIM_CONFIG.apexHungerHealFrac * 100}% of your max HP, at most once every ${SIM_CONFIG.apexHungerCooldownTicks / 60}s.`,
+  },
+};
 
-/** Dropped by the very first Normal clear, so the first boss always opens a new slot. */
-export const FIRST_CLEAR_GUARANTEED_ORGAN: OrganId = "BUMPER_SAC";
+/** Costs are per organ. Rank costs are for crafting rank 1 and for reaching ranks 2 and 3. */
+export const ECONOMY_CONFIG = {
+  shardsPerKill: 3,
+  breaksForRare: 3,
+  rareChancePerBreak: 0.05,
+  rankCosts: [
+    { parts: 3, shards: 5, rares: 0 },
+    { parts: 5, shards: 10, rares: 0 },
+    { parts: 8, shards: 0, rares: 2 },
+  ],
+  /** Raising an organ to the next item level, at any rank. */
+  levelCost: { parts: 3, shards: 5, rares: 0 },
+  apexCost: { parts: 0, shards: 10, rares: 4 },
+  // Essence
+  essencePerKill: 65,
+  essencePerBreak: 18,
+  essenceFirstClear: 50,
+  essencePerWipe: 18,
+  essencePerBreakOnWipe: 10,
+  essenceTierMult: [1, 1.6, 2.4],
+  essencePerMaterial: { SHARD: 4, PART: 10, RARE: 40 },
+  essenceCeilingBase: 0.1,
+  essenceCeilingPerClear: 0.1,
+} as const;

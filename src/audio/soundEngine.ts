@@ -235,6 +235,12 @@ export class SoundEngine {
       case "PARRY_WHIFF":
         if (this.canTrigger(cue.kind, 0.1)) this.synthThud(gainScale * 0.6);
         break;
+      case "PROJECTILE_DEFLECT":
+        if (this.canTrigger(cue.kind, 0.06)) this.synthShellDeflect(gainScale * 1.1);
+        break;
+      case "SKILL_PROC":
+        if (this.canTrigger(cue.kind, 0.12)) this.synthEvadeChime(gainScale * 0.7);
+        break;
       case "RALLY_HEAL":
         if (this.canTrigger(cue.kind, 0.35)) this.synthEvadeChime(gainScale * 0.35);
         break;

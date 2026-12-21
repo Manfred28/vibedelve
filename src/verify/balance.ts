@@ -46,7 +46,7 @@ function buildCells(): Cell[] {
             bossId: "CARAPACE_TYRANT",
             difficulty: "NORMAL",
             mode: "SOLO",
-            tier: "STARTER",
+            gear: "STARTER",
             body,
             maxSec: MAX_FIGHT_SEC.NORMAL,
             realisticDelayTicks: delay,
@@ -59,7 +59,7 @@ function buildCells(): Cell[] {
   }
   for (const bossId of REAL_BOSS_IDS) {
     for (const difficulty of DIFFICULTIES) {
-      const base = { bossId, difficulty, tier: difficulty, maxSec: MAX_FIGHT_SEC[difficulty] };
+      const base = { bossId, difficulty, gear: "EXPECTED" as const, maxSec: MAX_FIGHT_SEC[difficulty] };
       for (const body of CLASSES) {
         // Crab Normal solo is the starter suite above
         if (bossId === "CARAPACE_TYRANT" && difficulty === "NORMAL") continue;
@@ -68,6 +68,15 @@ function buildCells(): Cell[] {
           params: { ...base, mode: "SOLO", body },
           seeds: TUNING_SEEDS,
         });
+      }
+      if (bossId !== "CARAPACE_TYRANT" || difficulty !== "NORMAL") {
+        for (const [gear, body] of [["ENTRY", "LANCER"], ["ENTRY", "BASTION"], ["OVERGEARED", "LANCER"], ["OVERGEARED", "BASTION"]] as const) {
+          cells.push({
+            label: `${bossId} ${difficulty} ${body} ${gear.toLowerCase()} gear`,
+            params: { ...base, gear, mode: "SOLO", body },
+            seeds: TUNING_SEEDS,
+          });
+        }
       }
       cells.push({
         label: `${bossId} ${difficulty} DUO expert`,
@@ -78,7 +87,7 @@ function buildCells(): Cell[] {
     for (const body of CLASSES) {
       cells.push({
         label: `${bossId} NIGHTMARE ${body} in starter gear`,
-        params: { bossId, difficulty: "NIGHTMARE", mode: "SOLO", tier: "STARTER", body, maxSec: 260 },
+        params: { bossId, difficulty: "NIGHTMARE", mode: "SOLO", gear: "STARTER", body, maxSec: 260 },
         seeds: TUNING_SEEDS.slice(0, 3),
         gate: { maxWins: 0 },
       });
