@@ -107,6 +107,7 @@ export function drawCarapaceTyrantBoss(
   const isClawSweep = activeMoveId === "carapace_claw_sweep";
   const isCrusherGrab = activeMoveId === "carapace_crusher_grab";
   const isTailSlam = activeMoveId === "carapace_tail_slam";
+  const isShellSnap = activeMoveId === "carapace_shell_snap";
   const isRubbleSpit = activeMoveId === "carapace_rubble_spit";
   const isBurrowCharge = activeMoveId === "carapace_burrow_charge";
   const isShellQuake = activeMoveId === "carapace_shell_quake";
@@ -161,6 +162,23 @@ export function drawCarapaceTyrantBoss(
     }
   }
 
+  // Shell-Snap Pivot recoil spin arcs (amber-crimson warning swirl signaling 180° whip + shock-jolt)
+  if (isShellSnap && (isTell || isActive)) {
+    ctx.save();
+    const spinBase = timeSec * (isActive ? 16 : 6.5);
+    const snapR = r * (isActive ? 1.55 : 1.18 + tellProgress * 0.25);
+    ctx.strokeStyle = isActive ? "rgba(251, 113, 133, 0.9)" : "rgba(251, 146, 60, 0.82)";
+    ctx.lineWidth = isActive ? 5.2 : 3.6;
+    ctx.lineCap = "round";
+    for (let a = 0; a < 3; a++) {
+      const start = spinBase + (a * Math.PI * 2) / 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, snapR, start, start + 1.05);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   ctx.rotate(boss.angle);
 
   // Per-move posture transforms
@@ -200,13 +218,19 @@ export function drawCarapaceTyrantBoss(
       bodyScaleX = 1 - hunch;
       bodyScaleY = 1 - hunch;
       bodyOffsetX = Math.sin(timeSec * 46) * tellProgress * 2.4;
+    } else if (isShellSnap) {
+      // Coil tight with rear plates clamping inward before shock-jolt snap
+      const coil = tellProgress * 0.11;
+      bodyScaleX = 1 - coil;
+      bodyScaleY = 1 + coil * 0.6;
+      bodyOffsetX = -tellProgress * 6;
     }
   } else if (isActive) {
     if (isTailSlam) {
       bodyOffsetX = -16 * (1 - activeProgress * 0.5);
-    } else if (isShellQuake) {
-      bodyScaleX = 1.08;
-      bodyScaleY = 1.08;
+    } else if (isShellQuake || isShellSnap) {
+      bodyScaleX = 1.09;
+      bodyScaleY = 1.09;
     } else if (isClawSweep || isCrusherGrab) {
       bodyOffsetX = 11;
     }
@@ -423,19 +447,24 @@ export function drawCarapaceTyrantBoss(
     ctx.ellipse(0, 0, r * (platesShed ? 0.98 : 1.02), r * (platesShed ? 0.91 : 0.94), 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Rear Exposed Soft-Shell Weak Point (luminous cyan-aqua underside)
+    // Rear Exposed Soft-Shell Weak Point (clamps shut in amber-crimson during Shell-Snap Pivot!)
     const weakHalf = (bossState?.rearWeakArcRad ?? 2.0) * 0.5;
     const pulse = 0.72 + Math.sin(timeSec * 5.6) * 0.28;
+    const rearClamped = isShellSnap && (isTell || isActive);
     ctx.save();
-    ctx.fillStyle = "rgba(56, 189, 248, 0.34)";
+    ctx.fillStyle = rearClamped ? "rgba(234, 88, 12, 0.52)" : "rgba(56, 189, 248, 0.34)";
     ctx.beginPath();
     ctx.moveTo(-r * 0.35, 0);
     ctx.arc(0, 0, r * 0.92, Math.PI - weakHalf * 0.75, Math.PI + weakHalf * 0.75);
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = isTailSlam && isTell ? "#fb923c" : "#38bdf8";
-    ctx.lineWidth = 7;
+    ctx.strokeStyle = rearClamped
+      ? "#fb7185"
+      : isTailSlam && isTell
+      ? "#fb923c"
+      : "#38bdf8";
+    ctx.lineWidth = rearClamped ? 9 : 7;
     ctx.lineCap = "round";
     ctx.globalAlpha = 0.8 * pulse;
     ctx.beginPath();

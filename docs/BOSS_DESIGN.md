@@ -117,17 +117,21 @@ This document is the **binding design contract** for every boss and minor enemy 
 
 Every droppable organ belongs to **exactly one boss** (12 organs = 3 bosses × 4 organs).
 
-### Boss 1: Carapace Tyrant *(Crab — Teaches Positioning)*
+### Boss 1: Carapace Tyrant *(Crab — Teaches Positioning & Route Choice)*
 - **Arena Palette & Hazards**: Cold Abyssal Trench (`#040b12` → `#091926`) with 3 mid-ring baiting **Reef Rocks** and 4 perimeter **Abyssal Urchin Beds** (punish rim hugging and Crusher Throws with 11% Core HP bursts + inward rebound).
-- **Stepped Turning & Side-Aware Moves**: Shuffles in telegraphed **~45° turning steps** with readable pauses between steps so flanking behind its front shield is a deliberate, learnable skill. Front moves only select against front/flank targets; *Tail Slam* only selects after a hunter lingers behind its rear arc (~1.4s dwell) and executes with zero pivot.
-- **Weak Point, Armor Crack & Flipped Topple**: Rear soft shell (`1.65×` damage). Front armor takes `0.14×` damage in Phase 1 (`0.30×` after shedding outer plates in Phase 2). Heavy frontal pressure (~`8%` boss HP crack meter with idle decay) cracks front armor → stagger burst + `1.0×` frontal damage for `10s`. Filling Stagger flips the crab onto its pale-gold underside for **`2.5×` damage**.
-- **Breakable Organ**: Oversized **Crusher Claw** (`46px` radius). Hits on the unbroken claw bleed `0.50×` into boss HP; breaking it disables *Crusher Grab* and inflicts bonus stagger.
+- **Accelerating Stepped Turning & Contested Rear**: Shuffles in telegraphed **~45° turning steps** with readable pauses between steps; if a hunter keeps orbiting out of its front arc across consecutive turns, step angle widens (`+28%`/miss) and pause shortens (`0.72^misses`) so pure rear camping is contested rather than free. The rear dwell detector covers the **entire `±57.5°` weak-point arc** (zero dead-zone gap), and `pickNextBossMove` never whiffs a `FRONT` move when the target is behind.
+- **Two Viable Routes — Flanking vs. Front Armor Crack (`1.85×`)**:
+  - *Rear Weak Point (`1.65×` damage)*: Rewards crisp flank timing while respecting *Tail Slam* (`0.8s` rear dwell) and *Shell-Snap Pivot*.
+  - *Front Armor Crack (`1.85×` damage + Exposed Claw)*: Front armor takes `0.14×` damage in Phase 1 (`0.30×` in Phase 2). Heavy frontal pressure (`195` threshold with `5.0s` idle decay delay so Bastion's full-charge Siege Bull-Rush builds cleanly across swings) shatters the front plate for **`6.5s`**: frontal hits deal **`1.85×` damage** (beating the rear weak point!), `+1.35×` stagger, and expose the Crusher Claw to **`1.55×` breakable damage** with `1.20×` boss HP bleed.
+  - *Flipped Topple*: Filling Stagger flips the crab onto its pale-gold underside for **`2.25×` damage**.
+- **Breakable Organ**: Oversized **Crusher Claw** (`46px` radius). Unbroken claw hits bleed `0.50×` into boss HP (`1.20×` while front armor is cracked); breaking it disables *Crusher Grab* and inflicts bonus stagger. While intact and facing a front hunter, a guaranteed signature-move slot ensures at least one *Crusher Grab* or *Claw Sweep* every 3 front moves.
 - **Signature Moves**:
   - *Claw Sweep* — front/flank cone (`MOVE_OUT`, front-only).
-  - *Crusher Grab* — front grab line that pins the hunter in its claw with escalating `CRUSH!` ticks and hurls them toward the nearest rim Urchin Bed if unescaped (`BREAK_LINE`, disabled when Crusher Claw broken; breaks via Dash / Bastion Shield-Burst, sustained pull-away, or ally assist).
-  - *Tail Slam* — rear-only cone (`MOVE_OUT`, triggers after rear dwell, zero pivot so it never spins its weak point to the front).
+  - *Crusher Grab* — front grab line (`380px` reach, prioritized when front hunters stand still or attack the claw) that pins the hunter in its claw with escalating `CRUSH!` ticks and hurls them toward the nearest rim Urchin Bed if unescaped (`BREAK_LINE`, disabled when Crusher Claw broken; breaks via Dash / Bastion Shield-Burst, sustained pull-away, or ally assist).
+  - *Tail Slam* — rear-only cone (`MOVE_OUT`, triggers after `0.8s` rear dwell, zero pivot).
+  - *Shell-Snap Pivot* — rear burst/camp counter (`MOVE_OUT`, `205px` shock-jolt, triggers after `0.73s` rear dwell or `10%` rear weak-point HP burst); clamps rear vents during active frames, skitters laterally, and snaps `180°` to reset spacing.
   - *Rubble Spit* — mid-range coral boulder lob (`MOVE_OUT`, punishes mid-range ranged kiters).
-  - *Burrow Charge* — submerges under the silt, paints an exact-width `112px × 440px` anchored dirt trench matching its hitbox pixel-for-pixel (`MOVE_OUT`), and **crashes stunned** (~2.2s slumped recovery + bonus stagger) if baited into a Reef Rock or the arena rim.
+  - *Burrow Charge* — submerges under the silt (`10.0s` cooldown), paints an exact-width `112px × 440px` anchored dirt trench matching its hitbox pixel-for-pixel (`MOVE_OUT`), and **crashes stunned** (~2.2s slumped recovery + bonus stagger) if baited into a Reef Rock or the arena rim.
   - *Phase 2 — Shed Plates & Shell Quake* — sheds outer shell plates for faster stepped turns + expanding shockwave ring (`DASH_THROUGH`).
 - **Exclusive Drop Pool**: `CHITIN_PLATE`, `GRINDER_MAW`, `BONE_SPIKE`, `CALCIFIED_SPINE`.
 

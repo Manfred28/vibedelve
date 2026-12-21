@@ -223,7 +223,7 @@ export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
     hasArticulatedTail: true,
     tailRadius: 16,
     tailOffset: 42,
-    meleeDamageMult: 0.90,
+    meleeDamageMult: 0.85,
     bossKnockbackTakenMult: 1.0,
     dashMaxCharges: 2,
     dashDistancePx: 220,
@@ -241,7 +241,7 @@ export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
     name: "Bastion",
     roleTitle: "Siege Juggernaut & Parry Tank",
     traitName: "Fortress Carapace",
-    traitShort: "Rear 150° shell (-55% dmg) · +28% heavy melee · Depth-3 Mediums",
+    traitShort: "Rear 150° shell (-55% dmg) · +20% heavy melee · Depth-3 Mediums",
     dashSummary: "Tap Space: quick Shield-Brace parry · Hold Space: charge Siege Bull-Rush (huge armor-piercing ram damage, longer CD)",
     weakness: "Longer cooldown after fully charged Bull-Rush; flanking moves test shield angle",
     tagline:
@@ -264,7 +264,7 @@ export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
     hasArticulatedTail: false,
     tailRadius: 0,
     tailOffset: 0,
-    meleeDamageMult: 1.28,
+    meleeDamageMult: 1.20,
     bossKnockbackTakenMult: 0.45,
     dashMaxCharges: 1,
     dashDistancePx: 145,
@@ -449,16 +449,17 @@ export const SIM_CONFIG = {
   spikeSpinBonusMinOmega: 1.2,
   spikeSpinBonusSlope: 0.1,
   spikeSpinBonusMax: 0.42,
-  spikeBaseRawDamageCap: 54,
-  spikeTotalRawDamageCap: 66,
-  spikeContactCooldownTicks: 12,
+  spikeBaseRawDamageCap: 40,
+  spikeTotalRawDamageCap: 48,
+  spikeContactCooldownTicks: 16,
   heavyWeaponTelegraphTicks: 6,
 
   // Difficulty Scaling (single source of truth for engine, UI, and docs)
+  // Calibrated against expected tier gear DPS (Normal starters -> Hard R2/ilvl2 -> Nightmare R3/ilvl3/Apex)
   difficultyScaling: {
     NORMAL: { hpMult: 1.0, damageMult: 1.0, staggerMult: 1.0 },
-    HARD: { hpMult: 1.55, damageMult: 1.16, staggerMult: 1.18 },
-    NIGHTMARE: { hpMult: 2.25, damageMult: 1.28, staggerMult: 1.35 },
+    HARD: { hpMult: 2.75, damageMult: 1.12, staggerMult: 1.55 },
+    NIGHTMARE: { hpMult: 5.50, damageMult: 1.16, staggerMult: 2.35 },
   },
 
   // Boss Stagger Escalation & Decay (makes topples earned 2-3x per fight)
@@ -466,7 +467,7 @@ export const SIM_CONFIG = {
   bossStaggerEscalationCapMult: 2.60,   // Caps at 2.60x base threshold
   bossStaggerDecayDelayTicks: 180,      // 3.0s without stagger input before decay begins
   bossStaggerDecayPerSecFrac: 0.095,    // Decays ~9.5% of maxStagger per second when idle
-  bossFrontArmorCrackDecayDelayTicks: 210, // 3.5s without frontal hits before crack meter decays
+  bossFrontArmorCrackDecayDelayTicks: 300, // 5.0s without frontal hits (longer than Bastion full-charge CD!)
   bossFrontArmorCrackDecayPerSecFrac: 0.08,
   rimHazardDamageFrac: 0.11,            // 11% max HP when knocked/thrown into rim urchin beds
   rimHazardCooldownTicks: 45,
@@ -607,10 +608,10 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     mass: 2.2,
     radius: 11,
     restitution: 0.4,
-    cooldownTicks: 10,
+    cooldownTicks: 14,
     staggerMult: 1.25,
-    spikeBaseDamage: 11.5,
-    spikeSpeedScale: 0.055,
+    spikeBaseDamage: 9.8,
+    spikeSpeedScale: 0.036,
     spikeStaggerBase: 9.5,
   },
   CHITIN_PLATE: {
@@ -658,12 +659,12 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     mass: 5.5,
     radius: 21,
     restitution: 0.25,
-    cooldownTicks: 11,
+    cooldownTicks: 12,
     staggerMult: 1.3,
-    grinderDamagePerHit: 13.5,
+    grinderDamagePerHit: 12.2,
     grinderStaggerPerHit: 8.5,
     grinderSnareImpulse: 600,
-    grinderTickCooldown: 11,
+    grinderTickCooldown: 12,
   },
 
   // === Boss 2: Siege Siphon Pool (4) ===
@@ -703,7 +704,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     role: "Ranged Part-Breaker",
     keybindHint: "LMB / J Fire",
     description:
-      "Fires focused acid globs with crisp recoil (~55% of melee DPS). Excels at breaking distant oversized boss organs and hitting exposed weak points safely.",
+      "Fires focused acid globs with crisp recoil (~75% of melee DPS). Excels at breaking distant oversized boss organs and hitting exposed weak points safely.",
     rankPhysicalDesc: [
       "R2: +20% larger glob & pierces +1 target",
       "R3: Twin-spread salvo (fires 2 angled piercing globs)",
@@ -714,10 +715,10 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     mass: 2.4,
     radius: 13,
     restitution: 0.35,
-    cooldownTicks: 38,
+    cooldownTicks: 32,
     spitterGlobSpeed: 740,
     spitterGlobRadius: 9,
-    spitterGlobDamage: 10.5,
+    spitterGlobDamage: 14.5,
     spitterGlobKnockback: 1800,
     spitterGlobTicks: 68,
     spitterRecoilImpulse: 2200,

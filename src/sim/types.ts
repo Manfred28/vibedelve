@@ -336,6 +336,7 @@ export interface BossMoveSpec {
   noPivot?: boolean;
   isCrushGrab?: boolean;
   isBurrowCharge?: boolean;
+  isRearCounterPivot?: boolean;
   coopMechanic?: "STACK" | "SPREAD";
 }
 
@@ -356,12 +357,14 @@ export interface BossSpec {
   shellDamageMult: number;
   frontArmorCrackThreshold?: number;
   frontArmorCrackDurationTicks?: number;
+  frontArmorCrackedDamageMult?: number;
   weakPointDamageMult: number;
   staggeredDamageMult: number;
   maxStagger: number;
   idlePauseTicks: number;
   phase2HpFrac: number;
   targetDurationSec: Record<BossDifficulty, number>;
+  difficultyHpMultOverride?: Partial<Record<BossDifficulty, number>>;
   dropPool: readonly OrganId[];
   breakables: readonly BossBreakableSpec[];
   moves: readonly BossMoveSpec[];
@@ -428,7 +431,9 @@ export interface BossRuntimeState {
   ticksSinceLastStagger?: number;
   ticksSinceFrontArmorHit?: number;
   targetBehindTicks?: number;
+  rearWeakpointDamageAccum?: number;
   stepTurnPauseTicks?: number;
+  stepTurnConsecutiveMisses?: number;
   burrowSubmerged?: boolean;
   burrowCrashRecovery?: boolean;
   phase2PlatesShed?: boolean;
@@ -445,6 +450,7 @@ export interface BossRuntimeState {
   frontArmorDamage: number;
   frontArmorCrackThreshold: number;
   frontArmorCrackedTicks: number;
+  frontArmorCrackedDamageMult?: number;
   enraged: boolean;
   relocateTargetX?: number;
   relocateTargetY?: number;

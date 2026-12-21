@@ -1834,13 +1834,19 @@ interface StarterCrabRow {
   trials: number;
   avgWave1Sec: number;
   avgBossSec: number;
+  avgPhase2Sec: number;
   avgStaggers: number;
   avgBreaks: number;
   avgDamageTaken: number;
+  crusherGrabs: number;
+  shellSnaps: number;
+  burrowCharges: number;
+  armorCracks: number;
 }
 
 const tierSummaryRows: TierSummaryRow[] = [];
 const starterCrabRows: StarterCrabRow[] = [];
+const realisticCrabRows: StarterCrabRow[] = [];
 let nightmareStarterWinRate = 0;
 
 function makeTieredBuild(
@@ -2267,6 +2273,10 @@ function computeHunterBotInput(
   let aimX = targetX;
   let aimY = targetY;
 
+  let zoneEscX = 0;
+  let zoneEscY = 0;
+  let zoneOverlapCount = 0;
+
   for (const tg of snap.telegraphs) {
     if (tg.shape === "RING" && tg.stage === "ACTIVE") {
       const dBoss = Math.hypot(p.x - tg.x, p.y - tg.y);
@@ -2320,8 +2330,9 @@ function computeHunterBotInput(
         const escX = p.x - tg.x || perpX;
         const escY = p.y - tg.y || perpY;
         const ed = Math.hypot(escX, escY) || 1;
-        moveX = escX / ed;
-        moveY = escY / ed;
+        zoneEscX += escX / ed;
+        zoneEscY += escY / ed;
+        zoneOverlapCount++;
         if (p.coreBodyPlan === "BASTION") {
           if (
             tg.progress > 0.78 &&
@@ -2332,7 +2343,7 @@ function computeHunterBotInput(
             aimX = tg.x;
             aimY = tg.y;
           }
-        } else if (tg.progress > 0.72 && p.dashCharges > 0) {
+        } else if (tg.progress > 0.68 && p.dashCharges > 0) {
           wantDash = true;
         }
       }
@@ -2397,6 +2408,18 @@ function computeHunterBotInput(
           wantDash = true;
         }
       }
+    }
+  }
+
+  // Apply summed multi-zone escape vector so multi-circle Siege Barrages never bounce hunter into another zone
+  if (zoneOverlapCount > 0) {
+    const zl = Math.hypot(zoneEscX, zoneEscY);
+    if (zl > 0.05) {
+      moveX = zoneEscX / zl;
+      moveY = zoneEscY / zl;
+    } else {
+      moveX = perpX;
+      moveY = perpY;
     }
   }
 
@@ -2469,6 +2492,279 @@ function computeHunterBotInput(
   });
 }
 
+/**
+ * Realistic-delay Hunter Bot (~250ms / 15-tick human reaction delay, NO exact boss.angle oracle!).
+ * Tests how a human player who reads visual quadrants, dodges tells after ~250ms, and (on Bastion)
+ * uses the Front Armor Crack (1.85x) + Claw Break route experiences Carapace Tyrant.
+ */
+function computeRealisticHunterBotInput(
+  delayedSnap: SimSnapshot,
+  liveSelf: CreatureEntity,
+  t: number
+): ControlInput {
+  if (!liveSelf.alive) return NEUTRAL_INPUT;
+  if (liveSelf.downed) return makeInput({ dash: true });
+
+  const boss = delayedSnap.creatures.find((c) => c.isBoss && c.alive);
+  const minors = delayedSnap.creatures.filter((c) => Boolean(c.minorEnemyKind) && c.alive);
+  const isMelee = liveSelf.coreBodyPlan !== "DRIFTER";
+
+  let targetX = 0;
+  let targetY = 0;
+  if (minors.length > 0) {
+    let best = minors[0];
+    let bestD = Infinity;
+    for (const m of minors) {
+      const d = Math.hypot(m.x - liveSelf.x, m.y - liveSelf.y);
+      if (d < bestD) {
+        bestD = d;
+        best = m;
+      }
+    }
+    targetX = best.x;
+    targetY = best.y;
+  } else if (boss) {
+    targetX = boss.x;
+    targetY = boss.y;
+  }
+
+  const dx = targetX - liveSelf.x;
+  const dy = targetY - liveSelf.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const dirX = dx / dist;
+  const dirY = dy / dist;
+  const strafeDir = Math.floor(t / 240) % 2 === 0 ? 1 : -1;
+  const perpX = -dirY * strafeDir;
+  const perpY = dirX * strafeDir;
+
+  let moveX = perpX * 0.7;
+  let moveY = perpY * 0.7;
+  let wantDash = false;
+  let wantBoost = dist < 210;
+  let aimX = targetX;
+  let aimY = targetY;
+
+  if (minors.length > 0) {
+    if (isMelee) {
+      moveX = dirX;
+      moveY = dirY;
+    } else {
+      moveX = perpX * 0.25 + (dist > 240 ? dirX * 0.8 : dist < 160 ? -dirX * 0.8 : 0);
+      moveY = perpY * 0.25 + (dist > 240 ? dirY * 0.8 : dist < 160 ? -dirY * 0.8 : 0);
+    }
+  } else if (boss) {
+    const bs = delayedSnap.boss;
+    const isStaggered = bs?.stage === "STAGGERED";
+    const isCracked = (bs?.frontArmorCrackedTicks ?? 0) > 0;
+    const unbrokenClaw = bs?.breakables.find((b) => !b.broken);
+
+    if (liveSelf.coreBodyPlan === "BASTION" && !isStaggered) {
+      // Realistic Bastion plays the FRONT ARMOR CRACK -> EXPOSED CLAW route directly!
+      if (isCracked && unbrokenClaw) {
+        aimX = unbrokenClaw.worldX;
+        aimY = unbrokenClaw.worldY;
+        const cx = aimX - liveSelf.x;
+        const cy = aimY - liveSelf.y;
+        const cd = Math.hypot(cx, cy) || 1;
+        moveX = cx / cd;
+        moveY = cy / cd;
+      } else {
+        // Hold front-midline (~125px) and drive Grinder Maw + Charged Bull-Rush straight through front shell!
+        moveX = dist > 115 ? dirX * 0.92 + perpX * 0.2 : dirX * 0.65 + perpX * 0.45;
+        moveY = dist > 115 ? dirY * 0.92 + perpY * 0.2 : dirY * 0.65 + perpY * 0.45;
+      }
+    } else if (isStaggered && isMelee) {
+      moveX = dirX;
+      moveY = dirY;
+      wantBoost = true;
+    } else {
+      // Coarse quadrant awareness only (NO exact boss.angle oracle!): orbits in 90° buckets
+      const coarseBossFacing = Math.round(boss.angle / (Math.PI * 0.5)) * (Math.PI * 0.5);
+      const coarseRear = coarseBossFacing + Math.PI;
+      const angToSelf = Math.atan2(liveSelf.y - boss.y, liveSelf.x - boss.x);
+      const err = wrapAngleRad(coarseRear - angToSelf);
+      const preferR = isMelee ? 128 : 275;
+      if (Math.abs(err) > 0.72) {
+        const s = err >= 0 ? 1 : -1;
+        const tx = -Math.sin(angToSelf) * s;
+        const ty = Math.cos(angToSelf) * s;
+        const radAdj = Math.max(-0.55, Math.min(0.55, (preferR - dist) / 120));
+        moveX = tx * 0.88 + Math.cos(angToSelf) * radAdj;
+        moveY = ty * 0.88 + Math.sin(angToSelf) * radAdj;
+      } else if (isMelee) {
+        moveX = dirX * 0.9 + perpX * 0.25;
+        moveY = dirY * 0.9 + perpY * 0.25;
+      } else {
+        moveX = perpX * 0.45 + (dist > 320 ? dirX * 0.7 : dist < 245 ? -dirX * 0.7 : 0);
+        moveY = perpY * 0.45 + (dist > 320 ? dirY * 0.7 : dist < 245 ? -dirY * 0.7 : 0);
+      }
+    }
+  }
+
+  // Rim safety
+  const rCenter = Math.hypot(liveSelf.x, liveSelf.y);
+  if (rCenter > delayedSnap.arenaRadius - 185) {
+    moveX -= (liveSelf.x / Math.max(1, rCenter)) * 1.65;
+    moveY -= (liveSelf.y / Math.max(1, rCenter)) * 1.65;
+  }
+
+  // React to telegraphs ONLY from the 250ms-delayed snapshot (anticipating expanding RING speed like human eyes)
+  let inDanger = false;
+  let zoneEscX = 0;
+  let zoneEscY = 0;
+  let zoneDangerCount = 0;
+  for (const tg of delayedSnap.telegraphs) {
+    if (tg.shape === "RING" && (tg.stage === "ACTIVE" || (tg.stage === "TELL" && tg.progress > 0.55))) {
+      const db = Math.hypot(liveSelf.x - tg.x, liveSelf.y - tg.y);
+      const predictedRingR =
+        tg.stage === "ACTIVE"
+          ? (tg.currentRadius ?? 96) + 145
+          : (tg.innerRadius ?? 96) + 45;
+      const drifterSkipEarlyTell =
+        liveSelf.coreBodyPlan === "DRIFTER" && tg.stage === "TELL" && db > 155;
+      if (!drifterSkipEarlyTell && Math.abs(db - predictedRingR) < 76 && liveSelf.dashCharges > 0) {
+        inDanger = true;
+        wantDash = true;
+        moveX = (tg.x - liveSelf.x) / Math.max(1, db);
+        moveY = (tg.y - liveSelf.y) / Math.max(1, db);
+      }
+    } else if ((tg.shape === "CIRCLE" || tg.shape === "TARGET_ZONE") && tg.stage === "TELL") {
+      const dz = Math.hypot(liveSelf.x - tg.x, liveSelf.y - tg.y);
+      if (dz < tg.radius + 44) {
+        inDanger = true;
+        const w = 1 + Math.max(0, (tg.radius + 44 - dz) / Math.max(40, tg.radius));
+        zoneEscX += ((liveSelf.x - tg.x) / Math.max(1, dz)) * w;
+        zoneEscY += ((liveSelf.y - tg.y) / Math.max(1, dz)) * w;
+        zoneDangerCount++;
+        if (liveSelf.coreBodyPlan === "BASTION") {
+          if (tg.progress > 0.35 && liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0 && dz < tg.radius + 16) {
+            wantDash = true; // 1-tick tap triggers immediate Shield-Brace!
+            aimX = tg.x;
+            aimY = tg.y;
+          }
+        } else if (
+          liveSelf.dashCharges > 0 &&
+          (liveSelf.coreBodyPlan === "LANCER"
+            ? dz < tg.radius + 10
+            : (tg.shape === "CIRCLE" && tg.progress > 0.22 && dz < tg.radius + 6) ||
+              (tg.progress > 0.38 && dz < tg.radius + 4))
+        ) {
+          wantDash = true;
+        }
+      }
+    } else if (tg.shape === "CONE" && tg.stage === "TELL") {
+      const rx = liveSelf.x - tg.x;
+      const ry = liveSelf.y - tg.y;
+      const dc = Math.hypot(rx, ry);
+      const ha = (tg.arcRad ?? 1.6) * 0.5 + 0.16;
+      const ad = wrapAngleRad(Math.atan2(ry, rx) - tg.angle);
+      if (dc < tg.radius + 36 && Math.abs(ad) <= ha) {
+        inDanger = true;
+        if (liveSelf.coreBodyPlan === "BASTION") {
+          aimX = tg.x;
+          aimY = tg.y;
+          if (tg.progress > 0.35 && liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0) {
+            wantDash = true; // Crisp 1-tick tap triggers Perfect Brace frontal parry!
+          }
+        } else {
+          const escAng = tg.angle + (ad >= 0 ? 1 : -1) * (ha + 0.42);
+          moveX = Math.cos(escAng);
+          moveY = Math.sin(escAng);
+          const coneDashGate = liveSelf.coreBodyPlan === "DRIFTER" ? 0.34 : 0.06;
+          if (tg.progress > coneDashGate && liveSelf.dashCharges > 0) {
+            wantDash = true;
+          }
+        }
+      }
+    } else if (tg.shape === "LINE" && (tg.stage === "TELL" || (tg.stage === "ACTIVE" && !tg.isBurrowTrail))) {
+      const lx = Math.cos(tg.angle);
+      const ly = Math.sin(tg.angle);
+      const relX = liveSelf.x - tg.x;
+      const relY = liveSelf.y - tg.y;
+      const along = relX * lx + relY * ly;
+      const cross = relX * -ly + relY * lx;
+      const halfW = (tg.width ?? 72) * 0.5 + 46;
+      if (along > -40 && along < (tg.length ?? tg.radius) + 40 && Math.abs(cross) < halfW) {
+        inDanger = true;
+        const sign = cross >= 0 ? 1 : -1;
+        moveX = -ly * sign;
+        moveY = lx * sign;
+        if (liveSelf.coreBodyPlan === "BASTION") {
+          if (!tg.isBurrowTrail && tg.stage === "TELL" && tg.progress > 0.35 && liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0) {
+            wantDash = true;
+            aimX = tg.x;
+            aimY = tg.y;
+          }
+        } else if (
+          (tg.stage === "ACTIVE" || tg.progress > (liveSelf.coreBodyPlan === "DRIFTER" ? 0.36 : 0.08)) &&
+          liveSelf.dashCharges > 0
+        ) {
+          wantDash = true;
+        }
+      }
+    } else if (tg.shape === "TETHER") {
+      inDanger = true;
+      const ax = liveSelf.x - tg.x;
+      const ay = liveSelf.y - tg.y;
+      const ad = Math.hypot(ax, ay) || 1;
+      moveX = ax / ad;
+      moveY = ay / ad;
+      if (liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0) wantDash = true;
+    }
+  }
+  if (zoneDangerCount > 0) {
+    const zl = Math.hypot(zoneEscX, zoneEscY) || 1;
+    moveX = zoneEscX / zl;
+    moveY = zoneEscY / zl;
+  }
+
+  // Bastion charges Siege Bull-Rush into front armor during safe RECOVERY/STAGGERED windows to crack the shell!
+  if (!inDanger && boss) {
+    if (liveSelf.coreBodyPlan === "BASTION" && dist < 260 && (delayedSnap.boss?.stage === "RECOVERY" || delayedSnap.boss?.stage === "STAGGERED")) {
+      if (liveSelf.dashChargeTicks > 0 && liveSelf.dashChargeTicks < 46) {
+        wantDash = true;
+        moveX = dirX;
+        moveY = dirY;
+      } else if (liveSelf.dashCharges > 0 && liveSelf.dashChargeTicks === 0 && (delayedSnap.boss?.frontArmorCrackedTicks ?? 0) === 0) {
+        wantDash = true;
+        moveX = dirX;
+        moveY = dirY;
+      }
+    } else if (
+      liveSelf.coreBodyPlan === "DRIFTER" &&
+      !wantDash &&
+      liveSelf.dashCharges > 0 &&
+      delayedSnap.resonanceWells.length === 0 &&
+      dist >= 200 &&
+      dist <= 355 &&
+      (delayedSnap.boss?.stage === "RECOVERY" || delayedSnap.boss?.stage === "STAGGERED")
+    ) {
+      wantDash = true;
+    }
+  }
+
+  if (liveSelf.coreBodyPlan === "BASTION" && inDanger && liveSelf.dashChargeTicks > 0) {
+    wantDash = false; // Immediate release so tap-Brace activates before impact!
+  }
+
+  const ml = Math.hypot(moveX, moveY);
+  if (ml > 1) {
+    moveX /= ml;
+    moveY /= ml;
+  }
+
+  return makeInput({
+    moveX,
+    moveY,
+    dash: wantDash,
+    firePrimary: true,
+    boost: wantBoost,
+    aimWorldX: aimX,
+    aimWorldY: aimY,
+    hasAimTarget: true,
+  });
+}
+
 function runBotTrial(params: {
   bossId: BossId;
   difficulty: BossDifficulty;
@@ -2477,14 +2773,20 @@ function runBotTrial(params: {
   seed: number;
   body?: CoreBodyPlanId;
   maxSec?: number;
+  realisticDelayTicks?: number;
 }): {
   victory: boolean;
   durationSec: number;
   wave1Sec: number;
   bossSec: number;
+  phase2Sec: number;
   breaks: number;
   staggers: number;
   damageTaken: number;
+  crusherGrabs: number;
+  shellSnaps: number;
+  burrowCharges: number;
+  armorCracks: number;
 } {
   // Siege Siphon Normal Solo uses Lancer (closing distance under artillery fire with Boss-1 Crab melee drops!)
   const defaultBody: CoreBodyPlanId =
@@ -2506,17 +2808,52 @@ function runBotTrial(params: {
   });
 
   const maxTicks = 60 * (params.maxSec ?? 290);
+  const delayTicks = params.realisticDelayTicks ?? 0;
   let snap = sim.getSnapshot();
+  const snapQueue: SimSnapshot[] = [snap];
   let bossStartTick = -1;
+  let phase2StartTick = -1;
+  let lastTellKey = "";
+  let crusherGrabs = 0;
+  let shellSnaps = 0;
+  let burrowCharges = 0;
+  let armorCracks = 0;
+
   for (let t = 0; t < maxTicks; t++) {
     if (bossStartTick < 0 && snap.runPhase === "BOSS") {
       bossStartTick = snap.tick;
     }
+    if (phase2StartTick < 0 && snap.boss?.phase === 2) {
+      phase2StartTick = snap.tick;
+    }
+    if (snap.boss?.stage === "TELL" && snap.boss.activeMoveId) {
+      const tk = `${snap.boss.activeMoveId}:${snap.tick - (snap.boss.stageTotalTicks - snap.boss.stageTicksRemaining)}`;
+      if (tk !== lastTellKey) {
+        lastTellKey = tk;
+        if (snap.boss.activeMoveId === "carapace_crusher_grab") crusherGrabs++;
+        if (snap.boss.activeMoveId === "carapace_shell_snap") shellSnaps++;
+        if (snap.boss.activeMoveId === "carapace_burrow_charge") burrowCharges++;
+      }
+    }
+    for (const c of snap.cues) {
+      if (c.kind === "ARMOR_CRACK") armorCracks++;
+    }
+
     const p1 = snap.creatures[0];
     const p2 = params.mode === "DUO" ? snap.creatures[1] : undefined;
-    const in1 = computeHunterBotInput(snap, p1, p2, t, 1);
+    let in1: ControlInput;
+    if (delayTicks > 0) {
+      const delayed = snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)];
+      in1 = computeRealisticHunterBotInput(delayed, p1, t);
+    } else {
+      in1 = computeHunterBotInput(snap, p1, p2, t, 1);
+    }
     const in2 = p2 ? computeHunterBotInput(snap, p2, p1, t, -1) : undefined;
     snap = sim.step(in1, in2);
+    if (delayTicks > 0) {
+      snapQueue.push(snap);
+      if (snapQueue.length > delayTicks + 4) snapQueue.shift();
+    }
     if (snap.runPhase === "VICTORY" || snap.runPhase === "DEFEAT") break;
   }
 
@@ -2524,15 +2861,21 @@ function runBotTrial(params: {
   const p1Stats = snap.matchStatsByCreatureId?.[p1Id];
   const wave1Sec = bossStartTick >= 0 ? bossStartTick / 60 : snap.tick / 60;
   const bossSec = bossStartTick >= 0 ? (snap.tick - bossStartTick) / 60 : 0;
+  const phase2Sec = phase2StartTick >= 0 ? (snap.tick - phase2StartTick) / 60 : 0;
 
   return {
     victory: snap.runPhase === "VICTORY",
     durationSec: snap.tick / 60,
     wave1Sec,
     bossSec,
+    phase2Sec,
     breaks: snap.boss?.totalBreaks ?? 0,
     staggers: snap.boss?.staggerCount ?? 0,
     damageTaken: p1Stats?.damageTaken ?? 0,
+    crusherGrabs,
+    shellSnaps,
+    burrowCharges,
+    armorCracks,
   };
 }
 
@@ -2600,65 +2943,153 @@ runCheck("Invariant 18: Multi-seed (5x) Solo & Duo balance with ownable Normal g
       winRate >= 0.7,
       `${r.bossId} ${r.difficulty} ${r.mode}: win rate ${(winRate * 100).toFixed(0)}% < 70% (${r.wins}/${r.trials})`
     );
-    if (r.difficulty === "NORMAL" && r.mode === "SOLO") {
+    if (r.mode === "SOLO") {
+      if (r.difficulty === "NORMAL") {
+        assert(
+          r.avgDurationSec >= 75 && r.avgDurationSec <= 215,
+          `${r.bossId} NORMAL SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 75–215s band`
+        );
+        assert(
+          r.avgStaggers <= 5,
+          `${r.bossId} NORMAL SOLO avg staggers ${r.avgStaggers.toFixed(1)} > 5 (bosses staggering too easily!)`
+        );
+      } else if (r.difficulty === "HARD") {
+        assert(
+          r.avgDurationSec >= 120 && r.avgDurationSec <= 275,
+          `${r.bossId} HARD SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 120–275s band`
+        );
+      } else if (r.difficulty === "NIGHTMARE") {
+        assert(
+          r.avgDurationSec >= 165 && r.avgDurationSec <= 325,
+          `${r.bossId} NIGHTMARE SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside 165–325s band`
+        );
+      }
+    } else {
+      // Duo must never collapse into sub-50s (Normal) or sub-70s (Hard/Nightmare) burst melts!
+      const minDuoSec = r.difficulty === "NORMAL" ? 50 : 70;
       assert(
-        r.avgDurationSec >= 50 && r.avgDurationSec <= 250,
-        `${r.bossId} NORMAL SOLO avg duration ${r.avgDurationSec.toFixed(1)}s outside realistic 50–250s window`
-      );
-      assert(
-        r.avgStaggers <= 5,
-        `${r.bossId} NORMAL SOLO avg staggers ${r.avgStaggers.toFixed(1)} > 5 (bosses staggering too easily!)`
+        r.avgDurationSec >= minDuoSec,
+        `${r.bossId} ${r.difficulty} DUO avg duration ${r.avgDurationSec.toFixed(1)}s < ${minDuoSec}s (co-op HP/stagger scaling too low!)`
       );
     }
   }
 
-  // Dedicated Boss-1 Starter-Gear Benchmark across all 3 bodies (0 Essence, 0 Skills, 4 starter organs)
-  const STARTER_SEEDS = [9601, 9619, 9637];
-  for (const body of ["LANCER", "BASTION", "DRIFTER"] as const) {
-    let wins = 0;
-    let totalW1 = 0;
-    let totalBoss = 0;
-    let totalStag = 0;
-    let totalBrk = 0;
-    let totalDmg = 0;
-    for (const s of STARTER_SEEDS) {
-      const res = runBotTrial({
-        bossId: "CARAPACE_TYRANT",
-        difficulty: "NORMAL",
-        mode: "SOLO",
-        tier: "STARTER",
-        body,
-        seed: s,
-        maxSec: 270,
-      });
-      if (res.victory) {
-        wins++;
-        totalW1 += res.wave1Sec;
-        totalBoss += res.bossSec;
-        totalStag += res.staggers;
-        totalBrk += res.breaks;
-        totalDmg += res.damageTaken;
-      }
-    }
-    starterCrabRows.push({
-      body,
-      wins,
-      trials: STARTER_SEEDS.length,
-      avgWave1Sec: wins > 0 ? totalW1 / wins : 0,
-      avgBossSec: wins > 0 ? totalBoss / wins : 0,
-      avgStaggers: wins > 0 ? totalStag / wins : 0,
-      avgBreaks: wins > 0 ? totalBrk / wins : 0,
-      avgDamageTaken: wins > 0 ? totalDmg / wins : 0,
-    });
+  // Enforce strict Normal < Hard < Nightmare fight-duration monotonicity for every boss in Solo!
+  for (const bossId of REAL_BOSS_IDS) {
+    const norm = tierSummaryRows.find((r) => r.bossId === bossId && r.difficulty === "NORMAL" && r.mode === "SOLO")!;
+    const hard = tierSummaryRows.find((r) => r.bossId === bossId && r.difficulty === "HARD" && r.mode === "SOLO")!;
+    const nm = tierSummaryRows.find((r) => r.bossId === bossId && r.difficulty === "NIGHTMARE" && r.mode === "SOLO")!;
     assert(
-      wins >= 2,
-      `Starter ${body} should clear Carapace Tyrant Normal Solo in >=2/3 seeds (got ${wins}/3)`
+      hard.avgDurationSec > norm.avgDurationSec,
+      `${bossId}: HARD SOLO (${hard.avgDurationSec.toFixed(1)}s) must take longer than NORMAL SOLO (${norm.avgDurationSec.toFixed(1)}s)`
     );
     assert(
-      wins > 0 && totalW1 / wins <= 45,
-      `Starter ${body} Wave 1 (Reef Scuttlers) avg ${(totalW1 / Math.max(1, wins)).toFixed(1)}s > 45s`
+      nm.avgDurationSec > hard.avgDurationSec,
+      `${bossId}: NIGHTMARE SOLO (${nm.avgDurationSec.toFixed(1)}s) must take longer than HARD SOLO (${hard.avgDurationSec.toFixed(1)}s)`
     );
   }
+
+  // Dedicated Boss-1 Starter-Gear Benchmark across all 3 bodies (Flanking Bot + Realistic 250ms-Delay Bot!)
+  const STARTER_SEEDS = [9601, 9619, 9637];
+  const runStarterBodySuite = (delayTicks: number, outRows: StarterCrabRow[]) => {
+    for (const body of ["LANCER", "BASTION", "DRIFTER"] as const) {
+      let wins = 0;
+      let totalW1 = 0;
+      let totalBoss = 0;
+      let totalP2 = 0;
+      let totalStag = 0;
+      let totalBrk = 0;
+      let totalDmg = 0;
+      let totalGrabs = 0;
+      let totalSnaps = 0;
+      let totalBurrows = 0;
+      let totalCracks = 0;
+      for (const s of STARTER_SEEDS) {
+        const res = runBotTrial({
+          bossId: "CARAPACE_TYRANT",
+          difficulty: "NORMAL",
+          mode: "SOLO",
+          tier: "STARTER",
+          body,
+          seed: s,
+          maxSec: 280,
+          realisticDelayTicks: delayTicks,
+        });
+        totalGrabs += res.crusherGrabs;
+        totalSnaps += res.shellSnaps;
+        totalBurrows += res.burrowCharges;
+        totalCracks += res.armorCracks;
+        if (res.victory) {
+          wins++;
+          totalW1 += res.wave1Sec;
+          totalBoss += res.bossSec;
+          totalP2 += res.phase2Sec;
+          totalStag += res.staggers;
+          totalBrk += res.breaks;
+          totalDmg += res.damageTaken;
+        }
+      }
+      outRows.push({
+        body,
+        wins,
+        trials: STARTER_SEEDS.length,
+        avgWave1Sec: wins > 0 ? totalW1 / wins : 0,
+        avgBossSec: wins > 0 ? totalBoss / wins : 0,
+        avgPhase2Sec: wins > 0 ? totalP2 / wins : 0,
+        avgStaggers: wins > 0 ? totalStag / wins : 0,
+        avgBreaks: wins > 0 ? totalBrk / wins : 0,
+        avgDamageTaken: wins > 0 ? totalDmg / wins : 0,
+        crusherGrabs: totalGrabs / STARTER_SEEDS.length,
+        shellSnaps: totalSnaps / STARTER_SEEDS.length,
+        burrowCharges: totalBurrows / STARTER_SEEDS.length,
+        armorCracks: totalCracks / STARTER_SEEDS.length,
+      });
+    }
+  };
+
+  runStarterBodySuite(0, starterCrabRows);
+  for (const row of starterCrabRows) {
+    assert(
+      row.wins >= 2,
+      `Starter ${row.body} (Flank bot) should clear Carapace Tyrant Normal Solo in >=2/3 seeds (got ${row.wins}/3)`
+    );
+    assert(
+      row.avgWave1Sec <= 45,
+      `Starter ${row.body} Wave 1 (Reef Scuttlers) avg ${row.avgWave1Sec.toFixed(1)}s > 45s`
+    );
+    assert(
+      row.avgPhase2Sec >= 35,
+      `Starter ${row.body} Phase 2 duration ${row.avgPhase2Sec.toFixed(1)}s < 35s (Phase 2 must feel substantial!)`
+    );
+    assert(
+      row.avgDamageTaken >= 25,
+      `Starter ${row.body} took only ${row.avgDamageTaken.toFixed(0)} dmg (flanking must remain contested!)`
+    );
+  }
+  const starterBossTimes = starterCrabRows.map((r) => r.avgBossSec);
+  const spreadRatio = Math.max(...starterBossTimes) / Math.max(1, Math.min(...starterBossTimes));
+  assert(
+    spreadRatio <= 1.5,
+    `Starter 3-body Carapace Tyrant spread ${spreadRatio.toFixed(2)}x > 1.50x (${starterCrabRows.map((r) => `${r.body}=${r.avgBossSec.toFixed(1)}s`).join(", ")})`
+  );
+
+  // Realistic 250ms-delay Bot (no exact boss.angle oracle; Bastion plays Front Armor Crack route!)
+  runStarterBodySuite(15, realisticCrabRows);
+  for (const row of realisticCrabRows) {
+    assert(
+      row.wins >= 2,
+      `Realistic 250ms-delay ${row.body} should clear Carapace Tyrant Normal Solo in >=2/3 seeds (got ${row.wins}/3)`
+    );
+  }
+  const realBastion = realisticCrabRows.find((r) => r.body === "BASTION")!;
+  assert(
+    realBastion.armorCracks >= 1,
+    `Realistic Bastion front-line route must crack Carapace Tyrant armor (avg cracks=${realBastion.armorCracks.toFixed(1)})`
+  );
+  assert(
+    realBastion.crusherGrabs >= 1,
+    `Front-line Bastion must face Crusher Grab signature moves (avg grabs=${realBastion.crusherGrabs.toFixed(1)})`
+  );
 
   // Gear-check negative test: Normal starter gear (ilvl 1, Rank 1, 0 Essence, 0 Skills) MUST fail Nightmare!
   let starterNmWins = 0;
@@ -2959,6 +3390,125 @@ runCheck("Invariant 19: Carapace Tyrant stepped turning, side-aware Tail Slam, B
     rimSim.getPlayer().hp <= hpAfterUrchin + 0.01,
     `Drifter out-of-combat regen must be suppressed while targeted by an active boss (hp ${hpAfterUrchin.toFixed(1)} -> ${rimSim.getPlayer().hp.toFixed(1)})`
   );
+
+  // 19E. Zero rear-arc gap (±52° weak point fills targetBehindTicks), Shell-Snap Pivot 180° re-face,
+  //      accelerating stepped turns, NEVER whiffing FRONT move when target is behind
+  const rearSim = new ArenaSimulation({
+    seed: 9957,
+    playerBlueprint: createStarterBlueprint("LANCER"),
+    bossId: "CARAPACE_TYRANT",
+    difficulty: "NORMAL",
+    skipWaves: true,
+    autoCycleBossMoves: true,
+  });
+  let maxBehindTicksAt52Deg = 0;
+  let sawShellSnap = false;
+  let sawStepTurnAcceleration = false;
+  let sawFrontMoveWhileBehind = false;
+  let sawSnapReface = false;
+
+  for (let t = 0; t < 480; t++) {
+    const b = rearSim.getBoss()!;
+    const p = rearSim.getPlayer();
+    const bs = rearSim.getBossState()!;
+    // Orbit at +50° off dead-rear (inside ±57.5° weak point — previously a blind-spot gap!)
+    const targetAng = b.angle + Math.PI + (50 * Math.PI) / 180;
+    const tx = b.x + Math.cos(targetAng) * 105;
+    const ty = b.y + Math.sin(targetAng) * 105;
+    const dx = tx - p.x;
+    const dy = ty - p.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const snap = rearSim.step(
+      makeInput({ moveX: dx / d, moveY: dy / d, firePrimary: true, aimWorldX: b.x, aimWorldY: b.y, hasAimTarget: true })
+    );
+    const sbs = snap.boss!;
+    if ((sbs.targetBehindTicks ?? 0) > maxBehindTicksAt52Deg) {
+      maxBehindTicksAt52Deg = sbs.targetBehindTicks ?? 0;
+    }
+    if ((sbs.stepTurnConsecutiveMisses ?? 0) >= 2) {
+      sawStepTurnAcceleration = true;
+    }
+    if (sbs.stage === "TELL" && sbs.activeMoveId === "carapace_shell_snap") {
+      sawShellSnap = true;
+    }
+    if (sbs.activeMoveId === "carapace_shell_snap" && sbs.stage === "RECOVERY") {
+      const toPlayer = Math.atan2(p.y - b.y, p.x - b.x);
+      if (Math.abs(wrapAngleRad(toPlayer - b.angle)) < 1.05) {
+        sawSnapReface = true;
+      }
+    }
+    if (sbs.stage === "TELL" && sbs.stageTicksRemaining === sbs.stageTotalTicks - 1 && sbs.activeMoveId) {
+      const mvSpec = BOSS_SPECS.CARAPACE_TYRANT.moves.find((m) => m.id === sbs.activeMoveId);
+      const pAng = Math.atan2(p.y - b.y, p.x - b.x);
+      const behindNow = Math.abs(wrapAngleRad(pAng - (b.angle + Math.PI))) <= sbs.rearWeakArcRad * 0.55;
+      if (behindNow && mvSpec?.sideRequirement === "FRONT") {
+        sawFrontMoveWhileBehind = true;
+      }
+    }
+  }
+  assert(
+    maxBehindTicksAt52Deg >= 20,
+    `Hunter at +50° inside ±57.5° weak point must fill targetBehindTicks (max=${maxBehindTicksAt52Deg})`
+  );
+  assert(!sawFrontMoveWhileBehind, "Carapace Tyrant must NEVER pick a FRONT move when hunter is behind!");
+  assert(sawStepTurnAcceleration, "Consecutive missed stepped turns must trigger accelerating turn momentum!");
+  assert(sawShellSnap, "Sustained rear pressure must trigger Shell-Snap Pivot!");
+  assert(sawSnapReface, "Shell-Snap Pivot must re-face Carapace Tyrant toward the flanker!");
+
+  // 19F. Cracked Front Armor deals 1.85x (> rear 1.65x!) AND exposes Crusher Claw (1.55x breakable dmg)
+  const crackSim = new ArenaSimulation({
+    seed: 9958,
+    playerBlueprint: createStarterBlueprint("BASTION"),
+    bossId: "CARAPACE_TYRANT",
+    difficulty: "NORMAL",
+    skipWaves: true,
+    autoCycleBossMoves: false,
+  });
+  const crackSpec = BOSS_SPECS.CARAPACE_TYRANT;
+  assert(
+    (crackSpec.frontArmorCrackedDamageMult ?? 1) > crackSpec.weakPointDamageMult,
+    `Cracked front armor mult (${crackSpec.frontArmorCrackedDamageMult}) must beat rear weak-point mult (${crackSpec.weakPointDamageMult})`
+  );
+  // Charge full Siege Bull-Rush twice straight into Carapace Tyrant's front to crack the shell, then verify CRACKED SHELL! cue
+  let sawArmorCrackCue = false;
+  let sawCrackedShellHit = false;
+  for (let t = 0; t < 360; t++) {
+    const b = crackSim.getBoss()!;
+    const p = crackSim.getPlayer();
+    const dx = b.x - p.x;
+    const dy = b.y - p.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const holdCharge =
+      (crackSim.getBossState()?.frontArmorCrackedTicks ?? 0) === 0 &&
+      (p.dashChargeTicks > 0 ? p.dashChargeTicks < 56 : p.dashCharges > 0 && d < 250);
+    const snap = crackSim.step(
+      makeInput({
+        moveX: dx / d,
+        moveY: dy / d,
+        dash: holdCharge,
+        firePrimary: true,
+        aimWorldX: b.x,
+        aimWorldY: b.y,
+        hasAimTarget: true,
+      })
+    );
+    if (snap.cues.some((c) => c.kind === "ARMOR_CRACK" && c.label?.includes("1.85x"))) {
+      sawArmorCrackCue = true;
+    }
+    if (snap.cues.some((c) => c.label === "CRACKED SHELL!")) {
+      sawCrackedShellHit = true;
+    }
+    if (sawArmorCrackCue && sawCrackedShellHit) break;
+  }
+  assert(sawArmorCrackCue, "Bastion front Siege Bull-Rush must crack Carapace Tyrant front armor (1.85x callout)");
+  assert(sawCrackedShellHit, "Follow-up frontal hits during crack window must land CRACKED SHELL! 1.85x damage");
+
+  // 19G. Burrow Charge cooldown cap (600 ticks = 10s)
+  const burrowSpec = BOSS_SPECS.CARAPACE_TYRANT.moves.find((m) => m.id === "carapace_burrow_charge")!;
+  assert(
+    burrowSpec.cooldownTicks >= 600,
+    `Burrow Charge cooldown must be >= 600 ticks (10s), got ${burrowSpec.cooldownTicks}`
+  );
 });
 
 // Print Phase 1 Movement Feel Table
@@ -2991,13 +3541,22 @@ for (const r of tierSummaryRows) {
   );
 }
 
-// Print Carapace Tyrant True Starter-Gear 3-Body Benchmark
-console.log("\n=== Boss 1: Carapace Tyrant Normal Solo — True Starter Gear (0 Essence, 0 Skills, 4 Starter Organs) ===");
-console.log("| Body    | Win Rate | Avg Wave 1 (s) | Avg Boss (s) | Avg Staggers | Avg Breaks | Avg Dmg Taken |");
-console.log("|---------|----------|----------------|--------------|--------------|------------|---------------|");
+// Print Carapace Tyrant True Starter-Gear 3-Body Benchmark (Flanking Bot vs Realistic 250ms-Delay Bot)
+console.log("\n=== Boss 1: Carapace Tyrant Normal Solo — True Starter Gear (Flanking Bot) ===");
+console.log("| Body    | Wins | Wave 1 | Boss (s) | P2 (s) | Stags | Breaks | Dmg Taken | Grabs | Snaps | Burrows | Cracks |");
+console.log("|---------|------|--------|----------|--------|-------|--------|-----------|-------|-------|---------|--------|");
 for (const s of starterCrabRows) {
   console.log(
-    `| ${s.body.padEnd(7)} | ${`${s.wins}/${s.trials}`.padStart(8)} | ${s.avgWave1Sec.toFixed(1).padStart(14)} | ${s.avgBossSec.toFixed(1).padStart(12)} | ${s.avgStaggers.toFixed(1).padStart(12)} | ${s.avgBreaks.toFixed(1).padStart(10)} | ${s.avgDamageTaken.toFixed(0).padStart(13)} |`
+    `| ${s.body.padEnd(7)} | ${`${s.wins}/${s.trials}`.padStart(4)} | ${s.avgWave1Sec.toFixed(1).padStart(6)} | ${s.avgBossSec.toFixed(1).padStart(8)} | ${s.avgPhase2Sec.toFixed(1).padStart(6)} | ${s.avgStaggers.toFixed(1).padStart(5)} | ${s.avgBreaks.toFixed(1).padStart(6)} | ${s.avgDamageTaken.toFixed(0).padStart(9)} | ${s.crusherGrabs.toFixed(1).padStart(5)} | ${s.shellSnaps.toFixed(1).padStart(5)} | ${s.burrowCharges.toFixed(1).padStart(7)} | ${s.armorCracks.toFixed(1).padStart(6)} |`
+  );
+}
+
+console.log("\n=== Boss 1: Carapace Tyrant Normal Solo — Realistic Bot (250ms Reaction Delay, No Angle Oracle, Front-Crack Bastion) ===");
+console.log("| Body    | Wins | Wave 1 | Boss (s) | P2 (s) | Stags | Breaks | Dmg Taken | Grabs | Snaps | Burrows | Cracks |");
+console.log("|---------|------|--------|----------|--------|-------|--------|-----------|-------|-------|---------|--------|");
+for (const s of realisticCrabRows) {
+  console.log(
+    `| ${s.body.padEnd(7)} | ${`${s.wins}/${s.trials}`.padStart(4)} | ${s.avgWave1Sec.toFixed(1).padStart(6)} | ${s.avgBossSec.toFixed(1).padStart(8)} | ${s.avgPhase2Sec.toFixed(1).padStart(6)} | ${s.avgStaggers.toFixed(1).padStart(5)} | ${s.avgBreaks.toFixed(1).padStart(6)} | ${s.avgDamageTaken.toFixed(0).padStart(9)} | ${s.crusherGrabs.toFixed(1).padStart(5)} | ${s.shellSnaps.toFixed(1).padStart(5)} | ${s.burrowCharges.toFixed(1).padStart(7)} | ${s.armorCracks.toFixed(1).padStart(6)} |`
   );
 }
 console.log(`  Starter Gear on Nightmare Win Rate: ${(nightmareStarterWinRate * 100).toFixed(0)}% (gear-check target <= 20%)`);

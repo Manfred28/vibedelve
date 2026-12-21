@@ -15,7 +15,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   name: "Carapace Tyrant",
   subtitle: "Armored Abyssal Dredger",
   mapId: "CARAPACE_TRENCH",
-  maxHp: 3000,
+  maxHp: 3200,
   coreRadius: 72,
   moveSpeed: 132,
   turnSpeed: 3.4,
@@ -25,10 +25,11 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   phase2ShellDamageMult: 0.30,       // Sheds heavy outer plates at 55% HP
   rearWeakArcRad: (115 * Math.PI) / 180,
   shellDamageMult: 0.14,
-  frontArmorCrackThreshold: 240,     // 8% of Normal HP (decays after 3.5s idle, heavy-hit weighted)
-  frontArmorCrackDurationTicks: 10 * 60,
+  frontArmorCrackThreshold: 195,     // Decays after 5.0s idle (longer than Bastion full-charge CD), heavy-hit weighted
+  frontArmorCrackDurationTicks: 390, // Crisp 6.5s high-value burst window
+  frontArmorCrackedDamageMult: 1.85, // Beats rear weak point (1.65x) & exposes Crusher Claw!
   weakPointDamageMult: 1.65,
-  staggeredDamageMult: 2.5,          // Big flipped-underside payoff for earned topples (2–3 per fight)
+  staggeredDamageMult: 2.25,         // Big flipped-underside payoff for earned topples (2–3 per fight)
   maxStagger: 255,
   idlePauseTicks: 34,
   phase2HpFrac: 0.55,
@@ -36,6 +37,11 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     NORMAL: 135,
     HARD: 195,
     NIGHTMARE: 255,
+  },
+  // Boss 1 Normal is tuned for 12-Biomass starter gear; Hard/Nightmare face full 18-Biomass R2/R3 builds
+  difficultyHpMultOverride: {
+    HARD: 4.5,
+    NIGHTMARE: 9.2,
   },
   dropPool: ["CHITIN_PLATE", "GRINDER_MAW", "BONE_SPIKE", "CALCIFIED_SPINE"],
   waveCount: 1,
@@ -80,16 +86,16 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       id: "carapace_crusher_grab",
       name: "Crusher Grab",
       answer: "BREAK_LINE",
-      rangeBand: "MID",
+      rangeBand: "ANY",
       sideRequirement: "FRONT",
-      weight: 2.8,
-      cooldownTicks: 175,
+      weight: 3.6,
+      cooldownTicks: 125,
       tellTicks: 46,          // 767ms
       nightmareTellTicks: 32, // 533ms
       activeTicks: 14,
       recoveryTicks: 60,      // 1000ms
       shape: "LINE",
-      radius: 345,
+      radius: 380,
       width: 72,
       damageFrac: 0.16,       // Lower upfront hit; real threat is pin crush ticks + rim throw!
       knockbackSpeed: 0,      // Pins target into claw instead of knocking them away
@@ -104,8 +110,8 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       answer: "MOVE_OUT",
       rangeBand: "MID",
       sideRequirement: "FRONT",
-      weight: 2.9,
-      cooldownTicks: 115,
+      weight: 3.8,
+      cooldownTicks: 105,
       tellTicks: 42,          // 700ms
       nightmareTellTicks: 30, // 500ms
       activeTicks: 10,
@@ -122,10 +128,10 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       answer: "MOVE_OUT",
       rangeBand: "CLOSE",
       sideRequirement: "REAR",
-      minBehindTicks: 85,     // Fires ONLY after a hunter camps behind the crab for ~1.4s
+      minBehindTicks: 48,     // Punishes rear camping after ~0.8s
       noPivot: true,          // Never pivots its soft rear toward a front player!
       weight: 5.5,
-      cooldownTicks: 120,
+      cooldownTicks: 95,
       tellTicks: 44,          // 733ms
       nightmareTellTicks: 31, // 517ms
       activeTicks: 10,
@@ -139,13 +145,33 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       isRearAttack: true,
     },
     {
+      id: "carapace_shell_snap",
+      name: "Shell-Snap Pivot",
+      answer: "MOVE_OUT",
+      rangeBand: "CLOSE",
+      sideRequirement: "REAR",
+      minBehindTicks: 44,     // Rear counter or immediate trigger after ~10% rear weak-point burst!
+      weight: 4.8,
+      cooldownTicks: 250,     // ~4.17s cadence so flanking earns real punish windows without endless camping
+      tellTicks: 38,          // 633ms (>=600ms min tell)
+      nightmareTellTicks: 28, // 467ms (>=450ms min tell)
+      activeTicks: 12,        // Clamps rear vents, shock-jolts around body, skitters sideways & snaps 180°!
+      recoveryTicks: 50,      // 833ms (>=800ms min recovery)
+      shape: "CIRCLE",
+      radius: 205,
+      damageFrac: 0.24,
+      knockbackSpeed: 420,
+      staggerOnPerfectBrace: 34,
+      isRearCounterPivot: true,
+    },
+    {
       id: "carapace_burrow_charge",
       name: "Burrow Charge",
       answer: "MOVE_OUT",
       rangeBand: "FAR",
       sideRequirement: "ANY",
       weight: 3.4,
-      cooldownTicks: 145,
+      cooldownTicks: 600,     // Capped to once per 10.0s so ranged fights mix Rubble Spit & Grab!
       tellTicks: 48,          // 800ms (crab submerges + marks exact dirt trail)
       nightmareTellTicks: 34, // 567ms
       activeTicks: 24,        // 24 ticks * (1100 / 60) = 440px EXACT travel matching radius!

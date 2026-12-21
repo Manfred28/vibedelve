@@ -210,6 +210,9 @@ export class ArenaSimulation {
   private bossConsecutiveMoveCount = 0;
   private bossMoveHitPlayerIds = new Set<number>();
   private bossMoveCooldowns = new Map<string, number>();
+  private bossMovesSinceSignatureClaw = 0;
+  private bossTicksSinceClawHit = 9999;
+  private bossShellSnapSideSign = 1;
   private queuedBossMoveId: string | null = null;
   private threatByPlayerId = new Map<number, number>();
   private threatStickyTargetId: number | null = null;
@@ -344,8 +347,9 @@ export class ArenaSimulation {
     const isCoop = this.getPlayerCount() > 1;
     const diffExtra = this.difficulty === "NIGHTMARE" ? 1 : 0;
     const count = (waveNum === 1 ? 2 : 3) + (isCoop ? 1 : 0) + diffExtra;
-    const hpMult =
-      (SIM_CONFIG.difficultyScaling[this.difficulty].hpMult * 0.85) * (isCoop ? 1.25 : 1.0);
+    const minorDiffMult =
+      this.difficulty === "NIGHTMARE" ? 1.85 : this.difficulty === "HARD" ? 1.4 : 1.0;
+    const hpMult = minorDiffMult * (isCoop ? 1.25 : 1.0);
 
     for (let i = 0; i < count; i++) {
       const kind = kinds[(i + (waveNum - 1)) % kinds.length];
@@ -405,10 +409,13 @@ export class ArenaSimulation {
     const isTraining = spec.id === "TRAINING_DUMMY";
     const isCoop = this.getPlayerCount() > 1;
     const diffScale = SIM_CONFIG.difficultyScaling[this.difficulty];
+    const tierHpMult = spec.difficultyHpMultOverride?.[this.difficulty] ?? diffScale.hpMult;
     const hpScale = isTraining
       ? 1.0
-      : diffScale.hpMult * (isCoop ? 1.45 : 1.0);
-    const stagScale = isTraining ? 1.0 : diffScale.staggerMult;
+      : tierHpMult * (isCoop ? 3.4 : 1.0);
+    const stagScale = isTraining
+      ? 1.0
+      : diffScale.staggerMult * (isCoop ? 2.0 : 1.0);
     const scaledMaxHp = Math.round(spec.maxHp * hpScale);
     const scaledMaxStagger = Math.round(spec.maxStagger * stagScale);
 
@@ -476,6 +483,9 @@ export class ArenaSimulation {
     this.bossPrevY = boss.y;
     this.bossPrevAngle = boss.angle;
     this.bossFightStartTick = this.tick;
+    this.bossMovesSinceSignatureClaw = 0;
+    this.bossTicksSinceClawHit = 9999;
+    this.bossShellSnapSideSign = 1;
     this.bossState = {
       creatureId: boss.id,
       bossId: spec.id,
@@ -496,7 +506,9 @@ export class ArenaSimulation {
       ticksSinceLastStagger: 0,
       ticksSinceFrontArmorHit: 0,
       targetBehindTicks: 0,
+      rearWeakpointDamageAccum: 0,
       stepTurnPauseTicks: 0,
+      stepTurnConsecutiveMisses: 0,
       burrowSubmerged: false,
       burrowCrashRecovery: false,
       phase2PlatesShed: false,
@@ -511,8 +523,11 @@ export class ArenaSimulation {
       breakables,
       totalBreaks: 0,
       frontArmorDamage: 0,
-      frontArmorCrackThreshold: Math.round((spec.frontArmorCrackThreshold ?? 0) * hpScale),
+      frontArmorCrackThreshold: Math.round(
+        (spec.frontArmorCrackThreshold ?? 0) * Math.pow(hpScale, 0.72)
+      ),
       frontArmorCrackedTicks: 0,
+      frontArmorCrackedDamageMult: spec.frontArmorCrackedDamageMult ?? 1.0,
       enraged: false,
     };
 
@@ -810,42 +825,79 @@ export class ArenaSimulation {
         }
       }
 
+      const isCrackedFront = this.bossState.frontArmorCrackedTicks > 0;
       if (hitBreakable) {
-        const partBreakMult =
+        this.bossTicksSinceClawHit = 0;
+        const basePartBreakMult =
           sourceOrganId === "RECOIL_SPITTER" || sourceOrganId === "GRINDER_MAW" ? 1.55 : 1.0;
+        // Cracked front armor exposes the Crusher Claw for +55% bonus part-break damage!
+        const partBreakMult = basePartBreakMult * (isCrackedFront ? 1.55 : 1.0);
         this.applyDamageToBossBreakable(target, hitBreakable, dmg * partBreakMult, attacker);
       }
 
       if (this.bossState.stage === "STAGGERED") {
         dmg *= this.bossState.staggeredDamageMult;
       } else if (hitBreakable) {
-        // Direct hit on an unbroken oversized organ primarily damages the organ itself;
-        // reduced body bleed (0.50x) ensures flanking the rear weak point stays the superior DPS route.
-        dmg *= 0.50;
-        effectiveStagger *= 0.65;
+        if (isCrackedFront) {
+          // Exposed Claw while front shell is cracked: full 1.20x body bleed + bonus stagger!
+          dmg *= 1.20;
+          effectiveStagger *= 1.15;
+        } else {
+          // Direct hit on an unbroken oversized organ primarily damages the organ itself;
+          // reduced body bleed (0.50x) ensures flanking or cracking front armor stays rewarding.
+          dmg *= 0.50;
+          effectiveStagger *= 0.65;
+        }
       } else {
         const hitAngleFromBoss = Math.atan2(sourceY - target.y, sourceX - target.x);
         const rearAngle = wrapAngleRad(target.angle + Math.PI);
         const diffFromRear = Math.abs(wrapAngleRad(hitAngleFromBoss - rearAngle));
         if (diffFromRear <= this.bossState.rearWeakArcRad * 0.5) {
-          dmg *= this.bossState.weakPointDamageMult;
-          effectiveStagger *= 1.5;
-          this.emitCue(
-            "WEAK_POINT_HIT",
-            sourceX,
-            sourceY,
-            1.1,
-            undefined,
-            "#38bdf8",
-            "WEAK POINT!",
-            attacker?.id,
-            target.id,
-            sourceOrganId
-          );
-        } else if (this.bossState.frontArmorCrackedTicks > 0) {
-          // Cracked front shell takes full 1.0x damage and 0.75x stagger
-          dmg *= 1.0;
-          effectiveStagger *= 0.75;
+          const activeSpec = this.getActiveBossSpec();
+          const activeMv = this.bossState.activeMoveId
+            ? activeSpec.moves.find((m) => m.id === this.bossState!.activeMoveId)
+            : null;
+          if (activeMv?.isRearCounterPivot && this.bossState.stage === "ACTIVE") {
+            // Rear vents clamp shut during Shell-Snap Pivot shock-jolt!
+            dmg *= this.bossState.shellDamageMult;
+            effectiveStagger *= 0.45;
+          } else {
+            dmg *= this.bossState.weakPointDamageMult;
+            effectiveStagger *= 1.5;
+            this.bossState.rearWeakpointDamageAccum =
+              (this.bossState.rearWeakpointDamageAccum ?? 0) + dmg;
+            this.emitCue(
+              "WEAK_POINT_HIT",
+              sourceX,
+              sourceY,
+              1.1,
+              undefined,
+              "#38bdf8",
+              "WEAK POINT!",
+              attacker?.id,
+              target.id,
+              sourceOrganId
+            );
+          }
+        } else if (isCrackedFront) {
+          // Cracked front shell rewards frontal pressure: 1.85x burst (beats rear 1.65x!) + 1.35x stagger!
+          const crackedMult = this.bossState.frontArmorCrackedDamageMult ?? 1.0;
+          dmg *= crackedMult;
+          effectiveStagger *= crackedMult > 1.2 ? 1.35 : 0.75;
+          if (crackedMult > 1.2) {
+            this.emitCue(
+              "WEAK_POINT_HIT",
+              sourceX,
+              sourceY,
+              1.15,
+              undefined,
+              "#fde047",
+              "CRACKED SHELL!",
+              attacker?.id,
+              target.id,
+              sourceOrganId
+            );
+          }
         } else {
           const pierce = Math.max(0, Math.min(1, armorPierceFrac));
           const effShellMult =
@@ -865,8 +917,9 @@ export class ArenaSimulation {
             if (this.bossState.frontArmorDamage >= this.bossState.frontArmorCrackThreshold) {
               this.bossState.frontArmorDamage = 0;
               const spec = this.getActiveBossSpec();
-              this.bossState.frontArmorCrackedTicks = spec.frontArmorCrackDurationTicks ?? 600;
-              this.applyBossStagger(target, 24, sourceX, sourceY);
+              this.bossState.frontArmorCrackedTicks = spec.frontArmorCrackDurationTicks ?? 390;
+              const crackedMult = spec.frontArmorCrackedDamageMult ?? 1.0;
+              this.applyBossStagger(target, 28, sourceX, sourceY);
               this.hitStopTicks = Math.max(this.hitStopTicks, 3);
               this.emitCue(
                 "ARMOR_CRACK",
@@ -875,7 +928,7 @@ export class ArenaSimulation {
                 1.35,
                 target.coreRadius + 48,
                 "#fbbf24",
-                "SHELL CRACKED!",
+                crackedMult > 1.2 ? `SHELL CRACKED! ${crackedMult.toFixed(2)}x!` : "SHELL CRACKED!",
                 attacker?.id,
                 target.id
               );
@@ -1399,12 +1452,27 @@ export class ArenaSimulation {
 
     const rearAngle = wrapAngleRad(boss.angle + Math.PI);
     const diffFromRear = Math.abs(wrapAngleRad(targetAngleFromBoss - rearAngle));
-    const isTargetInRear = diffFromRear <= bs.rearWeakArcRad * 0.68;
+    // Rear dwell arc (±63.25°) slightly exceeds weak-point arc (±57.5°) -> ZERO safe rear camping gap!
+    const isTargetInRear = diffFromRear <= bs.rearWeakArcRad * 0.55;
     const behindTicks = bs.targetBehindTicks ?? 0;
+    const rearBurstReady = (bs.rearWeakpointDamageAccum ?? 0) >= boss.maxHp * 0.10;
+
+    // Priority 1: Immediate Shell-Snap Pivot counter after sustained rear weak-point burst!
+    if (isTargetInRear && rearBurstReady) {
+      const snapMove = spec.moves.find(
+        (m) =>
+          m.isRearCounterPivot &&
+          !this.isMoveDisabledByBreakable(m.id) &&
+          !this.bossMoveCooldowns.has(m.id) &&
+          !(m.id === this.bossLastMoveId && this.bossConsecutiveMoveCount >= 2)
+      );
+      if (snapMove) return snapMove;
+    }
 
     const passesSideCheck = (m: BossMoveSpec): boolean => {
       if (m.sideRequirement === "REAR") {
-        return isTargetInRear && targetDist <= m.radius + 55 && behindTicks >= (m.minBehindTicks ?? 0);
+        const minTicks = m.isRearCounterPivot && rearBurstReady ? 0 : (m.minBehindTicks ?? 0);
+        return isTargetInRear && targetDist <= m.radius + 95 && behindTicks >= minTicks;
       }
       if (m.sideRequirement === "FRONT") {
         return !isTargetInRear;
@@ -1413,7 +1481,7 @@ export class ArenaSimulation {
     };
 
     const diffOrd = DIFFICULTY_ORDER[this.difficulty];
-    const eligible = spec.moves.filter((m) => {
+    let eligible = spec.moves.filter((m) => {
       if (m.minPhase && bs.phase < m.minPhase) return false;
       if (m.minDifficulty && diffOrd < DIFFICULTY_ORDER[m.minDifficulty]) return false;
       if (this.isMoveDisabledByBreakable(m.id)) return false;
@@ -1423,24 +1491,60 @@ export class ArenaSimulation {
       return true;
     });
 
-    const pool =
-      eligible.length > 0
-        ? eligible
-        : spec.moves.filter(
-            (m) =>
-              (!m.minPhase || bs.phase >= m.minPhase) &&
-              (!m.minDifficulty || diffOrd >= DIFFICULTY_ORDER[m.minDifficulty]) &&
-              !this.isMoveDisabledByBreakable(m.id) &&
-              (m.sideRequirement !== "REAR" || passesSideCheck(m))
-          );
+    // Priority 2: Guaranteed signature Claw slot (>= 1 Crusher Grab or Claw Sweep every 3 front moves while claw is unbroken!)
+    const targetPlayer =
+      bs.targetCreatureId !== null
+        ? this.creatures.find((c) => c.id === bs.targetCreatureId) ?? null
+        : null;
+    const targetSpeed = targetPlayer ? Math.hypot(targetPlayer.vx, targetPlayer.vy) : 250;
+    const clawIntact =
+      spec.id === "CARAPACE_TYRANT" && !this.isMoveDisabledByBreakable("carapace_crusher_grab");
 
-    const candidates = pool.length > 0 ? pool : spec.moves.filter((m) => m.sideRequirement !== "REAR");
+    if (clawIntact && !isTargetInRear && this.bossMovesSinceSignatureClaw >= 2) {
+      const sigMoves = eligible.filter(
+        (m) => m.id === "carapace_crusher_grab" || m.id === "carapace_claw_sweep"
+      );
+      if (sigMoves.length > 0) {
+        eligible = sigMoves;
+      }
+    }
+
+    // Fallback NEVER drops sideRequirement (never whiffs a FRONT move at a player standing behind!)
+    let pool = eligible;
+    if (pool.length === 0) {
+      pool = spec.moves.filter((m) => {
+        if (m.minPhase && bs.phase < m.minPhase) return false;
+        if (m.minDifficulty && diffOrd < DIFFICULTY_ORDER[m.minDifficulty]) return false;
+        if (this.isMoveDisabledByBreakable(m.id)) return false;
+        if (isTargetInRear) {
+          return m.sideRequirement !== "FRONT";
+        }
+        return m.sideRequirement !== "REAR";
+      });
+    }
+
+    const candidates =
+      pool.length > 0
+        ? pool
+        : spec.moves.filter((m) =>
+            isTargetInRear ? m.sideRequirement !== "FRONT" : m.sideRequirement !== "REAR"
+          );
     const finalCandidates = candidates.length > 0 ? candidates : spec.moves;
 
     let totalWeight = 0;
     const weights = finalCandidates.map((m) => {
       let w = m.weight;
-      if (m.sideRequirement === "REAR" && isTargetInRear) w *= 2.8;
+      if (m.sideRequirement === "REAR" && isTargetInRear) w *= 3.2;
+      if (m.isRearCounterPivot && rearBurstReady) w *= 3.5;
+      // Preferentially fire Crusher Grab when front hunter is hitting the Claw or standing still!
+      if (
+        m.id === "carapace_crusher_grab" &&
+        !isTargetInRear &&
+        targetDist <= m.radius + 20 &&
+        (this.bossTicksSinceClawHit <= 95 || targetSpeed < 165)
+      ) {
+        w *= 4.5;
+      }
       if (m.rangeBand === "CLOSE" && targetDist < 260) w *= 1.8;
       else if (m.rangeBand === "CLOSE" && targetDist > 360) w *= 0.30;
       else if (m.rangeBand === "FAR" && targetDist > 320) w *= 2.2;
@@ -1474,6 +1578,18 @@ export class ArenaSimulation {
     } else {
       this.bossLastMoveId = move.id;
       this.bossConsecutiveMoveCount = 1;
+    }
+
+    // Track Carapace Tyrant signature Claw rotation counter
+    if (move.id === "carapace_crusher_grab" || move.id === "carapace_claw_sweep") {
+      this.bossMovesSinceSignatureClaw = 0;
+    } else if (move.sideRequirement === "FRONT" || move.sideRequirement === "ANY") {
+      this.bossMovesSinceSignatureClaw++;
+    }
+
+    if (move.isRearCounterPivot) {
+      this.bossState.rearWeakpointDamageAccum = 0;
+      this.bossShellSnapSideSign = this.bossShellSnapSideSign > 0 ? -1 : 1;
     }
 
     this.bossState.stage = "TELL";
@@ -1510,8 +1626,8 @@ export class ArenaSimulation {
       this.bossLockedTargetX = dest.x;
       this.bossLockedTargetY = dest.y;
       this.bossLockedAngle = Math.atan2(dest.y - boss.y, dest.x - boss.x);
-    } else if (move.noPivot) {
-      // No-pivot rear/directional attack: fires straight from current facing without spinning the boss!
+    } else if (move.noPivot || move.isRearCounterPivot) {
+      // Hold facing rock-steady during TELL (Shell-Snap snaps 180° when ACTIVE begins!)
       this.bossLockedAngle = boss.angle;
       const lockedPt = this.clampArenaPoint(target.x, target.y, 60);
       this.bossLockedTargetX = lockedPt.x;
@@ -1832,19 +1948,21 @@ export class ArenaSimulation {
     bs.targetCreatureId = target.creatureId;
     bs.targetIsDecoy = false;
 
-    // Track continuous rear-dwell time so Tail Slam punishes greedy rear camping (~1.4s)
+    // Track claw hit recency & continuous rear-dwell time (aligned with weak-point arc -> zero safe gap!)
+    this.bossTicksSinceClawHit = Math.min(9999, this.bossTicksSinceClawHit + 1);
     const toTargetDx = target.x - boss.x;
     const toTargetDy = target.y - boss.y;
     const toTargetDist = Math.hypot(toTargetDx, toTargetDy);
     const toTargetAng = Math.atan2(toTargetDy, toTargetDx);
     const rearAngle = wrapAngleRad(boss.angle + Math.PI);
     const isBehind =
-      Math.abs(wrapAngleRad(toTargetAng - rearAngle)) <= bs.rearWeakArcRad * 0.68 &&
-      toTargetDist <= 315;
+      Math.abs(wrapAngleRad(toTargetAng - rearAngle)) <= bs.rearWeakArcRad * 0.55 &&
+      toTargetDist <= 380;
     if (isBehind && bs.stage !== "STAGGERED") {
       bs.targetBehindTicks = (bs.targetBehindTicks ?? 0) + 1;
     } else {
       bs.targetBehindTicks = Math.max(0, (bs.targetBehindTicks ?? 0) - 2);
+      bs.rearWeakpointDamageAccum = (bs.rearWeakpointDamageAccum ?? 0) * 0.992;
     }
 
     const activeMove = bs.activeMoveId
@@ -1887,20 +2005,31 @@ export class ArenaSimulation {
       const dy = toTargetDy;
       const dist = toTargetDist;
 
-      // Stepped ~45° shuffle turning for Carapace Tyrant (creates crisp flanking windows!)
+      // Stepped shuffle turning with accelerating momentum when consecutive steps fail to square up!
       if (spec.steppedTurnAngleRad && spec.steppedTurnAngleRad > 0) {
         if ((bs.stepTurnPauseTicks ?? 0) > 0) {
           bs.stepTurnPauseTicks = (bs.stepTurnPauseTicks ?? 0) - 1;
         } else {
           const angleErr = wrapAngleRad(toTargetAng - boss.angle);
           if (Math.abs(angleErr) > 0.16) {
-            const stepMag = Math.min(Math.abs(angleErr), spec.steppedTurnAngleRad);
+            const misses = bs.stepTurnConsecutiveMisses ?? 0;
+            const stepAngle = spec.steppedTurnAngleRad * (1 + 0.28 * misses);
+            const stepMag = Math.min(Math.abs(angleErr), stepAngle);
             this.bossLockedAngle = wrapAngleRad(boss.angle + Math.sign(angleErr) * stepMag);
+            const remErr = Math.abs(angleErr) - stepMag;
+            if (remErr > 0.42) {
+              bs.stepTurnConsecutiveMisses = Math.min(3, misses + 1);
+            } else if (Math.abs(angleErr) <= 0.45) {
+              bs.stepTurnConsecutiveMisses = 0;
+            }
             const pauseBase =
               bs.phase === 2
                 ? spec.phase2SteppedTurnPauseTicks ?? 16
                 : spec.steppedTurnPauseTicks ?? 26;
-            bs.stepTurnPauseTicks = bs.enraged ? Math.max(10, Math.round(pauseBase * 0.75)) : pauseBase;
+            const scaledPause = Math.max(8, Math.round(pauseBase * Math.pow(0.72, misses)));
+            bs.stepTurnPauseTicks = bs.enraged ? Math.max(7, Math.round(scaledPause * 0.75)) : scaledPause;
+          } else {
+            bs.stepTurnConsecutiveMisses = 0;
           }
         }
       } else {
@@ -1926,6 +2055,15 @@ export class ArenaSimulation {
       }
 
       if (bs.autoCycleMoves) {
+        // Cut idle pause short if flanker has dumped heavy rear weak-point burst and Shell-Snap is ready!
+        if (
+          spec.id === "CARAPACE_TYRANT" &&
+          isBehind &&
+          (bs.rearWeakpointDamageAccum ?? 0) >= boss.maxHp * 0.10 &&
+          !this.bossMoveCooldowns.has("carapace_shell_snap")
+        ) {
+          bs.stageTicksRemaining = Math.min(bs.stageTicksRemaining, 5);
+        }
         bs.stageTicksRemaining--;
         if (bs.stageTicksRemaining <= 0) {
           const nextMove = this.pickNextBossMove(boss, dist, toTargetAng);
@@ -1946,7 +2084,7 @@ export class ArenaSimulation {
       const elapsed = bs.stageTotalTicks - bs.stageTicksRemaining;
       const progress = Math.max(0, Math.min(1, elapsed / Math.max(1, bs.stageTotalTicks)));
 
-      if (!activeMove.isPylonRelocate && !activeMove.noPivot) {
+      if (!activeMove.isPylonRelocate && !activeMove.noPivot && !activeMove.isRearCounterPivot) {
         const trackTarget = this.selectBossTarget(boss, Boolean(activeMove.targetFarthest));
         if (activeMove.shape === "TARGET_ZONE" && !activeMove.isMultiBarrage) {
           if (progress < 0.28) {
@@ -1985,6 +2123,21 @@ export class ArenaSimulation {
         bs.stageTicksRemaining = activeMove.activeTicks;
         bs.stageTotalTicks = activeMove.activeTicks;
         this.bossMoveHitPlayerIds.clear();
+        if (activeMove.isRearCounterPivot) {
+          // Snap 180° directly toward the flanker as the shock-jolt fires!
+          this.bossLockedAngle = toTargetAng;
+          bs.stepTurnConsecutiveMisses = 0;
+          this.emitCue(
+            "CALLOUT",
+            boss.x,
+            boss.y - boss.coreRadius - 24,
+            1.2,
+            activeMove.radius,
+            "#fb923c",
+            "SHELL-SNAP PIVOT!",
+            boss.id
+          );
+        }
         if (activeMove.isBurrowCharge || activeMove.isChargeDash) {
           this.bossChargeOriginX = boss.x;
           this.bossChargeOriginY = boss.y;
@@ -2004,12 +2157,22 @@ export class ArenaSimulation {
           ? innerR + (activeMove.radius - innerR) * progress
           : activeMove.radius;
 
-      // Active Boss Locomotion (Burrow Charge / Maw Lunge / Pylon Relocate)
+      // Active Boss Locomotion (Burrow Charge / Maw Lunge / Shell-Snap Sidestep / Pylon Relocate)
       let burrowCrashed = false;
       let crashLabel = "BURROW CRASH!";
       let crashRecoveryTicks = 132; // ~2.2s slumped recovery when baited into rock or rim!
 
-      if (activeMove.isChargeDash) {
+      if (activeMove.isRearCounterPivot) {
+        // Brisk lateral skitter (~104px over 12 ticks) while snapping 180° to reset rear camping!
+        const sideAng = this.bossLockedAngle + this.bossShellSnapSideSign * (Math.PI * 0.5);
+        stepBossKinematicTranslate(
+          boss,
+          Math.cos(sideAng) * 520,
+          Math.sin(sideAng) * 520,
+          SIM_CONFIG.dt,
+          this.arenaRadius
+        );
+      } else if (activeMove.isChargeDash) {
         this.bossChargePrevX = boss.x;
         this.bossChargePrevY = boss.y;
         const spd = activeMove.chargeSpeed ?? 960;
@@ -4084,6 +4247,13 @@ export class ArenaSimulation {
             if (activeMv?.noPivot) {
               // Keep boss angle rock-steady during no-pivot Tail Slam
               applyBossTurnTowards(creature, this.bossLockedAngle, Math.max(9.0, baseTurn * 3.5));
+            } else if (activeMv?.isRearCounterPivot) {
+              // Hold angle steady during TELL, then snap briskly 180° during ACTIVE & RECOVERY!
+              const snapStiff =
+                this.bossState.stage === "TELL"
+                  ? Math.max(9.0, baseTurn * 3.5)
+                  : Math.max(18.0, baseTurn * 5.0);
+              applyBossTurnTowards(creature, this.bossLockedAngle, snapStiff);
             } else {
               applyBossTurnTowards(
                 creature,
