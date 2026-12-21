@@ -1,4 +1,10 @@
-import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
+import {
+  CORE_BODY_PLANS,
+  ORGAN_SPECS,
+  SIM_CONFIG,
+  getOrganRankMassMult,
+  getOrganRankRadiusMult,
+} from "../config.ts";
 import { computeActiveSynergies } from "./synergies.ts";
 import type {
   ArenaToyEntity,
@@ -111,16 +117,21 @@ export function computeEffectiveDashParams(body: CreatureEntity): {
   maxCharges: number;
 } {
   const plan = CORE_BODY_PLANS[body.coreBodyPlan];
-  const jetCount = countMountedJets(body);
   const jetSpec = ORGAN_SPECS.JET_FLAGELLA;
-  const distBonus = Math.min(
-    SIM_CONFIG.dashJetDistanceBonusCap,
-    jetCount * (jetSpec.dashDistanceBonusFrac ?? 0.1)
-  );
-  const cdReduce = Math.min(
-    SIM_CONFIG.dashJetCooldownReduceCap,
-    jetCount * (jetSpec.dashCooldownReduceFrac ?? 0.08)
-  );
+  let distBonusRaw = 0;
+  let cdReduceRaw = 0;
+  for (let i = 0; i < body.organs.length; i++) {
+    const org = body.organs[i];
+    if (org.node.organId !== "JET_FLAGELLA" || org.disabledTicks > 0) continue;
+    const rank = org.node.rank ?? 1;
+    const rankDistExtra = rank === 3 ? 0.06 : rank === 2 ? 0.03 : 0;
+    const rankCdExtra = rank === 3 ? 0.03 : 0;
+    const apexCdExtra = org.node.isApex ? 0.04 : 0;
+    distBonusRaw += (jetSpec.dashDistanceBonusFrac ?? 0.1) + rankDistExtra;
+    cdReduceRaw += (jetSpec.dashCooldownReduceFrac ?? 0.08) + rankCdExtra + apexCdExtra;
+  }
+  const distBonus = Math.min(SIM_CONFIG.dashJetDistanceBonusCap + 0.12, distBonusRaw);
+  const cdReduce = Math.min(SIM_CONFIG.dashJetCooldownReduceCap + 0.10, cdReduceRaw);
   const metaCdMult = body.dashCooldownMult ?? 1;
   return {
     distancePx: plan.dashDistancePx * (1 + distBonus),
@@ -175,6 +186,9 @@ export function createCreatureEntity(params: {
     .slice(0, SIM_CONFIG.maxOrgansPerCreature)
     .map((node) => {
       const spec = ORGAN_SPECS[node.organId];
+      const rank = node.rank ?? 1;
+      const effRadius = spec.radius * getOrganRankRadiusMult(node.organId, rank);
+      const effMass = spec.mass * getOrganRankMassMult(node.organId, rank);
       return {
         node: { ...node },
         localX: node.localX,
@@ -182,8 +196,8 @@ export function createCreatureEntity(params: {
         worldX: params.x + node.localX,
         worldY: params.y + node.localY,
         worldAngle: params.angle + node.mountAngleRad,
-        radius: spec.radius,
-        mass: spec.mass,
+        radius: effRadius,
+        mass: effMass,
         restitution: spec.restitution,
         cooldownTicks: 0,
         maxCooldownTicks: spec.cooldownTicks,

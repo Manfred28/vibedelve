@@ -106,7 +106,8 @@ export interface ControlInput {
   aimWorldY?: number;     // World-space mouse target Y (MOUSE_AIM)
   hasAimTarget?: boolean; // True when mouse aim target is active
   scheme?: ControlScheme; // Defaults to "MOUSE_AIM"
-  clientTimestampMs?: number; // For Phase 3 host input-timestamped dodge rewind
+  inputSeq?: number; // Monotonic per-tick guest input sequence number
+  clientTimestampMs?: number; // Guest-only wall-clock timestamp for host 150ms dodge rewind
 }
 
 export interface MountedOrganState {
@@ -403,6 +404,8 @@ export interface BossRuntimeState {
   stageTotalTicks: number;
   stagger: number;
   maxStagger: number;
+  baseMaxStagger?: number;
+  staggerCount?: number;
   staggeredTicks: number;
   targetCreatureId: number | null;
   targetIsDecoy: boolean;
@@ -434,6 +437,7 @@ export interface CreatureEntity {
   cruiseMult: number;
   isPlayer: boolean;
   isHuman?: boolean;
+  isRemoteGuest?: boolean;      // True ONLY for remote co-op guest (never host/solo)
   peerId?: string;
   teamId?: number;
   isBoss?: boolean;
@@ -655,6 +659,7 @@ export interface SimSnapshot {
   hitStopTicks: number;
   cues: SimEventCue[];
   maxPenetrationSeen: number;
+  ackGuestInputSeq?: number; // Latest guest input sequence number applied by authoritative host
 }
 
 export type GameMode = "TRAINING_ARENA" | "BOSS_HUNT";

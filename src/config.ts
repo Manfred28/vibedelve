@@ -60,6 +60,8 @@ export interface OrganSpec {
   role: string;
   keybindHint: string;
   description: string;
+  rankPhysicalDesc: readonly [string, string]; // [Rank 2 upgrade, Rank 3 upgrade]
+  apexTraitDesc: string;
   accentColor: string;
   biomassCost: number;
   mass: number;
@@ -452,10 +454,23 @@ export const SIM_CONFIG = {
   spikeContactCooldownTicks: 12,
   heavyWeaponTelegraphTicks: 6,
 
+  // Difficulty Scaling (single source of truth for engine, UI, and docs)
+  difficultyScaling: {
+    NORMAL: { hpMult: 1.0, damageMult: 1.0, staggerMult: 1.0 },
+    HARD: { hpMult: 1.55, damageMult: 1.16, staggerMult: 1.18 },
+    NIGHTMARE: { hpMult: 2.25, damageMult: 1.28, staggerMult: 1.35 },
+  },
+
+  // Boss Stagger Escalation (prevents trivial chain-staggers)
+  bossStaggerEscalationPerTopple: 0.28, // +28% max stagger per topple
+  bossStaggerEscalationCapMult: 2.35,   // Caps at 2.35x base threshold
+
   // Loot, Rank, Item Level & Netcode Constants
   ilvlPowerBonusPerStep: 0.12,
   rankPowerMults: [1.0, 1.18, 1.38] as readonly [number, number, number],
   apexPowerBonus: 0.15,
+  apexCooldownMult: 0.85,    // Apex trait: -15% organ cooldown
+  apexStaggerBonus: 0.20,    // Apex trait: +20% stagger & part-break buildup
   dropPrimaryBaseChance: 0.35,
   dropPrimaryPerBreakChance: 0.15,
   dropPrimaryCapChance: 0.95,
@@ -515,6 +530,30 @@ export const SIM_CONFIG = {
   synergyWhirlpoolPullForce: 2200,
 } as const;
 
+export function getOrganRankRadiusMult(organId: OrganId, rank: 1 | 2 | 3 = 1): number {
+  if (rank <= 1) return 1.0;
+  const step = rank === 3 ? 2 : 1;
+  switch (organId) {
+    case "BONE_SPIKE":
+      return 1 + 0.18 * step; // 1.18x / 1.36x longer & thicker lance
+    case "CHITIN_PLATE":
+      return 1 + 0.16 * step; // 1.16x / 1.32x wider carapace shield
+    case "GRINDER_MAW":
+      return 1 + 0.14 * step; // 1.14x / 1.28x wider jaw hitbox
+    case "CALCIFIED_SPINE":
+      return 1 + 0.14 * step; // 1.14x / 1.28x extended reach
+    default:
+      return 1 + 0.08 * step; // Subtle physical growth on utility/ranged organs
+  }
+}
+
+export function getOrganRankMassMult(organId: OrganId, rank: 1 | 2 | 3 = 1): number {
+  if (organId === "CALCIFIED_SPINE") {
+    return rank === 3 ? 0.70 : rank === 2 ? 0.85 : 1.0; // Hollowed calcified bone is lighter
+  }
+  return 1.0;
+}
+
 export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
   // === Boss 1: Carapace Tyrant Pool (4) ===
   CALCIFIED_SPINE: {
@@ -528,6 +567,11 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "Passive Conduit",
     description:
       "Lightweight bone extension that amplifies melee whip reach and bridges 1-hop synergies between attached organs.",
+    rankPhysicalDesc: [
+      "R2: +14% physical reach & -15% bone mass",
+      "R3: +28% physical reach & -30% bone mass",
+    ],
+    apexTraitDesc: "Apex: +15% conduit resonance & +20% connected stagger transfer",
     accentColor: "#cbd5e1",
     biomassCost: 1,
     mass: 1.2,
@@ -546,6 +590,11 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "Passive / Whip Contact",
     description:
       "High-DPS calcified horn that scales with tip speed. Primary stagger builder on Lancer whips and close-range boss weak-point punishes.",
+    rankPhysicalDesc: [
+      "R2: +18% physical lance size & reach",
+      "R3: +36% lance size & faster strike cadence",
+    ],
+    apexTraitDesc: "Apex: -15% strike CD & +20% stagger impact",
     accentColor: "#f8fafc",
     biomassCost: 2,
     mass: 2.2,
@@ -568,6 +617,11 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "Passive Damage Reduction",
     description:
       "Invulnerable Depth-1 carapace plate that cuts incoming Core HP damage by 65% whenever boss blows or projectiles strike the shielded side.",
+    rankPhysicalDesc: [
+      "R2: +16% wider shield arc & 72% damage block",
+      "R3: +32% wider shield arc & 78% damage block",
+    ],
+    apexTraitDesc: "Apex: +5% bonus block & -15% synergy counter CD",
     accentColor: "#94a3b8",
     biomassCost: 4,
     mass: 6.5,
@@ -587,6 +641,11 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "Passive Close Contact",
     description:
       "Colossal Depth-1 mandible cluster delivering sustained melee DPS and bonus stagger/armor-cracking power against armored boss shells.",
+    rankPhysicalDesc: [
+      "R2: +14% wider mandible hitbox & faster chew",
+      "R3: +28% wider mandible hitbox & rapid shred",
+    ],
+    apexTraitDesc: "Apex: -15% chew CD & +20% stagger shred",
     accentColor: "#fb7185",
     biomassCost: 4,
     mass: 5.5,
@@ -612,6 +671,11 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "WASD / Space-Shift Dash",
     description:
       "Directional thruster that boosts swim acceleration and upgrades your universal Dash (+10% distance, -8% cooldown per Jet, up to 3 stacks).",
+    rankPhysicalDesc: [
+      "R2: +15% swim thrust & +3% extra dash reach",
+      "R3: +30% swim thrust, +6% dash reach & -3% dash CD",
+    ],
+    apexTraitDesc: "Apex: +12% burst thrust & -4% bonus dash CD",
     accentColor: "#38bdf8",
     biomassCost: 2,
     mass: 1.5,
@@ -633,6 +697,11 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "LMB / J Fire",
     description:
       "Fires focused acid globs with crisp recoil (~55% of melee DPS). Excels at breaking distant oversized boss organs and hitting exposed weak points safely.",
+    rankPhysicalDesc: [
+      "R2: +20% larger glob & pierces +1 target",
+      "R3: Twin-spread salvo (fires 2 angled piercing globs)",
+    ],
+    apexTraitDesc: "Apex: -15% fire CD & +20% stagger/part-break",
     accentColor: "#a3e635",
     biomassCost: 3,
     mass: 2.4,
@@ -657,6 +726,11 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "LMB / Hard Contact",
     description:
       "Detonates on command or heavy impact for high burst damage and stagger against bosses and minor waves, then regrows automatically after 6s.",
+    rankPhysicalDesc: [
+      "R2: +18% blast radius & -1s regrow time",
+      "R3: +36% blast radius & -2s regrow time",
+    ],
+    apexTraitDesc: "Apex: -15% regrow CD & +20% blast stagger",
     accentColor: "#ef4444",
     biomassCost: 2,
     mass: 2.0,
@@ -682,6 +756,11 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "LMB Latch / Dash Release",
     description:
       "Latches onto arena pylons, rocks, or the rim to zip rapidly across boss arenas and brace against recoil or knockback pulls.",
+    rankPhysicalDesc: [
+      "R2: +20% grapple range & +12% zip impulse",
+      "R3: +40% grapple range & +24% zip impulse",
+    ],
+    apexTraitDesc: "Apex: -15% hook CD & +20% reel momentum",
     accentColor: "#14b8a6",
     biomassCost: 3,
     mass: 2.3,
@@ -708,6 +787,11 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "LMB / J Fire",
     description:
       "Fires an elastic bio-tether that reels you rapidly into boss punish windows, drags minor enemies, or pulls a trapped co-op partner free.",
+    rankPhysicalDesc: [
+      "R2: +18% harpoon range & +20% reel pull",
+      "R3: +36% harpoon range & +40% reel pull",
+    ],
+    apexTraitDesc: "Apex: -15% harpoon CD & +20% impact stagger",
     accentColor: "#2dd4bf",
     biomassCost: 3,
     mass: 2.3,
@@ -732,6 +816,11 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "Passive Wire / LMB",
     description:
       "Kinetic bio-capacitor charging from movement and dashes. Links twin nodes with a live arc wire and discharges stagger bolts into nearby foes.",
+    rankPhysicalDesc: [
+      "R2: +22% arc range & +20% faster charge rate",
+      "R3: +44% arc range & chains lightning to a 2nd target",
+    ],
+    apexTraitDesc: "Apex: -15% discharge CD & +20% shock stagger",
     accentColor: "#818cf8",
     biomassCost: 2,
     mass: 1.6,
@@ -756,6 +845,11 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "RMB Utility",
     description:
       "Vents a 4.5s Ink Cloud with a quick evasion kick. Boss projectiles entering the cloud slow heavily and veer aside, shielding you and allies.",
+    rankPhysicalDesc: [
+      "R2: +22% larger Ink Cloud & +1s duration",
+      "R3: +44% larger Ink Cloud & +2s duration",
+    ],
+    apexTraitDesc: "Apex: -15% vent CD & +20% plume blast stagger",
     accentColor: "#a855f7",
     biomassCost: 3,
     mass: 2.1,
@@ -777,6 +871,11 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "RMB Utility",
     description:
       "Pressurized bladder that fires a radial repulse shockwave on RMB—scattering minor waves, staggering bosses up close, and bumping allies clear of danger.",
+    rankPhysicalDesc: [
+      "R2: +20% shockwave radius & +12% impulse",
+      "R3: +40% shockwave radius & +24% impulse",
+    ],
+    apexTraitDesc: "Apex: -15% shockwave CD & +20% wave stagger",
     accentColor: "#f59e0b",
     biomassCost: 3,
     mass: 2.6,

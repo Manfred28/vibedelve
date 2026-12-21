@@ -198,6 +198,7 @@ export interface PackedSnapshot {
   pr: PackedProjectileTuple[];
   te: PackedTetherTuple[];
   ev: PackedCueTuple[];
+  ack?: number; // Latest guest input sequence number applied by host
 }
 
 function buildSnapshotMeta(snapshot: SimSnapshot): SnapshotMeta {
@@ -395,6 +396,9 @@ export class SnapshotPacker {
       pr: projectiles,
       te: tethers,
       ev: cues,
+      ...(snapshot.ackGuestInputSeq !== undefined && snapshot.ackGuestInputSeq > 0
+        ? { ack: snapshot.ackGuestInputSeq }
+        : {}),
     };
   }
 }
@@ -572,6 +576,7 @@ export class SnapshotUnpacker {
       waveBannerLabel: packed.wbl ?? "",
       arenaRadius: this.meta.arenaRadius,
       currentStartRadius: this.meta.currentStartRadius,
+      ackGuestInputSeq: packed.ack,
       creatures,
       arenaToys: packed.ty.map((t) => ({
         id: t[0],

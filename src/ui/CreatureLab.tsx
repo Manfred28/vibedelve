@@ -50,11 +50,18 @@ import {
 import { wrapAngleRad } from "../sim/physics.ts";
 import {
   CLASS_SKILL_TREES,
+  bindBlueprintToOwnedInventory,
+  canSalvageOrganItem,
+  canSelectClassSkill,
   computePlayerModifiers,
-  getAvailableSkillPoints,
   getBestOwnedOrganItem,
   getBossExclusiveDropPool,
   getEffectiveOrganPowerMult,
+  getOrganSalvageEssence,
+  getRemainingSkillPoints,
+  getSpentSkillPoints,
+  getTotalSkillPoints,
+  getUnusedOwnedCount,
   isHuntUnlocked,
 } from "../sim/progression.ts";
 import { createStarterBlueprint } from "../sim/starters.ts";
@@ -91,7 +98,8 @@ interface CreatureLabProps {
   onResetToStarter: () => void;
   onSelectHunt: (bossId: BossId, difficulty: BossDifficulty) => void;
   onLaunchHunt: (bossId: BossId, difficulty: BossDifficulty) => void;
-  onMergeOrgans: (organId: OrganId, ilvl: OrganIlvl, fromRank: 1 | 2) => void;
+  onMergeOrgans: (organId: OrganId, ilvl: OrganIlvl, fromRank: 1 | 2, isApex: boolean) => void;
+  onSalvageOrgan: (instanceId: string) => void;
   onInvestEssence: (statId: EssenceStatId, amount: number) => void;
   onSelectSkill: (body: CoreBodyPlanId, skillId: string) => void;
   onRespecSkills: (body: CoreBodyPlanId) => void;
@@ -198,6 +206,7 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
   onSelectHunt,
   onLaunchHunt,
   onMergeOrgans,
+  onSalvageOrgan,
   onInvestEssence,
   onSelectSkill,
   onRespecSkills,
@@ -344,10 +353,15 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
       });
 
       let mirrorNode: OrganNode | null = null;
+      const unusedCopies =
+        source.kind === "PALETTE"
+          ? getUnusedOwnedCount(inventoryRef.current, bp, organId)
+          : 2;
       if (
         snap.valid &&
         mirrorRef.current &&
         source.kind === "PALETTE" &&
+        unusedCopies >= 2 &&
         Math.abs(snap.node.localY) > 12
       ) {
         const withPrimary = [...baseNodes, snap.node];
@@ -382,6 +396,12 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
     (organId: OrganId) => {
       soundEngine.unlock();
       const bp = blueprintRef.current;
+      const unused = getUnusedOwnedCount(inventoryRef.current, bp, organId);
+      if (unused <= 0) {
+        const poolLabel = BOSS_POOL_LABELS[ORGAN_SPECS[organId].bossPool] ?? "Boss";
+        flashNote(`No spare ${ORGAN_SPECS[organId].shortLabel} owned — hunt ${poolLabel} for drops`);
+        return;
+      }
       const node = findAutoSnapNode(bp.organs, organId, budget, bp.coreBodyPlan);
       if (!node) {
         const cost = ORGAN_SPECS[organId].biomassCost;
@@ -392,8 +412,11 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
         }
         return;
       }
-      const nextOrgans = [...bp.organs, decorateWithBestItem(node)];
-      onUpdateBlueprint({ ...bp, organs: nextOrgans });
+      const nextBp = bindBlueprintToOwnedInventory(
+        { ...bp, organs: [...bp.organs, decorateWithBestItem(node)] },
+        inventoryRef.current
+      );
+      onUpdateBlueprint(nextBp);
       setSelectedNodeId(node.nodeId);
       soundEngine.play("ORGAN_SNAP", 0.7);
     },
@@ -484,8 +507,13 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
 
       const bp = blueprintRef.current;
       if (source.kind === "PALETTE") {
+        const unused = getUnusedOwnedCount(inventoryRef.current, bp, source.organId);
+        if (unused <= 0) {
+          flashNote(`No spare ${ORGAN_SPECS[source.organId].shortLabel} owned`);
+          return;
+        }
         const nextOrgans = [...bp.organs, decorateWithBestItem(preview.node)];
-        if (preview.mirrorNode) {
+        if (preview.mirrorNode && unused >= 2) {
           const check = validateOrganPlacement(
             nextOrgans,
             preview.mirrorNode,
@@ -502,14 +530,18 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
             );
           }
         }
-        onUpdateBlueprint({ ...bp, organs: nextOrgans });
+        onUpdateBlueprint(
+          bindBlueprintToOwnedInventory({ ...bp, organs: nextOrgans }, inventoryRef.current)
+        );
         setSelectedNodeId(preview.node.nodeId);
         soundEngine.play("ORGAN_SNAP", 0.75);
       } else {
         const desc = getDescendantNodeIds(bp.organs, source.nodeId);
         const remaining = bp.organs.filter((o) => !desc.has(o.nodeId));
         const nextOrgans = [...remaining, decorateWithBestItem(preview.node)];
-        onUpdateBlueprint({ ...bp, organs: nextOrgans });
+        onUpdateBlueprint(
+          bindBlueprintToOwnedInventory({ ...bp, organs: nextOrgans }, inventoryRef.current)
+        );
         setSelectedNodeId(preview.node.nodeId);
         soundEngine.play("ORGAN_SNAP", 0.7);
       }
@@ -809,22 +841,37 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
     [inspectedOrganId]
   );
 
-  // Inventory grouping for Loot & Merge tab
+  // Inventory grouping for Loot & Merge tab (strictly separates Apex and non-Apex buckets)
   const mergeableGroups = useMemo(() => {
     return ALL_ORGAN_IDS.map((organId) => {
       const items = profile.inventory.filter((it) => it.organId === organId);
       const best = getBestOwnedOrganItem(profile.inventory, organId);
-      const buckets: { ilvl: OrganIlvl; rank: 1 | 2 | 3; count: number; apexCount: number }[] = [];
+      const buckets: {
+        ilvl: OrganIlvl;
+        rank: 1 | 2 | 3;
+        isApex: boolean;
+        count: number;
+        salvageableItem: (typeof items)[number] | null;
+        salvageEssence: number;
+      }[] = [];
       for (const ilvl of [1, 2, 3] as OrganIlvl[]) {
         for (const rank of [1, 2, 3] as (1 | 2 | 3)[]) {
-          const matched = items.filter((it) => it.ilvl === ilvl && it.rank === rank);
-          if (matched.length > 0) {
-            buckets.push({
-              ilvl,
-              rank,
-              count: matched.length,
-              apexCount: matched.filter((m) => m.isApex).length,
-            });
+          for (const isApex of [false, true]) {
+            const matched = items.filter(
+              (it) => it.ilvl === ilvl && it.rank === rank && it.isApex === isApex
+            );
+            if (matched.length > 0) {
+              const salvageable =
+                matched.find((m) => canSalvageOrganItem(profile.inventory, m)) ?? null;
+              buckets.push({
+                ilvl,
+                rank,
+                isApex,
+                count: matched.length,
+                salvageableItem: salvageable,
+                salvageEssence: getOrganSalvageEssence(matched[0]),
+              });
+            }
           }
         }
       }
@@ -832,8 +879,12 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
     });
   }, [profile.inventory]);
 
-  const availableSkillPoints = getAvailableSkillPoints(profile);
+  const totalSkillPoints = getTotalSkillPoints(profile);
+  const spentSkillPoints = getSpentSkillPoints(profile);
+  const remainingSkillPoints = getRemainingSkillPoints(profile);
   const selectedSkillIds = profile.selectedSkills[profile.activeBody] ?? [];
+  const rank2BonusPct = Math.round((SIM_CONFIG.rankPowerMults[1] - 1) * 100);
+  const rank3BonusPct = Math.round((SIM_CONFIG.rankPowerMults[2] - 1) * 100);
   const activeBossSpec =
     BOSS_SPECS[profile.selectedBossId === "TRAINING_DUMMY" ? "CARAPACE_TYRANT" : profile.selectedBossId];
 
@@ -1035,12 +1086,15 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
                 {ALL_ORGAN_IDS.map((organId) => {
                   const spec = ORGAN_SPECS[organId];
                   const best = getBestOwnedOrganItem(profile.inventory, organId);
+                  const ownedCount = profile.inventory.filter((i) => i.organId === organId).length;
+                  const unusedCount = getUnusedOwnedCount(profile.inventory, blueprint, organId);
                   const affordable = spec.biomassCost <= remainingBiomass;
+                  const canAttach = unusedCount > 0 && affordable && !testDriveMode;
                   return (
                     <div
                       key={organId}
                       onPointerDown={(e) => {
-                        if (testDriveMode || !affordable) return;
+                        if (!canAttach) return;
                         soundEngine.unlock();
                         const source: DragSource = { kind: "PALETTE", organId };
                         dragSourceRef.current = source;
@@ -1048,26 +1102,38 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
                         setDragPreview(computeDragPreviewAt(source, lx, ly));
                       }}
                       onClick={() => {
-                        if (!testDriveMode && affordable) {
+                        if (testDriveMode) return;
+                        if (unusedCount <= 0) {
+                          flashNote(
+                            ownedCount === 0
+                              ? `Locked — drops from ${BOSS_POOL_LABELS[spec.bossPool] ?? "Boss"}`
+                              : `All ${ownedCount} owned ${spec.shortLabel} mounted`
+                          );
+                          return;
+                        }
+                        if (affordable) {
                           handleQuickAttach(organId);
                         }
                       }}
                       onMouseEnter={() => setHoveredOrganId(organId)}
                       onMouseLeave={() => setHoveredOrganId(null)}
                       className={`p-2 rounded-xl border flex items-center gap-2.5 transition-colors ${
-                        affordable && !testDriveMode
+                        canAttach
                           ? "bg-[#091826]/80 border-slate-800 hover:border-cyan-400/50 cursor-grab active:cursor-grabbing"
-                          : "bg-[#07121d]/50 border-slate-800/50 opacity-45 cursor-not-allowed"
+                          : "bg-[#07121d]/50 border-slate-800/50 opacity-50 cursor-not-allowed"
                       }`}
                     >
                       <div
-                        className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 relative"
                         style={{
                           backgroundColor: `${spec.accentColor}1c`,
                           border: `1px solid ${spec.accentColor}55`,
                         }}
                       >
                         <OrganIcon organId={organId} className="w-4 h-4" />
+                        {ownedCount === 0 && (
+                          <Lock className="w-3 h-3 text-slate-300 absolute -bottom-1 -right-1 bg-slate-950 rounded-full p-0.5" />
+                        )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
@@ -1079,10 +1145,21 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
                           </span>
                         </div>
                         <div className="text-[10px] text-slate-400 truncate">
-                          {best
-                            ? `R${best.rank} · ilvl ${best.ilvl}${best.isApex ? " · APEX" : ""}`
-                            : "R1 · ilvl 1"}{" "}
-                          · {BOSS_POOL_LABELS[spec.bossPool] ?? "Core"} pool
+                          {ownedCount === 0 ? (
+                            <span className="text-amber-300/80">
+                              Drop: {BOSS_POOL_LABELS[spec.bossPool] ?? "Boss"}
+                            </span>
+                          ) : (
+                            <>
+                              <span className={unusedCount > 0 ? "text-emerald-300" : "text-slate-500"}>
+                                {unusedCount}/{ownedCount} free
+                              </span>
+                              {" · "}
+                              {best
+                                ? `R${best.rank} i${best.ilvl}${best.isApex ? " APEX" : ""}`
+                                : "R1 i1"}
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1305,6 +1382,13 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
                 <p className="text-xs text-slate-300 leading-relaxed">
                   {ORGAN_SPECS[inspectedOrganId].description}
                 </p>
+                <div className="text-[10px] text-cyan-200/85 leading-snug flex flex-col gap-0.5 mt-0.5">
+                  <span>{ORGAN_SPECS[inspectedOrganId].rankPhysicalDesc[0]}</span>
+                  <span>{ORGAN_SPECS[inspectedOrganId].rankPhysicalDesc[1]}</span>
+                  <span className="text-amber-300/90">
+                    {ORGAN_SPECS[inspectedOrganId].apexTraitDesc}
+                  </span>
+                </div>
                 {inspectedSynergies.length > 0 && (
                   <div className="mt-1 flex flex-col gap-1">
                     {inspectedSynergies.map((entry) => (
@@ -1481,12 +1565,14 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
                 Organ Specimen Vault &amp; Rank Merging
               </h2>
               <p className="text-xs text-slate-400 mt-1">
-                Merge duplicate specimens of matching item level: <strong className="text-slate-200">3× Rank 1 → Rank 2</strong> (+18% power) and <strong className="text-slate-200">2× Rank 2 → Rank 3</strong> (+36% power). Equipped organs automatically use your strongest owned copy.
+                Merge duplicate specimens of matching item level and Apex status:{" "}
+                <strong className="text-slate-200">3× Rank 1 → Rank 2</strong> (+{rank2BonusPct}% power + physical upgrade) and{" "}
+                <strong className="text-slate-200">2× Rank 2 → Rank 3</strong> (+{rank3BonusPct}% power + mastery upgrade). Apex organs merge only with Apex. Salvage spare drops for Essence.
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {mergeableGroups.map(({ organId, best, buckets }) => {
+              {mergeableGroups.map(({ organId, total, best, buckets }) => {
                 const spec = ORGAN_SPECS[organId];
                 const bestMult = best
                   ? getEffectiveOrganPowerMult(best.rank, best.ilvl, best.isApex)
@@ -1494,7 +1580,11 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
                 return (
                   <div
                     key={organId}
-                    className="p-4 rounded-2xl bg-[#071522] border border-slate-800 flex flex-col gap-3"
+                    className={`p-4 rounded-2xl border flex flex-col gap-3 ${
+                      total > 0
+                        ? "bg-[#071522] border-slate-800"
+                        : "bg-[#061019] border-slate-900 opacity-65"
+                    }`}
                   >
                     <div className="flex items-center gap-3">
                       <div
@@ -1511,45 +1601,78 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
                           {spec.name}
                         </div>
                         <div className="text-[11px] font-mono text-cyan-300 tabular-nums">
-                          Best: R{best?.rank ?? 1} · ilvl {best?.ilvl ?? 1}
-                          {best?.isApex ? " · APEX" : ""} ({Math.round(bestMult * 100)}%)
+                          {best ? (
+                            <>
+                              Best: R{best.rank} · ilvl {best.ilvl}
+                              {best.isApex ? " · APEX" : ""} ({Math.round(bestMult * 100)}%)
+                            </>
+                          ) : (
+                            <span className="text-amber-300/80">
+                              Unowned · {BOSS_POOL_LABELS[spec.bossPool] ?? "Boss"} drop
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
 
                     <div className="flex flex-col gap-1.5 border-t border-slate-800/70 pt-2.5">
-                      {buckets.map((b) => {
-                        const needed = b.rank === 1 ? 3 : b.rank === 2 ? 2 : Infinity;
-                        const canMerge = (b.rank === 1 || b.rank === 2) && b.count >= needed;
-                        return (
-                          <div
-                            key={`${b.ilvl}-${b.rank}`}
-                            className="flex items-center justify-between text-xs font-mono tabular-nums"
-                          >
-                            <span className="text-slate-300">
-                              ilvl {b.ilvl} · R{b.rank} ×{b.count}
-                              {b.apexCount > 0 ? ` (${b.apexCount} Apex)` : ""}
-                            </span>
-                            {b.rank < 3 && (
-                              <button
-                                disabled={!canMerge}
-                                onClick={() => {
-                                  soundEngine.unlock();
-                                  onMergeOrgans(organId, b.ilvl, b.rank as 1 | 2);
-                                  soundEngine.play("ORGAN_SNAP", 0.9);
-                                }}
-                                className={`px-2.5 py-1 rounded-md text-[10px] font-semibold transition-colors ${
-                                  canMerge
-                                    ? "bg-cyan-400 hover:bg-cyan-300 text-slate-950 cursor-pointer"
-                                    : "bg-slate-900 text-slate-500 cursor-not-allowed"
-                                }`}
+                      {buckets.length === 0 ? (
+                        <div className="text-[11px] text-slate-500">
+                          Hunt {BOSS_POOL_LABELS[spec.bossPool] ?? "bosses"} to unlock specimens.
+                        </div>
+                      ) : (
+                        buckets.map((b) => {
+                          const needed = b.rank === 1 ? 3 : b.rank === 2 ? 2 : Infinity;
+                          const canMerge = (b.rank === 1 || b.rank === 2) && b.count >= needed;
+                          return (
+                            <div
+                              key={`${b.ilvl}-${b.rank}-${b.isApex ? "apex" : "std"}`}
+                              className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums"
+                            >
+                              <span
+                                className={
+                                  b.isApex ? "text-amber-300 font-semibold" : "text-slate-300"
+                                }
                               >
-                                Merge ({b.count}/{needed})
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
+                                ilvl {b.ilvl} · R{b.rank}
+                                {b.isApex ? " APEX" : ""} ×{b.count}
+                              </span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {b.salvageableItem && (
+                                  <button
+                                    onClick={() => {
+                                      soundEngine.unlock();
+                                      onSalvageOrgan(b.salvageableItem!.instanceId);
+                                      soundEngine.play("UI_CLICK", 0.7);
+                                    }}
+                                    title="Salvage 1 copy for Essence"
+                                    className="px-2 py-1 rounded-md text-[10px] font-semibold bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 transition-colors cursor-pointer"
+                                  >
+                                    +{b.salvageEssence}E
+                                  </button>
+                                )}
+                                {b.rank < 3 && (
+                                  <button
+                                    disabled={!canMerge}
+                                    onClick={() => {
+                                      soundEngine.unlock();
+                                      onMergeOrgans(organId, b.ilvl, b.rank as 1 | 2, b.isApex);
+                                      soundEngine.play("ORGAN_SNAP", 0.9);
+                                    }}
+                                    className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-colors ${
+                                      canMerge
+                                        ? "bg-cyan-400 hover:bg-cyan-300 text-slate-950 cursor-pointer"
+                                        : "bg-slate-900 text-slate-500 cursor-not-allowed"
+                                    }`}
+                                  >
+                                    Merge ({b.count}/{needed})
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
                     </div>
                   </div>
                 );
@@ -1675,7 +1798,7 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
                   {corePlan.name} Class Skill Tree
                 </h2>
                 <p className="text-xs text-slate-400 mt-1">
-                  First clears unlock up to 3 Skill Points (1 choice per row). Respec freely at any time in the hub.
+                  Each of the 9 unique first clears grants 1 Skill Point (9 total across all 3 body trees). Respec freely at any time in the hub.
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -1690,7 +1813,7 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
                           : "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200"
                       }`}
                     >
-                      {CORE_BODY_PLANS[pid].name}
+                      {CORE_BODY_PLANS[pid].name} ({(profile.selectedSkills[pid] ?? []).length}/3)
                     </button>
                   ))}
                 </div>
@@ -1707,29 +1830,43 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
             </div>
 
             <div className="text-xs font-mono text-cyan-200 tabular-nums">
-              Unlocked Rows: {availableSkillPoints} / 3 (from {profile.firstClears.length} unique boss clears)
+              Available Skill Points: {remainingSkillPoints} · Spent: {spentSkillPoints}/{totalSkillPoints} (from {profile.firstClears.length}/9 unique first clears)
             </div>
 
             <div className="flex flex-col gap-4">
               {([1, 2, 3] as const).map((rowNum) => {
-                const rowUnlocked = availableSkillPoints >= rowNum;
                 const rowNodes = CLASS_SKILL_TREES[profile.activeBody].filter(
                   (n) => n.row === rowNum
                 );
+                const rowAlreadyChosen = rowNodes.some((n) => selectedSkillIds.includes(n.id));
+                const prevRowChosen =
+                  rowNum === 1 ||
+                  CLASS_SKILL_TREES[profile.activeBody]
+                    .filter((n) => n.row === rowNum - 1)
+                    .some((n) => selectedSkillIds.includes(n.id));
+                const rowCanPick = rowAlreadyChosen || (prevRowChosen && remainingSkillPoints > 0);
                 return (
                   <div key={rowNum} className="flex flex-col gap-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                        Row {rowNum} {rowUnlocked ? "· Unlocked" : `· Requires ${rowNum} First Clear${rowNum > 1 ? "s" : ""}`}
+                        Row {rowNum}{" "}
+                        {rowAlreadyChosen
+                          ? "· Active (free swap)"
+                          : !prevRowChosen
+                          ? `· Pick a Row ${rowNum - 1} skill first`
+                          : remainingSkillPoints > 0
+                          ? "· Ready to unlock (1 SP)"
+                          : "· Needs 1 unspent Skill Point"}
                       </span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {rowNodes.map((node) => {
                         const chosen = selectedSkillIds.includes(node.id);
+                        const selectable = canSelectClassSkill(profile, profile.activeBody, node.id);
                         return (
                           <button
                             key={node.id}
-                            disabled={!rowUnlocked}
+                            disabled={!selectable}
                             onClick={() => {
                               soundEngine.unlock();
                               onSelectSkill(profile.activeBody, node.id);
@@ -1738,7 +1875,7 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
                             className={`p-4 rounded-2xl border text-left transition-all ${
                               chosen
                                 ? "bg-cyan-500/18 border-cyan-400 text-slate-50 cursor-pointer"
-                                : rowUnlocked
+                                : rowCanPick && selectable
                                 ? "bg-[#071522] border-slate-800 hover:border-cyan-400/50 text-slate-200 cursor-pointer"
                                 : "bg-slate-950/60 border-slate-900 text-slate-500 opacity-60 cursor-not-allowed"
                             }`}

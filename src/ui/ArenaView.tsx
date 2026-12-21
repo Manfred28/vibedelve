@@ -58,7 +58,7 @@ export interface CoopHuntSession {
   localCreatureId: number;
   allyBlueprint?: CreatureBlueprint;
   allyName?: string;
-  guestInputRef: React.MutableRefObject<ControlInput | null>;
+  guestInputQueueRef: React.MutableRefObject<import("../net/guestPredictor.ts").HostGuestInputQueue>;
   incomingSnapshotsRef: React.MutableRefObject<PackedSnapshot[]>;
 }
 
@@ -406,15 +406,20 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
           }
         }
 
-        // 2. Fixed 60Hz local guest prediction + stamped input send to host
+        // 2. Fixed 60Hz local guest prediction + sequenced redundant input bundle to host
         acc += dt;
         while (acc >= SIM_CONFIG.dt) {
-          const stampedInput: ControlInput = {
-            ...(inputRef.current ?? NEUTRAL_INPUT),
-            clientTimestampMs: now,
-          };
-          guestPredictor.predictLocalStep(stampedInput, now);
-          coopSession.net.sendInput(coopSession.hostPeerId, localCreatureId, stampedInput);
+          const clientWallMs = Date.now();
+          const stepRes = guestPredictor.predictLocalStep(
+            inputRef.current ?? NEUTRAL_INPUT,
+            clientWallMs
+          );
+          coopSession.net.sendInput(
+            coopSession.hostPeerId,
+            localCreatureId,
+            stepRes.input,
+            stepRes.redundantHistory
+          );
           particlesRef.current.update(SIM_CONFIG.dt);
           acc -= SIM_CONFIG.dt;
         }
@@ -436,12 +441,24 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
         if (!allowPause) {
           acc += dt;
           while (acc >= SIM_CONFIG.dt) {
+            // Host and solo players NEVER stamp clientTimestampMs (dodge rewind is remote-guest only!)
             const localInput: ControlInput = {
               ...(inputRef.current ?? NEUTRAL_INPUT),
-              clientTimestampMs: now,
+              clientTimestampMs: undefined,
             };
-            const allyInput = isHost && coopSession ? coopSession.guestInputRef.current ?? NEUTRAL_INPUT : undefined;
-            snap = sim.step(localInput, allyInput);
+            const allyInput =
+              isHost && coopSession
+                ? coopSession.guestInputQueueRef.current.popForTick(NEUTRAL_INPUT)
+                : undefined;
+            const guestPeerId = isHost && coopSession ? coopSession.remotePeerIds[0] : undefined;
+            const guestClockOffsetMs =
+              guestPeerId && coopSession
+                ? coopSession.net.getEstimatedClockOffsetMs(guestPeerId)
+                : 0;
+            snap = sim.step(localInput, allyInput, {
+              hostNowMs: Date.now(),
+              guestClockOffsetMs,
+            });
             particlesRef.current.ingestSnapshot(snap, localCreatureId);
             particlesRef.current.update(SIM_CONFIG.dt);
             processCuesAndMetrics(snap, localCreatureId);

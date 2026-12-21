@@ -49,7 +49,7 @@ function renderTutorialScene(
       autoCycleBossMoves: false,
     });
     const playerId = sim.getPlayer().id;
-    sim.triggerBossMove("tyrant_crusher_sweep");
+    sim.triggerBossMove("carapace_claw_sweep");
     for (let t = 0; t < 26; t++) {
       const p = sim.getPlayer();
       const snap = sim.step(

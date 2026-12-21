@@ -86,6 +86,7 @@ export interface CompactControlInput {
   ay?: number;
   ha?: 0 | 1;
   sc: "M" | "K" | "T";
+  seq?: number;
   ts?: number;
 }
 
@@ -106,6 +107,9 @@ export function packControlInput(input: ControlInput): CompactControlInput {
     packed.ax = Math.round(input.aimWorldX * 10) / 10;
     packed.ay = Math.round(input.aimWorldY * 10) / 10;
     packed.ha = 1;
+  }
+  if (input.inputSeq !== undefined) {
+    packed.seq = input.inputSeq;
   }
   if (input.clientTimestampMs !== undefined) {
     packed.ts = Math.round(input.clientTimestampMs);
@@ -128,6 +132,7 @@ export function unpackControlInput(packed: CompactControlInput): ControlInput {
     aimWorldY: packed.ay,
     hasAimTarget: packed.ha === 1,
     scheme,
+    inputSeq: packed.seq,
     clientTimestampMs: packed.ts,
   };
 }
@@ -198,6 +203,7 @@ export type NetMessage =
       peerId: string;
       creatureId: number;
       input: CompactControlInput;
+      recent?: CompactControlInput[]; // Last few inputs sent redundantly to survive packet loss
     }
   | {
       type: "snapshot";
@@ -781,13 +787,27 @@ export class P2PNetworkManager {
     return byteLen;
   }
 
-  sendInput(hostPeerId: string, creatureId: number, input: ControlInput): void {
+  private peerClockOffsetMs = new Map<string, number>();
+
+  getEstimatedClockOffsetMs(peerId: string): number {
+    return this.peerClockOffsetMs.get(peerId) ?? 0;
+  }
+
+  sendInput(
+    hostPeerId: string,
+    creatureId: number,
+    input: ControlInput,
+    redundantHistory?: readonly ControlInput[]
+  ): void {
     this.sendRealtime(
       {
         type: "input",
         peerId: this.localPeerId,
         creatureId,
         input: packControlInput(input),
+        ...(redundantHistory && redundantHistory.length > 0
+          ? { recent: redundantHistory.map((r) => packControlInput(r)) }
+          : {}),
       },
       { toPeerId: hostPeerId }
     );
@@ -892,6 +912,14 @@ export class P2PNetworkManager {
       if (rec) {
         const rtt = Math.max(0, performance.now() - rec.sentAt);
         this.diagnostics.recordRtt(fromPeerId, rtt);
+        // Estimate offset such that peerClockMs + offset ≈ localClockMs
+        const estimatedPeerNow = env.msg.peerTime + rtt * 0.5;
+        const sampleOffset = Date.now() - estimatedPeerNow;
+        const prevOffset = this.peerClockOffsetMs.get(fromPeerId);
+        this.peerClockOffsetMs.set(
+          fromPeerId,
+          prevOffset === undefined ? sampleOffset : prevOffset * 0.75 + sampleOffset * 0.25
+        );
         this.emitDiag();
       }
       return;

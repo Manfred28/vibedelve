@@ -39,6 +39,27 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id: string) {
+            if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+              return 'react-vendor';
+            }
+            if (id.includes('node_modules/lucide-react')) {
+              return 'ui-icons';
+            }
+            if (id.includes('node_modules/trystero') || id.includes('node_modules/nostr-tools') || id.includes('node_modules/@noble')) {
+              return 'net-vendor';
+            }
+            if (id.includes('/src/sim/') || id.includes('/src/render/')) {
+              return 'game-engine';
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.

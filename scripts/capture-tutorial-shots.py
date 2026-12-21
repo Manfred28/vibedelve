@@ -18,13 +18,11 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "public" / "tutorial"
 PORT = 4179
 SCENES = [
-    "slipstream",
-    "armor-crack",
-    "melee-whip",
-    "telegraph",
-    "billiard-mine",
-    "maps-sudden-death",
-    "core-hulls",
+    "dash-evade",
+    "three-bodies",
+    "boss-telegraphs",
+    "boss-breakables",
+    "weakpoint-stagger",
     "bio-anchor",
     "voltaic-ink",
 ]

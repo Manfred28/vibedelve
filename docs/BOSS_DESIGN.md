@@ -28,9 +28,10 @@ This document is the **binding design contract** for every boss and minor enemy 
      4. Increase personal loot drop odds for that fight (`+15%` primary roll per break up to `95%`, `+10%` bonus roll per break, `+2%` Nightmare Apex chance per break).
    - Breakables **regrow after ~20s** *(default)* with an unmistakable pulsing bud telegraph before restoring the organ and its move.
 
-5. **Stagger Meter & Topple Window**
-   - Filled by weak-point hits, organ breaks, heavy melee/whip impacts, Lancer dash-end strikes, and Bastion perfect-timed Braces.
-   - At 100% stagger, the boss **topples for ~3.0s** *(default)*: active moves are interrupted, movement halts, and the boss's exposed core takes heavily increased damage.
+5. **Stagger Meter, Escalation & Topple Window**
+   - Filled by weak-point hits, organ breaks, heavy melee/whip impacts, Lancer dash-end strikes, and Bastion perfect-timed Braces / Siege Bull-Rush rams.
+   - Passive chip hits against an intact armored front shell have dampened stagger efficiency (`0.45 + 0.55 * armorPierce`) so sustained chip cannot trivially stunlock a boss; armor-piercing strikes, rear weak-point hits, and organ breaks remain the primary stagger engines.
+   - At 100% stagger, the boss **topples for ~3.0s** *(default)*: active moves are interrupted, movement halts, and the boss's exposed core takes heavily increased damage. Upon recovery, the boss's max stagger threshold escalates by **`+28%` per topple** (capped at **`2.35×`** base) so bosses remain threatening deep into the hunt.
 
 ---
 
@@ -107,7 +108,7 @@ This document is the **binding design contract** for every boss and minor enemy 
 
 - Boss threat is **100% deterministic and visible** via a target marker on the targeted hunter.
 - Threat score combines: proximity weight + decaying recent damage + stickiness timer (prevents rapid flip-flopping).
-- Specific moves may explicitly override threat to target the **farthest player** (anti-turret check) or temporarily lock onto a **Drifter ink decoy**.
+- Specific moves may explicitly override threat to target the **farthest player** (anti-turret check). *(Drifter's Ink Decoy / taunt mechanic was permanently removed per user direction and replaced by Drifter's arrival Resonance Well.)*
 - **Mandatory Anti-Kite / Ranged-Threat Rule (All Real Bosses):** No boss may be passively farmed from long range without threat. Every real boss must actively close distance (mobile chassis, charges, or pylon relocations) **AND** carry at least one long-range pressure move (`rangeBand: "FAR"` — e.g., `Burrow Charge`, `Siege Barrage`, `Harpoon`) that specifically punishes stationary ranged campers (such as a Drifter holding position inside a Resonance Well).
 
 ---

@@ -229,9 +229,86 @@ export function isHuntUnlocked(
   return step.stepIndex <= progressionStep;
 }
 
+export const STARTER_MIN_ORGAN_COUNTS: Partial<Record<OrganId, number>> = {
+  JET_FLAGELLA: 2,
+  BONE_SPIKE: 1,
+  RECOIL_SPITTER: 1,
+};
+
+function deterministicHashHex(seedStr: string): string {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+export function getTotalSkillPoints(profile: PlayerProfile): number {
+  // Each of the 9 unique first clears grants 1 skill point (9 total across 3 bodies × 3 rows)
+  return Math.min(9, profile.firstClears.length);
+}
+
+export function getSpentSkillPoints(profile: PlayerProfile): number {
+  let total = 0;
+  for (const body of ALL_CORE_BODY_PLAN_IDS) {
+    total += (profile.selectedSkills[body] ?? []).length;
+  }
+  return total;
+}
+
+export function getRemainingSkillPoints(profile: PlayerProfile): number {
+  return Math.max(0, getTotalSkillPoints(profile) - getSpentSkillPoints(profile));
+}
+
 export function getAvailableSkillPoints(profile: PlayerProfile): number {
-  // Each unique first clear grants 1 skill point, capped at 3 rows per body (still visible count up to 9)
-  return Math.min(3, profile.firstClears.length);
+  return getTotalSkillPoints(profile);
+}
+
+export function canSelectClassSkill(
+  profile: PlayerProfile,
+  body: CoreBodyPlanId,
+  skillId: string
+): boolean {
+  const tree = CLASS_SKILL_TREES[body];
+  const target = tree.find((n) => n.id === skillId);
+  if (!target) return false;
+  const chosen = profile.selectedSkills[body] ?? [];
+  if (chosen.includes(skillId)) return true;
+
+  // Row prerequisite: Row 2 requires a Row 1 pick on this body; Row 3 requires Row 2.
+  if (target.row > 1) {
+    const prevRowIds = new Set(tree.filter((n) => n.row === target.row - 1).map((n) => n.id));
+    const hasPrevRow = chosen.some((id) => prevRowIds.has(id));
+    if (!hasPrevRow) return false;
+  }
+
+  // Swapping within an already-purchased row on this body is free.
+  const sameRowIds = new Set(tree.filter((n) => n.row === target.row).map((n) => n.id));
+  const alreadyHasRow = chosen.some((id) => sameRowIds.has(id));
+  if (alreadyHasRow) return true;
+
+  return getRemainingSkillPoints(profile) > 0;
+}
+
+export function selectClassSkill(
+  profile: PlayerProfile,
+  body: CoreBodyPlanId,
+  skillId: string
+): PlayerProfile {
+  if (!canSelectClassSkill(profile, body, skillId)) return profile;
+  const tree = CLASS_SKILL_TREES[body];
+  const target = tree.find((n) => n.id === skillId);
+  if (!target) return profile;
+  const sameRowIds = new Set(tree.filter((n) => n.row === target.row).map((n) => n.id));
+  const existing = (profile.selectedSkills[body] ?? []).filter((id) => !sameRowIds.has(id));
+  return {
+    ...profile,
+    selectedSkills: {
+      ...profile.selectedSkills,
+      [body]: [...existing, skillId],
+    },
+  };
 }
 
 export function createStarterInventory(): OwnedOrganItem[] {
@@ -240,18 +317,7 @@ export function createStarterInventory(): OwnedOrganItem[] {
     "JET_FLAGELLA",
     "JET_FLAGELLA",
     "BONE_SPIKE",
-    "BONE_SPIKE",
     "RECOIL_SPITTER",
-    "RECOIL_SPITTER",
-    "CHITIN_PLATE",
-    "BUMPER_SAC",
-    "CALCIFIED_SPINE",
-    "GRINDER_MAW",
-    "HARPOON_TENDRIL",
-    "VOLATILE_BLISTER",
-    "BIO_ANCHOR",
-    "VOLTAIC_NODE",
-    "INK_VENT",
   ];
   return starterOrgans.map((organId) => ({
     instanceId: `starter_${seq++}_${organId}`,
@@ -262,16 +328,88 @@ export function createStarterInventory(): OwnedOrganItem[] {
   }));
 }
 
+export function getOwnedCopiesSorted(
+  inventory: readonly OwnedOrganItem[],
+  organId: OrganId
+): OwnedOrganItem[] {
+  const matches = inventory.filter((i) => i.organId === organId);
+  matches.sort((a, b) => {
+    const diff =
+      getEffectiveOrganPowerMult(b.rank, b.ilvl, b.isApex) -
+      getEffectiveOrganPowerMult(a.rank, a.ilvl, a.isApex);
+    if (Math.abs(diff) > 1e-6) return diff;
+    return a.instanceId.localeCompare(b.instanceId);
+  });
+  return matches;
+}
+
+export function getUnusedOwnedCount(
+  inventory: readonly OwnedOrganItem[],
+  blueprint: CreatureBlueprint,
+  organId: OrganId
+): number {
+  const owned = inventory.filter((i) => i.organId === organId).length;
+  const equipped = blueprint.organs.filter((o) => o.organId === organId).length;
+  return Math.max(0, owned - equipped);
+}
+
+/**
+ * Binds each mounted organ node in a blueprint to a distinct owned copy in descending power order.
+ * Any mounted node exceeding owned inventory counts (and its attachment descendants) is pruned.
+ */
+export function bindBlueprintToOwnedInventory(
+  blueprint: CreatureBlueprint,
+  inventory: readonly OwnedOrganItem[]
+): CreatureBlueprint {
+  const copiesByOrgan = new Map<OrganId, OwnedOrganItem[]>();
+  const usedIndexByOrgan = new Map<OrganId, number>();
+
+  const keptIds = new Set<string>();
+  const keptNodes: CreatureBlueprint["organs"] = [];
+
+  // Traverse parent-first (ascending depth) so pruned parents drop children cleanly
+  const ordered = [...blueprint.organs].sort((a, b) => a.depth - b.depth);
+  for (const node of ordered) {
+    if (node.parentId !== "CORE" && !keptIds.has(node.parentId)) {
+      continue;
+    }
+    let copies = copiesByOrgan.get(node.organId);
+    if (!copies) {
+      copies = getOwnedCopiesSorted(inventory, node.organId);
+      copiesByOrgan.set(node.organId, copies);
+    }
+    const idx = usedIndexByOrgan.get(node.organId) ?? 0;
+    if (idx >= copies.length) {
+      continue;
+    }
+    const item = copies[idx];
+    usedIndexByOrgan.set(node.organId, idx + 1);
+    keptIds.add(node.nodeId);
+    keptNodes.push({
+      ...node,
+      rank: item.rank,
+      ilvl: item.ilvl,
+      isApex: item.isApex,
+    });
+  }
+
+  return {
+    ...blueprint,
+    organs: keptNodes,
+  };
+}
+
 export function createDefaultProfile(): PlayerProfile {
+  const inventory = createStarterInventory();
   return {
     schemaVersion: CURRENT_PROFILE_SCHEMA_VERSION,
     activeBody: "LANCER",
     blueprintsByBody: {
-      LANCER: createStarterBlueprint("LANCER"),
-      BASTION: createStarterBlueprint("BASTION"),
-      DRIFTER: createStarterBlueprint("DRIFTER"),
+      LANCER: bindBlueprintToOwnedInventory(createStarterBlueprint("LANCER"), inventory),
+      BASTION: bindBlueprintToOwnedInventory(createStarterBlueprint("BASTION"), inventory),
+      DRIFTER: bindBlueprintToOwnedInventory(createStarterBlueprint("DRIFTER"), inventory),
     },
-    inventory: createStarterInventory(),
+    inventory,
     essence: 0,
     essenceInvested: {
       coreHp: 0,
@@ -309,22 +447,7 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
       ? obj.activeBody
       : defaults.activeBody;
 
-  const blueprintsByBody: Record<CoreBodyPlanId, CreatureBlueprint> = {
-    LANCER:
-      obj.blueprintsByBody?.LANCER && Array.isArray(obj.blueprintsByBody.LANCER.organs)
-        ? { ...obj.blueprintsByBody.LANCER, coreBodyPlan: "LANCER" }
-        : defaults.blueprintsByBody.LANCER,
-    BASTION:
-      obj.blueprintsByBody?.BASTION && Array.isArray(obj.blueprintsByBody.BASTION.organs)
-        ? { ...obj.blueprintsByBody.BASTION, coreBodyPlan: "BASTION" }
-        : defaults.blueprintsByBody.BASTION,
-    DRIFTER:
-      obj.blueprintsByBody?.DRIFTER && Array.isArray(obj.blueprintsByBody.DRIFTER.organs)
-        ? { ...obj.blueprintsByBody.DRIFTER, coreBodyPlan: "DRIFTER" }
-        : defaults.blueprintsByBody.DRIFTER,
-  };
-
-  const inventory: OwnedOrganItem[] = Array.isArray(obj.inventory)
+  const rawInventory: OwnedOrganItem[] = Array.isArray(obj.inventory)
     ? obj.inventory
         .filter(
           (item): item is OwnedOrganItem =>
@@ -342,6 +465,29 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
         }))
     : defaults.inventory;
 
+  const inventory = rawInventory.length > 0 ? rawInventory : defaults.inventory;
+
+  const blueprintsByBody: Record<CoreBodyPlanId, CreatureBlueprint> = {
+    LANCER: bindBlueprintToOwnedInventory(
+      obj.blueprintsByBody?.LANCER && Array.isArray(obj.blueprintsByBody.LANCER.organs)
+        ? { ...obj.blueprintsByBody.LANCER, coreBodyPlan: "LANCER" }
+        : defaults.blueprintsByBody.LANCER,
+      inventory
+    ),
+    BASTION: bindBlueprintToOwnedInventory(
+      obj.blueprintsByBody?.BASTION && Array.isArray(obj.blueprintsByBody.BASTION.organs)
+        ? { ...obj.blueprintsByBody.BASTION, coreBodyPlan: "BASTION" }
+        : defaults.blueprintsByBody.BASTION,
+      inventory
+    ),
+    DRIFTER: bindBlueprintToOwnedInventory(
+      obj.blueprintsByBody?.DRIFTER && Array.isArray(obj.blueprintsByBody.DRIFTER.organs)
+        ? { ...obj.blueprintsByBody.DRIFTER, coreBodyPlan: "DRIFTER" }
+        : defaults.blueprintsByBody.DRIFTER,
+      inventory
+    ),
+  };
+
   const essenceInvested: Record<EssenceStatId, number> = {
     coreHp: Math.max(0, Number(obj.essenceInvested?.coreHp ?? 0) || 0),
     damage: Math.max(0, Number(obj.essenceInvested?.damage ?? 0) || 0),
@@ -355,11 +501,25 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
     ? obj.firstClears.filter((k): k is string => typeof k === "string")
     : [];
 
+  // Validate selected skills against valid IDs and total skill point cap
+  const maxSkillPoints = Math.min(9, firstClears.length);
+  let spentPoints = 0;
   const selectedSkills: Record<CoreBodyPlanId, string[]> = {
-    LANCER: Array.isArray(obj.selectedSkills?.LANCER) ? obj.selectedSkills.LANCER : [],
-    BASTION: Array.isArray(obj.selectedSkills?.BASTION) ? obj.selectedSkills.BASTION : [],
-    DRIFTER: Array.isArray(obj.selectedSkills?.DRIFTER) ? obj.selectedSkills.DRIFTER : [],
+    LANCER: [],
+    BASTION: [],
+    DRIFTER: [],
   };
+  for (const body of ALL_CORE_BODY_PLAN_IDS) {
+    const rawList = Array.isArray(obj.selectedSkills?.[body]) ? obj.selectedSkills[body] : [];
+    const tree = CLASS_SKILL_TREES[body];
+    for (const row of [1, 2, 3] as const) {
+      if (spentPoints >= maxSkillPoints) break;
+      const match = rawList.find((id) => tree.some((n) => n.id === id && n.row === row));
+      if (!match) break;
+      selectedSkills[body].push(match);
+      spentPoints++;
+    }
+  }
 
   const progressionStep = Math.max(
     0,
@@ -385,7 +545,7 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
     schemaVersion: CURRENT_PROFILE_SCHEMA_VERSION,
     activeBody,
     blueprintsByBody,
-    inventory: inventory.length > 0 ? inventory : defaults.inventory,
+    inventory,
     essence: Math.max(0, Math.floor(Number(obj.essence ?? 0) || 0)),
     essenceInvested,
     progressionStep,
@@ -498,39 +658,101 @@ export function computePlayerModifiers(
 }
 
 /**
- * Merges duplicate organs of identical organId, ilvl, and rank:
+ * Merges duplicate organs of identical organId, ilvl, rank, AND Apex status:
  * - 3x Rank 1 -> 1x Rank 2
  * - 2x Rank 2 -> 1x Rank 3
- * Preserves Apex flag if any merged copy is Apex.
+ * Apex merges ONLY with Apex; non-Apex merges ONLY with non-Apex.
+ * Deterministic ID generation (zero Date.now() / Math.random()).
  */
 export function mergeOwnedOrgans(
   inventory: readonly OwnedOrganItem[],
   organId: OrganId,
   ilvl: OrganIlvl,
-  fromRank: 1 | 2
+  fromRank: 1 | 2,
+  isApex = false
 ): { nextInventory: OwnedOrganItem[]; mergedItem: OwnedOrganItem | null } {
   const needed = fromRank === 1 ? 3 : 2;
   const matches = inventory.filter(
-    (it) => it.organId === organId && it.ilvl === ilvl && it.rank === fromRank
+    (it) =>
+      it.organId === organId &&
+      it.ilvl === ilvl &&
+      it.rank === fromRank &&
+      it.isApex === isApex
   );
   if (matches.length < needed) {
     return { nextInventory: [...inventory], mergedItem: null };
   }
-  // Prefer consuming non-Apex copies last so Apex always propagates cleanly
   const toConsume = matches.slice(0, needed);
   const consumeIds = new Set(toConsume.map((m) => m.instanceId));
-  const anyApex = toConsume.some((m) => m.isApex);
   const nextRank: OrganRank = fromRank === 1 ? 2 : 3;
+
+  const existingIds = new Set(inventory.map((it) => it.instanceId));
+  const seedBase = `${organId}|r${nextRank}|i${ilvl}|a${isApex ? 1 : 0}|${toConsume
+    .map((m) => m.instanceId)
+    .sort()
+    .join(",")}`;
+  let nonce = 0;
+  let candidateId = `merged_${organId}_r${nextRank}_i${ilvl}_${isApex ? "apex_" : ""}${deterministicHashHex(seedBase)}`;
+  while (existingIds.has(candidateId)) {
+    nonce++;
+    candidateId = `merged_${organId}_r${nextRank}_i${ilvl}_${isApex ? "apex_" : ""}${deterministicHashHex(`${seedBase}|${nonce}`)}`;
+  }
+
   const mergedItem: OwnedOrganItem = {
-    instanceId: `merged_${organId}_r${nextRank}_i${ilvl}_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
+    instanceId: candidateId,
     organId,
     rank: nextRank,
     ilvl,
-    isApex: anyApex,
+    isApex,
   };
   const nextInventory = inventory.filter((it) => !consumeIds.has(it.instanceId));
   nextInventory.push(mergedItem);
   return { nextInventory, mergedItem };
+}
+
+export function getOrganSalvageEssence(
+  item: Pick<OwnedOrganItem, "rank" | "ilvl" | "isApex">
+): number {
+  const baseByIlvl = item.ilvl === 3 ? 50 : item.ilvl === 2 ? 30 : 15;
+  const rankMult = item.rank === 3 ? 5.2 : item.rank === 2 ? 2.6 : 1.0;
+  const apexMult = item.isApex ? 1.5 : 1.0;
+  return Math.round(baseByIlvl * rankMult * apexMult);
+}
+
+export function canSalvageOrganItem(
+  inventory: readonly OwnedOrganItem[],
+  item: OwnedOrganItem
+): boolean {
+  const minKeep = STARTER_MIN_ORGAN_COUNTS[item.organId] ?? 0;
+  if (minKeep <= 0) return true;
+  const ownedCount = inventory.filter((it) => it.organId === item.organId).length;
+  return ownedCount > minKeep;
+}
+
+export function salvageOwnedOrgan(
+  profile: PlayerProfile,
+  instanceId: string
+): { nextProfile: PlayerProfile; essenceGained: number } {
+  const target = profile.inventory.find((it) => it.instanceId === instanceId);
+  if (!target || !canSalvageOrganItem(profile.inventory, target)) {
+    return { nextProfile: profile, essenceGained: 0 };
+  }
+  const essenceGained = getOrganSalvageEssence(target);
+  const nextInventory = profile.inventory.filter((it) => it.instanceId !== instanceId);
+  const nextBlueprints: Record<CoreBodyPlanId, CreatureBlueprint> = {
+    LANCER: bindBlueprintToOwnedInventory(profile.blueprintsByBody.LANCER, nextInventory),
+    BASTION: bindBlueprintToOwnedInventory(profile.blueprintsByBody.BASTION, nextInventory),
+    DRIFTER: bindBlueprintToOwnedInventory(profile.blueprintsByBody.DRIFTER, nextInventory),
+  };
+  return {
+    nextProfile: {
+      ...profile,
+      inventory: nextInventory,
+      blueprintsByBody: nextBlueprints,
+      essence: profile.essence + essenceGained,
+    },
+    essenceGained,
+  };
 }
 
 /**
@@ -540,14 +762,8 @@ export function getBestOwnedOrganItem(
   inventory: readonly OwnedOrganItem[],
   organId: OrganId
 ): OwnedOrganItem | null {
-  const matches = inventory.filter((i) => i.organId === organId);
-  if (matches.length === 0) return null;
-  matches.sort(
-    (a, b) =>
-      getEffectiveOrganPowerMult(b.rank, b.ilvl, b.isApex) -
-      getEffectiveOrganPowerMult(a.rank, a.ilvl, a.isApex)
-  );
-  return matches[0];
+  const sorted = getOwnedCopiesSorted(inventory, organId);
+  return sorted.length > 0 ? sorted[0] : null;
 }
 
 export function getBossExclusiveDropPool(bossId: BossId): readonly OrganId[] {
@@ -640,8 +856,10 @@ export function rollPersonalBossLoot(options: {
       : 0;
 
   if (pool.length > 0) {
-    // Guaranteed primary drop on first clear, otherwise roll primaryChance
-    if (isFirstClear || prng.next() <= primaryChance) {
+    // Guarantee primary drop ONLY on the very first Normal clear of the first boss (Carapace Tyrant)
+    const guaranteedFirstBossDrop =
+      isFirstClear && bossId === "CARAPACE_TYRANT" && difficulty === "NORMAL";
+    if (guaranteedFirstBossDrop || prng.next() <= primaryChance) {
       const organId = pool[prng.int(0, pool.length - 1)];
       const isApex = apexChance > 0 && prng.next() <= apexChance;
       drops.push({
@@ -719,24 +937,12 @@ export function applyLootToProfile(
     }
   }
 
-  // Upgrade any equipped blueprint nodes automatically if a strictly stronger version of that organ exists
-  const nextBlueprints = { ...profile.blueprintsByBody };
-  for (const body of ALL_CORE_BODY_PLAN_IDS) {
-    const bp = nextBlueprints[body];
-    nextBlueprints[body] = {
-      ...bp,
-      organs: bp.organs.map((node) => {
-        const best = getBestOwnedOrganItem(nextInventory, node.organId);
-        if (!best) return node;
-        const curPow = getEffectiveOrganPowerMult(node.rank ?? 1, node.ilvl ?? 1, Boolean(node.isApex));
-        const bestPow = getEffectiveOrganPowerMult(best.rank, best.ilvl, best.isApex);
-        if (bestPow > curPow) {
-          return { ...node, rank: best.rank, ilvl: best.ilvl, isApex: best.isApex };
-        }
-        return node;
-      }),
-    };
-  }
+  // Re-bind all 3 body blueprints so equipped nodes use distinct owned copies in descending power order
+  const nextBlueprints: Record<CoreBodyPlanId, CreatureBlueprint> = {
+    LANCER: bindBlueprintToOwnedInventory(profile.blueprintsByBody.LANCER, nextInventory),
+    BASTION: bindBlueprintToOwnedInventory(profile.blueprintsByBody.BASTION, nextInventory),
+    DRIFTER: bindBlueprintToOwnedInventory(profile.blueprintsByBody.DRIFTER, nextInventory),
+  };
 
   return {
     ...profile,

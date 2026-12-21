@@ -25,7 +25,7 @@ All bosses and minor enemies MUST comply with the binding rules in [`docs/BOSS_D
    - Minimum tell: **600ms (36 ticks)** on Normal/Hard, **450ms (27 ticks)** on Nightmare.
    - Minimum recovery: **800ms (48 ticks)** on all tiers.
    - Tells must render **both** on the arena floor and on the boss body.
-3. **Breakables & Stagger:** Each boss defines 1–2 oversized breakable organs (`~2–3×` player organ radius) with their own HP bar. Breaking an organ must disable/weaken a declared move, grant a stagger burst, alter visuals, raise loot drop odds, and regrow after ~20s with a pulsing-bud tell. Filling the stagger meter triggers a ~3s topple exposing the core.
+3. **Breakables & Stagger:** Each boss defines 1–2 oversized breakable organs (`~2–3×` player organ radius) with their own HP bar. Breaking an organ must disable/weaken a declared move, grant a stagger burst, alter visuals, raise loot drop odds, and regrow after ~20s with a pulsing-bud tell. Filling the stagger meter triggers a ~3s topple exposing the core, and each topple escalates the boss's stagger threshold by `+28%` (capped at `2.35×` base) to prevent trivial chain-staggers.
 4. **Universal Grab/Tether Escape:** Every boss grab or tether breaks via sustained pull-away or dashing, with visible tension thinning (`white → red-orange`).
 5. **Determinism:** All boss move weights, cooldown checks (never >2× consecutively), target selection, and loot rolls use `SeededPRNG`. Never use `Math.random()` or `Date.now()` in `src/sim/`.
 
@@ -33,16 +33,17 @@ All bosses and minor enemies MUST comply with the binding rules in [`docs/BOSS_D
 
 ## 3. Player Bodies, Organs, Rank & Item Level Contract
 
-1. **Three Player Bodies:** `LANCER` (articulated whip melee + 2-charge stagger dash), `BASTION` (rear shell DR + dash-into-frontal-Brace), `DRIFTER` (core synergy conduit + faster revive + out-of-combat regen + ink-decoy slip dash). Fixed Biomass budget (`16–18`).
+1. **Three Player Bodies:** `LANCER` (articulated whip melee + 2-charge stagger dash), `BASTION` (rear shell DR + tap-to-Brace parry / hold-to-charge Siege Bull-Rush), `DRIFTER` (core synergy conduit + faster revive + out-of-combat regen + arrival Resonance Well `+35%` DMG; **ink decoy / taunt is permanently removed**). Fixed Biomass budget (`18`).
 2. **Player Organs Are Invulnerable:** Player organs never take limb HP damage, never sever, and never drop edible scrap. All incoming player damage goes to Core HP, with defensive organs (`CHITIN_PLATE`, Bastion rear shell) mitigating damage from hits that strike them.
 3. **Organ Registry & Size/Depth Alignment:**
    - Every `OrganId` in `ALL_ORGAN_IDS` must define complete positive finite `biomassCost`, `mass`, and `radius`, non-negative `restitution` and `cooldownTicks`, and strict size-class ↔ depth alignment (`LARGE => 1`, `MEDIUM => 2`, `SMALL => 3`).
    - Every `OrganId` must belong to **exactly one** boss's exclusive drop pool (12 organs = 3 bosses × 4 organs, zero overlap).
    - Every `OrganId` must document its explicit PvE role in `ORGAN_SPECS[id].description`.
+   - New profiles start with a 4-item starter inventory (`2× JET_FLAGELLA`, `1× BONE_SPIKE`, `1× RECOIL_SPITTER`); Creature Lab gates placement to owned inventory copies and binds each placed node to a distinct owned item. Duplicate organs can be salvaged for Essence while protecting starter minimums.
 4. **Independent Rank & Item Level Axes:**
-   - **Rank (1–3):** Merged via `3× R1 → R2`, `2× R2 → R3`. Changes physical/functional properties while keeping placement valid under `validateOrganPlacement`. **Never changes Biomass cost.**
-   - **Item Level (1–3):** Tied to difficulty (Normal = 1, Hard = 2, Nightmare = 3; ~`+12%` organ damage/strength per tier). **Merging requires the exact same organ AND same item level** (Apex merges only with Apex of the same organ).
-5. **Persistence & Migrations:** Player profile lives in `localStorage` under a versioned schema with pure migration functions tested for every historical version.
+   - **Rank (1–3):** Merged via `3× R1 → R2` (`1.18×`), `2× R2 → R3` (`1.38×`). Every organ gains distinct physical/functional upgrades at Rank 2 and Rank 3 while keeping placement valid under `validateOrganPlacement`. **Never changes Biomass cost.**
+   - **Item Level (1–3):** Tied to difficulty (Normal = 1, Hard = 2, Nightmare = 3; `+12%` organ damage/strength per step above 1). **Merging requires the exact same organ, exact same item level, AND exact same Apex status** (Apex merges ONLY with Apex; Apex grants `+15%` power, `-15%` cooldown, `+20%` stagger/part-break, and a pulsing golden aura).
+5. **Persistence, Skills & Migrations:** Player profile lives in `localStorage` under a versioned schema with pure migration functions tested for every historical version. First-time clears across all 9 hunts grant 1 skill point each (`9` total across the 3 bodies × 3 skill rows).
 
 ---
 

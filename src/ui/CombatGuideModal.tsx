@@ -93,14 +93,14 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     category: "DAMAGE WINDOWS",
     icon: Target,
     summary:
-      "Bosses carry armored fronts and glowing rear weak points. Dealing damage, breaking organs, and landing Lancer Dash-Strikes or Bastion Perfect Braces fills the boss Stagger bar until it topples.",
+      "Bosses carry armored fronts that resist passive chip stagger and glowing rear weak points. Deliberately flanking weak points, breaking oversized organs, and landing Lancer Dash-Strikes or Bastion Siege Rams / Perfect Braces fills the Stagger bar; each topple raises the next stagger threshold (+28%).",
     lookFor:
       "The luminous glowing amber-gold 110° rear weak-point arc on the boss hull (1.5x damage + bonus stagger), and the bright gold STAGGERED! state when the stagger meter fills.",
     howToUse:
       "Circle into the rear arc during Recovery windows, then unleash all primary organs when the boss topples for 2.0x damage.",
     stats: `Rear Weak Point ${TRAINING_DUMMY_SPEC.weakPointDamageMult}x DMG · Stagger Topple ${TRAINING_DUMMY_SPEC.staggeredDamageMult}x DMG (${(
       SIM_CONFIG.bossStaggerToppleTicks / 60
-    ).toFixed(1)}s)`,
+    ).toFixed(1)}s) · +${Math.round(SIM_CONFIG.bossStaggerEscalationPerTopple * 100)}%/Topple`,
   },
   {
     id: "bio-anchor",
@@ -121,12 +121,12 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     category: "HUB META LOOP",
     icon: Zap,
     summary:
-      "Place synergistic organs adjacent (or across Calcified Spine / Drifter Core) to unlock 14 synergies. Each boss drops an exclusive 4-organ pool: merge 3× Rank 1 → Rank 2 and 2× Rank 2 → Rank 3, invest Essence into diminishing-returns stats, and unlock Class Skills via first clears.",
+      "Place owned organs adjacently (or across Calcified Spine / Drifter Core) to unlock 14 synergies. Merge 3× Rank 1 → Rank 2 and 2× Rank 2 → Rank 3 (same ilvl; Apex merges only with Apex) for physical/functional upgrades, salvage surplus organs for Essence, and unlock up to 9 Class Skills across all 3 bodies via first clears.",
     lookFor:
-      "Glowing live synergy arcs linking paired organs in the Hub, plus R1/R2/R3, ilvl 1–3, and Nightmare APEX tags on your specimens.",
+      "Glowing live synergy arcs in the Hub, physical organ growth at R2/R3, and golden pulsing APEX halos (-15% CD & +20% stagger).",
     howToUse:
       "Clear Carapace Tyrant, Siege Siphon, and Abyssal Angler across Normal, Hard (ilvl 2), and Nightmare (ilvl 3 + Apex). Fire primary organs with LMB and utility organs with RMB.",
-    stats: `12 Organs · 14 Synergies · 3 Bosses × 3 Difficulties`,
+    stats: `12 Organs · 14 Synergies · 9 First-Clear Skill Points`,
   },
 ];
 

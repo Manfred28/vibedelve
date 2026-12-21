@@ -115,6 +115,7 @@ interface BossGrabTether {
 
 interface RecentPlayerBossHit {
   tick: number;
+  hitHostTimeMs: number;
   bossId: number;
   damageApplied: number;
   wasDownedByHit: boolean;
@@ -136,24 +137,6 @@ function createEmptyMatchStats(): CreatureMatchStats {
     synergyProcs: {},
   };
 }
-
-const DIFFICULTY_HP_MULT: Record<BossDifficulty, number> = {
-  NORMAL: 1.0,
-  HARD: 1.55,
-  NIGHTMARE: 2.25,
-};
-
-const DIFFICULTY_DAMAGE_MULT: Record<BossDifficulty, number> = {
-  NORMAL: 1.0,
-  HARD: 1.16,
-  NIGHTMARE: 1.28,
-};
-
-const DIFFICULTY_STAGGER_MULT: Record<BossDifficulty, number> = {
-  NORMAL: 1.0,
-  HARD: 1.18,
-  NIGHTMARE: 1.35,
-};
 
 const DIFFICULTY_ORDER: Record<BossDifficulty, number> = {
   NORMAL: 0,
@@ -183,6 +166,9 @@ export class ArenaSimulation {
   private waveTransitionDelayTicks = 0;
   private pendingNextPhase: RunPhase | null = null;
   private autoCycleBossMoves: boolean;
+  private currentHostTimeMs = 0;
+  private guestClockOffsetMs = 0;
+  private lastAckedGuestInputSeq = 0;
 
   private arenaRadius: number;
   private currentStartRadius: number;
@@ -281,6 +267,7 @@ export class ArenaSimulation {
         y: -85,
         angle: 0,
       });
+      ally.isRemoteGuest = true;
       this.creatures.push(ally);
       this.matchStats.set(ally.id, createEmptyMatchStats());
       this.threatByPlayerId.set(ally.id, 20);
@@ -346,7 +333,7 @@ export class ArenaSimulation {
     const diffExtra = this.difficulty === "NIGHTMARE" ? 1 : 0;
     const count = (waveNum === 1 ? 2 : 3) + (isCoop ? 1 : 0) + diffExtra;
     const hpMult =
-      (DIFFICULTY_HP_MULT[this.difficulty] * 0.85) * (isCoop ? 1.25 : 1.0);
+      (SIM_CONFIG.difficultyScaling[this.difficulty].hpMult * 0.85) * (isCoop ? 1.25 : 1.0);
 
     for (let i = 0; i < count; i++) {
       const kind = kinds[(i + (waveNum - 1)) % kinds.length];
@@ -405,10 +392,11 @@ export class ArenaSimulation {
   private spawnBoss(spec: BossSpec): void {
     const isTraining = spec.id === "TRAINING_DUMMY";
     const isCoop = this.getPlayerCount() > 1;
+    const diffScale = SIM_CONFIG.difficultyScaling[this.difficulty];
     const hpScale = isTraining
       ? 1.0
-      : DIFFICULTY_HP_MULT[this.difficulty] * (isCoop ? 1.45 : 1.0);
-    const stagScale = isTraining ? 1.0 : DIFFICULTY_STAGGER_MULT[this.difficulty];
+      : diffScale.hpMult * (isCoop ? 1.45 : 1.0);
+    const stagScale = isTraining ? 1.0 : diffScale.staggerMult;
     const scaledMaxHp = Math.round(spec.maxHp * hpScale);
     const scaledMaxStagger = Math.round(spec.maxStagger * stagScale);
 
@@ -487,6 +475,8 @@ export class ArenaSimulation {
       stageTotalTicks: spec.idlePauseTicks,
       stagger: 0,
       maxStagger: scaledMaxStagger,
+      baseMaxStagger: scaledMaxStagger,
+      staggerCount: 0,
       staggeredTicks: 0,
       targetCreatureId: this.creatures[0]?.id ?? null,
       targetIsDecoy: false,
@@ -675,6 +665,7 @@ export class ArenaSimulation {
     this.bossState.stagger = Math.min(this.bossState.maxStagger, this.bossState.stagger + amount);
     if (this.bossState.stagger >= this.bossState.maxStagger) {
       this.bossState.stage = "STAGGERED";
+      this.bossState.staggerCount = (this.bossState.staggerCount ?? 0) + 1;
       this.bossState.activeMoveId = null;
       this.bossState.activeMoveName = null;
       this.bossState.activeMoveAnswer = null;
@@ -825,12 +816,15 @@ export class ArenaSimulation {
             sourceOrganId
           );
         } else if (this.bossState.frontArmorCrackedTicks > 0) {
-          // Cracked front shell takes full 1.0x damage!
+          // Cracked front shell takes full 1.0x damage and 0.75x stagger
           dmg *= 1.0;
+          effectiveStagger *= 0.75;
         } else {
           const pierce = Math.max(0, Math.min(1, armorPierceFrac));
           const effShellMult =
             this.bossState.shellDamageMult + (1 - this.bossState.shellDamageMult) * pierce;
+          // Heavy armored shell strongly resists passive chip stagger (armor-piercing blows scale cleanly to 1.0x)
+          effectiveStagger *= 0.45 + 0.55 * pierce;
           // Accumulate front-armor crack meter for Carapace Tyrant
           if (this.bossState.frontArmorCrackThreshold > 0) {
             this.bossState.frontArmorDamage += rawDamage * (0.8 + pierce * 0.8);
@@ -1122,10 +1116,13 @@ export class ArenaSimulation {
             if (speed > 40) {
               const ux = owner.vx / speed;
               const uy = owner.vy / speed;
+              const anchorOrg = owner.organs.find((o) => o.node.nodeId === t.sourceNodeId);
+              const rank = anchorOrg?.node.rank ?? 1;
+              const rankSlingshotMult = rank === 3 ? 1.24 : rank === 2 ? 1.12 : 1.0;
               applyImpulseAtWorldPoint(
                 owner,
-                ux * SIM_CONFIG.anchorReleaseSlingshotImpulse,
-                uy * SIM_CONFIG.anchorReleaseSlingshotImpulse,
+                ux * SIM_CONFIG.anchorReleaseSlingshotImpulse * rankSlingshotMult,
+                uy * SIM_CONFIG.anchorReleaseSlingshotImpulse * rankSlingshotMult,
                 owner.x,
                 owner.y
               );
@@ -1144,31 +1141,39 @@ export class ArenaSimulation {
     opts: { free?: boolean; targetX?: number; targetY?: number; fromFaraday?: boolean } = {}
   ): boolean {
     const spec = ORGAN_SPECS.VOLTAIC_NODE;
-    const range = spec.voltaicZapRange ?? 185;
-    let bestTarget: CreatureEntity | null = null;
-    let bestDist = range + 120;
+    const rank = organ.node.rank ?? 1;
+    const rangeMult = rank === 3 ? 1.44 : rank === 2 ? 1.22 : 1.0;
+    const range = (spec.voltaicZapRange ?? 185) * rangeMult;
+    const candidates: Array<{ target: CreatureEntity; dist: number }> = [];
 
     for (const other of this.creatures) {
       if (!other.alive || other.id === owner.id) continue;
       if (owner.isPlayer && other.isPlayer) continue;
       const d = Math.hypot(other.x - organ.worldX, other.y - organ.worldY) - other.coreRadius;
-      if (d <= range && d < bestDist) {
-        bestDist = d;
-        bestTarget = other;
+      if (d <= range) {
+        candidates.push({ target: other, dist: d });
       }
     }
 
-    if (!bestTarget) return false;
+    if (candidates.length === 0) return false;
+    candidates.sort((a, b) => a.dist - b.dist || a.target.id - b.target.id);
+    const bestTarget = candidates[0].target;
 
     const organMult = getEffectiveOrganPowerMult(
       organ.node.rank,
       organ.node.ilvl,
       organ.node.isApex
     );
+    const apexCdMult = organ.node.isApex ? SIM_CONFIG.apexCooldownMult : 1.0;
+    const apexStagMult = organ.node.isApex ? 1 + SIM_CONFIG.apexStaggerBonus : 1.0;
     const dmg = (spec.voltaicZapDamage ?? 12) * organMult * (owner.damageMult ?? 1);
-    const stag = (spec.voltaicZapStagger ?? 10) * organMult * (owner.staggerMult ?? 1);
+    const stag =
+      (spec.voltaicZapStagger ?? 10) * organMult * (owner.staggerMult ?? 1) * apexStagMult;
     if (!opts.free) {
-      const cd = Math.max(12, Math.round(spec.cooldownTicks * (owner.organCooldownMult ?? 1)));
+      const cd = Math.max(
+        10,
+        Math.round(spec.cooldownTicks * (owner.organCooldownMult ?? 1) * apexCdMult)
+      );
       organ.cooldownTicks = cd;
       organ.maxCooldownTicks = cd;
       organ.voltaicCharge = Math.max(0, (organ.voltaicCharge ?? 0) - 50);
@@ -1200,6 +1205,45 @@ export class ArenaSimulation {
       color: opts.fromFaraday ? "#60a5fa" : "#818cf8",
     });
 
+    // Rank 3 Voltaic Node functional upgrade: chain-zap to a 2nd target within 85% range
+    if (rank >= 3 && candidates.length >= 2) {
+      let chainTarget: CreatureEntity | null = null;
+      let chainDist = range * 0.85;
+      for (let i = 1; i < candidates.length; i++) {
+        const cand = candidates[i].target;
+        const cd2 = Math.hypot(cand.x - bestTarget.x, cand.y - bestTarget.y) - cand.coreRadius;
+        if (cd2 <= chainDist) {
+          chainDist = cd2;
+          chainTarget = cand;
+        }
+      }
+      if (chainTarget) {
+        const chainHit = findFacingPart(chainTarget, bestTarget.x, bestTarget.y);
+        this.applyDamage(
+          chainTarget,
+          dmg * 0.6,
+          chainHit,
+          bestTarget.x,
+          bestTarget.y,
+          owner,
+          false,
+          "VOLTAIC_NODE",
+          stag * 0.6
+        );
+        this.electricArcs.push({
+          id: this.nextEntityId++,
+          sourceCreatureId: owner.id,
+          x1: bestTarget.x,
+          y1: bestTarget.y,
+          x2: chainTarget.x,
+          y2: chainTarget.y,
+          kind: "DISCHARGE",
+          ticksRemaining: 10,
+          color: "#a5b4fc",
+        });
+      }
+    }
+
     this.emitCue(
       "VOLTAIC_ZAP",
       bestTarget.x,
@@ -1207,7 +1251,7 @@ export class ArenaSimulation {
       1.0,
       undefined,
       "#818cf8",
-      opts.fromFaraday ? "FARADAY ARC!" : undefined,
+      opts.fromFaraday ? "FARADAY ARC!" : rank >= 3 ? "CHAIN ZAP!" : undefined,
       owner.id,
       bestTarget.id,
       "VOLTAIC_NODE"
@@ -1660,6 +1704,16 @@ export class ArenaSimulation {
       bs.stageTicksRemaining = bs.staggeredTicks;
       if (bs.staggeredTicks <= 0) {
         bs.stagger = 0;
+        // Escalating stagger resistance after each topple on real bosses (prevents chain-staggers)
+        if (bs.bossId !== "TRAINING_DUMMY") {
+          const baseMax = bs.baseMaxStagger ?? bs.maxStagger;
+          const topples = bs.staggerCount ?? 1;
+          const escMult = Math.min(
+            SIM_CONFIG.bossStaggerEscalationCapMult,
+            1 + topples * SIM_CONFIG.bossStaggerEscalationPerTopple
+          );
+          bs.maxStagger = Math.round(baseMax * escMult);
+        }
         bs.stage = "IDLE";
         bs.stageTicksRemaining = Math.round(spec.idlePauseTicks * 0.65);
         bs.stageTotalTicks = bs.stageTicksRemaining;
@@ -1981,7 +2035,8 @@ export class ArenaSimulation {
             this.emitCue("DASH_EVADE", p.x, p.y, 0.9, p.coreRadius + 18, "#38bdf8", "EVADED!", p.id, enemy.id);
             continue;
           }
-          const rawDmg = move.damageFrac * p.maxHp * DIFFICULTY_DAMAGE_MULT[this.difficulty];
+          const rawDmg =
+            move.damageFrac * p.maxHp * SIM_CONFIG.difficultyScaling[this.difficulty].damageMult;
           const srcX = isZone ? rt.lockedTargetX : enemy.x;
           const srcY = isZone ? rt.lockedTargetY : enemy.y;
           this.applyDamage(p, rawDmg, findFacingPart(p, srcX, srcY), srcX, srcY, enemy, isZone);
@@ -2047,7 +2102,7 @@ export class ArenaSimulation {
     const weakened = this.isMoveWeakenedByBreakable(move.id);
     const effRadius = move.radius * (weakened ? 0.86 : 1);
     const dmgScale =
-      DIFFICULTY_DAMAGE_MULT[this.difficulty] *
+      SIM_CONFIG.difficultyScaling[this.difficulty].damageMult *
       (weakened ? 0.68 : 1.0) *
       (this.bossState?.enraged ? 1.3 : 1.0);
 
@@ -2256,14 +2311,17 @@ export class ArenaSimulation {
       const kbImpulse = target.totalMass * kbSpeed;
       applyImpulseAtWorldPoint(target, nx * kbImpulse, ny * kbImpulse, target.x, target.y);
 
-      this.recentBossHitsByPlayerId.set(target.id, {
-        tick: this.tick,
-        bossId: boss.id,
-        damageApplied: applied,
-        wasDownedByHit: !preDowned && target.downed,
-        kbVxDelta: nx * kbSpeed,
-        kbVyDelta: ny * kbSpeed,
-      });
+      if (target.isRemoteGuest) {
+        this.recentBossHitsByPlayerId.set(target.id, {
+          tick: this.tick,
+          hitHostTimeMs: this.currentHostTimeMs,
+          bossId: boss.id,
+          damageApplied: applied,
+          wasDownedByHit: !preDowned && target.downed,
+          kbVxDelta: nx * kbSpeed,
+          kbVyDelta: ny * kbSpeed,
+        });
+      }
 
       // Signature Grab Tether (Crusher Grab / Abyssal Harpoon)
       if (move.isGrabTether && !target.downed) {
@@ -2307,12 +2365,19 @@ export class ArenaSimulation {
   }
 
   /**
-   * Host-side 150ms-capped dodge rewind: if a guest's dash input was pressed before a telegraphed
-   * boss hit landed (within SIM_CONFIG.hostDodgeRewindCapMs), honor the dodge retroactively.
+   * Host-side 150ms-capped dodge rewind (remote co-op guest ONLY):
+   * Honors a late-arriving guest dash ONLY if the guest's clock-corrected dash press timestamp
+   * occurred BEFORE the telegraphed hit landed on the host (within SIM_CONFIG.hostDodgeRewindCapMs).
+   * Never applies to solo or host players, and rejects dashes pressed after the hit landed.
    */
   private tryHonorGuestDodgeRewind(player: CreatureEntity, input: ControlInput): boolean {
+    if (!player.isRemoteGuest) return false;
+    if (input.clientTimestampMs === undefined || !Number.isFinite(input.clientTimestampMs)) {
+      return false;
+    }
     const rec = this.recentBossHitsByPlayerId.get(player.id);
     if (!rec) return false;
+
     const maxRewindTicks = Math.ceil((SIM_CONFIG.hostDodgeRewindCapMs / 1000) / SIM_CONFIG.dt);
     const tickDelta = this.tick - rec.tick;
     if (tickDelta < 0 || tickDelta > maxRewindTicks) {
@@ -2320,12 +2385,19 @@ export class ArenaSimulation {
       return false;
     }
 
-    // Check optional client timestamp delta (or allow if latency-delayed dash arrived within cap)
-    const latencyTicks =
-      input.clientTimestampMs !== undefined && input.clientTimestampMs > 0
-        ? Math.min(maxRewindTicks, Math.max(0, tickDelta))
-        : tickDelta;
-    if (latencyTicks > maxRewindTicks) return false;
+    // Convert guest dash timestamp into host clock space and verify dash was pressed BEFORE hit
+    const guestDashHostTimeMs = input.clientTimestampMs + this.guestClockOffsetMs;
+    const leadBeforeHitMs = rec.hitHostTimeMs - guestDashHostTimeMs;
+    if (leadBeforeHitMs < 0 || leadBeforeHitMs > SIM_CONFIG.hostDodgeRewindCapMs) {
+      return false;
+    }
+
+    // Also cap how late the packet arrived on the host after the hit
+    const arrivalDelayMs = this.currentHostTimeMs - rec.hitHostTimeMs;
+    if (arrivalDelayMs < 0 || arrivalDelayMs > SIM_CONFIG.hostDodgeRewindCapMs + 34) {
+      this.recentBossHitsByPlayerId.delete(player.id);
+      return false;
+    }
 
     // Retroactively rewind damage + downed state + knockback
     if (rec.wasDownedByHit) {
@@ -2686,15 +2758,41 @@ export class ArenaSimulation {
         const nx = p.vx / speed;
         const ny = p.vy / speed;
 
+        const srcOrgan =
+          owner && p.sourceNodeId
+            ? owner.organs.find((o) => o.node.nodeId === p.sourceNodeId)
+            : undefined;
+        const apexStagMult = srcOrgan?.node.isApex ? 1 + SIM_CONFIG.apexStaggerBonus : 1.0;
+
         if (p.kind === "HARPOON" && owner && p.sourceNodeId) {
           this.createHarpoonTether(owner, p.sourceNodeId, target);
-          this.applyDamage(target, p.damage, hitPart, p.x, p.y, owner, false, "HARPOON_TENDRIL", 6);
+          this.applyDamage(
+            target,
+            p.damage,
+            hitPart,
+            p.x,
+            p.y,
+            owner,
+            false,
+            "HARPOON_TENDRIL",
+            6 * apexStagMult * (owner.staggerMult ?? 1)
+          );
           consumed = true;
           break;
         }
 
         if (p.kind === "ANCHOR_HOOK" && owner) {
-          this.applyDamage(target, p.damage, hitPart, p.x, p.y, owner, false, "BIO_ANCHOR", 5);
+          this.applyDamage(
+            target,
+            p.damage,
+            hitPart,
+            p.x,
+            p.y,
+            owner,
+            false,
+            "BIO_ANCHOR",
+            5 * apexStagMult * (owner.staggerMult ?? 1)
+          );
           applyImpulseAtWorldPoint(
             owner,
             nx * SIM_CONFIG.anchorEnemyDiveImpulse,
@@ -2721,7 +2819,7 @@ export class ArenaSimulation {
           owner,
           false,
           "RECOIL_SPITTER",
-          p.kind === "SIEGE_SLUG" ? 9 : 4
+          (p.kind === "SIEGE_SLUG" ? 9 : 4) * apexStagMult * (owner?.staggerMult ?? 1)
         );
         if (!target.immovable) {
           applyImpulseAtWorldPoint(target, nx * p.knockback, ny * p.knockback, p.x, p.y);
@@ -2821,6 +2919,9 @@ export class ArenaSimulation {
   ): void {
     const spec = ORGAN_SPECS.HARPOON_TENDRIL;
     const electrified = nodeHasSynergy(owner.activeSynergies, sourceNodeId, "TESLA_TETHER");
+    const srcOrg = owner.organs.find((o) => o.node.nodeId === sourceNodeId);
+    const rank = srcOrg?.node.rank ?? 1;
+    const rankStiffMult = rank === 3 ? 1.4 : rank === 2 ? 1.2 : 1.0;
     this.tethers.push({
       id: this.nextEntityId++,
       sourceCreatureId: owner.id,
@@ -2828,7 +2929,7 @@ export class ArenaSimulation {
       targetCreatureId: target.id,
       electrified,
       restLength: spec.harpoonRestLength ?? 88,
-      stiffness: spec.harpoonStiffness ?? 96,
+      stiffness: (spec.harpoonStiffness ?? 96) * rankStiffMult,
       damping: spec.harpoonDamping ?? 8.0,
       ticksRemaining: spec.harpoonTetherTicks ?? 140,
     });
@@ -2867,13 +2968,16 @@ export class ArenaSimulation {
       damping: spec.anchorDamping ?? 10,
       ticksRemaining: spec.anchorTetherTicks ?? 210,
     });
+    const srcOrg = owner.organs.find((o) => o.node.nodeId === sourceNodeId);
+    const rank = srcOrg?.node.rank ?? 1;
+    const rankReelMult = rank === 3 ? 1.24 : rank === 2 ? 1.12 : 1.0;
     const dx = toy.x - owner.x;
     const dy = toy.y - owner.y;
     const d = Math.hypot(dx, dy) || 1;
     applyImpulseAtWorldPoint(
       owner,
-      (dx / d) * SIM_CONFIG.anchorLatchReelImpulse,
-      (dy / d) * SIM_CONFIG.anchorLatchReelImpulse,
+      (dx / d) * SIM_CONFIG.anchorLatchReelImpulse * rankReelMult,
+      (dy / d) * SIM_CONFIG.anchorLatchReelImpulse * rankReelMult,
       owner.x,
       owner.y
     );
@@ -3199,9 +3303,18 @@ export class ArenaSimulation {
     }
   }
 
-  step(playerInput: ControlInput, allyInput?: ControlInput): SimSnapshot {
+  step(
+    playerInput: ControlInput,
+    allyInput?: ControlInput,
+    netClock?: { hostNowMs?: number; guestClockOffsetMs?: number }
+  ): SimSnapshot {
     this.cues = [];
     this.tick++;
+    this.currentHostTimeMs = netClock?.hostNowMs ?? this.tick * (1000 / SIM_CONFIG.tickRate);
+    this.guestClockOffsetMs = netClock?.guestClockOffsetMs ?? 0;
+    if (allyInput?.inputSeq !== undefined && allyInput.inputSeq > this.lastAckedGuestInputSeq) {
+      this.lastAckedGuestInputSeq = allyInput.inputSeq;
+    }
     if (this.waveBannerTicks > 0) this.waveBannerTicks--;
 
     if (this.hitStopTicks > 0) {
@@ -3280,7 +3393,7 @@ export class ArenaSimulation {
           if (dashJustPressed && c.dashCharges > 0 && c.dashActiveTicks === 0 && c.dashChargeTicks === 0) {
             c.dashChargeTicks = 1;
             c.dashChargeMaxTicks = SIM_CONFIG.bastionChargeMaxTicks;
-            if (input.clientTimestampMs !== undefined) {
+            if (c.isRemoteGuest && input.clientTimestampMs !== undefined) {
               this.tryHonorGuestDodgeRewind(c, input);
             }
           } else if (c.dashChargeTicks > 0) {
@@ -3314,7 +3427,7 @@ export class ArenaSimulation {
           }
         } else if (dashJustPressed) {
           if (triggerCreatureDash(c, input)) {
-            if (input.clientTimestampMs !== undefined) {
+            if (c.isRemoteGuest && input.clientTimestampMs !== undefined) {
               this.tryHonorGuestDodgeRewind(c, input);
             }
             const stats = this.matchStats.get(c.id);
@@ -3371,8 +3484,15 @@ export class ArenaSimulation {
             c.id
           );
         }
-      } else if (c.isPlayer && c.downed && input.dash && !c.dashWasPressed && input.clientTimestampMs !== undefined) {
-        // Even if a hit just downed the guest within the 150ms rewind window, honor the dodge!
+      } else if (
+        c.isPlayer &&
+        c.isRemoteGuest &&
+        c.downed &&
+        input.dash &&
+        !c.dashWasPressed &&
+        input.clientTimestampMs !== undefined
+      ) {
+        // Even if a hit just downed the remote guest within the 150ms rewind window, honor the dodge!
         c.dashWasPressed = input.dash;
         if (this.tryHonorGuestDodgeRewind(c, input)) {
           triggerCreatureDash(c, input);
@@ -3561,6 +3681,7 @@ export class ArenaSimulation {
       hitStopTicks: this.hitStopTicks,
       cues: this.cues.slice(),
       maxPenetrationSeen: this.maxPenetrationSeen,
+      ackGuestInputSeq: this.lastAckedGuestInputSeq > 0 ? this.lastAckedGuestInputSeq : undefined,
     };
   }
 }

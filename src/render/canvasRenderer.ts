@@ -2577,6 +2577,27 @@ function drawMountedOrgan(
     ctx.globalAlpha = 0.68;
   }
 
+  // Rank 2/3 physical mastery ring & Golden Apex Resonance halo
+  const orgRank = organ.node.rank ?? 1;
+  if (organ.node.isApex) {
+    const apexPulse = 0.55 + Math.sin(timeSec * 6.5 + index) * 0.25;
+    ctx.save();
+    ctx.strokeStyle = `rgba(251, 191, 36, ${apexPulse.toFixed(2)})`;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 3.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  } else if (orgRank >= 2) {
+    ctx.save();
+    ctx.strokeStyle = orgRank === 3 ? "rgba(56, 189, 248, 0.45)" : "rgba(148, 163, 184, 0.30)";
+    ctx.lineWidth = orgRank === 3 ? 1.8 : 1.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 2.2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   switch (organ.node.organId) {
     case "CALCIFIED_SPINE": {
       // Sculpted ivory vertebra bone segment + glowing 1-hop Neural Conduit relay

@@ -18,9 +18,10 @@
 ### Web Audio Feedback (`src/audio/soundEngine.ts`)
 - Added dedicated synthesized Web Audio cues for every Phase 2–5 boss-hunter event: `BOSS_PART_BREAK`, `BOSS_PART_REGROW`, `ARMOR_CRACK`, `PLAYER_DOWNED`, `PLAYER_REVIVED`, `WAVE_CLEAR`, `HUNT_VICTORY`, and `HUNT_DEFEAT`.
 
-### Illustrated Combat Guide (`src/ui/CombatGuideModal.tsx`, `src/ui/TutorialShotStage.tsx`)
-- Removed all references to Drifter Ink Decoy / taunt and updated copy to reflect Drifter's **Resonance Well** (`+35%` DMG) only.
-- Added the live **`boss-breakables`** Carapace Tyrant scene and documented Oversized Breakables, Shell Crack, Hard+ Co-op Telegraphs, Down & Revive, and Organ Merging / Essence / Skill Trees.
+### Illustrated Combat Guide & Asset Hygiene (`src/ui/CombatGuideModal.tsx`, `src/ui/TutorialShotStage.tsx`, `scripts/capture-tutorial-shots.py`)
+- Removed all references to Drifter Ink Decoy / taunt and updated copy to reflect Drifter's **Resonance Well** (`+35%` DMG), escalating boss stagger resistance (`+28%`/topple), strict Apex-only merging, organ salvage, and 9-point cross-body skill trees.
+- Fixed the live **`boss-breakables`** Carapace Tyrant move ID (`carapace_claw_sweep`), deleted all 6 obsolete legacy PvP PNGs in `public/tutorial/`, and updated `scripts/capture-tutorial-shots.py` to match the 7 live Co-op Boss Hunter scenes.
+- Cleaned `package.json` (renamed package to `abyssal-hunter`, removed unused server/AI deps and conflicting `esbuild` override) and configured `vite.config.ts` `manualChunks` (`react-vendor`, `ui-icons`, `net-vendor`, `game-engine`) for clean production chunking.
 
 ---
 
@@ -29,9 +30,10 @@
 | Check | Result | Notes |
 |---|---|---|
 | `npm run typecheck` | **PASS** | 0 TypeScript errors |
-| `npm run build` | **PASS** | Clean production Vite bundle |
+| `npm run build` | **PASS** | Clean production Vite bundle with manual chunk splitting |
 | `npm run sim:check` | **PASS** | **18 / 18** Co-op Boss Hunter invariants passed |
 | Physics Anti-Rot Contract | **PASS** | Only `src/sim/physics.ts` mutates rigid-body state |
 | Drifter Taunt Removal | **PASS** | Invariant 7 asserts `inkDecoys.length === 0` + Resonance Well active |
-| Netcode Option B (`120ms/20ms/2%`) | **PASS** | `0` snaps, `4.59px` avg correction, `150ms` dodge rewind PASS |
-| Full Boss Roster Balance | **PASS** | Carapace Tyrant (`58.8s`), Siege Siphon (`110.1s`), Abyssal Angler (`100.8s`) |
+| Netcode Option B (`120ms/20ms/2%`) | **PASS** | Active Abyssal Angler: `0` snaps, `0.80px` avg / `15.04px` max err, guest-only pre-hit rewind PASS, negative rewinds rejected PASS, 4-input loss recovery PASS |
+| Meta-Loop & Progression | **PASS** | 4-item starter gating, strict Apex merge (`1.9679×` max), salvage, exponential Essence, 9-point skills, deterministic IDs |
+| Full Boss Roster Balance (18 Cells × 5 Seeds) | **PASS** | `18/18` cells at `5/5` (100%); Normal Solo `93.3s` / `156.5s` / `160.0s` (`4–5` staggers); Starter Gear Nightmare `0%` (`0/6`) |

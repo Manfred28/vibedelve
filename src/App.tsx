@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SIM_CONFIG } from "./config.ts";
 import { soundEngine } from "./audio/soundEngine.ts";
+import { HostGuestInputQueue } from "./net/guestPredictor.ts";
 import { NET_LATENCY_PRESETS } from "./net/latencySim.ts";
 import {
   PLAYER_COLORS,
@@ -17,13 +18,15 @@ import {
 } from "./net/network.ts";
 import type { PackedSnapshot } from "./net/snapshotCodec.ts";
 import {
-  CLASS_SKILL_TREES,
   applyLootToProfile,
+  bindBlueprintToOwnedInventory,
   computePlayerModifiers,
   loadPlayerProfile,
   mergeOwnedOrgans,
   rollPersonalBossLoot,
+  salvageOwnedOrgan,
   savePlayerProfile,
+  selectClassSkill,
 } from "./sim/progression.ts";
 import { createStarterBlueprint } from "./sim/starters.ts";
 import type {
@@ -111,7 +114,7 @@ export function App() {
   const localPeerIdRef = useRef<string>(generatePeerId());
   const netRef = useRef<P2PNetworkManager | null>(null);
   const hostPeerIdRef = useRef<string>("");
-  const guestInputRef = useRef<ControlInput | null>(null);
+  const guestInputQueueRef = useRef<HostGuestInputQueue>(new HostGuestInputQueue());
   const incomingSnapshotsRef = useRef<PackedSnapshot[]>([]);
   const profileRef = useRef(profile);
   profileRef.current = profile;
@@ -164,7 +167,7 @@ export function App() {
     setCoopMembers([]);
     setCoopSession(null);
     setCoopNote(null);
-    guestInputRef.current = null;
+    guestInputQueueRef.current.reset();
     incomingSnapshotsRef.current = [];
   }, []);
 
@@ -316,7 +319,7 @@ export function App() {
                 remotePeerIds: [fromPeerId],
                 localCreatureId: mySpawn?.creatureId ?? 2,
                 allyName: hostSpawn?.name ?? "Host",
-                guestInputRef,
+                guestInputQueueRef,
                 incomingSnapshotsRef,
               });
               setCoopModalOpen(false);
@@ -329,7 +332,9 @@ export function App() {
             }
           } else if (msg.type === "input") {
             if (isHost) {
-              guestInputRef.current = unpackControlInput(msg.input);
+              const primary = unpackControlInput(msg.input);
+              const recent = msg.recent?.map((r) => unpackControlInput(r));
+              guestInputQueueRef.current.enqueuePacket(primary, recent);
             }
           } else if (msg.type === "snapshot") {
             if (!isHost) {
@@ -457,7 +462,7 @@ export function App() {
       });
     }
 
-    guestInputRef.current = null;
+    guestInputQueueRef.current.reset();
     incomingSnapshotsRef.current = [];
     net.sendControl({
       type: "startMatch",
@@ -481,7 +486,7 @@ export function App() {
       localCreatureId: 1,
       allyBlueprint: guestMember?.blueprint,
       allyName: guestMember?.name,
-      guestInputRef,
+      guestInputQueueRef,
       incomingSnapshotsRef,
     });
     setCoopModalOpen(false);
@@ -550,21 +555,27 @@ export function App() {
 
   const handleUpdateActiveBlueprint = useCallback(
     (bp: CreatureBlueprint) => {
-      setProfile((prev) => ({
-        ...prev,
-        blueprintsByBody: {
-          ...prev.blueprintsByBody,
-          [bp.coreBodyPlan]: bp,
-        },
-      }));
-      syncBlueprintToCoop(bp);
+      setProfile((prev) => {
+        const bound = bindBlueprintToOwnedInventory(bp, prev.inventory);
+        syncBlueprintToCoop(bound);
+        return {
+          ...prev,
+          blueprintsByBody: {
+            ...prev.blueprintsByBody,
+            [bound.coreBodyPlan]: bound,
+          },
+        };
+      });
     },
     [syncBlueprintToCoop]
   );
 
   const handleResetToStarter = useCallback(() => {
     setProfile((prev) => {
-      const starter = createStarterBlueprint(prev.activeBody);
+      const starter = bindBlueprintToOwnedInventory(
+        createStarterBlueprint(prev.activeBody),
+        prev.inventory
+      );
       syncBlueprintToCoop(starter);
       return {
         ...prev,
@@ -605,33 +616,21 @@ export function App() {
   }, []);
 
   const handleMergeOrgans = useCallback(
-    (organId: OrganId, ilvl: OrganIlvl, fromRank: 1 | 2) => {
+    (organId: OrganId, ilvl: OrganIlvl, fromRank: 1 | 2, isApex: boolean) => {
       setProfile((prev) => {
         const { nextInventory, mergedItem } = mergeOwnedOrgans(
           prev.inventory,
           organId,
           ilvl,
-          fromRank
+          fromRank,
+          isApex
         );
         if (!mergedItem) return prev;
-        // Re-sync blueprint nodes to upgraded item if equipped
-        const nextBlueprints = { ...prev.blueprintsByBody };
-        for (const body of ["LANCER", "BASTION", "DRIFTER"] as CoreBodyPlanId[]) {
-          const bp = nextBlueprints[body];
-          nextBlueprints[body] = {
-            ...bp,
-            organs: bp.organs.map((o) =>
-              o.organId === organId
-                ? {
-                    ...o,
-                    rank: mergedItem.rank,
-                    ilvl: mergedItem.ilvl,
-                    isApex: mergedItem.isApex,
-                  }
-                : o
-            ),
-          };
-        }
+        const nextBlueprints: Record<CoreBodyPlanId, CreatureBlueprint> = {
+          LANCER: bindBlueprintToOwnedInventory(prev.blueprintsByBody.LANCER, nextInventory),
+          BASTION: bindBlueprintToOwnedInventory(prev.blueprintsByBody.BASTION, nextInventory),
+          DRIFTER: bindBlueprintToOwnedInventory(prev.blueprintsByBody.DRIFTER, nextInventory),
+        };
         return {
           ...prev,
           inventory: nextInventory,
@@ -641,6 +640,10 @@ export function App() {
     },
     []
   );
+
+  const handleSalvageOrgan = useCallback((instanceId: string) => {
+    setProfile((prev) => salvageOwnedOrgan(prev, instanceId).nextProfile);
+  }, []);
 
   const handleInvestEssence = useCallback((statId: EssenceStatId, amount: number) => {
     setProfile((prev) => {
@@ -657,20 +660,7 @@ export function App() {
   }, []);
 
   const handleSelectSkill = useCallback((body: CoreBodyPlanId, skillId: string) => {
-    setProfile((prev) => {
-      const tree = CLASS_SKILL_TREES[body];
-      const target = tree.find((n) => n.id === skillId);
-      if (!target) return prev;
-      const sameRowIds = new Set(tree.filter((n) => n.row === target.row).map((n) => n.id));
-      const existing = (prev.selectedSkills[body] ?? []).filter((id) => !sameRowIds.has(id));
-      return {
-        ...prev,
-        selectedSkills: {
-          ...prev.selectedSkills,
-          [body]: [...existing, skillId],
-        },
-      };
-    });
+    setProfile((prev) => selectClassSkill(prev, body, skillId));
   }, []);
 
   const handleRespecSkills = useCallback((body: CoreBodyPlanId) => {
@@ -739,6 +729,7 @@ export function App() {
           onSelectHunt={handleSelectHunt}
           onLaunchHunt={handleLaunchSoloHunt}
           onMergeOrgans={handleMergeOrgans}
+          onSalvageOrgan={handleSalvageOrgan}
           onInvestEssence={handleInvestEssence}
           onSelectSkill={handleSelectSkill}
           onRespecSkills={handleRespecSkills}

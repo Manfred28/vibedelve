@@ -32,6 +32,91 @@ export interface GuestPredictionMetrics {
   lastCorrectionPx: number;
 }
 
+export interface GuestLocalStepResult {
+  seq: number;
+  input: ControlInput;
+  redundantHistory: ControlInput[];
+}
+
+/**
+ * Per-tick ordered input queue maintained on the authoritative host for a remote guest.
+ * Merges redundant input windows sent with each packet so 2% packet loss or multi-packet bursts
+ * never drop a single-tick tap (e.g. Dash), and echoes the latest consumed sequence number for acks.
+ */
+export class HostGuestInputQueue {
+  private readonly pendingBySeq = new Map<number, ControlInput>();
+  private lastAppliedSeq = 0;
+  private lastAppliedInput: ControlInput | null = null;
+
+  enqueuePacket(primary: ControlInput, redundantHistory?: readonly ControlInput[]): void {
+    const ingest = (inp: ControlInput) => {
+      const seq = inp.inputSeq;
+      if (seq === undefined || seq <= 0) {
+        // Legacy/unsequenced fallback
+        this.lastAppliedInput = { ...inp };
+        return;
+      }
+      if (seq <= this.lastAppliedSeq) return;
+      if (!this.pendingBySeq.has(seq)) {
+        this.pendingBySeq.set(seq, { ...inp });
+      }
+    };
+
+    if (redundantHistory) {
+      for (let i = 0; i < redundantHistory.length; i++) {
+        ingest(redundantHistory[i]);
+      }
+    }
+    ingest(primary);
+
+    // Keep queue bounded (drop oldest stale entries if severely backed up)
+    if (this.pendingBySeq.size > 48) {
+      const sorted = Array.from(this.pendingBySeq.keys()).sort((a, b) => a - b);
+      const dropCount = sorted.length - 48;
+      for (let i = 0; i < dropCount; i++) {
+        this.pendingBySeq.delete(sorted[i]);
+      }
+    }
+  }
+
+  popForTick(fallbackNeutral: ControlInput): ControlInput {
+    if (this.pendingBySeq.size > 0) {
+      let minSeq = Infinity;
+      for (const k of this.pendingBySeq.keys()) {
+        if (k < minSeq) minSeq = k;
+      }
+      if (minSeq < Infinity) {
+        const next = this.pendingBySeq.get(minSeq)!;
+        this.pendingBySeq.delete(minSeq);
+        this.lastAppliedSeq = minSeq;
+        this.lastAppliedInput = next;
+        return next;
+      }
+    }
+
+    if (this.lastAppliedInput) {
+      // Hold movement smoothly on a dropped tick, but never phantom-repeat a dash press
+      return {
+        ...this.lastAppliedInput,
+        dash: false,
+        clientTimestampMs: undefined,
+      };
+    }
+
+    return fallbackNeutral;
+  }
+
+  getLastAppliedSeq(): number {
+    return this.lastAppliedSeq;
+  }
+
+  reset(): void {
+    this.pendingBySeq.clear();
+    this.lastAppliedSeq = 0;
+    this.lastAppliedInput = null;
+  }
+}
+
 /**
  * Client-Side Prediction (Option B) for Co-op Guests:
  * - Predicts ONLY the local guest's own creature (movement, dash, and kinematic organ transforms).
@@ -151,20 +236,26 @@ export class GuestSelfPredictor {
   }
 
   /**
-   * Advances local guest prediction by 1 fixed tick (60Hz) and buffers the input for reconciliation.
+   * Advances local guest prediction by 1 fixed tick (60Hz), assigns a monotonic sequence number,
+   * buffers the input for reconciliation, and returns the last 4 inputs for redundant transmission.
    */
-  predictLocalStep(input: ControlInput, clientTimeMs: number): number {
+  predictLocalStep(input: ControlInput, clientTimeMs: number): GuestLocalStepResult {
     const seq = this.nextSeq++;
+    const stamped: ControlInput = {
+      ...input,
+      inputSeq: seq,
+      clientTimestampMs: clientTimeMs,
+    };
     this.inputBuffer.push({
       seq,
       clientTimeMs,
-      input: { ...input, clientTimestampMs: clientTimeMs },
+      input: stamped,
     });
     if (this.inputBuffer.length > 90) {
       this.inputBuffer.shift();
     }
 
-    this.stepSingleCreature(this.predicted, input);
+    this.stepSingleCreature(this.predicted, stamped);
 
     // Smoothly decay visual reconciliation error over ~100ms
     const blendTicks = Math.max(1, (SIM_CONFIG.guestReconcileBlendMs / 1000) / SIM_CONFIG.dt);
@@ -176,12 +267,14 @@ export class GuestSelfPredictor {
     if (Math.abs(this.blendOffsetY) < 0.25) this.blendOffsetY = 0;
     if (Math.abs(this.blendAngleOffset) < 0.004) this.blendAngleOffset = 0;
 
-    return seq;
+    const historyStart = Math.max(0, this.inputBuffer.length - 4);
+    const redundantHistory = this.inputBuffer.slice(historyStart).map((e) => e.input);
+    return { seq, input: stamped, redundantHistory };
   }
 
   /**
    * Reconciles against an authoritative host snapshot by re-simulating unacked inputs
-   * and blending any discrepancy smoothly over ~100ms (snapping only beyond 160px).
+   * strictly after `hostSnapshot.ackGuestInputSeq` and blending any discrepancy smoothly over ~100ms.
    */
   reconcileFromHost(hostSnapshot: SimSnapshot, hostApproxReceiptTimeMs: number, estimatedRttMs = 120): void {
     const auth = hostSnapshot.creatures.find((c) => c.id === this.creatureId);
@@ -191,9 +284,14 @@ export class GuestSelfPredictor {
     const prevVisualY = this.predicted.y + this.blendOffsetY;
     const prevVisualAngle = wrapAngleRad(this.predicted.angle + this.blendAngleOffset);
 
-    // Drop inputs older than the host snapshot's estimated generation time
-    const ackCutoffMs = hostApproxReceiptTimeMs - Math.max(16, estimatedRttMs * 0.5);
-    this.inputBuffer = this.inputBuffer.filter((entry) => entry.clientTimeMs > ackCutoffMs);
+    if (hostSnapshot.ackGuestInputSeq !== undefined && hostSnapshot.ackGuestInputSeq > 0) {
+      const ackSeq = hostSnapshot.ackGuestInputSeq;
+      this.inputBuffer = this.inputBuffer.filter((entry) => entry.seq > ackSeq);
+    } else {
+      // Fallback only if snapshot lacks sequence ack
+      const ackCutoffMs = hostApproxReceiptTimeMs - Math.max(16, estimatedRttMs * 0.5);
+      this.inputBuffer = this.inputBuffer.filter((entry) => entry.clientTimeMs > ackCutoffMs);
+    }
 
     // Clone authoritative host state for local guest creature and replay unacked inputs
     const replayed: CreatureEntity = {

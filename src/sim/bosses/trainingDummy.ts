@@ -16,7 +16,7 @@ export const TRAINING_DUMMY_SPEC: BossSpec = {
   maxHp: 1200,
   moveSpeed: 0,
   turnSpeed: 5.2,
-  maxStagger: 100,
+  maxStagger: 130,
   rearWeakArcRad: (110 * Math.PI) / 180,
   shellDamageMult: 0.25,
   weakPointDamageMult: 1.35,

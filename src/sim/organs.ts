@@ -659,14 +659,19 @@ export function fireBumperBlast(
   opts: { overcharged?: boolean; freeTrigger?: boolean } = {}
 ): void {
   const spec = ORGAN_SPECS.BUMPER_SAC;
-  const organMult = getEffectiveOrganPowerMult(
-    organ.node.rank,
-    organ.node.ilvl,
-    organ.node.isApex
-  );
-  const radius = (spec.bumperBlastRadius ?? 195) * (opts.overcharged ? 1.15 : 1);
+  const rank = organ.node.rank ?? 1;
+  const isApex = Boolean(organ.node.isApex);
+  const organMult = getEffectiveOrganPowerMult(rank, organ.node.ilvl, isApex);
+  const rankRadiusMult = rank === 3 ? 1.40 : rank === 2 ? 1.20 : 1.0;
+  const rankImpulseMult = rank === 3 ? 1.24 : rank === 2 ? 1.12 : 1.0;
+  const apexCdMult = isApex ? SIM_CONFIG.apexCooldownMult : 1;
+  const apexStagMult = isApex ? 1 + SIM_CONFIG.apexStaggerBonus : 1;
+
+  const radius =
+    (spec.bumperBlastRadius ?? 195) * rankRadiusMult * (opts.overcharged ? 1.15 : 1);
   const impulse =
     (spec.bumperBlastImpulse ?? 8800) *
+    rankImpulseMult *
     (opts.overcharged ? SIM_CONFIG.synergySlingshotImpulseMult : 1);
   const damage =
     (spec.bumperBlastDamage ?? 16) *
@@ -677,10 +682,14 @@ export function fireBumperBlast(
     (spec.bumperBlastStagger ?? 14) *
     (opts.overcharged ? 1.35 : 1) *
     organMult *
+    apexStagMult *
     (creature.staggerMult ?? 1);
 
   if (!opts.freeTrigger) {
-    const cd = Math.max(12, Math.round(spec.cooldownTicks * (creature.organCooldownMult ?? 1)));
+    const cd = Math.max(
+      12,
+      Math.round(spec.cooldownTicks * (creature.organCooldownMult ?? 1) * apexCdMult)
+    );
     organ.cooldownTicks = cd;
     organ.maxCooldownTicks = cd;
   }
@@ -753,12 +762,15 @@ export function triggerBlisterExplosion(
   opts: { fromReactive?: boolean; dirX?: number; dirY?: number } = {}
 ): void {
   const spec = ORGAN_SPECS.VOLATILE_BLISTER;
-  const organMult = getEffectiveOrganPowerMult(
-    organ.node.rank,
-    organ.node.ilvl,
-    organ.node.isApex
-  );
-  const radius = spec.blisterExplosionRadius ?? 185;
+  const rank = organ.node.rank ?? 1;
+  const isApex = Boolean(organ.node.isApex);
+  const organMult = getEffectiveOrganPowerMult(rank, organ.node.ilvl, isApex);
+  const rankRadiusMult = rank === 3 ? 1.36 : rank === 2 ? 1.18 : 1.0;
+  const rankRegrowReductionTicks = rank === 3 ? 120 : rank === 2 ? 60 : 0;
+  const apexCdMult = isApex ? SIM_CONFIG.apexCooldownMult : 1;
+  const apexStagMult = isApex ? 1 + SIM_CONFIG.apexStaggerBonus : 1;
+
+  const radius = (spec.blisterExplosionRadius ?? 185) * rankRadiusMult;
   const impulse = opts.fromReactive
     ? SIM_CONFIG.synergyReactiveCarapaceImpulse
     : spec.blisterExplosionImpulse ?? 7400;
@@ -769,11 +781,21 @@ export function triggerBlisterExplosion(
     organMult *
     (creature.damageMult ?? 1);
   const stagger =
-    (spec.blisterExplosionStagger ?? 22) * organMult * (creature.staggerMult ?? 1);
+    (spec.blisterExplosionStagger ?? 22) *
+    organMult *
+    apexStagMult *
+    (creature.staggerMult ?? 1);
 
   if (!opts.fromReactive) {
-    const cd = Math.max(12, Math.round(spec.cooldownTicks * (creature.organCooldownMult ?? 1)));
-    organ.disabledTicks = Math.max(120, Math.round((spec.blisterRegrowTicks ?? 360) * (creature.organCooldownMult ?? 1)));
+    const cd = Math.max(
+      12,
+      Math.round(spec.cooldownTicks * (creature.organCooldownMult ?? 1) * apexCdMult)
+    );
+    const baseRegrow = Math.max(120, (spec.blisterRegrowTicks ?? 360) - rankRegrowReductionTicks);
+    organ.disabledTicks = Math.max(
+      90,
+      Math.round(baseRegrow * (creature.organCooldownMult ?? 1) * apexCdMult)
+    );
     organ.cooldownTicks = cd;
     organ.maxCooldownTicks = cd;
     const recoil = spec.blisterSelfRecoilImpulse ?? 2400;
@@ -845,8 +867,11 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
     onSubstepForce(creature, organ, input) {
       if (creature.braceTicks > 0 || creature.dashActiveTicks > 0) return;
       const spec = ORGAN_SPECS.JET_FLAGELLA;
+      const rank = organ.node.rank ?? 1;
+      const rankThrustMult = rank === 3 ? 1.30 : rank === 2 ? 1.15 : 1.0;
+      const apexThrustMult = organ.node.isApex ? 1.12 : 1.0;
       const thrustMult = getCreatureThrustMultiplier(creature);
-      const baseThrust = (spec.continuousThrust ?? 2900) * thrustMult;
+      const baseThrust = (spec.continuousThrust ?? 2900) * rankThrustMult * apexThrustMult * thrustMult;
       const moveLen = Math.hypot(input.moveX, input.moveY);
 
       if (isSpinJetNode(organ.node)) {
@@ -891,6 +916,8 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
       if (selfOrgan.cooldownTicks > 0) return;
       const spec = ORGAN_SPECS.BONE_SPIKE;
       const plan = CORE_BODY_PLANS[self.coreBodyPlan];
+      const rank = selfOrgan.node.rank ?? 1;
+      const isApex = Boolean(selfOrgan.node.isApex);
 
       const tipSpeed = Math.max(event.closingSpeed, selfOrgan.tipSpeed);
       const omega = Math.abs(self.angularVelocity);
@@ -946,16 +973,19 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
       }
 
       rawDmg = Math.min(SIM_CONFIG.spikeTotalRawDamageCap, rawDmg);
-      const organMult = getEffectiveOrganPowerMult(
-        selfOrgan.node.rank,
-        selfOrgan.node.ilvl,
-        selfOrgan.node.isApex
-      );
+      const organMult = getEffectiveOrganPowerMult(rank, selfOrgan.node.ilvl, isApex);
+      const apexStagMult = isApex ? 1 + SIM_CONFIG.apexStaggerBonus : 1;
+      const apexCdMult = isApex ? SIM_CONFIG.apexCooldownMult : 1;
       rawDmg *= organMult * (self.damageMult ?? 1);
-      stagger *= organMult * (self.staggerMult ?? 1);
+      stagger *= organMult * apexStagMult * (self.staggerMult ?? 1);
+      const rankCdTrim = rank === 3 ? 2 : 0;
       const spikeCd = Math.max(
-        6,
-        Math.round(SIM_CONFIG.spikeContactCooldownTicks * (self.organCooldownMult ?? 1))
+        5,
+        Math.round(
+          (SIM_CONFIG.spikeContactCooldownTicks - rankCdTrim) *
+            (self.organCooldownMult ?? 1) *
+            apexCdMult
+        )
       );
       selfOrgan.cooldownTicks = spikeCd;
       selfOrgan.maxCooldownTicks = spikeCd;
@@ -1039,6 +1069,8 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
       if (selfOrgan.cooldownTicks > 0) return;
       const spec = ORGAN_SPECS.GRINDER_MAW;
       const plan = CORE_BODY_PLANS[self.coreBodyPlan];
+      const rank = selfOrgan.node.rank ?? 1;
+      const isApex = Boolean(selfOrgan.node.isApex);
 
       let dmg = (spec.grinderDamagePerHit ?? 13.5) * plan.meleeDamageMult;
       let stagger = spec.grinderStaggerPerHit ?? 8.5;
@@ -1060,17 +1092,16 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         ctx.recordSynergyProc(self.id, "MEAT_HOOK");
       }
 
-      const organMult = getEffectiveOrganPowerMult(
-        selfOrgan.node.rank,
-        selfOrgan.node.ilvl,
-        selfOrgan.node.isApex
-      );
+      const organMult = getEffectiveOrganPowerMult(rank, selfOrgan.node.ilvl, isApex);
+      const apexStagMult = isApex ? 1 + SIM_CONFIG.apexStaggerBonus : 1;
+      const apexCdMult = isApex ? SIM_CONFIG.apexCooldownMult : 1;
       dmg *= organMult * (self.damageMult ?? 1);
-      stagger *= organMult * (self.staggerMult ?? 1);
+      stagger *= organMult * apexStagMult * (self.staggerMult ?? 1);
 
+      const rankTrim = rank === 3 ? 2 : rank === 2 ? 1 : 0;
       const cd = Math.max(
-        6,
-        Math.round((spec.grinderTickCooldown ?? 11) * (self.organCooldownMult ?? 1))
+        5,
+        Math.round(((spec.grinderTickCooldown ?? 11) - rankTrim) * (self.organCooldownMult ?? 1) * apexCdMult)
       );
       selfOrgan.cooldownTicks = cd;
       selfOrgan.maxCooldownTicks = cd;
@@ -1108,6 +1139,8 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
     onTickActive(ctx, creature, organ, _organIndex, input, forceFreeFire) {
       if (!forceFreeFire && (!input.firePrimary || organ.cooldownTicks > 0)) return;
       const spec = ORGAN_SPECS.RECOIL_SPITTER;
+      const rank = organ.node.rank ?? 1;
+      const isApex = Boolean(organ.node.isApex);
       const isBomb = nodeHasSynergy(creature.activeSynergies, organ.node.nodeId, "BOMB_LOBBER");
       const isSiege = nodeHasSynergy(creature.activeSynergies, organ.node.nodeId, "SIEGE_MORTAR");
       const isAnchored =
@@ -1137,33 +1170,40 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         ctx.recordSynergyProc(creature.id, "ANCHORED_HOWITZER");
       }
 
-      const organMult = getEffectiveOrganPowerMult(
-        organ.node.rank,
-        organ.node.ilvl,
-        organ.node.isApex
-      );
+      const organMult = getEffectiveOrganPowerMult(rank, organ.node.ilvl, isApex);
+      const apexCdMult = isApex ? SIM_CONFIG.apexCooldownMult : 1;
       damage *= organMult * (creature.damageMult ?? 1);
-      cd = Math.max(8, Math.round(cd * (creature.organCooldownMult ?? 1)));
+      cd = Math.max(8, Math.round(cd * (creature.organCooldownMult ?? 1) * apexCdMult));
+
+      const baseRadius = (isBomb ? 11.5 : spec.spitterGlobRadius ?? 9) * (rank >= 2 ? 1.2 : 1);
+      const basePierce = (isSiege ? 2 : 0) + (rank >= 2 ? 1 : 0);
+      // Rank 3 functional upgrade: Twin-Spread Salvo (2 angled piercing globs!)
+      const spreadAngles = rank === 3 ? [-0.115, 0.115] : [0];
+      const perShotDmgMult = rank === 3 ? 0.68 : 1.0;
+
+      for (const offset of spreadAngles) {
+        const shotAng = organ.worldAngle + offset;
+        const sx = Math.cos(shotAng);
+        const sy = Math.sin(shotAng);
+        ctx.spawnProjectile({
+          ownerCreatureId: creature.id,
+          kind: isBomb ? "BOMB_GLOB" : isSiege ? "SIEGE_SLUG" : "ACID_GLOB",
+          sourceNodeId: organ.node.nodeId,
+          x: organ.worldX + sx * (organ.radius + 8),
+          y: organ.worldY + sy * (organ.radius + 8),
+          vx: creature.vx * 0.25 + sx * speed,
+          vy: creature.vy * 0.25 + sy * speed,
+          radius: baseRadius,
+          damage: damage * perShotDmgMult,
+          knockback: spec.spitterGlobKnockback ?? 1800,
+          ticksRemaining: spec.spitterGlobTicks ?? 68,
+          explosionRadius: isBomb ? SIM_CONFIG.synergyBombExplosionRadius : undefined,
+          pierceRemaining: basePierce > 0 ? basePierce : undefined,
+        });
+      }
 
       const nx = Math.cos(organ.worldAngle);
       const ny = Math.sin(organ.worldAngle);
-
-      ctx.spawnProjectile({
-        ownerCreatureId: creature.id,
-        kind: isBomb ? "BOMB_GLOB" : isSiege ? "SIEGE_SLUG" : "ACID_GLOB",
-        sourceNodeId: organ.node.nodeId,
-        x: organ.worldX + nx * (organ.radius + 8),
-        y: organ.worldY + ny * (organ.radius + 8),
-        vx: creature.vx * 0.25 + nx * speed,
-        vy: creature.vy * 0.25 + ny * speed,
-        radius: isBomb ? 11.5 : spec.spitterGlobRadius ?? 9,
-        damage,
-        knockback: spec.spitterGlobKnockback ?? 1800,
-        ticksRemaining: spec.spitterGlobTicks ?? 68,
-        explosionRadius: isBomb ? SIM_CONFIG.synergyBombExplosionRadius : undefined,
-        pierceRemaining: isSiege ? 2 : undefined,
-      });
-
       applyImpulseAtWorldPoint(creature, -nx * recoil, -ny * recoil, organ.worldX, organ.worldY);
       organ.cooldownTicks = cd;
       organ.maxCooldownTicks = cd;
@@ -1189,18 +1229,19 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
     onTickActive(ctx, creature, organ, _organIndex, input, forceFreeFire) {
       if (!forceFreeFire && (!input.firePrimary || organ.cooldownTicks > 0)) return;
       const spec = ORGAN_SPECS.HARPOON_TENDRIL;
+      const rank = organ.node.rank ?? 1;
+      const isApex = Boolean(organ.node.isApex);
+      const rankRangeMult = rank === 3 ? 1.36 : rank === 2 ? 1.18 : 1.0;
+      const apexCdMult = isApex ? SIM_CONFIG.apexCooldownMult : 1;
+
       const nx = Math.cos(organ.worldAngle);
       const ny = Math.sin(organ.worldAngle);
-      const speed = spec.harpoonSpeed ?? 980;
+      const speed = (spec.harpoonSpeed ?? 980) * (rank === 3 ? 1.16 : rank === 2 ? 1.08 : 1.0);
 
-      const organMult = getEffectiveOrganPowerMult(
-        organ.node.rank,
-        organ.node.ilvl,
-        organ.node.isApex
-      );
+      const organMult = getEffectiveOrganPowerMult(rank, organ.node.ilvl, isApex);
       const harpCd = Math.max(
         18,
-        Math.round(spec.cooldownTicks * (creature.organCooldownMult ?? 1))
+        Math.round(spec.cooldownTicks * (creature.organCooldownMult ?? 1) * apexCdMult)
       );
 
       ctx.spawnProjectile({
@@ -1214,7 +1255,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         radius: 8,
         damage: 8 * organMult * (creature.damageMult ?? 1),
         knockback: 1200,
-        ticksRemaining: spec.harpoonRangeTicks ?? 46,
+        ticksRemaining: Math.round((spec.harpoonRangeTicks ?? 46) * rankRangeMult),
       });
 
       organ.cooldownTicks = harpCd;
@@ -1283,7 +1324,14 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
   CHITIN_PLATE: {
     id: "CHITIN_PLATE",
     modifyIncomingDamage(ctx, self, selfOrgan, rawDamage, sourceX, sourceY) {
-      const dr = ORGAN_SPECS.CHITIN_PLATE.chitinDamageReduction ?? 0.65;
+      const rank = selfOrgan.node.rank ?? 1;
+      const isApex = Boolean(selfOrgan.node.isApex);
+      const baseDr = ORGAN_SPECS.CHITIN_PLATE.chitinDamageReduction ?? 0.65;
+      const rankBonus = rank === 3 ? 0.13 : rank === 2 ? 0.07 : 0; // 65% -> 72% -> 78%
+      const apexBonus = isApex ? 0.05 : 0;
+      const dr = Math.min(0.85, baseDr + rankBonus + apexBonus);
+      const apexCdMult = isApex ? SIM_CONFIG.apexCooldownMult : 1;
+
       selfOrgan.flashTicks = 10;
       ctx.emitCue(
         "CHITIN_BLOCK",
@@ -1310,7 +1358,9 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         );
         const blister = self.organs.find((o) => o.node.nodeId === partnerId);
         if (blister) {
-          selfOrgan.synergyCooldownTicks = SIM_CONFIG.synergyReactiveCarapaceCooldownTicks;
+          selfOrgan.synergyCooldownTicks = Math.round(
+            SIM_CONFIG.synergyReactiveCarapaceCooldownTicks * apexCdMult
+          );
           const dx = sourceX - selfOrgan.worldX;
           const dy = sourceY - selfOrgan.worldY;
           const d = Math.hypot(dx, dy) || 1;
@@ -1336,7 +1386,9 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         const volt = self.organs.find((o) => o.node.nodeId === partnerId);
         if (volt) {
           volt.voltaicCharge = Math.min(100, (volt.voltaicCharge ?? 0) + SIM_CONFIG.synergyFaradayChargeGain);
-          selfOrgan.synergyCooldownTicks = SIM_CONFIG.synergyFaradayCooldownTicks;
+          selfOrgan.synergyCooldownTicks = Math.round(
+            SIM_CONFIG.synergyFaradayCooldownTicks * apexCdMult
+          );
           ctx.triggerVoltaicDischarge(self, volt, {
             free: true,
             targetX: sourceX,
@@ -1360,9 +1412,14 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
       }
       if (!forceFreeFire && (!input.firePrimary || organ.cooldownTicks > 0)) return;
       const spec = ORGAN_SPECS.BIO_ANCHOR;
+      const rank = organ.node.rank ?? 1;
+      const isApex = Boolean(organ.node.isApex);
+      const rankRangeMult = rank === 3 ? 1.40 : rank === 2 ? 1.20 : 1.0;
+      const apexCdMult = isApex ? SIM_CONFIG.apexCooldownMult : 1;
+
       const nx = Math.cos(organ.worldAngle);
       const ny = Math.sin(organ.worldAngle);
-      const speed = spec.anchorSpeed ?? 1260;
+      const speed = (spec.anchorSpeed ?? 1260) * (rank === 3 ? 1.14 : rank === 2 ? 1.07 : 1.0);
 
       ctx.spawnProjectile({
         ownerCreatureId: creature.id,
@@ -1373,13 +1430,17 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         vx: creature.vx * 0.2 + nx * speed,
         vy: creature.vy * 0.2 + ny * speed,
         radius: 8,
-        damage: 6,
+        damage: 6 * getEffectiveOrganPowerMult(rank, organ.node.ilvl, isApex),
         knockback: 800,
-        ticksRemaining: spec.anchorRangeTicks ?? 54,
+        ticksRemaining: Math.round((spec.anchorRangeTicks ?? 54) * rankRangeMult),
       });
 
-      organ.cooldownTicks = spec.cooldownTicks;
-      organ.maxCooldownTicks = spec.cooldownTicks;
+      const cd = Math.max(
+        18,
+        Math.round(spec.cooldownTicks * (creature.organCooldownMult ?? 1) * apexCdMult)
+      );
+      organ.cooldownTicks = cd;
+      organ.maxCooldownTicks = cd;
       organ.flashTicks = 10;
 
       ctx.emitCue(
@@ -1400,11 +1461,14 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
   VOLTAIC_NODE: {
     id: "VOLTAIC_NODE",
     onTickActive(ctx, creature, organ, _organIndex, input, forceFreeFire) {
+      const rank = organ.node.rank ?? 1;
+      const rankChargeMult = rank === 3 ? 1.35 : rank === 2 ? 1.20 : 1.0;
       const speed = Math.hypot(creature.vx, creature.vy);
       const chargeGain =
-        0.16 +
-        Math.min(0.9, speed / 420) +
-        (creature.dashActiveTicks > 0 ? 1.8 : 0);
+        (0.16 +
+          Math.min(0.9, speed / 420) +
+          (creature.dashActiveTicks > 0 ? 1.8 : 0)) *
+        rankChargeMult;
       organ.voltaicCharge = Math.min(100, (organ.voltaicCharge ?? 0) + chargeGain);
 
       if (!forceFreeFire && (!input.firePrimary || organ.cooldownTicks > 0)) return;
@@ -1421,6 +1485,14 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
       // Utility trigger: RMB (input.boost)
       if (!forceFreeFire && (!input.boost || organ.cooldownTicks > 0)) return;
       const spec = ORGAN_SPECS.INK_VENT;
+      const rank = organ.node.rank ?? 1;
+      const isApex = Boolean(organ.node.isApex);
+      const rankRadiusMult = rank === 3 ? 1.44 : rank === 2 ? 1.22 : 1.0;
+      const rankDurationExtra = rank === 3 ? 120 : rank === 2 ? 60 : 0;
+      const apexCdMult = isApex ? SIM_CONFIG.apexCooldownMult : 1;
+
+      const cloudRadius = (spec.inkCloudRadius ?? 132) * rankRadiusMult;
+      const cloudDuration = (spec.inkCloudDurationTicks ?? 270) + rankDurationExtra;
       const hasWhirlpool = nodeHasSynergy(
         creature.activeSynergies,
         organ.node.nodeId,
@@ -1430,8 +1502,8 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         creature,
         organ.worldX,
         organ.worldY,
-        spec.inkCloudRadius ?? 132,
-        spec.inkCloudDurationTicks ?? 270,
+        cloudRadius,
+        cloudDuration,
         hasWhirlpool
       );
       if (hasWhirlpool) {
@@ -1445,7 +1517,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
 
       const inkCd = Math.max(
         18,
-        Math.round(spec.cooldownTicks * (creature.organCooldownMult ?? 1))
+        Math.round(spec.cooldownTicks * (creature.organCooldownMult ?? 1) * apexCdMult)
       );
       organ.cooldownTicks = inkCd;
       organ.maxCooldownTicks = inkCd;
@@ -1456,7 +1528,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         organ.worldX,
         organ.worldY,
         0.95,
-        spec.inkCloudRadius ?? 132,
+        cloudRadius,
         "#a855f7",
         undefined,
         creature.id,
