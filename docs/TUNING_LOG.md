@@ -254,3 +254,16 @@ Costs and yields are the brief's starting targets, in `ECONOMY_CONFIG`. New or c
 - **Essence:** 65 per kill, 18 per break, 50 on a first clear; `1.6×` on Hard, `2.4×` on Nightmare. Ceilings rise 10 points per clear from 10%, which gives 40 / 70 / 100% after each tier.
 - **Thorn Buckler:** perfect window `11` → `7` ticks, counter `2×`, `+0.35×` per rank.
 - **Grab escape:** pressing guard no longer breaks a grab for every Bastion. It is the Unbreakable skill.
+
+### V2 Phase 5 — Crab Hard and Nightmare
+Measured with the realistic bot at Expected gear on 10 tuning seeds, then confirmed on holdout.
+
+- **Hits no longer scale with Essence health.** Every hit was a share of the target's *boosted* max HP, so Core Vitality bought nothing. Hits are now a share of the class's own health. This applies to every boss and tier. Expected Bastion on Nightmare went from dying with the boss at `18–39%` to `7–34%`, and Lancer Hard from `3/10` to `6/10`.
+- `shardsPerKill` `3` → `5`. At `3`, four clears of each hunt left nearly every organ at Rank 1. At `5` the Expected planner reaches Rank 2 on one or two organs from Siphon Normal on.
+- Crab `difficultyHpMultOverride` `3.5 / 8.2` → `1.9 / 3.0`; `coopHpMultByDifficulty` Hard `4.95` → `2.3`, Nightmare `3.45` → `2.5`. The remix carries the difficulty that HP used to.
+- `difficultyScaling.damageMult` Hard `1.07` → `1.0`, Nightmare `1.09` → `1.0`. Global, so it also touches Siphon and Angler.
+- Riposte cooldown `270` → `540` ticks. At `270`, Pincer Jab was over a third of all moves.
+- Shell Fortress vent HP `3%` → `1.2%` of solo boss HP. At `3%` most loadouts could not break it in 6s.
+- Trenches stop `60px` short of the crab, so they never cover the punish spot.
+- From Hard phase 2 the crab drifts home beyond `420px` from the middle. Before, phase 2 was fought at about `770px`, against the urchins; Lancer Hard went from `6/10` to `10/10` and Nightmare from `1/10` to `6/10` with this and better dash choices in the bots.
+- **Bots:** they now avoid urchins, dash through a ring that starts on top of them, break the vent, and bait the molted crab outward.

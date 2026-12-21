@@ -5,6 +5,7 @@ import { getBreakerMult } from "./organPower.ts";
 import { SKILL_CONFIG } from "./skills.ts";
 import { hasSkill, notePerfectParry, reflectProjectile } from "./skillEffects.ts";
 import { ORGAN_PLUGINS } from "./organs.ts";
+import { echoParryIntoVent } from "./bossFortress.ts";
 import type { ArenaSimulation } from "./engine.ts";
 import type { BossMoveSpec, CreatureEntity, ProjectileEntity } from "./types.ts";
 
@@ -47,6 +48,7 @@ export function resolvePerfectParry(
   consumeGuard(target, "PERFECT");
   target.dashStrikeTicks = 0;
   notePerfectParry(sim, target);
+  echoParryIntoVent(sim);
 
   if (attacker.isBoss) {
     let stagger = staggerOnPerfectParry * (target.staggerMult ?? 1);
@@ -165,6 +167,7 @@ export function resolveProjectileGuard(
   const leadMs = target.guardTicks * TICK_MS;
   consumeGuard(target, "PERFECT");
   notePerfectParry(sim, target);
+  echoParryIntoVent(sim);
   const stats = sim.matchStats.get(target.id);
   if (stats) stats.perfectParries++;
   sim.emitCue("PARRY_PERFECT", p.x, p.y, 1.2, target.coreRadius + 34, PARRY_COLOR, withLead(sim, "PERFECT", leadMs), target.id, owner.id);

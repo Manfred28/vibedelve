@@ -2,7 +2,7 @@
 
 The reference boss. Every later boss file copies this structure.
 
-**Status:** Normal is built and tuned (phase 3). Hard and Nightmare get their remix in phase 5; until then they run the Normal kit plus Shell-Snap, Rubble Spit and Trench Crush.
+**Status:** all three tiers are built. Normal was tuned in phase 3, Hard and Nightmare in phase 5.
 
 ## 1. Purpose
 
@@ -76,7 +76,9 @@ Three breaks of one claw in a fight guarantee its rare material: Pristine Crushe
 
 Ticks are 1/60s.
 
-| Move | Tell N / H / NM | Active | Recovery | Damage (max HP) |
+Damage is a share of the class's health before Essence, so Core Vitality always buys extra hits.
+
+| Move | Tell N / H / NM | Active | Recovery | Damage |
 |---|---|---|---|---|
 | Claw Sweep | 42 / 38 / 29 | 10 | 50 | 20% |
 | Crusher Grab | 46 / 40 / 30 | 14 | 54 | 16%, then crush ticks and a 10% throw |
@@ -86,15 +88,16 @@ Ticks are 1/60s.
 | Shell-Snap (Hard) | 36 / 28 (H / NM) | 12 | 50 | 20% |
 | Rubble Spit (Hard) | 44 / 36 (H / NM) | 10 | 54 | 17% |
 | Pincer Jab | 36 / 36 / 27 | 8 | 48 | 12% |
+| Shell Fortress (Nightmare) | 360 | 12 | 60 | 60% |
 
 ## 7. Tier remix
 
 | | Hard: "the Tyrant fortifies" | Nightmare: "apex of the trench" |
 |---|---|---|
-| Guard | Hitting a raised guard head-on triggers a riposte jab. The guard recovers faster | Both claws can guard. Breaking one only half-opens the front |
+| Guard | Hitting a raised guard head-on triggers a riposte jab. The guard stays open for less time | Both claws can guard. Breaking one only half-opens the front |
 | New moves | Shell-Snap (rear counter: snaps 180° and clamps); Rubble Spit (targets the farthest player) | Rubble Spit fires boulders that lead your movement |
-| Terrain | Burrow Charge leaves an urchin trench for about 8s | Rim urchin beds creep inward each phase. This is the soft enrage |
-| Combos | Signalled pairs: Burrow then an emerging Claw Sweep; Pincer Jab then Crusher Grab | Combo chains, still within minimum tells |
+| Terrain | Burrow Charge leaves an urchin trench for about 8s | Rim urchin beds creep inward in phase 2. This is the soft enrage |
+| Combos | Signalled pairs: Burrow then an emerging Claw Sweep; Pincer Jab then Crusher Grab | Combo chains of three, still within minimum tells |
 | Adds | Scuttlers burrow in about every 45s | Adds arrive with the Shell Fortress check |
 | Phase 2 | Molt: rear spines grow, so the rear is no longer safe. The weak point moves to the underside, reachable only through a stagger break or a rock crash | Molt, plus faster guard cycling |
 | Named check | — | Shell Fortress |
@@ -102,7 +105,17 @@ Ticks are 1/60s.
 
 Why: Hard punishes hitting the guard without thinking, and Molt changes the answer from "flank" to "bait it into rocks". Nightmare adds the gear check.
 
-**Shell Fortress:** the crab retreats into its shell and charges for about 6s. Break its glowing vent (`BREAK_ORGAN`) or take heavy damage across the arena. Routes include heavy weapons, burst abilities, ranged part damage, Essence damage and Bastion parry chains. At Expected gear at least three different loadouts per class must pass it. No single organ is required.
+How each piece works. All of it is data: the `tiers` patches in `carapaceTyrant.ts`.
+
+- **Riposte.** A frontal hit on the raised guard makes the crab answer with a normal Pincer Jab, at full tell, at most once every few seconds. For Bastion this is an invitation: a perfect parry of that jab opens the guard. For Lancer it is a reason to stop hitting the front.
+- **Half-open front (Nightmare).** With one claw broken the other keeps guarding, but frontal hits deal several times more than against two claws. With both broken the front is open.
+- **Urchin trench.** The trail Burrow Charge leaves arms half a second after the charge, so it never punishes the dodge itself. It uses the rim urchins' damage and knocks you out to the nearer side.
+- **Combos.** The next move of a combo is announced during the recovery before it, and every step keeps its full tell.
+- **Molt.** The rear takes shell damage and Tail Slam comes after a shorter dwell. A crash exposes the underside for its whole recovery, from every side. Burrow Charge comes more often, so the bait is always on offer: stand with a rock, or the rim, behind you.
+- **Back to open water.** From Hard phase 2 the crab drifts back toward the middle between attacks. Without it every charge ended at the rim and the rest of the fight was spent among the urchins.
+- **Creeping rim.** The urchin beds deepen and widen through phase 2. Baiting into the rim gets riskier as the fight drags on, which pushes the player toward the rocks.
+
+**Shell Fortress:** twice in phase 2, at set HP thresholds, the crab retreats into its shell and charges for 6s. Its vent opens at the rear. Break the vent (`BREAK_ORGAN`) and the crab topples; fail and it takes a heavy hit across the whole arena that no dash avoids. The body takes almost no damage meanwhile. Two Scuttlers arrive with it, and every perfect parry during the charge also cracks the vent, so parrying them is Bastion's own route. Other routes: heavy weapons, burst abilities, ranged part damage, Essence damage. At Expected gear at least three different loadouts per class must pass it. No single organ is required.
 
 ## 8. Intended counter-organs
 
@@ -110,6 +123,8 @@ Why: Hard punishes hitting the guard without thinking, and Molt changes the answ
 - **Volatile Blister** and **Bumper Sac** give burst for the guard meter and Shell Fortress.
 - **Recoil Spitter** breaks claws from a distance.
 - **Grapple** closes in after Burrow Charge and escapes grab range.
+
+These are listed as `intendedCounters` in the data, and `sim:contract` checks that each can be crafted in time.
 
 None may be mandatory on Normal. On Nightmare burst helps, but stays one route among several.
 
@@ -121,10 +136,19 @@ None may be mandatory on Normal. On Nightmare burst helps, but stays one route a
 
 The tier targets in `BOSS_DESIGN.md` apply unchanged.
 
-Measured on Normal, starting loadout, holdout seeds: Lancer 10/10 at 135s, Bastion 10/10 at 170s (realistic bot); 97s and 105s (expert bot). Recovery is about 30% of the fight.
+Realistic bot, solo, wins and average length on tuning / holdout seeds:
+
+| | Lancer | Bastion | Duo (either host) |
+|---|---|---|---|
+| Normal, starting gear | 10 / 10, 139s / 135s | 10 / 10, 166s / 171s | 10, 160–180s |
+| Hard, Expected gear | 10 / 10, 273s / 274s | 10 / 10, 207s / 218s | 10, 225–241s |
+| Nightmare, Expected gear | 8 / 6, 258s / 269s | 7 / 8, 264s / 269s | 10, 280–292s |
+
+- **Other gear.** Entry gear wins Hard 8 times in 10 as Lancer and never as Bastion, and never wins Nightmare. Overgeared fights last 133–151s.
+- **Shell Fortress.** At least four full loadouts per class win Nightmare at least 7 times in 10. The weak ones are Recoil Spitter on Lancer (2) and Thorn Buckler on Bastion (3).
+- **Missed target.** Recovery takes 30% of the fight on Normal and 36–40% above, against a 25% goal. The crash recoveries and combo pauses are part of it.
 
 ## 11. Risks and tuning history
 
-- Trench Crush (`SPREAD`) is a v1 leftover on Hard and above. Decide in phase 5.
-- Hard and Nightmare numbers were tuned on a class that no longer exists. They are report-only until phase 5.
+- Trench Crush (`SPREAD`) was cut in phase 5. It was one more circle, and the crab's co-op play now comes from the grab rescue and from splitting bait and punish.
 - History: `docs/TUNING_LOG.md`.

@@ -3,6 +3,9 @@ import { CORE_BODY_PLANS } from "../config.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import type { Loadout } from "../sim/loadout.ts";
 import { wrapAngleRad } from "../sim/physics.ts";
+import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
+import { getBossSpec } from "../sim/bosses/tiers.ts";
+import { getRimHazards } from "../sim/arenaHazards.ts";
 import { computePlayerModifiers } from "../sim/progression.ts";
 import type {
   BossDifficulty,
@@ -13,6 +16,7 @@ import type {
   CreatureBlueprint,
   CreatureEntity,
   PlayerModifiers,
+  SeabedTrench,
   SimSnapshot,
 } from "../sim/types.ts";
 import { getGearProfile, type GearLevel } from "./gearProfiles.ts";
@@ -56,6 +60,160 @@ function isInTelegraph(p: { x: number; y: number }, tg: BossTelegraph, margin: n
   }
 }
 
+/** Escorts worth chasing. A charging named check comes first. */
+function getMinorTargets(snap: SimSnapshot): CreatureEntity[] {
+  if (snap.telegraphs.some((tg) => tg.answer === "BREAK_ORGAN")) return [];
+  return snap.creatures.filter((c) => Boolean(c.minorEnemyKind) && c.alive);
+}
+
+/** How long a wind-up still runs, from what is on screen. */
+function getTellTicksLeft(snap: SimSnapshot, tg: BossTelegraph): number | null {
+  if (tg.stage !== "TELL") return null;
+  if (tg.bossCreatureId === snap.boss?.creatureId) return snap.boss.stageTicksRemaining;
+  const kind = snap.creatures.find((c) => c.id === tg.bossCreatureId)?.minorEnemyKind;
+  const move = kind && MINOR_ENEMY_SPECS[kind].moves.find((m) => m.id === tg.moveId);
+  if (!move) return null;
+  const tell = snap.difficulty === "NIGHTMARE" ? (move.nightmareTellTicks ?? move.tellTicks) : move.tellTicks;
+  return Math.round(tell * (1 - tg.progress));
+}
+
+interface FightPlan {
+  /** What to hit. */
+  x: number;
+  y: number;
+  radius: number;
+  /** RUSH: straight in. FLANK: circle the boss to `angle` first. FRONT: the class's frontal pattern. */
+  style: "RUSH" | "FLANK" | "FRONT";
+  angle: number;
+}
+
+/** Where to hit the boss now. `flanks` says whether this bot goes for a soft rear. */
+function planBossFight(
+  snap: SimSnapshot,
+  p: CreatureEntity,
+  boss: CreatureEntity,
+  flanks: boolean,
+  rearAngle: number
+): FightPlan {
+  const bs = snap.boss!;
+  const spec = getBossSpec(bs.bossId, bs.difficulty, bs.phase);
+  const body = { x: boss.x, y: boss.y, radius: boss.coreRadius, angle: rearAngle };
+
+  const ventId = spec.moves.find((m) => m.id === bs.activeMoveId)?.fortress?.vent.id;
+  const vent = bs.breakables.find((b) => b.id === ventId);
+  if (vent) {
+    const angle = Math.atan2(vent.worldY - boss.y, vent.worldX - boss.x);
+    return { x: vent.worldX, y: vent.worldY, radius: vent.radius, style: "FLANK", angle };
+  }
+  if (bs.stage === "STAGGERED" || (spec.isRearArmored && bs.burrowCrashRecovery)) return { ...body, style: "RUSH" };
+  if (flanks && !spec.isRearArmored) return { ...body, style: "FLANK" };
+
+  if (spec.isRearArmored) {
+    // Bait its charge into the rim: stay on the outer side
+    const outward = Math.atan2(boss.y, boss.x);
+    const self = Math.atan2(p.y - boss.y, p.x - boss.x);
+    if (Math.hypot(boss.x, boss.y) > 60 && Math.abs(wrapAngleRad(outward - self)) > 0.7) {
+      return { ...body, style: "FLANK", angle: outward };
+    }
+  }
+  if (bs.guardMeterMax > 0 && bs.guardOpenTicks <= 0) {
+    const parts = bs.breakables.filter((b) => !b.broken);
+    const part = parts[0];
+    if (part) return { x: part.worldX, y: part.worldY, radius: part.radius, style: "FRONT", angle: rearAngle };
+  }
+  return { ...body, style: "FRONT" };
+}
+
+/** Seconds of its own movement a bot looks ahead for hazards. */
+const HAZARD_LOOKAHEAD_SEC = 0.28;
+
+function isInUrchinBed(snap: SimSnapshot, x: number, y: number, margin: number): boolean {
+  const r = Math.hypot(x, y);
+  const ang = Math.atan2(y, x);
+  return getRimHazards(snap.mapId, snap.boss).some(
+    (hz) =>
+      r + margin > snap.arenaRadius - hz.depthPx &&
+      Math.abs(wrapAngleRad(ang - hz.angleRad)) < hz.arcRad * 0.5 + 0.12
+  );
+}
+
+function isInTrench(t: SeabedTrench, x: number, y: number, margin: number): boolean {
+  const len = Math.hypot(t.x2 - t.x1, t.y2 - t.y1) || 1;
+  const dirX = (t.x2 - t.x1) / len;
+  const dirY = (t.y2 - t.y1) / len;
+  const along = (x - t.x1) * dirX + (y - t.y1) * dirY;
+  const cross = -(x - t.x1) * dirY + (y - t.y1) * dirX;
+  return along > -margin && along < len + margin && Math.abs(cross) < t.width * 0.5 + margin;
+}
+
+/** Turns a dash that would end among urchins to the nearest direction that does not. */
+function aimDashClear(snap: SimSnapshot, p: CreatureEntity, moveX: number, moveY: number): { x: number; y: number } {
+  const dashPx = CORE_BODY_PLANS[p.coreBodyPlan].dashDistancePx * 1.1;
+  const base = Math.atan2(moveY, moveX);
+  for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+    const dir = { x: Math.cos(base + turn), y: Math.sin(base + turn) };
+    const isClear = [0.5, 0.75, 1].every((f) => {
+      const x = p.x + dir.x * dashPx * f;
+      const y = p.y + dir.y * dashPx * f;
+      return !isInUrchinBed(snap, x, y, 24) && !snap.boss?.trenches.some((t) => isInTrench(t, x, y, 16));
+    });
+    if (isClear) return dir;
+  }
+  return { x: moveX, y: moveY };
+}
+
+/** Keeps off urchin beds and trenches, and leads a molted boss outward so its charge reaches the rim. */
+function steerAroundHazards(
+  snap: SimSnapshot,
+  p: CreatureEntity,
+  boss: CreatureEntity | undefined,
+  move: { x: number; y: number }
+): void {
+  const bs = snap.boss;
+  if (!bs || !boss) return;
+  const nextX = p.x + p.vx * HAZARD_LOOKAHEAD_SEC;
+  const nextY = p.y + p.vy * HAZARD_LOOKAHEAD_SEC;
+  const reach = p.coreRadius * 0.5 + 30;
+
+  if (isInUrchinBed(snap, nextX, nextY, reach)) {
+    const r = Math.max(1, Math.hypot(nextX, nextY));
+    move.x -= (nextX / r) * 2.2;
+    move.y -= (nextY / r) * 2.2;
+  }
+
+  for (const t of bs.trenches) {
+    const len = Math.hypot(t.x2 - t.x1, t.y2 - t.y1) || 1;
+    const dirX = (t.x2 - t.x1) / len;
+    const dirY = (t.y2 - t.y1) / len;
+    if (!isInTrench(t, p.x, p.y, reach) && !isInTrench(t, nextX, nextY, reach)) continue;
+    const cross = -(p.x - t.x1) * dirY + (p.y - t.y1) * dirX;
+    const side = cross >= 0 ? 1 : -1;
+    move.x += -dirY * side * 2.2;
+    move.y += dirX * side * 2.2;
+  }
+  const spec = getBossSpec(bs.bossId, bs.difficulty, bs.phase);
+  const bossR = Math.hypot(boss.x, boss.y);
+  if (!spec.isRearArmored) {
+    // Drag the fight back toward the open middle
+    if (bossR > 480) {
+      move.x -= (boss.x / bossR) * 0.45;
+      move.y -= (boss.y / bossR) * 0.45;
+    }
+    return;
+  }
+  if (bs.stage !== "IDLE") return;
+  if (bossR < 400 && Math.hypot(p.x - boss.x, p.y - boss.y) < 230) {
+    const outX = p.x - boss.x;
+    const outY = p.y - boss.y;
+    const d = Math.hypot(outX, outY) || 1;
+    move.x += (outX / d) * 1.2;
+    move.y += (outY / d) * 1.2;
+  }
+}
+
+/** Distance from the rim to keep. */
+const RIM_MARGIN = 185;
+
 /** Slot buttons: the weapon in reach, abilities up close, Piercing Lunge from a safe moment. */
 function useSlots(
   p: CreatureEntity,
@@ -98,7 +256,7 @@ export function computeHunterBotInput(
   }
 
   const boss = snap.creatures.find((c) => c.isBoss && c.alive);
-  const minors = snap.creatures.filter((c) => Boolean(c.minorEnemyKind) && c.alive);
+  const minors = getMinorTargets(snap);
 
   // Prioritize reviving a downed ally when safe (dodging rings, lines & zones so rescuer stays up)
   if (ally && ally.downed) {
@@ -160,7 +318,7 @@ export function computeHunterBotInput(
   let targetX = 0;
   let targetY = 0;
   let targetRadius = 0;
-  let wantFlankRear = false;
+  let plan: FightPlan | null = null;
   const canGuard = CORE_BODY_PLANS[p.coreBodyPlan].guard !== null;
 
   if (minors.length > 0) {
@@ -177,20 +335,11 @@ export function computeHunterBotInput(
     targetY = best.y;
     targetRadius = best.coreRadius;
   } else if (boss) {
-    const isStaggered = snap.boss?.stage === "STAGGERED";
-    targetX = boss.x;
-    targetY = boss.y;
-    targetRadius = boss.coreRadius;
     // Lancer takes the rear; Bastion opens the guard from the front
-    wantFlankRear = !isStaggered && !(canGuard && snap.boss?.guardMeterMax);
-    const guardPart = canGuard && snap.boss?.guardMeterMax && snap.boss.guardOpenTicks <= 0
-      ? snap.boss.breakables.find((b) => !b.broken)
-      : undefined;
-    if (guardPart && !isStaggered) {
-      targetX = guardPart.worldX;
-      targetY = guardPart.worldY;
-      targetRadius = guardPart.radius;
-    }
+    plan = planBossFight(snap, p, boss, !(canGuard && snap.boss?.guardMeterMax), boss.angle + Math.PI);
+    targetX = plan.x;
+    targetY = plan.y;
+    targetRadius = plan.radius;
   }
 
   const dx = targetX - p.x;
@@ -201,7 +350,7 @@ export function computeHunterBotInput(
   const perpX = -dirY * orbitSign;
   const perpY = dirX * orbitSign;
 
-  const isStaggeredBoss = Boolean(boss && snap.boss?.stage === "STAGGERED");
+  const isStaggeredBoss = plan?.style === "RUSH";
   let moveX = perpX * 0.85;
   let moveY = perpY * 0.85;
 
@@ -214,11 +363,10 @@ export function computeHunterBotInput(
     const osc = Math.sin(t * 0.16) * 0.35;
     moveX = dirX * 0.95 - dirY * osc;
     moveY = dirY * 0.95 + dirX * osc;
-  } else if (wantFlankRear && boss) {
+  } else if (plan?.style === "FLANK" && boss) {
     // Steer around the boss's flanks toward the glowing rear weak-point pocket
     const angToPlayer = Math.atan2(p.y - boss.y, p.x - boss.x);
-    const rearAng = boss.angle + Math.PI;
-    const angErr = wrapAngleRad(rearAng - angToPlayer);
+    const angErr = wrapAngleRad(plan.angle - angToPlayer);
     const radialDist = Math.hypot(p.x - boss.x, p.y - boss.y);
 
     if (Math.abs(angErr) > 0.42) {
@@ -235,7 +383,7 @@ export function computeHunterBotInput(
       moveX = dirX * 0.95 - dirY * osc;
       moveY = dirY * 0.95 + dirX * osc;
     }
-  } else if (canGuard && boss) {
+  } else if (plan) {
     moveX = dirX * 0.8 + perpX * 0.3;
     moveY = dirY * 0.8 + perpY * 0.3;
   } else {
@@ -252,10 +400,14 @@ export function computeHunterBotInput(
 
   // Rim & Urchin-Bed safety margin
   const rCenter = Math.hypot(p.x, p.y);
-  if (rCenter > snap.arenaRadius - 185) {
+  if (rCenter > snap.arenaRadius - RIM_MARGIN) {
     moveX -= (p.x / Math.max(1, rCenter)) * 1.75;
     moveY -= (p.y / Math.max(1, rCenter)) * 1.75;
   }
+  const steer = { x: moveX, y: moveY };
+  steerAroundHazards(snap, p, boss, steer);
+  moveX = steer.x;
+  moveY = steer.y;
 
   let wantDash = false;
   let wantGuard = false;
@@ -268,6 +420,7 @@ export function computeHunterBotInput(
   let zoneOverlapCount = 0;
 
   for (const tg of snap.telegraphs) {
+    if (tg.answer === "BREAK_ORGAN") continue;
     if (canGuard && tg.parryable && tg.shape !== "TETHER" && isInTelegraph(p, tg, 42)) {
       // Face the attack, hold ground, and parry when the window opens
       inImmediateDanger = true;
@@ -276,9 +429,9 @@ export function computeHunterBotInput(
       moveX = dirX * 0.3;
       moveY = dirY * 0.3;
       if (tg.parryWindowOpen) wantGuard = true;
-    } else if (tg.shape === "RING" && tg.stage === "ACTIVE") {
+    } else if (tg.shape === "RING" && (tg.stage === "ACTIVE" || (getTellTicksLeft(snap, tg) ?? 99) <= 3)) {
       const dBoss = Math.hypot(p.x - tg.x, p.y - tg.y);
-      const rr = tg.currentRadius ?? 90;
+      const rr = tg.stage === "ACTIVE" ? (tg.currentRadius ?? 90) : (tg.innerRadius ?? 90);
       if (Math.abs(dBoss - rr) < 74 && p.dashCharges > 0) {
         inImmediateDanger = true;
         wantDash = true;
@@ -396,6 +549,11 @@ export function computeHunterBotInput(
     moveX /= mLen;
     moveY /= mLen;
   }
+  if (wantDash) {
+    const clear = aimDashClear(snap, p, moveX, moveY);
+    moveX = clear.x;
+    moveY = clear.y;
+  }
 
   return makeInput({
     moveX,
@@ -428,7 +586,7 @@ export function computeRealisticHunterBotInput(
   if (liveSelf.downed) return makeInput({ dash: true });
 
   const boss = delayedSnap.creatures.find((c) => c.isBoss && c.alive);
-  const minors = delayedSnap.creatures.filter((c) => Boolean(c.minorEnemyKind) && c.alive);
+  const minors = getMinorTargets(delayedSnap);
 
   const canGuard = CORE_BODY_PLANS[liveSelf.coreBodyPlan].guard !== null;
   let targetX = 0;
@@ -474,15 +632,17 @@ export function computeRealisticHunterBotInput(
     moveY = dirY;
   } else if (boss) {
     const bs = delayedSnap.boss;
-    const isStaggered = bs?.stage === "STAGGERED";
-    const isGuardOpen = (bs?.guardOpenTicks ?? 0) > 0;
-    const guardPart = bs?.guardMeterMax ? bs.breakables.find((b) => !b.broken) : undefined;
+    // Coarse quadrant awareness only (no exact facing): orbits in 90 degree buckets
+    const coarseRear = Math.round(boss.angle / (Math.PI * 0.5)) * (Math.PI * 0.5) + Math.PI;
+    const plan = bs
+      ? planBossFight(delayedSnap, liveSelf, boss, !canGuard, coarseRear)
+      : { x: boss.x, y: boss.y, radius: boss.coreRadius, style: "FLANK" as const, angle: coarseRear };
 
-    if (liveSelf.coreBodyPlan === "BASTION" && !isStaggered) {
-      // Bastion works the front: at the claws while the guard is up, at the body once it opens
-      if (guardPart && !isGuardOpen) {
-        aimX = guardPart.worldX;
-        aimY = guardPart.worldY;
+    if (plan.style === "FRONT") {
+      // Works the front: at the claws while the guard is up, at the body once it opens
+      if (plan.x !== boss.x || plan.y !== boss.y) {
+        aimX = plan.x;
+        aimY = plan.y;
         const cx = aimX - liveSelf.x;
         const cy = aimY - liveSelf.y;
         const cd = Math.hypot(cx, cy) || 1;
@@ -493,15 +653,14 @@ export function computeRealisticHunterBotInput(
         moveX = dist > 115 ? dirX * 0.92 + perpX * 0.2 : dirX * 0.65 + perpX * 0.45;
         moveY = dist > 115 ? dirY * 0.92 + perpY * 0.2 : dirY * 0.65 + perpY * 0.45;
       }
-    } else if (isStaggered) {
+    } else if (plan.style === "RUSH") {
       moveX = dirX;
       moveY = dirY;
     } else {
-      // Coarse quadrant awareness only (NO exact boss.angle oracle!): orbits in 90° buckets
-      const coarseBossFacing = Math.round(boss.angle / (Math.PI * 0.5)) * (Math.PI * 0.5);
-      const coarseRear = coarseBossFacing + Math.PI;
+      aimX = plan.x;
+      aimY = plan.y;
       const angToSelf = Math.atan2(liveSelf.y - boss.y, liveSelf.x - boss.x);
-      const err = wrapAngleRad(coarseRear - angToSelf);
+      const err = wrapAngleRad(plan.angle - angToSelf);
       const preferR = 128;
       if (Math.abs(err) > 0.72) {
         const s = err >= 0 ? 1 : -1;
@@ -519,10 +678,14 @@ export function computeRealisticHunterBotInput(
 
   // Rim safety
   const rCenter = Math.hypot(liveSelf.x, liveSelf.y);
-  if (rCenter > delayedSnap.arenaRadius - 185) {
+  if (rCenter > delayedSnap.arenaRadius - RIM_MARGIN) {
     moveX -= (liveSelf.x / Math.max(1, rCenter)) * 1.65;
     moveY -= (liveSelf.y / Math.max(1, rCenter)) * 1.65;
   }
+  const steer = { x: moveX, y: moveY };
+  steerAroundHazards(delayedSnap, liveSelf, boss, steer);
+  moveX = steer.x;
+  moveY = steer.y;
 
   // React to telegraphs ONLY from the 250ms-delayed snapshot (anticipating expanding RING speed like human eyes)
   let inDanger = false;
@@ -530,20 +693,21 @@ export function computeRealisticHunterBotInput(
   let zoneEscY = 0;
   let zoneDangerCount = 0;
   for (const tg of delayedSnap.telegraphs) {
+    if (tg.answer === "BREAK_ORGAN") continue;
     if (canGuard && tg.parryable && tg.shape !== "TETHER" && isInTelegraph(liveSelf, tg, 40)) {
       inDanger = true;
       aimX = tg.x;
       aimY = tg.y;
       moveX = dirX * 0.3;
       moveY = dirY * 0.3;
-      const bs = delayedSnap.boss;
-      if (bs?.stage === "TELL" && tg.stage === "TELL") {
-        const ticksToImpact = bs.stageTicksRemaining - delayTicks;
+      const ticksLeft = getTellTicksLeft(delayedSnap, tg);
+      if (ticksLeft !== null) {
+        const ticksToImpact = ticksLeft - delayTicks;
         // Presses land 3-27 ticks before impact, differently for each wind-up
-        const impactTick = delayedSnap.tick + bs.stageTicksRemaining;
+        const impactTick = delayedSnap.tick + ticksLeft;
         if (ticksToImpact <= 3 + ((impactTick * 7919) % 25) && liveSelf.guardTicks === 0) wantGuard = true;
       }
-    } else if (tg.shape === "RING" && (tg.stage === "ACTIVE" || (tg.stage === "TELL" && tg.progress > 0.55))) {
+    } else if (tg.shape === "RING" && (tg.stage === "ACTIVE" || (getTellTicksLeft(delayedSnap, tg) ?? 99) <= delayTicks + 4)) {
       const db = Math.hypot(liveSelf.x - tg.x, liveSelf.y - tg.y);
       const predictedRingR =
         tg.stage === "ACTIVE"
@@ -616,6 +780,11 @@ export function computeRealisticHunterBotInput(
   if (ml > 1) {
     moveX /= ml;
     moveY /= ml;
+  }
+  if (wantDash) {
+    const clear = aimDashClear(delayedSnap, liveSelf, moveX, moveY);
+    moveX = clear.x;
+    moveY = clear.y;
   }
 
   return makeInput({

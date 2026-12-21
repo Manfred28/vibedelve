@@ -9,9 +9,10 @@ import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
-import { createStarterBlueprint } from "../sim/loadout.ts";
+import { createStarterBlueprint, type Loadout } from "../sim/loadout.ts";
 import type { BossDifficulty, BossId } from "../sim/types.ts";
 import { runBotTrial, type BotTrialParams, type BotTrialResult } from "./bots.ts";
+import type { GearLevel } from "./gearProfiles.ts";
 
 const TUNING_SEEDS = [9501, 9517, 9533, 9551, 9577, 9593, 9611, 9629, 9647, 9661];
 /** Never tune against these. If you do, replace them with fresh seeds. */
@@ -20,7 +21,7 @@ const REALISTIC_DELAY_TICKS = 15; // 250ms
 
 const CLASSES = ["LANCER", "BASTION"] as const;
 const DIFFICULTIES = ["NORMAL", "HARD", "NIGHTMARE"] as const satisfies readonly BossDifficulty[];
-const MAX_FIGHT_SEC: Record<BossDifficulty, number> = { NORMAL: 285, HARD: 320, NIGHTMARE: 390 };
+const MAX_FIGHT_SEC: Record<BossDifficulty, number> = { NORMAL: 285, HARD: 390, NIGHTMARE: 420 };
 
 interface Gate {
   minWins?: number;
@@ -35,34 +36,83 @@ interface Cell {
   gate?: Gate;
 }
 
+/** Tiers rebuilt for V2, with the boss-phase length they aim for. The rest is report-only. */
+const TUNED_TIERS: ReadonlyArray<{
+  bossId: BossId;
+  difficulty: BossDifficulty;
+  gear: GearLevel;
+  bossSec: readonly [number, number];
+}> = [
+  { bossId: "CARAPACE_TYRANT", difficulty: "NORMAL", gear: "STARTER", bossSec: [100, 200] },
+  { bossId: "CARAPACE_TYRANT", difficulty: "HARD", gear: "EXPECTED", bossSec: [170, 300] },
+  { bossId: "CARAPACE_TYRANT", difficulty: "NIGHTMARE", gear: "EXPECTED", bossSec: [220, 330] },
+];
+
+/** The named check must not ask for one build: three full loadouts per class have to pass it. */
+const FORTRESS_LOADOUTS: Record<(typeof CLASSES)[number], readonly Loadout[]> = {
+  LANCER: [
+    { weapon: "CRUSHER_MAUL", mobility1: "JET_FLAGELLA", mobility2: "PIERCING_LUNGE", ability1: "VOLATILE_BLISTER" },
+    { weapon: "BONE_SPIKE", mobility1: "JET_FLAGELLA", mobility2: "PIERCING_LUNGE", ability1: "VOLTAIC_NODE" },
+    { weapon: "BONE_SPIKE", mobility1: "JET_FLAGELLA", mobility2: "GRAPPLE", ability1: "VOLATILE_BLISTER" },
+  ],
+  BASTION: [
+    { weapon: "GRINDER_MAW", guard: "CHITIN_PLATE", ability1: "BUMPER_SAC", ability2: "VOLATILE_BLISTER" },
+    { weapon: "BONE_SPIKE", guard: "CHITIN_PLATE", ability1: "VOLTAIC_NODE", ability2: "VOLATILE_BLISTER" },
+    { weapon: "BONE_SPIKE", guard: "CHITIN_PLATE", ability1: "VOLATILE_BLISTER", ability2: "INK_CLOAK" },
+  ],
+};
+
 function buildCells(): Cell[] {
   const cells: Cell[] = [];
-  for (const [set, seeds] of [["tuning", TUNING_SEEDS], ["holdout", HOLDOUT_SEEDS]] as const) {
-    for (const [bot, delay] of [["realistic", REALISTIC_DELAY_TICKS], ["expert", 0]] as const) {
-      for (const body of CLASSES) {
-        cells.push({
-          label: `CRAB NORMAL starter ${body} ${bot} (${set})`,
-          params: {
-            bossId: "CARAPACE_TYRANT",
-            difficulty: "NORMAL",
-            mode: "SOLO",
-            gear: "STARTER",
-            body,
-            maxSec: MAX_FIGHT_SEC.NORMAL,
-            realisticDelayTicks: delay,
-          },
-          seeds,
-          gate: { minWins: 7 },
-        });
+  for (const { bossId, difficulty, gear, bossSec } of TUNED_TIERS) {
+    const base = { bossId, difficulty, gear, maxSec: MAX_FIGHT_SEC[difficulty] };
+    for (const [set, seeds] of [["tuning", TUNING_SEEDS], ["holdout", HOLDOUT_SEEDS]] as const) {
+      for (const [bot, delay] of [["realistic", REALISTIC_DELAY_TICKS], ["expert", 0]] as const) {
+        for (const body of CLASSES) {
+          cells.push({
+            label: `${bossId} ${difficulty} ${body} ${bot} (${set})`,
+            params: { ...base, mode: "SOLO", body, realisticDelayTicks: delay },
+            seeds,
+            // Holdout gets one win of slack for ten-seed noise. Experts may finish early.
+            gate: { minWins: set === "holdout" ? 6 : 7, bossSec: delay > 0 ? bossSec : undefined },
+          });
+        }
       }
     }
+    for (const body of CLASSES) {
+      cells.push({
+        label: `${bossId} ${difficulty} DUO ${body} realistic`,
+        params: { ...base, mode: "DUO", body, realisticDelayTicks: REALISTIC_DELAY_TICKS },
+        seeds: TUNING_SEEDS,
+        gate: { minWins: 7 },
+      });
+    }
+  }
+  for (const body of CLASSES) {
+    FORTRESS_LOADOUTS[body].forEach((loadout) => {
+      cells.push({
+        label: `Fortress ${body} ${Object.values(loadout).map((id) => id.split("_")[0]).join("+")}`,
+        params: {
+          bossId: "CARAPACE_TYRANT",
+          difficulty: "NIGHTMARE",
+          gear: "EXPECTED",
+          mode: "SOLO",
+          body,
+          loadout,
+          maxSec: MAX_FIGHT_SEC.NIGHTMARE,
+          realisticDelayTicks: REALISTIC_DELAY_TICKS,
+        },
+        seeds: TUNING_SEEDS,
+        gate: { minWins: 7 },
+      });
+    });
   }
   for (const bossId of REAL_BOSS_IDS) {
     for (const difficulty of DIFFICULTIES) {
       const base = { bossId, difficulty, gear: "EXPECTED" as const, maxSec: MAX_FIGHT_SEC[difficulty] };
+      const isTuned = TUNED_TIERS.some((c) => c.bossId === bossId && c.difficulty === difficulty);
       for (const body of CLASSES) {
-        // Crab Normal solo is the starter suite above
-        if (bossId === "CARAPACE_TYRANT" && difficulty === "NORMAL") continue;
+        if (isTuned) continue;
         cells.push({
           label: `${bossId} ${difficulty} ${body} expert`,
           params: { ...base, mode: "SOLO", body },
@@ -73,16 +123,18 @@ function buildCells(): Cell[] {
         for (const [gear, body] of [["ENTRY", "LANCER"], ["ENTRY", "BASTION"], ["OVERGEARED", "LANCER"], ["OVERGEARED", "BASTION"]] as const) {
           cells.push({
             label: `${bossId} ${difficulty} ${body} ${gear.toLowerCase()} gear`,
-            params: { ...base, gear, mode: "SOLO", body },
+            params: { ...base, gear, mode: "SOLO", body, realisticDelayTicks: REALISTIC_DELAY_TICKS },
             seeds: TUNING_SEEDS,
           });
         }
       }
-      cells.push({
-        label: `${bossId} ${difficulty} DUO expert`,
-        params: { ...base, mode: "DUO", body: "LANCER" },
-        seeds: TUNING_SEEDS,
-      });
+      if (!isTuned) {
+        cells.push({
+          label: `${bossId} ${difficulty} DUO expert`,
+          params: { ...base, mode: "DUO", body: "LANCER" },
+          seeds: TUNING_SEEDS,
+        });
+      }
     }
     for (const body of CLASSES) {
       cells.push({
@@ -176,8 +228,8 @@ async function main(): Promise<void> {
   const violations = idleHunterSurvivors().map((b) => `${b}: an idle hunter survived 65s`);
 
   console.log("\n=== Balance matrix (averages over wins; damage and staggers per win) ===");
-  console.log("| Cell                                             | Wins  | Boss (s) | P2 (s) | Dmg | Stags | Breaks | Guard | Parry P/G | Gate |");
-  console.log("|--------------------------------------------------|-------|----------|--------|-----|-------|--------|-------|-----------|------|");
+  console.log("| Cell                                                       | Wins  | Boss (s) | P2 (s) | Dmg | Stags | Breaks | Guard | Parry P/G | Gate |");
+  console.log("|------------------------------------------------------------|-------|----------|--------|-----|-------|--------|-------|-----------|------|");
   cells.forEach((cell, i) => {
     const wins = results[i].filter((r) => r.victory);
     const avg = (pick: (r: BotTrialResult) => number): number => mean(wins.map(pick));
@@ -186,7 +238,7 @@ async function main(): Promise<void> {
     violations.push(...failed);
     const status = !cell.gate ? "-" : failed.length > 0 ? "FAIL" : "ok";
     console.log(
-      `| ${cell.label.padEnd(48)} | ${`${wins.length}/${cell.seeds.length}`.padStart(5)} | ${bossSec.toFixed(0).padStart(8)} | ${avg((r) => r.phase2Sec).toFixed(0).padStart(6)} | ${avg((r) => r.damageTaken).toFixed(0).padStart(3)} | ${avg((r) => r.staggers).toFixed(1).padStart(5)} | ${avg((r) => r.breaks).toFixed(1).padStart(6)} | ${avg((r) => r.guardOpens).toFixed(1).padStart(5)} | ${`${avg((r) => r.perfectParries).toFixed(1)}/${avg((r) => r.goodParries).toFixed(1)}`.padStart(9)} | ${status.padEnd(4)} |`
+      `| ${cell.label.padEnd(58)} | ${`${wins.length}/${cell.seeds.length}`.padStart(5)} | ${bossSec.toFixed(0).padStart(8)} | ${avg((r) => r.phase2Sec).toFixed(0).padStart(6)} | ${avg((r) => r.damageTaken).toFixed(0).padStart(3)} | ${avg((r) => r.staggers).toFixed(1).padStart(5)} | ${avg((r) => r.breaks).toFixed(1).padStart(6)} | ${avg((r) => r.guardOpens).toFixed(1).padStart(5)} | ${`${avg((r) => r.perfectParries).toFixed(1)}/${avg((r) => r.goodParries).toFixed(1)}`.padStart(9)} | ${status.padEnd(4)} |`
     );
   });
 

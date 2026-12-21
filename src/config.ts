@@ -436,8 +436,8 @@ export const SIM_CONFIG = {
   // Combines meaningful damage, faster cadence, combo follow-ups, and calibrated HP (not pure HP sponges!)
   difficultyScaling: {
     NORMAL: { hpMult: 1.0, damageMult: 1.0, staggerMult: 1.0, idlePauseMult: 1.0, recoveryMult: 1.0 },
-    HARD: { hpMult: 2.85, damageMult: 1.07, staggerMult: 1.85, idlePauseMult: 0.88, recoveryMult: 0.96 },
-    NIGHTMARE: { hpMult: 5.95, damageMult: 1.09, staggerMult: 2.95, idlePauseMult: 0.78, recoveryMult: 0.92 },
+    HARD: { hpMult: 2.85, damageMult: 1.0, staggerMult: 1.85, idlePauseMult: 0.88, recoveryMult: 0.96 },
+    NIGHTMARE: { hpMult: 5.95, damageMult: 1.0, staggerMult: 2.95, idlePauseMult: 0.78, recoveryMult: 0.92 },
   },
   coopBossDamageMult: 0.88, // Moderates 2P crossfire & cleave so co-op is never harder than solo
 
@@ -842,7 +842,7 @@ export const APEX_TRAITS: Record<OrganSpec["sourceBoss"], { name: string; descri
 
 /** Costs are per organ. Rank costs are for crafting rank 1 and for reaching ranks 2 and 3. */
 export const ECONOMY_CONFIG = {
-  shardsPerKill: 3,
+  shardsPerKill: 5,
   breaksForRare: 3,
   rareChancePerBreak: 0.05,
   rankCosts: [

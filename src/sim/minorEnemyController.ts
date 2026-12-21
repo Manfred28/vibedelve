@@ -4,7 +4,7 @@ import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
 import { evaluateGuard, getGuardParams } from "./guard.ts";
 import { findFacingPart } from "./organs.ts";
 import { announceGoodParry, announceHeldGuard, explainMissedParry, resolvePerfectParry, updateParryWindow } from "./parry.ts";
-import { applyImpulseAtWorldPoint, wrapAngleRad } from "./physics.ts";
+import { applyImpulseAtWorldPoint, getBaseMaxHp, wrapAngleRad } from "./physics.ts";
 import { pointOverlapsLine } from "./bossHits.ts";
 import { isAnchored, noteEvade } from "./skillEffects.ts";
 import type { ArenaSimulation } from "./engine.ts";
@@ -186,7 +186,7 @@ export function stepMinorEnemiesAI(sim: ArenaSimulation): void {
         }
         const rawDmg =
           move.damageFrac *
-          p.maxHp *
+          getBaseMaxHp(p) *
           SIM_CONFIG.difficultyScaling[sim.difficulty].damageMult *
           guardDamageMult;
         const srcX = isZone ? rt.lockedTargetX : enemy.x;

@@ -258,6 +258,12 @@ export interface BossGuardSpec {
   maxFillFracPerHit: number;
   /** Damage to breakable parts fills the meter at this rate. */
   partDamageFillMult: number;
+  /** The boss answers a frontal hit on the raised guard with this move, at most once per cooldown. */
+  riposte?: { moveId: string; cooldownTicks: number };
+  /** A second part that also holds the guard up. It only drops for good when both are broken. */
+  secondPartId?: string;
+  /** Replaces raisedDamageMult while one of two guarding parts is broken. */
+  halfOpenDamageMult?: number;
 }
 
 /** A boss that keeps its front to the target by sliding sideways between attacks. */
@@ -265,6 +271,34 @@ export interface BossSkitterSpec {
   speed: number;
   turnRateRad: number;
   phase2Mult: number;
+  /** Past this distance from the middle it also drifts back, so fights do not end up at the rim. */
+  homeRadiusPx?: number;
+}
+
+/** A charge that only ends early when its vent breaks. See `bossFortress.ts`. */
+export interface BossFortressSpec {
+  /** Exists only during the charge. Its HP is a share of the boss's solo HP. */
+  vent: BossBreakableSpec;
+  coopVentHpMult: number;
+  /** Damage multiplier for hits anywhere else on the boss. */
+  bodyDamageMult: number;
+  /** Share of the vent's HP that a perfect parry removes. */
+  parryVentFrac: number;
+  adds: { kind: MinorEnemyKind; count: number };
+}
+
+/** A line of urchins on the seabed. */
+export interface SeabedTrench {
+  id: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  width: number;
+  /** Harmless until this runs out. */
+  armTicks: number;
+  ticksRemaining: number;
+  totalTicks: number;
 }
 
 export interface BossMoveSpec {
@@ -323,6 +357,23 @@ export interface BossMoveSpec {
   /** Replaces comboFollowUpMoveId when the target ends up behind the boss. */
   comboFollowUpMoveIdIfBehind?: string;
   comboMinDifficulty?: BossDifficulty;
+  /** A charge leaves a damaging trench along its path. */
+  trail?: { ticks: number; armTicks: number; width: number };
+  /** Never picked at random: used once each time boss HP falls below one of these shares. */
+  atHpFracs?: readonly number[];
+  /** Dashes, steps and guards do not avoid it. Only for named checks. */
+  isUnavoidable?: boolean;
+  fortress?: BossFortressSpec;
+}
+
+/** What a tier changes. Tiers stack, so Nightmare also gets every Hard change. */
+export interface BossTierPatch
+  extends Partial<Omit<BossSpec, "id" | "moves" | "guard" | "tiers">> {
+  guard?: Partial<BossGuardSpec>;
+  /** Changes to single moves, by move id. */
+  moveChanges?: Readonly<Record<string, Partial<BossMoveSpec>>>;
+  /** Further changes once phase 2 starts. */
+  phase2?: Omit<BossTierPatch, "phase2">;
 }
 
 export interface BossSpec {
@@ -355,6 +406,15 @@ export interface BossSpec {
   moves: readonly BossMoveSpec[];
   waveCount: number;
   minorEnemyKinds: readonly MinorEnemyKind[];
+  /** The rear takes shell damage. The weak point is the underside: a stagger break or a crash exposes it. */
+  isRearArmored?: boolean;
+  /** How many follow-ups one combo may chain. */
+  maxComboFollowUps?: number;
+  /** The rim beds grow inward while this is set. Replaces the timed soft enrage. */
+  rimCreep?: { pxPerSec: number; maxPx: number };
+  /** Escorts that join the boss fight at a steady pace. */
+  reinforcements?: { kind: MinorEnemyKind; count: number; everyTicks: number };
+  tiers?: Partial<Record<BossDifficulty, BossTierPatch>>;
   /** Organs the boss file names as answers. Each must be craftable before the tier that needs it. */
   intendedCounters?: Partial<Record<BossDifficulty, readonly OrganId[]>>;
 }
@@ -447,6 +507,8 @@ export interface BossRuntimeState {
   challengeTicks: number;
   relocateTargetX?: number;
   relocateTargetY?: number;
+  trenches: SeabedTrench[];
+  rimCreepPx: number;
 }
 
 export type RunPhase = "TRAINING" | "WAVE_1" | "WAVE_2" | "BOSS" | "VICTORY" | "DEFEAT";

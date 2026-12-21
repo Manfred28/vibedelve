@@ -10,7 +10,7 @@ import {
   getPerfectParryTicks,
   resolvePerfectParry,
 } from "./parry.ts";
-import { applyForceAtWorldPoint, applyImpulseAtWorldPoint, wrapAngleRad } from "./physics.ts";
+import { applyForceAtWorldPoint, applyImpulseAtWorldPoint, getBaseMaxHp, wrapAngleRad } from "./physics.ts";
 import type { BossMoveSpec, ControlInput, CreatureEntity } from "./types.ts";
 import { hasSkill, isAnchored, noteEvade, noteGrabEscape } from "./skillEffects.ts";
 import { isMoveWeakenedByBreakable } from "./bossController.ts";
@@ -200,7 +200,7 @@ export function resolveBossMoveHits(
     }
 
     // 2. Universal Dash i-frames -> Evade!
-    if (target.iframeTicks > 0) {
+    if (target.iframeTicks > 0 && !move.isUnavoidable) {
       noteEvade(sim, target, boss);
       continue;
     }
@@ -222,7 +222,7 @@ export function resolveBossMoveHits(
     } else {
       explainMissedParry(sim, target, boss, move.parryable);
     }
-    const rawDamage = move.damageFrac * target.maxHp * dmgScale * coopDmgMult * guardDamageMult;
+    const rawDamage = move.damageFrac * getBaseMaxHp(target) * dmgScale * coopDmgMult * guardDamageMult;
     const hitPart = findFacingPart(target, hitSrcX, hitSrcY);
     const preDowned = target.downed;
     const applied = sim.applyDamage(
@@ -413,7 +413,7 @@ export function stepBossGrabTethers(sim: ArenaSimulation, inputsByCreatureId: Ma
         );
         sim.applyDamage(
           target,
-          0.10 * target.maxHp * dmgScale,
+          0.10 * getBaseMaxHp(target) * dmgScale,
           { kind: "CORE", organIndex: null, organId: null },
           boss.x,
           boss.y,
@@ -481,7 +481,7 @@ export function stepBossGrabTethers(sim: ArenaSimulation, inputsByCreatureId: Ma
         gt.crushTickTimer = 24;
         const cnt = gt.crushTickCount ?? 0;
         gt.crushTickCount = cnt + 1;
-        const crushDmg = (0.038 + cnt * 0.014) * target.maxHp * dmgScale;
+        const crushDmg = (0.038 + cnt * 0.014) * getBaseMaxHp(target) * dmgScale;
         sim.applyDamage(
           target,
           crushDmg,

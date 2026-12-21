@@ -8,6 +8,7 @@ import type { BossSpec } from "../types.ts";
  *   its meter fills, a Pincer Jab is perfectly parried, or the Pincer breaks.
  * - The rear soft shell is always a weak point; Tail Slam punishes camping it.
  * - Burrow Charge crashes on rocks and the rim. Phase 2 sheds plates and adds Shell Quake.
+ * - Hard and Nightmare change the rules through `tiers`. See docs/bosses/carapace-tyrant.md.
  */
 export const CARAPACE_TYRANT_SPEC: BossSpec = {
   id: "CARAPACE_TYRANT",
@@ -47,15 +48,14 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     HARD: 195,
     NIGHTMARE: 255,
   },
-  // Boss 1 Normal faces the starting loadout; Hard/Nightmare combine tighter tells, combo chains, 1.11x/1.14x dmg & 3-4m/4-5m HP targets
   difficultyHpMultOverride: {
-    HARD: 3.5,
-    NIGHTMARE: 8.2,
+    HARD: 1.9,
+    NIGHTMARE: 3,
   },
   coopHpMultByDifficulty: {
     NORMAL: 2.20,
-    HARD: 4.95,
-    NIGHTMARE: 3.45,
+    HARD: 2.3,
+    NIGHTMARE: 2.5,
   },
   waveCount: 1,
   minorEnemyKinds: ["REEF_SCUTTLER"],
@@ -179,11 +179,11 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       staggerOnPerfectParry: 30,
       targetFarthest: true,
       isMultiBarrage: true,
-      barrageCount: 1,        // Normal: 1 aimed boulder; Hard/NM: 2 velocity-leading boulders!
+      barrageCount: 1,        // Hard: 2 boulders; Nightmare: the second one leads your movement
       hardBarrageCount: 2,
       nightmareBarrageCount: 2,
       leadBarrageVelocity: true,
-      leadBarrageMinDifficulty: "HARD",
+      leadBarrageMinDifficulty: "NIGHTMARE",
     },
     {
       id: "carapace_tail_slam",
@@ -256,7 +256,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       isChargeDash: true,
       isBurrowCharge: true,
       chargeSpeed: 1100,
-      comboFollowUpMoveId: "carapace_claw_sweep", // Hard+: an un-crashed Burrow chains into Claw Sweep
+      comboFollowUpMoveId: "carapace_claw_sweep", // An un-crashed Burrow emerges into a Claw Sweep
       comboFollowUpMoveIdIfBehind: "carapace_shell_snap",
       comboMinDifficulty: "HARD",
     },
@@ -282,30 +282,84 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       knockbackSpeed: 320,
       staggerOnPerfectParry: 42,
       minPhase: 2,
-      comboFollowUpMoveId: "carapace_trench_crush", // Nightmare P2: Shell Quake chains straight into Trench Crush!
-      comboMinDifficulty: "NIGHTMARE",
     },
     {
-      id: "carapace_trench_crush",
-      name: "Trench Crush",
-      answer: "SPREAD",
+      id: "carapace_shell_fortress",
+      name: "Shell Fortress",
+      minDifficulty: "NIGHTMARE",
+      answer: "BREAK_ORGAN",
       parryable: false,
       rangeBand: "ANY",
       sideRequirement: "ANY",
-      weight: 2.2,
-      cooldownTicks: 210,
-      tellTicks: 54,          // 900ms
-      hardTellTicks: 48,      // 800ms
-      nightmareTellTicks: 38, // 633ms
+      weight: 0,
+      cooldownTicks: 0,
+      tellTicks: 360,         // 6s to break the vent
+      hardTellTicks: 360,
+      nightmareTellTicks: 360,
       activeTicks: 12,
-      recoveryTicks: 54,      // 900ms
-      shape: "TARGET_ZONE",
-      radius: 126,
-      damageFrac: 0.22,
-      knockbackSpeed: 310,
-      staggerOnPerfectParry: 35,
-      minDifficulty: "HARD",
-      coopMechanic: "SPREAD",
+      recoveryTicks: 60,
+      shape: "CIRCLE",
+      radius: 1900,           // Reaches every point of the arena from anywhere in it
+      damageFrac: 0.6,
+      knockbackSpeed: 260,
+      staggerOnPerfectParry: 0,
+      noPivot: true,
+      minPhase: 2,
+      atHpFracs: [0.42, 0.18],
+      isUnavoidable: true,
+      fortress: {
+        vent: {
+          id: "carapace_vent",
+          name: "Shell Vent",
+          localX: -62,
+          localY: 0,
+          radius: 44,
+          maxHpFrac: 0.012,
+          staggerOnBreak: 0,
+          regrowTicks: 0,
+        },
+        coopVentHpMult: 1.7,
+        bodyDamageMult: 0.05,
+        parryVentFrac: 0.25,
+        adds: { kind: "REEF_SCUTTLER", count: 2 },
+      },
     },
   ],
+  intendedCounters: {
+    HARD: ["CRUSHER_MAUL", "BUMPER_SAC", "VOLATILE_BLISTER", "RECOIL_SPITTER"],
+    NIGHTMARE: ["CRUSHER_MAUL", "BUMPER_SAC", "VOLATILE_BLISTER", "RECOIL_SPITTER", "GRAPPLE"],
+  },
+  tiers: {
+    // "The Tyrant fortifies"
+    HARD: {
+      guard: { openTicks: 200, riposte: { moveId: "carapace_pincer_jab", cooldownTicks: 540 } },
+      reinforcements: { kind: "REEF_SCUTTLER", count: 1, everyTicks: 2700 },
+      moveChanges: {
+        carapace_burrow_charge: { trail: { ticks: 480, armTicks: 30, width: 64 } },
+        carapace_pincer_jab: { comboFollowUpMoveId: "carapace_crusher_grab" },
+      },
+      // Molt: the rear grows spines, so the answer becomes baiting it into rocks
+      phase2: {
+        isRearArmored: true,
+        skitter: { speed: 250, turnRateRad: 2.0, phase2Mult: 1.2, homeRadiusPx: 420 },
+        moveChanges: {
+          carapace_tail_slam: { minBehindTicks: 26 },
+          carapace_burrow_charge: { weight: 7, rangeBand: "ANY", cooldownTicks: 420 },
+        },
+      },
+    },
+    // "Apex of the trench"
+    NIGHTMARE: {
+      guard: { openTicks: 200, secondPartId: "carapace_crusher_claw", halfOpenDamageMult: 0.35 },
+      reinforcements: undefined, // They arrive with Shell Fortress instead
+      maxComboFollowUps: 2,
+      moveChanges: {
+        carapace_claw_sweep: { comboFollowUpMoveId: "carapace_pincer_jab" },
+      },
+      phase2: {
+        guard: { openTicks: 160 },
+        rimCreep: { pxPerSec: 1.1, maxPx: 230 },
+      },
+    },
+  },
 };

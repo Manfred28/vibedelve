@@ -34,10 +34,10 @@ Each boss asks one main question with two or three valid answers, and teaches it
   - disable or weaken a named move,
   - add a large chunk of stagger,
   - change the visual,
-  - award that part's material **(not built)**.
+  - award that part's material.
 
   Parts regrow after about 20s with a visible pulsing bud.
-- **Break pips (not built):** each part shows its breaks this fight (●●○). Three breaks of one part in a fight guarantee its rare material. Three breaks should take more effort than killing the boss.
+- **Break pips:** each part shows its breaks this fight (●●○). Three breaks of one part in a fight guarantee its rare material. Three breaks should take more effort than killing the boss.
 - **Stagger meter:** filled by weak-point hits, breaks, perfect parries and heavy impacts. Decays after about 3s without input and grows after each stagger break.
 - **Stagger break:** at a full meter the boss is helpless for about 3s and takes heavily increased damage. How it looks (a topple, a collapse, a stun) is boss-specific.
 - **Contact:** touching a boss separates the player gently and deals no damage.
@@ -132,11 +132,9 @@ Every boss gets `docs/bosses/<boss>.md`, written before its code and kept curren
 
 | Rule | Today | Closed in |
 |---|---|---|
-| Parts award materials; break pips | Breaks raise organ drop odds instead | Phase 4 |
-| Entry, Expected and Overgeared gear profiles | Hand-picked gear per tier in `src/verify/bots.ts` | Phase 4 |
-| Recovery about 25% of the fight | Crab 30%. Siphon and Angler still stand still for about two-thirds of a fight | Phase 6 |
-| Difficulty remixes | Hard and Nightmare are mostly HP multipliers | Phases 5 and 6 |
-| Hard and Nightmare targets | Not met, and not gated. See `TUNING_LOG.md` | Phases 5 and 6 |
+| Recovery about 25% of the fight | Crab 30% on Normal, 36–40% on Hard and Nightmare. Siphon and Angler still stand still for about two-thirds of a fight | Phase 6 |
+| Difficulty remixes | Done for the crab. Siphon and Angler Hard and Nightmare are mostly HP multipliers | Phase 6 |
+| Hard and Nightmare targets | Met and gated for the crab. Not met for Siphon and Angler | Phase 6 |
 | Boss files for Siphon and Angler | Not written. Their data files are the only record | Phase 6 |
 
 Tests enforce the timing minimums, the single answer, break and regrow behavior, determinism, and zero NaN or out-of-bounds (`npm run sim:contract`).

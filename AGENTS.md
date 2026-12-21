@@ -24,7 +24,7 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 
 1. **Boss file first.** Each boss has `docs/bosses/<boss>.md`, written before its code and updated with it. [`carapace-tyrant.md`](docs/bosses/carapace-tyrant.md) is the reference example.
 2. **Where things live.** Data in `src/sim/bosses/<boss>.ts`, art in `src/render/bosses/<boss>.ts`. Shared logic in `src/sim/bossController.ts` (targeting, move selection, stage machine) and `src/sim/bossHits.ts` (hit shapes, defense, grabs). Escorts in `src/sim/minorEnemyController.ts`.
-3. **No boss or move ids in shared code.** Express boss-specific behavior as fields on `BossSpec` / `BossMoveSpec` (e.g. `guard`, `skitter`, `isSignature`, `comboFollowUpMoveIdIfBehind`) so any boss can use it. `TRAINING_DUMMY` is the only exception.
+3. **No boss or move ids in shared code.** Express boss-specific behavior as fields on `BossSpec` / `BossMoveSpec` (e.g. `guard`, `skitter`, `isSignature`, `comboFollowUpMoveIdIfBehind`) so any boss can use it. What Hard and Nightmare change goes in `BossSpec.tiers`; read a boss through `getBossSpec(id, difficulty, phase)`. `TRAINING_DUMMY` is the only exception.
 4. **Design against availability.** A tier may only rely on organs the ledger in [`docs/ORGANS.md`](docs/ORGANS.md) says the player can have.
 5. **Determinism.** Move weights, cooldowns, targeting and loot use `SeededPRNG`. Never `Math.random()` or `Date.now()` in `src/sim/`.
 
@@ -33,7 +33,7 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 ## 3. Player Bodies, Organs, Rank & Item Level Contract
 
 1. **Two Player Bodies, fixed slots:** `LANCER` (2-charge long dash, momentum bonus; weapon, 2 mobility, 1 ability) and `BASTION` (rear shell, guard with parry and rally, short step; weapon, guard, 2 abilities). Slots, their buttons and mount points live in `CORE_BODY_PLANS[body].hardpoints`. There is no Biomass and no free placement.
-2. **Player Organs Are Invulnerable:** Player organs never take limb HP damage, never sever, and never drop edible scrap. All incoming player damage goes to Core HP, reduced only by Bastion's guard (improved by its guard organ) and rear shell. `INK_CLOAK` negates one whole hit.
+2. **Player Organs Are Invulnerable:** Player organs never take limb HP damage, never sever, and never drop edible scrap. All incoming player damage goes to Core HP, reduced only by Bastion's guard (improved by its guard organ) and rear shell. `INK_CLOAK` negates one whole hit. Hits are a share of `getBaseMaxHp`, never of `maxHp`, so that Essence health counts.
 3. **Organ Registry:**
    - Every `OrganId` declares exactly one `slot` type in `ORGAN_SPECS`, with positive finite `mass` and `radius` and non-negative `restitution` and `cooldownTicks`. A blueprint node only stores its slot id; `src/sim/loadout.ts` takes position and facing from the hardpoint.
    - Aimed organs aim at the cursor, whatever their hardpoint.

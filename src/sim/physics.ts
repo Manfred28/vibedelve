@@ -295,6 +295,14 @@ export function createArenaToyEntity(params: {
   };
 }
 
+/**
+ * The class's health without Essence. Hits on players are a fraction of this, so extra health
+ * always buys extra survival.
+ */
+export function getBaseMaxHp(c: CreatureEntity): number {
+  return CORE_BODY_PLANS[c.coreBodyPlan].maxHp;
+}
+
 export function recomputeMassProperties(body: CreatureEntity): void {
   const plan = CORE_BODY_PLANS[body.coreBodyPlan];
   let totalMass = body.coreMass;

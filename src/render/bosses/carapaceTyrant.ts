@@ -1,3 +1,4 @@
+import { getBossSpec } from "../../sim/bosses/tiers.ts";
 import type { BossBreakableState, BossRuntimeState, CreatureEntity } from "../../sim/types.ts";
 
 /**
@@ -82,6 +83,54 @@ interface PincerPose {
   open: number;
 }
 
+function isCrabMolted(bs: BossRuntimeState | null): boolean {
+  return bs !== null && getBossSpec(bs.bossId, bs.difficulty, bs.phase).isRearArmored === true;
+}
+
+/** Spines that replace the soft rear after the molt. */
+function drawRearSpines(ctx: CanvasRenderingContext2D, r: number, weakHalf: number, timeSec: number): void {
+  ctx.save();
+  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = "#1c1917";
+  for (let k = 0; k < 9; k++) {
+    const a = Math.PI - weakHalf + (k / 8) * weakHalf * 2;
+    const len = r * (0.34 + (k % 2) * 0.16) + Math.sin(timeSec * 3 + k) * 2;
+    ctx.save();
+    ctx.rotate(a);
+    ctx.fillStyle = k % 2 ? "#fecdd3" : "#be123c";
+    ctx.beginPath();
+    ctx.moveTo(r * 0.82, -8);
+    ctx.lineTo(r + len, 0);
+    ctx.lineTo(r * 0.82, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.strokeStyle = "#881337";
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.arc(0, 0, r - 4, Math.PI - weakHalf, Math.PI + weakHalf);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** The glowing vent of Shell Fortress. */
+function drawVent(ctx: CanvasRenderingContext2D, br: number, flash: boolean, timeSec: number): void {
+  const pulse = 0.75 + Math.sin(timeSec * 12) * 0.25;
+  const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, br);
+  glow.addColorStop(0, "#ffffff");
+  glow.addColorStop(0.45, flash ? "#ffffff" : "#7dd3fc");
+  glow.addColorStop(1, "rgba(14, 116, 144, 0.25)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, br * 0.62, br * 0.95 * pulse, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#e0f2fe";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+}
+
 /** The small claw. While guarding it folds inward across the crab's front. */
 function drawPincer(c: CanvasRenderingContext2D, br: number, pose: PincerPose): void {
   c.save();
@@ -144,7 +193,9 @@ export function drawCarapaceTyrantBoss(
   const r = boss.coreRadius;
   const stage = bossState?.stage ?? "IDLE";
   const activeMoveId = bossState?.activeMoveId ?? null;
-  const isStaggered = stage === "STAGGERED";
+  // A molted crab also lands on its back after a crash
+  const isStaggered =
+    stage === "STAGGERED" || (Boolean(bossState?.burrowCrashRecovery) && stage === "RECOVERY" && isCrabMolted(bossState));
   const isTell = stage === "TELL";
   const isActive = stage === "ACTIVE";
   const isRecovery = stage === "RECOVERY";
@@ -171,6 +222,8 @@ export function drawCarapaceTyrantBoss(
   const isRubbleSpit = activeMoveId === "carapace_rubble_spit";
   const isBurrowCharge = activeMoveId === "carapace_burrow_charge";
   const isShellQuake = activeMoveId === "carapace_shell_quake";
+  const isFortress = activeMoveId === "carapace_shell_fortress";
+  const isMolted = isCrabMolted(bossState);
 
   ctx.save();
   ctx.translate(boss.x, boss.y);
@@ -278,6 +331,12 @@ export function drawCarapaceTyrantBoss(
       bodyScaleX = 1 - hunch;
       bodyScaleY = 1 - hunch;
       bodyOffsetX = Math.sin(timeSec * 46) * tellProgress * 2.4;
+    } else if (isFortress) {
+      // Sealed shell, shaking harder as the charge builds
+      const shake = tellProgress * 3;
+      bodyScaleX = bodyScaleY = 0.9;
+      bodyOffsetX = Math.sin(timeSec * 52) * shake;
+      bodyOffsetY = Math.cos(timeSec * 47) * shake;
     } else if (isShellSnap) {
       // Coil tight with rear plates clamping inward before shock-jolt snap
       const coil = tellProgress * 0.11;
@@ -487,26 +546,30 @@ export function drawCarapaceTyrantBoss(
     const weakHalf = (bossState?.rearWeakArcRad ?? 2.0) * 0.5;
     const pulse = 0.72 + Math.sin(timeSec * 5.6) * 0.28;
     const rearClamped = isShellSnap && (isTell || isActive);
-    ctx.save();
-    ctx.fillStyle = rearClamped ? "rgba(234, 88, 12, 0.52)" : "rgba(56, 189, 248, 0.34)";
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.35, 0);
-    ctx.arc(0, 0, r * 0.92, Math.PI - weakHalf * 0.75, Math.PI + weakHalf * 0.75);
-    ctx.closePath();
-    ctx.fill();
+    if (isMolted) {
+      drawRearSpines(ctx, r, weakHalf, timeSec);
+    } else {
+      ctx.save();
+      ctx.fillStyle = rearClamped ? "rgba(234, 88, 12, 0.52)" : "rgba(56, 189, 248, 0.34)";
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.35, 0);
+      ctx.arc(0, 0, r * 0.92, Math.PI - weakHalf * 0.75, Math.PI + weakHalf * 0.75);
+      ctx.closePath();
+      ctx.fill();
 
-    ctx.strokeStyle = rearClamped
-      ? "#fb7185"
-      : isTailSlam && isTell
-      ? "#fb923c"
-      : "#38bdf8";
-    ctx.lineWidth = rearClamped ? 9 : 7;
-    ctx.lineCap = "round";
-    ctx.globalAlpha = 0.8 * pulse;
-    ctx.beginPath();
-    ctx.arc(0, 0, r - 4, Math.PI - weakHalf, Math.PI + weakHalf);
-    ctx.stroke();
-    ctx.restore();
+      ctx.strokeStyle = rearClamped
+        ? "#fb7185"
+        : isTailSlam && isTell
+        ? "#fb923c"
+        : "#38bdf8";
+      ctx.lineWidth = rearClamped ? 9 : 7;
+      ctx.lineCap = "round";
+      ctx.globalAlpha = 0.8 * pulse;
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 4, Math.PI - weakHalf, Math.PI + weakHalf);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Heavy Layered Front Shield Plates (thinner/jagged after Phase 2 shed, or glowing golden cracks when cracked!)
     const frontHalf = Math.PI - weakHalf - 0.1;
@@ -627,6 +690,12 @@ export function drawCarapaceTyrantBoss(
   // Breakable claws. Drawn above the shell; the raised Pincer is the guard's main sign.
   if (bossState) {
     for (const b of bossState.breakables) {
+      if (b.id === "carapace_vent") {
+        drawBossBreakableOrgan(ctx, b, "#38bdf8", timeSec, (c, br) => drawVent(c, br, b.flashTicks > 0, timeSec));
+        continue;
+      }
+      // Both claws fold away inside the fortress
+      if (isFortress && isTell) continue;
       if (b.id === "carapace_pincer") {
         const raise = isGuardRaised && !isStaggered ? 1 : 0;
         const jab = isPincerJab ? (isTell ? -tellProgress * 0.5 : isActive ? 1.6 : 0) : 0;

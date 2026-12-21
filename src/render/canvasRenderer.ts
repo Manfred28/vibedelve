@@ -1,5 +1,6 @@
 import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { getGuardParams } from "../sim/guard.ts";
+import { getRimHazards } from "../sim/arenaHazards.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
 import { createSkillState } from "../sim/skillEffects.ts";
 import type {
@@ -8,6 +9,7 @@ import type {
   CreatureEntity,
   ElectricArcVisual,
   MountedOrganState,
+  SeabedTrench,
   SimSnapshot,
 } from "../sim/types.ts";
 import { drawAbyssalAnglerBoss } from "./bosses/abyssalAngler.ts";
@@ -198,6 +200,9 @@ export function renderArenaSnapshot(
 
   // 2. Physical Arena Geometry (Reef Rocks & Anchor Pylons)
   drawArenaToys(ctx, snapshot.arenaToys, timeSec);
+
+  // 3. Urchin trenches on the seabed
+  if (snapshot.boss) drawTrenches(ctx, snapshot.boss.trenches, timeSec);
 
   // 4. Grapple and grab cables
   drawTethers(ctx, snapshot, timeSec);
@@ -527,9 +532,10 @@ function drawAbyssalStage(
     ctx.restore();
   }
   // Arena Rim Hazards (e.g. Carapace Trench Abyssal Urchin Beds — punishing edge/throw zones)
-  if (mapSpec.rimHazards && mapSpec.rimHazards.length > 0) {
-    for (let h = 0; h < mapSpec.rimHazards.length; h++) {
-      const hz = mapSpec.rimHazards[h];
+  const rimHazards = getRimHazards(snapshot.mapId, snapshot.boss);
+  if (rimHazards.length > 0) {
+    for (let h = 0; h < rimHazards.length; h++) {
+      const hz = rimHazards[h];
       const halfArc = hz.arcRad * 0.5;
       const startA = hz.angleRad - halfArc;
       const endA = hz.angleRad + halfArc;
@@ -560,7 +566,7 @@ function drawAbyssalStage(
       ctx.setLineDash([]);
 
       // Spiky Abyssal Sea Urchin clusters along the hazard band
-      const urchinCount = 7;
+      const urchinCount = Math.round(7 * (hz.arcRad / 0.62));
       for (let u = 0; u < urchinCount; u++) {
         const frac = (u + 0.5) / urchinCount;
         const ua = startA + frac * hz.arcRad;
@@ -569,31 +575,61 @@ function drawAbyssalStage(
         const uy = Math.sin(ua) * ur;
         const uRad = 11 + (u % 3) * 3;
 
-        // Spines
-        ctx.strokeStyle = "#fda4af";
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        for (let sp = 0; sp < 8; sp++) {
-          const sa = (sp / 8) * Math.PI * 2 + timeSec * 0.35 + u;
-          ctx.moveTo(ux + Math.cos(sa) * (uRad * 0.5), uy + Math.sin(sa) * (uRad * 0.5));
-          ctx.lineTo(ux + Math.cos(sa) * (uRad * 1.45), uy + Math.sin(sa) * (uRad * 1.45));
-        }
-        ctx.stroke();
-
-        // Urchin core bulb
-        ctx.fillStyle = "#4c0519";
-        ctx.strokeStyle = "#f43f5e";
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.arc(ux, uy, uRad * 0.62, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        drawUrchin(ctx, ux, uy, uRad, timeSec * 0.35 + u);
       }
       ctx.restore();
     }
   }
 
   ctx.restore();
+}
+
+function drawUrchin(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, spin: number): void {
+  ctx.strokeStyle = "#fda4af";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2 + spin;
+    ctx.moveTo(x + Math.cos(a) * radius * 0.5, y + Math.sin(a) * radius * 0.5);
+    ctx.lineTo(x + Math.cos(a) * radius * 1.45, y + Math.sin(a) * radius * 1.45);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#4c0519";
+  ctx.strokeStyle = "#f43f5e";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(x, y, radius * 0.62, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+}
+
+/** Urchin trenches. They sprout while arming and sink away in their last second. */
+function drawTrenches(ctx: CanvasRenderingContext2D, trenches: readonly SeabedTrench[], timeSec: number): void {
+  for (const t of trenches) {
+    const len = Math.hypot(t.x2 - t.x1, t.y2 - t.y1);
+    if (len < 1) continue;
+    const isArming = t.armTicks > 0;
+    const life = Math.min(1, t.ticksRemaining / 60);
+    const grow = isArming ? 0.45 : 0.4 + 0.6 * life;
+    const half = t.width * 0.5;
+    ctx.save();
+    ctx.translate(t.x1, t.y1);
+    ctx.rotate(Math.atan2(t.y2 - t.y1, t.x2 - t.x1));
+    ctx.globalAlpha = isArming ? 0.6 : 0.35 + 0.65 * life;
+    ctx.fillStyle = "rgba(127, 18, 77, 0.5)";
+    ctx.fillRect(0, -half, len, t.width);
+    ctx.strokeStyle = "rgba(251, 113, 133, 0.85)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 8]);
+    ctx.strokeRect(0, -half, len, t.width);
+    ctx.setLineDash([]);
+    const count = Math.max(2, Math.round(len / 46));
+    for (let k = 0; k < count; k++) {
+      const y = (((k * 37) % 10) / 10 - 0.45) * t.width * 0.55;
+      drawUrchin(ctx, ((k + 0.5) / count) * len, y, (11 + (k % 3) * 2) * grow, timeSec * 0.35 + k);
+    }
+    ctx.restore();
+  }
 }
 
 function drawDownedReviveRing(

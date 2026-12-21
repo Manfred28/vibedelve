@@ -125,6 +125,7 @@ function checkParryWindows(): void {
       const found = findHit(bossId, move);
       if (!move.parryable) {
         if (!found) continue; // Co-op answers and moves that need the player elsewhere
+        if (move.fortress) continue; // Guarding is pointless here, and the escorts can be parried
         const guarded = runMove(bossId, move, Math.max(0, found.hit.tick - 5), found.gap);
         assert(guarded.result === "HIT", `${move.id}: an unparryable move was parried`);
         assert(

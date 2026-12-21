@@ -270,6 +270,42 @@ function drawGrabTether(ctx: CanvasRenderingContext2D, t: BossTelegraph, timeSec
   ctx.fillText(label, dx * 0.5, dy * 0.5);
 }
 
+/** A charge that will hit the whole arena: a countdown around the boss, not a zone to leave. */
+function drawArenaCharge(ctx: CanvasRenderingContext2D, t: BossTelegraph, style: TelegraphStyle, timeSec: number): void {
+  const radius = 190;
+  if (t.stage === "ACTIVE") {
+    ctx.fillStyle = rgba(style.color, 0.45 * (1 - t.progress));
+    ctx.beginPath();
+    ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  ctx.fillStyle = rgba(style.color, 0.06 + t.progress * 0.1);
+  ctx.beginPath();
+  ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineCap = "butt";
+  ctx.strokeStyle = "rgba(4, 11, 18, 0.6)";
+  ctx.lineWidth = 16;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = t.progress > 0.8 && Math.sin(timeSec * 22) > 0 ? "#ffffff" : style.color;
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, -Math.PI / 2, -Math.PI / 2 + t.progress * Math.PI * 2);
+  ctx.stroke();
+  // Waves gather inward toward the shell
+  ctx.lineWidth = 2.5;
+  for (let k = 0; k < 3; k++) {
+    const wave = 1 - ((timeSec * 0.5 + k / 3) % 1);
+    ctx.strokeStyle = rgba(style.color, 0.5 * (1 - wave));
+    ctx.beginPath();
+    ctx.arc(0, 0, radius + 420 * wave, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
 export function drawBossTelegraphs(
   ctx: CanvasRenderingContext2D,
   telegraphs: readonly BossTelegraph[],
@@ -280,6 +316,7 @@ export function drawBossTelegraphs(
     ctx.save();
     ctx.translate(t.x, t.y);
     if (t.shape === "TETHER") drawGrabTether(ctx, t, timeSec);
+    else if (t.answer === "BREAK_ORGAN") drawArenaCharge(ctx, t, style, timeSec);
     else if (t.shape === "RING") drawRingTelegraph(ctx, t, style, timeSec);
     else drawAreaTelegraph(ctx, t, style, timeSec);
     ctx.restore();

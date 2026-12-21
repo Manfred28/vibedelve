@@ -30,8 +30,9 @@ import {
   type CameraState,
 } from "../render/canvasRenderer.ts";
 import { ParticlePool } from "../render/particles.ts";
-import { BOSS_SPECS } from "../sim/bosses/registry.ts";
+import { getBossSpec } from "../sim/bosses/tiers.ts";
 import { TRAINING_DUMMY_SPEC } from "../sim/bosses/trainingDummy.ts";
+import { getGuardBrokenFrac } from "../sim/bossGuard.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import { getGuardParams } from "../sim/guard.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
@@ -162,7 +163,7 @@ function getSkillNote(p: CreatureEntity): string | null {
 
 function getBossGuard(bs: BossRuntimeState | null, spec: BossSpec): HudSnapshot["bossGuard"] {
   if (!bs || !spec.guard || bs.guardMeterMax <= 0) return null;
-  const isBroken = bs.breakables.some((b) => b.id === spec.guard!.partId && b.broken);
+  const isBroken = getGuardBrokenFrac(bs, spec.guard) >= 1;
   return {
     state: isBroken ? "BROKEN" : bs.guardOpenTicks > 0 ? "OPEN" : bs.guardRaised ? "RAISED" : "LOWERED",
     meterFrac:
@@ -252,7 +253,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
   const isTraining = bossId === "TRAINING_DUMMY";
   const isGuest = coopSession?.role === "GUEST";
   const isHost = coopSession?.role === "HOST";
-  const bossSpec = BOSS_SPECS[bossId] ?? TRAINING_DUMMY_SPEC;
+  const bossSpec = getBossSpec(bossId, difficulty);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const simRef = useRef<ArenaSimulation | null>(null);
@@ -737,7 +738,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               bossMaxHp: Math.ceil(bossCreature?.maxHp ?? bossSpec.maxHp),
               bossPhase: bossState?.phase ?? 1,
               bossEnraged: Boolean(bossState?.enraged),
-              bossGuard: getBossGuard(bossState, bossSpec),
+              bossGuard: getBossGuard(bossState, getBossSpec(bossId, difficulty, bossState?.phase ?? 1)),
               bossStagger: Math.round(bossState?.stagger ?? 0),
               bossMaxStagger: bossState?.maxStagger ?? bossSpec.maxStagger,
               bossState: bossState?.stage ?? "IDLE",

@@ -39,6 +39,7 @@ import {
 } from "./harness.ts";
 import { runEconomyChecks } from "./economyChecks.ts";
 import { runHunterChecks } from "./hunterChecks.ts";
+import { runTierChecks } from "./tierChecks.ts";
 import { runSkillChecks } from "./skillChecks.ts";
 
 interface BodyFeelMetrics {
@@ -1700,6 +1701,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
 });
 
 runHunterChecks();
+runTierChecks();
 runEconomyChecks();
 runSkillChecks();
 
