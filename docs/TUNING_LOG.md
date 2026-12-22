@@ -342,6 +342,14 @@ Bastion took 1.6–1.8× as long as Lancer on Siphon Hard and Nightmare; the lim
 - Tried and dropped: a parryable Thermal Vent, more Blister Pops and a slower-turning Siphon did not shorten the fight. A longer wait before the Siphon jumps away helped less than the burst.
 - Siphon, Bastion solo, tuning seeds: Hard `272s` → `194s` (Lancer `153s`), Nightmare `290s` → `229s` (Lancer `178s`). Duo, Bastion pair: Hard `300s` → `226s`, Nightmare `341s` → `275s`. Full gate passes, tuning and holdout.
 
+### V2 phase 8 — The way to the boss
+New content, so these are first values, measured with `npx tsx scripts/approach-report.mts 3` (18 cells, three draws each, solo, gear a player has by then).
+
+- **The current of the Rift ends 320px above the shaft's floor** (`currentEndsBeforePx`, new). With the current down to the floor, bots were pressed against it and could not reach the side exit.
+- **Balance fights now start at the den** (`skipApproach`). They used to include the two escort waves. The fight bot cannot find its way around walls, and the approach has its own bot. Hunters start the boss fight at full health either way.
+- **Siphon** `maxHp` `2850` → `3050`. Starting at the den reshuffles every fight, and two cells that sat on their floor fell under it: Normal Bastion `95s` (floor 100), Nightmare Lancer `167s` (floor 170). Now `104s` and `183s`.
+- Result: every bot reaches the den, in `24–50s` (goal about 45s). Damage on the way, Lancer / Bastion: Trench Normal `28% / 4%`, Hard `2% / 0%`, Nightmare `47% / 38%`; Caldera `8% / 46%`, `7% / 10%`, `30% / 62%`; Rift `44% / 23%`, `23% / 6%`, `15% / 12%`. Three draws per cell are too few to tune on; the outliers to watch in play are Bastion in the Caldera and Lancer on the first Rift.
+
 ### After V2 — A crab that moves, and a Bastion that bursts
 Measured with the realistic bot on crab Normal, ten tuning seeds: Bastion swam at 50 px/s in front of a crab that stood still for 87% of the fight, and parry counters were 12% of its damage. Parrying from one spot with perfect timing already took 79% of the crab's HP, and a bigger counter alone made it win (9/10 at `150` damage), so the counter and the crab changed together.
 
@@ -357,3 +365,4 @@ Measured with the realistic bot on crab Normal, ten tuning seeds: Bastion swam a
 - **HP,** to keep fight lengths with the stronger weapons: Angler `2900` → `4600` with multipliers `1.9 / 3.0` → `1.65 / 2.8`; Siphon `2850` → `3400`; crab Nightmare `2.75×` → `2.85×` (holdout Lancer had ended in 218s, under the 220s floor; checked on 32 separate seeds).
 - **New gates:** a parked Bastion with perfect parries may win at most 2 of 10 against the crab and must leave it at least 12% HP; the crab may stand still for at most 78% of a fight, 80% on Nightmare. Both are printed for every boss.
 - Result on crab Normal: Bastion swims at 150 px/s, ripostes are 34% of its damage (38% Hard, 39% Nightmare), and the crab stands still 72% of the time. The aim was 60%: wind-ups and recoveries are planted by design and fill most of that.
+- **Merged with phase 8:** Siphon `maxHp` `3050` there and `3400` here became `3400`. Bone Spike is what shortened its fights, and starting at the den does not change that. Remeasured with both: 111–117s on Normal, 156–222s on Hard, 175–242s on Nightmare. Full gate passes.

@@ -259,7 +259,7 @@ function idleHunterSurvivors(): BossId[] {
       playerBlueprint: createStarterBlueprint("LANCER"),
       bossId,
       difficulty: "NORMAL",
-      skipWaves: true,
+      skipApproach: true,
     });
     for (let t = 0; t < 60 * 65; t++) {
       if (sim.step(NEUTRAL_INPUT).runPhase === "DEFEAT") return false;

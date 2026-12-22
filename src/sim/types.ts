@@ -1,3 +1,4 @@
+import type { ApproachKey, ApproachPlan, EliteAffix } from "./levels/types.ts";
 import type { HuntBossId } from "./materials.ts";
 import type { SkillId, SkillNodeId } from "./skills.ts";
 export type CoreBodyPlanId = "LANCER" | "BASTION";
@@ -168,7 +169,8 @@ export interface ArenaRimHazardSpec {
   kind: "URCHIN_BED" | "BRINE_VENT";
 }
 
-export type ArenaToyKind = "REEF_ROCK" | "ANCHOR_PYLON";
+/** WALL circles stand in for the walls of an approach, which are drawn from its plan instead. */
+export type ArenaToyKind = "REEF_ROCK" | "ANCHOR_PYLON" | "WALL";
 
 export interface ArenaToyEntity {
   id: number;
@@ -465,8 +467,6 @@ export interface BossSpec {
   coopHpMultByDifficulty?: Partial<Record<BossDifficulty, number>>;
   breakables: readonly BossBreakableSpec[];
   moves: readonly BossMoveSpec[];
-  waveCount: number;
-  minorEnemyKinds: readonly MinorEnemyKind[];
   /** The rear takes shell damage. The weak point is the underside: a stagger break or a crash exposes it. */
   isRearArmored?: boolean;
   /** How many follow-ups one combo may chain. */
@@ -480,7 +480,16 @@ export interface BossSpec {
   intendedCounters?: Partial<Record<BossDifficulty, readonly OrganId[]>>;
 }
 
-export type MinorEnemyKind = "REEF_SCUTTLER" | "VENT_SPITTER" | "SPARK_EEL";
+export type MinorEnemyKind =
+  | "REEF_SCUTTLER"
+  | "BROOD_TICK"
+  | "BARNACLE_KNOT"
+  | "VENT_SPITTER"
+  | "CINDER_SKATE"
+  | "SPARK_EEL"
+  | "GULPER"
+  | "ANGLER_SHADE"
+  | "SHELL_PLUG";
 
 export interface MinorEnemySpec {
   kind: MinorEnemyKind;
@@ -489,9 +498,66 @@ export interface MinorEnemySpec {
   accentColor: string;
   coreRadius: number;
   maxHp: number;
+  /** 0 for enemies that are planted: they never move and terrain attacks do not hurt them. */
   moveSpeed: number;
   preferredRange: number;
+  /** Starts its attack from no further than this. */
+  attackRange: number;
   moves: readonly BossMoveSpec[];
+  mass?: number;
+  /** Turns no faster than this while it hunts, in rad/s. Without it, it always faces its target. */
+  turnRateRad?: number;
+  /** Takes less damage in front and more everywhere else. */
+  front?: { arcRad: number; damageMult: number; elsewhereMult: number };
+  /** A perfect parry throws it back and leaves it open. */
+  parryFlip?: { ticks: number; throwSpeed: number };
+  /** Other escorts this close take less damage. */
+  armorAura?: { radius: number; damageMult: number };
+  /** Lies hidden and only attacks what comes close to its light. */
+  lure?: { triggerRadius: number; openTicks: number; openDamageMult: number };
+  /** Attacks from its post, over walls. */
+  isArtillery?: boolean;
+  /** Aims where the target will be after this long. */
+  leadSec?: number;
+  /** Follows hunters down a current instead of holding a post. */
+  isPursuer?: boolean;
+  /** Part of the place, not an enemy: the shell that plugs a gap. Its burst flips escorts nearby. */
+  prop?: { burstRadius: number; flipTicks: number };
+  /** Affixes it can have as an elite. */
+  eliteAffixes?: readonly EliteAffix[];
+  /** Health bar shared by a Linked pack. */
+  linkedHp?: number;
+}
+
+/** What the renderer needs to know about an escort beyond its body. */
+export interface EscortView {
+  affix?: EliteAffix;
+  /** Members of a Linked pack share this id and one health bar. */
+  packId?: number;
+  /** The Knot that armors it. */
+  armoredById?: number;
+  /** Plates down, flipped or mouth shut: hit it now. */
+  isOpen?: boolean;
+  /** A lure that has not snapped yet: only its light shows. */
+  isHidden?: boolean;
+}
+
+/** An elite or glimmer that paid out. Every hunter rolls their own reward from it. */
+export interface PrizeClaim {
+  id: string;
+  isBig: boolean;
+}
+
+/** The part of an approach that changes. Its geometry comes from `getApproachPlan(key)`. */
+export interface ApproachView {
+  key: ApproachKey;
+  hazards: SeabedHazard[];
+  /** Where enemies are about to come up. */
+  burrows: Array<{ x: number; y: number; frac: number }>;
+  takenGlimmers: string[];
+  prizes: PrizeClaim[];
+  /** 0..1 per hunter. */
+  mending: Record<number, number>;
 }
 
 export interface BossTelegraph {
@@ -578,7 +644,7 @@ export interface BossRuntimeState {
   rimCreepPx: number;
 }
 
-export type RunPhase = "TRAINING" | "WAVE_1" | "WAVE_2" | "BOSS" | "VICTORY" | "DEFEAT";
+export type RunPhase = "TRAINING" | "APPROACH" | "BOSS" | "VICTORY" | "DEFEAT";
 
 export interface CreatureEntity {
   id: number;
@@ -597,6 +663,9 @@ export interface CreatureEntity {
   isBoss?: boolean;
   bossId?: BossId;
   minorEnemyKind?: MinorEnemyKind;
+  escort?: EscortView;
+  /** Glides over walls. */
+  ignoresWalls?: boolean;
   immovable?: boolean;          // True for bosses & training dummy (invMass = 0 vs players)
   x: number;
   y: number;
@@ -780,6 +849,8 @@ export type SimEventCueKind =
   | "PLAYER_DOWNED"
   | "PLAYER_REVIVED"
   | "WAVE_CLEAR"
+  | "PRIZE"
+  | "BURROW"
   | "HUNT_VICTORY"
   | "HUNT_DEFEAT"
   | "SKILL_PROC"
@@ -834,6 +905,8 @@ export interface SimSnapshot {
   tethers: TetherConstraint[];
   telegraphs: BossTelegraph[];
   boss: BossRuntimeState | null;
+  /** Set until the den closes behind the hunters. */
+  approach: ApproachView | null;
   winnerId: string | null;
   matchStatsByCreatureId?: Record<number, CreatureMatchStats>;
   hitStopTicks: number;
@@ -849,6 +922,8 @@ export interface PhysicsStepOptions {
   arenaContainmentEnabled?: boolean;
   testDriveContainmentRadius?: number;
   currentLanes?: readonly ArenaCurrentLane[];
+  /** Shapes that hold everyone instead of the round arena. */
+  approach?: Pick<ApproachPlan, "water" | "carry">;
 }
 
 // ============================================================================
@@ -929,6 +1004,10 @@ export interface PlayerProfile {
   selectedBossId: BossId;
   selectedDifficulty: BossDifficulty;
   totalHuntsCompleted: number;
+  /** Kills per hunt ("BOSS:TIER"). They decide the draw of the next approach. */
+  bossKills: Record<string, number>;
+  /** Elites and glimmers already paid out, per hunt, until its boss dies. */
+  claimedPrizes: Record<string, string[]>;
 }
 
 /** What one player takes home from a hunt. */
@@ -944,7 +1023,14 @@ export interface HuntResult {
   isFirstClear: boolean;
   /** First clear of this hunt with this class. */
   isFirstClearForBody: boolean;
-  materials: Array<{ id: MaterialId; tier: OrganIlvl; count: number; note?: string }>;
+  materials: MaterialGain[];
+}
+
+export interface MaterialGain {
+  id: MaterialId;
+  tier: OrganIlvl;
+  count: number;
+  note?: string;
 }
 
 export interface NetLatencyProfile {

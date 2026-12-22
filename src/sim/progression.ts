@@ -2,10 +2,12 @@
 import {
   ALL_CORE_BODY_PLAN_IDS,
   ALL_ORGAN_IDS,
+  APPROACH_CONFIG,
   CORE_BODY_PLANS,
   ORGAN_SPECS,
 } from "../config.ts";
 import { getEssenceBonus } from "./economy.ts";
+import type { ApproachKey } from "./levels/types.ts";
 import { materialKey, parseMaterialKey } from "./materials.ts";
 import {
   STARTER_LOADOUTS,
@@ -30,6 +32,7 @@ import type {
   CreatureBlueprint,
   EssenceStatId,
   HuntResult,
+  MaterialGain,
   MaterialStock,
   OrganId,
   OwnedOrgan,
@@ -39,7 +42,7 @@ import type {
 } from "./types.ts";
 
 export const PROFILE_STORAGE_KEY = "abyssal_hunter_profile_v1";
-export const CURRENT_PROFILE_SCHEMA_VERSION = 5;
+export const CURRENT_PROFILE_SCHEMA_VERSION = 6;
 
 export interface HuntStepDef {
   stepIndex: number;
@@ -134,16 +137,48 @@ export function createDefaultProfile(): PlayerProfile {
     selectedBossId: "CARAPACE_TYRANT",
     selectedDifficulty: "NORMAL",
     totalHuntsCompleted: 0,
+    bossKills: {},
+    claimedPrizes: {},
   });
+}
+
+function addMaterials(stock: MaterialStock, gains: readonly MaterialGain[]): MaterialStock {
+  const materials = { ...stock };
+  for (const m of gains) {
+    const key = materialKey(m.id, m.tier);
+    materials[key] = (materials[key] ?? 0) + m.count;
+  }
+  return materials;
+}
+
+/** The way to the den for the next hunt: a new draw after every kill, and a shorter way on known ground. */
+export function getApproachKey(
+  profile: Pick<PlayerProfile, "bossKills">,
+  bossId: BossId,
+  difficulty: BossDifficulty
+): Omit<ApproachKey, "duo"> {
+  const killsOf = (tier: BossDifficulty): number => profile.bossKills[`${bossId}:${tier}`] ?? 0;
+  return {
+    index: killsOf("NORMAL") + killsOf("HARD") + killsOf("NIGHTMARE"),
+    start: killsOf(difficulty) >= APPROACH_CONFIG.killsForKnownGround ? "KNOWN" : "ENTRY",
+  };
+}
+
+/** Banks an elite's or glimmer's reward at once. `isOwnDraw` is false for a guest, who hunts in the host's draw. */
+export function applyPrize(
+  profile: PlayerProfile,
+  hunt: { bossId: BossId; difficulty: BossDifficulty; prizeId: string; gains: readonly MaterialGain[]; isOwnDraw: boolean }
+): PlayerProfile {
+  const next = { ...profile, materials: addMaterials(profile.materials, hunt.gains) };
+  if (!hunt.isOwnDraw) return next;
+  const key = `${hunt.bossId}:${hunt.difficulty}`;
+  const claimed = profile.claimedPrizes[key] ?? [];
+  return { ...next, claimedPrizes: { ...profile.claimedPrizes, [key]: [...claimed, hunt.prizeId] } };
 }
 
 export function applyHuntResult(profile: PlayerProfile, result: HuntResult): PlayerProfile {
   if (result.bossId === "TRAINING_DUMMY") return profile;
-  const materials: MaterialStock = { ...profile.materials };
-  for (const m of result.materials) {
-    const key = materialKey(m.id, m.tier);
-    materials[key] = (materials[key] ?? 0) + m.count;
-  }
+  const materials = addMaterials(profile.materials, result.materials);
   const next = { ...profile, materials, essence: profile.essence + result.essenceEarned };
   if (!result.victory) return next;
 
@@ -151,6 +186,7 @@ export function applyHuntResult(profile: PlayerProfile, result: HuntResult): Pla
   const step = LINEAR_HUNT_STEPS.find(
     (s) => s.bossId === result.bossId && s.difficulty === result.difficulty
   );
+  const { [clearKey]: _paid, ...claimedPrizes } = profile.claimedPrizes;
   const withClear = (clears: string[]): string[] =>
     clears.includes(clearKey) ? clears : [...clears, clearKey];
   return {
@@ -162,6 +198,8 @@ export function applyHuntResult(profile: PlayerProfile, result: HuntResult): Pla
     },
     progressionStep: Math.max(profile.progressionStep, step ? step.stepIndex + 1 : 0),
     totalHuntsCompleted: profile.totalHuntsCompleted + 1,
+    bossKills: { ...profile.bossKills, [clearKey]: (profile.bossKills[clearKey] ?? 0) + 1 },
+    claimedPrizes,
   };
 }
 
@@ -319,7 +357,8 @@ function convertFreeformBlueprint(raw: CreatureBlueprint, body: CoreBodyPlanId):
  * Brings a profile saved by any earlier version up to date. Safe against partial or corrupted input.
  * v1 -> v2 cut Drifter and Calcified Spine, v2 -> v3 moved builds onto slots, v3 -> v4 replaced organ
  * drops and skill points with crafting and boss-gated skill rows (old picks are dropped; choosing is free),
- * v4 -> v5 counts clears per class (both classes keep the shared clears made so far).
+ * v4 -> v5 counts clears per class (both classes keep the shared clears made so far),
+ * v5 -> v6 counts kills per hunt (a cleared hunt starts at one) and remembers paid-out prizes.
  */
 export function migratePlayerProfile(raw: unknown): PlayerProfile {
   const defaults = createDefaultProfile();
@@ -400,6 +439,16 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
         ? obj.selectedDifficulty
         : "NORMAL",
     totalHuntsCompleted: count(obj.totalHuntsCompleted),
+    bossKills: Object.fromEntries(
+      firstClears.map((key) => [key, Math.max(1, version >= 6 ? count(obj.bossKills?.[key]) : 1)])
+    ),
+    claimedPrizes: Object.fromEntries(
+      LINEAR_HUNT_STEPS.map((s) => `${s.bossId}:${s.difficulty}`).flatMap((key) => {
+        const saved: unknown = obj.claimedPrizes?.[key];
+        const ids = Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [];
+        return ids.length > 0 ? [[key, ids.slice(0, 32)]] : [];
+      })
+    ),
   });
 }
 

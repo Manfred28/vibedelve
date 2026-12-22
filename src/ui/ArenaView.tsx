@@ -30,13 +30,16 @@ import {
   type CameraState,
 } from "../render/canvasRenderer.ts";
 import { ParticlePool } from "../render/particles.ts";
+import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
+import { getApproachPlan } from "../sim/levels/approach.ts";
+import type { ApproachKey } from "../sim/levels/types.ts";
 import { TRAINING_DUMMY_SPEC } from "../sim/bosses/trainingDummy.ts";
 import { getGuardBrokenFrac } from "../sim/bossGuard.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import { getGuardParams } from "../sim/guard.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
-import { createArenaToyEntity } from "../sim/physics.ts";
+import { createArenaToyEntity, isCarried } from "../sim/physics.ts";
 import { getTelegraphStyle } from "../sim/telegraphStyle.ts";
 import { isSurgeReady } from "../sim/skillEffects.ts";
 import { SKILL_CONFIG } from "../sim/skills.ts";
@@ -54,6 +57,7 @@ import type {
   CreatureEntity,
   OrganId,
   PlayerModifiers,
+  PrizeClaim,
   RunPhase,
   SimSnapshot,
   TelegraphShape,
@@ -90,9 +94,18 @@ export interface RunCompletePayload {
   victory: boolean;
   durationSec: number;
   breaksByPart: Record<string, number>;
+  /** The den closed behind this hunter, so the next try may start right before it. */
+  reachedBoss: boolean;
+}
+
+/** What the way to the den looks like this time. */
+export interface ApproachSetup {
+  key: Omit<ApproachKey, "duo">;
+  claimedPrizes: readonly string[];
 }
 
 interface ArenaViewProps {
+  approach: ApproachSetup;
   blueprintsByBody: Record<CoreBodyPlanId, CreatureBlueprint>;
   activeBody: CoreBodyPlanId;
   modifiersByBody: Record<CoreBodyPlanId, PlayerModifiers>;
@@ -108,6 +121,8 @@ interface ArenaViewProps {
   onOpenGuide: () => void;
   onReturnToHub: () => void;
   onRunComplete?: (payload: RunCompletePayload) => void;
+  /** An elite or a glimmer paid out. */
+  onPrize?: (prize: PrizeClaim) => void;
 }
 
 interface HudBreakableItem {
@@ -162,6 +177,21 @@ function getSkillNote(p: CreatureEntity): string | null {
   return null;
 }
 
+function getApproachNote(snap: SimSnapshot, p: CreatureEntity): HudSnapshot["approachNote"] {
+  const view = snap.approach;
+  const plan = view && getApproachPlan(snap.mapId, snap.difficulty, view.key);
+  if (!view || !plan) return null;
+  const mended = view.mending[p.id] ?? 0;
+  if (Math.hypot(p.x - plan.still.x, p.y - plan.still.y) <= plan.still.r) {
+    const isWaiting = snap.creatures.some((c) => c.isPlayer && c.alive && c.id !== p.id && !c.downed);
+    const next = isWaiting ? "Swim into the den together" : "Swim into the den when ready";
+    return { place: "Still water", detail: mended < 1 ? `Mending ${Math.round(mended * 100)}%` : next };
+  }
+  if (isCarried(plan.carry, p)) return { place: plan.name, detail: "The current has you: steer sideways" };
+  const awake = snap.creatures.filter((c) => c.minorEnemyKind && c.alive && !MINOR_ENEMY_SPECS[c.minorEnemyKind].prop && !c.escort?.isHidden).length;
+  return { place: plan.name, detail: awake > 0 ? `${awake} hostile${awake === 1 ? "" : "s"}` : "Go on to the still water" };
+}
+
 function getBossGuard(bs: BossRuntimeState | null, spec: BossSpec): HudSnapshot["bossGuard"] {
   if (!bs || !spec.guard || bs.guardMeterMax <= 0) return null;
   const isBroken = getGuardBrokenFrac(bs, spec.guard) >= 1;
@@ -186,7 +216,8 @@ interface HudSnapshot {
   runPhase: RunPhase;
   waveBannerLabel: string | null;
   waveBannerActive: boolean;
-  minorAliveCount: number;
+  /** Where on the way to the den this hunter is. */
+  approachNote: { place: string; detail: string } | null;
   playerHp: number;
   playerMaxHp: number;
   playerBody: CoreBodyPlanId;
@@ -250,6 +281,8 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
   onOpenGuide,
   onReturnToHub,
   onRunComplete,
+  onPrize,
+  approach,
 }) => {
   const isTraining = bossId === "TRAINING_DUMMY";
   const isGuest = coopSession?.role === "GUEST";
@@ -274,12 +307,16 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
   modifiersRef.current = modifiersByBody;
   const onRunCompleteRef = useRef(onRunComplete);
   onRunCompleteRef.current = onRunComplete;
+  const onPrizeRef = useRef(onPrize);
+  onPrizeRef.current = onPrize;
+  const approachRef = useRef(approach);
+  approachRef.current = approach;
 
   const [hud, setHud] = useState<HudSnapshot>(() => ({
-    runPhase: isTraining ? "TRAINING" : "WAVE_1",
+    runPhase: isTraining ? "TRAINING" : "APPROACH",
     waveBannerLabel: null,
     waveBannerActive: false,
-    minorAliveCount: 0,
+    approachNote: null,
     playerHp: CORE_BODY_PLANS[activeBody].maxHp,
     playerMaxHp: CORE_BODY_PLANS[activeBody].maxHp,
     playerBody: activeBody,
@@ -413,6 +450,8 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
         mapId,
         difficulty,
         autoCycleBossMoves: true,
+        approachKey: approachRef.current.key,
+        claimedPrizes: approachRef.current.claimedPrizes,
       });
       simRef.current = sim;
       localCreatureId = sim.getPlayer().id;
@@ -422,7 +461,10 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
     }
 
     particlesRef.current = new ParticlePool();
-    cameraRef.current = { x: -160, y: 0, zoom: 0.85 };
+    const spawn = sim?.getPlayer();
+    let needsCameraJump = isGuest;
+    cameraRef.current = { x: (spawn?.x ?? 0) + 120, y: spawn?.y ?? 0, zoom: 0.85 };
+    const paidOut = new Set<string>();
     shakeRef.current = 0;
 
     let rafId = 0;
@@ -596,6 +638,17 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
       }
 
       if (renderSnap) {
+        for (const prize of renderSnap.approach?.prizes ?? []) {
+          if (paidOut.has(prize.id)) continue;
+          paidOut.add(prize.id);
+          onPrizeRef.current?.(prize);
+        }
+        if (needsCameraJump) {
+          const me = renderSnap.creatures.find((c) => c.id === localCreatureId);
+          if (me) cameraRef.current = { ...cameraRef.current, x: me.x, y: me.y };
+          needsCameraJump = false;
+        }
+
         // Trigger run completion callback once for non-training hunts
         if (
           !isTraining &&
@@ -609,6 +662,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
             breaksByPart: Object.fromEntries(
               (renderSnap.boss?.breakables ?? []).map((b) => [b.id, b.timesBroken])
             ),
+            reachedBoss: renderSnap.boss !== null,
           });
         }
 
@@ -660,9 +714,6 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
           const p = renderSnap.creatures.find((c) => c.id === localCreatureId);
           const ally = renderSnap.creatures.find((c) => c.isPlayer && c.id !== localCreatureId);
           const bossCreature = renderSnap.creatures.find((c) => c.isBoss && c.alive);
-          const minorAliveCount = renderSnap.creatures.filter(
-            (c) => Boolean(c.minorEnemyKind) && c.alive
-          ).length;
           const bossState = renderSnap.boss;
           const activeMove = bossState?.activeMoveId
             ? bossSpec.moves.find((mv) => mv.id === bossState.activeMoveId)
@@ -687,7 +738,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               runPhase: renderSnap.runPhase,
               waveBannerLabel: renderSnap.waveBannerLabel ?? null,
               waveBannerActive: (renderSnap.waveBannerTicks ?? 0) > 0,
-              minorAliveCount,
+              approachNote: getApproachNote(renderSnap, p),
               playerHp: Math.ceil(p.hp),
               playerMaxHp: Math.ceil(p.maxHp),
               playerBody: p.coreBodyPlan,
@@ -1048,15 +1099,12 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
             ) : null}
           </>
         ) : (
-          /* Escort Wave HUD */
+          /* The way to the den */
           <div className="px-4 py-2 rounded-xl bg-[#071522]/86 border border-slate-700/80 backdrop-blur-md flex items-center gap-3">
             <span className="font-display font-bold text-xs uppercase tracking-wider text-cyan-200">
-              {hud.runPhase === "WAVE_1" ? "Escort Wave 1" : "Escort Wave 2"}
+              {hud.approachNote?.place}
             </span>
-            <span className="text-slate-600">·</span>
-            <span className="font-mono text-xs tabular-nums text-slate-200">
-              {hud.minorAliveCount} hostile{hud.minorAliveCount === 1 ? "" : "s"} remaining
-            </span>
+            <span className="text-xs tabular-nums text-slate-200">{hud.approachNote?.detail}</span>
           </div>
         )}
       </div>

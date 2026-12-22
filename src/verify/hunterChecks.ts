@@ -47,7 +47,7 @@ function scene(
     allyBlueprint: opts.allyBlueprint,
     bossId: opts.bossId ?? "TRAINING_DUMMY",
     difficulty: "NORMAL",
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves: false,
   });
   return {
@@ -619,7 +619,7 @@ export function runHunterChecks(): void {
   runCheck("Minor enemies: only melee attacks are parryable", () => {
     for (const spec of Object.values(MINOR_ENEMY_SPECS)) {
       for (const move of spec.moves) {
-        assert(!move.parryable || move.shape === "CONE" || move.shape === "CIRCLE", `${move.id} should not be parryable`);
+        assert(!move.parryable || move.shape === "CONE" || move.shape === "CIRCLE" || move.isChargeDash, `${move.id} should not be parryable`);
       }
     }
   });

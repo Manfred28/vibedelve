@@ -16,7 +16,19 @@ import type {
 } from "../sim/types.ts";
 import { drawAbyssalAnglerBoss } from "./bosses/abyssalAngler.ts";
 import { drawCarapaceTyrantBoss } from "./bosses/carapaceTyrant.ts";
-import { drawMinorEnemy } from "./bosses/minorEnemies.ts";
+import { getApproachPlan } from "../sim/levels/approach.ts";
+import { isCarried } from "../sim/physics.ts";
+import {
+  CURRENT_CAMERA_LEAD_PX,
+  clipByWalls,
+  drawApproachProps,
+  drawApproachWalls,
+  drawApproachWater,
+  drawCurrent,
+  getCableHazards,
+  getNextGoal,
+} from "./approachStage.ts";
+import { drawEscortStrands, drawMinorEnemy, drawPackBars } from "./bosses/minorEnemies.ts";
 import { drawSiegeSiphonBoss } from "./bosses/siegeSiphon.ts";
 import { drawTrainingDummyBoss } from "./bosses/trainingDummy.ts";
 import type { ParticlePool } from "./particles.ts";
@@ -121,6 +133,9 @@ export function updateFollowCamera(
     }
     targetX = player.x + lookX;
     targetY = player.y + lookY;
+    const plan = snapshot.approach && getApproachPlan(snapshot.mapId, snapshot.difficulty, snapshot.approach.key);
+    // In a current everyone wants to see what is coming, so the hunter stays in the upper third
+    if (isCarried(plan?.carry, player)) targetY += CURRENT_CAMERA_LEAD_PX + player.vy * 0.13;
 
     const speed = Math.hypot(player.vx, player.vy);
     const sizePenalty = Math.max(0, (player.boundingRadius - 55) * 0.0018);
@@ -199,8 +214,22 @@ export function renderArenaSnapshot(
   ctx.scale(scale, scale);
   ctx.translate(-camera.x, -camera.y);
 
-  // 1. Open-Water Abyssal Basin, Currents & Coordinate Grid
-  drawAbyssalStage(ctx, snapshot, timeSec, isTestDrive);
+  // 1. The way to the den, or the den itself
+  const { approach } = snapshot;
+  const plan = approach && getApproachPlan(snapshot.mapId, snapshot.difficulty, approach.key);
+  if (approach && plan) {
+    const halfW = width / scale / 2 + 80;
+    const halfH = height / scale / 2 + 80;
+    const view = { left: camera.x - halfW, right: camera.x + halfW, top: camera.y - halfH, bottom: camera.y + halfH };
+    drawApproachWater(ctx, plan, snapshot.mapId, view, timeSec);
+    drawCurrent(ctx, plan, view, timeSec);
+    drawApproachWalls(ctx, plan, snapshot.mapId);
+    drawSeabedHazards(ctx, [...getCableHazards(plan), ...approach.hazards], timeSec);
+    drawApproachProps(ctx, plan, approach, snapshot.mapId, timeSec);
+    drawEscortStrands(ctx, snapshot.creatures, timeSec);
+  } else {
+    drawAbyssalStage(ctx, snapshot, timeSec, isTestDrive);
+  }
 
   // 2. Physical Arena Geometry (Reef Rocks & Anchor Pylons)
   drawArenaToys(ctx, snapshot.arenaToys, timeSec);
@@ -216,7 +245,12 @@ export function renderArenaSnapshot(
 
   // 6. Boss Ground Telegraphs (strictly ABOVE water/ink/smears and BELOW creatures so never occluded!)
   if (snapshot.telegraphs && snapshot.telegraphs.length > 0) {
-    drawBossTelegraphs(ctx, snapshot.telegraphs, timeSec);
+    for (const t of snapshot.telegraphs) {
+      ctx.save();
+      if (plan) clipByWalls(ctx, plan, t);
+      drawBossTelegraphs(ctx, [t], timeSec);
+      ctx.restore();
+    }
   }
 
   // 6a. Where charged slams will land
@@ -269,6 +303,8 @@ export function renderArenaSnapshot(
     }
     drawCreature(ctx, c, timeSec, isTestDrive || Boolean(opts.hideHpBars), isLocal, isAlly);
   }
+
+  if (approach) drawPackBars(ctx, snapshot.creatures);
 
   // 7a. Attackers whose hit can be parried right now
   for (const t of snapshot.telegraphs) {
@@ -821,6 +857,7 @@ function drawArenaToys(
 ): void {
   for (let i = 0; i < toys.length; i++) {
     const toy = toys[i];
+    if (toy.kind === "WALL") continue;
     ctx.save();
     ctx.translate(toy.x, toy.y);
 
@@ -2890,10 +2927,19 @@ function drawOffscreenPointers(
     ctx.restore();
   };
 
+  const { approach } = snapshot;
+  const plan = approach && getApproachPlan(snapshot.mapId, snapshot.difficulty, approach.key);
+  const local = snapshot.creatures.find((c) => (localCreatureId !== undefined ? c.id === localCreatureId : c.isPlayer));
+  if (approach && plan && local) {
+    const goal = getNextGoal(plan, approach, local.id);
+    drawChevron(goal.x, goal.y, goal.color, true, false);
+  }
   for (let i = 0; i < snapshot.creatures.length; i++) {
     const c = snapshot.creatures[i];
     const isLocal = localCreatureId !== undefined ? c.id === localCreatureId : c.isPlayer;
     if (!c.alive || isLocal) continue;
+    // On the way in, only what is near and awake to see
+    if (approach && !c.isPlayer && (c.immovable || Math.hypot(c.x - camera.x, c.y - camera.y) > 900)) continue;
     drawChevron(c.x, c.y, c.isBoss ? "#f97316" : c.color, false, Boolean(c.isBoss));
   }
 }

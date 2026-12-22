@@ -3,6 +3,7 @@ import { wrapAngleRad } from "../sim/physics.ts";
 import { createSkillState } from "../sim/skillEffects.ts";
 import type { SkillId } from "../sim/skills.ts";
 import type {
+  ApproachView,
   ArenaMapId,
   ArenaToyKind,
   BossDifficulty,
@@ -12,6 +13,7 @@ import type {
   CoreBodyPlanId,
   CreatureEntity,
   CreatureMatchStats,
+  EscortView,
   ElectricArcVisual,
   MinorEnemyKind,
   MountedOrganState,
@@ -83,6 +85,8 @@ const CUE_KINDS: readonly SimEventCueKind[] = [
   "PLAYER_DOWNED",
   "PLAYER_REVIVED",
   "WAVE_CLEAR",
+  "PRIZE",
+  "BURROW",
   "HUNT_VICTORY",
   "HUNT_DEFEAT",
   "SKILL_PROC",
@@ -180,6 +184,8 @@ export interface PackedSnapshot {
   m?: SnapshotMeta;
   ms?: Record<number, CreatureMatchStats>;
   b?: BossRuntimeState | null;
+  ap?: ApproachView;
+  es?: Array<[number, EscortView]>;
   tg?: BossTelegraph[];
   rv?: Array<[number, number, number]>; // [creatureId, reviveProgressTicks, selfRevivesRemaining]
   c: PackedCreatureTuple[];
@@ -227,11 +233,11 @@ function buildSnapshotMeta(snapshot: SimSnapshot): SnapshotMeta {
 export class SnapshotPacker {
   private packCount = 0;
 
-  private lastCreatureCount = -1;
+  private lastCreatureIds = "";
 
   reset(): void {
     this.packCount = 0;
-    this.lastCreatureCount = -1;
+    this.lastCreatureIds = "";
   }
 
   pack(
@@ -239,10 +245,11 @@ export class SnapshotPacker {
     accumulatedCues: readonly SimEventCue[],
     forceMeta = false
   ): PackedSnapshot {
-    const countChanged = snapshot.creatures.length !== this.lastCreatureCount;
-    this.lastCreatureCount = snapshot.creatures.length;
+    const ids = snapshot.creatures.map((c) => c.id).join();
+    const hasNewcomers = ids !== this.lastCreatureIds;
+    this.lastCreatureIds = ids;
     const shouldIncludeMeta =
-      forceMeta || countChanged || this.packCount === 0 || this.packCount % 30 === 0;
+      forceMeta || hasNewcomers || this.packCount === 0 || this.packCount % 30 === 0;
     this.packCount++;
 
     const creatures: PackedCreatureTuple[] = snapshot.creatures.map((c) => {
@@ -301,7 +308,7 @@ export class SnapshotPacker {
       ];
     });
 
-    const arenaToys: PackedToyTuple[] = snapshot.arenaToys.map((t) => [
+    const arenaToys: PackedToyTuple[] = snapshot.arenaToys.filter((t) => t.kind !== "WALL").map((t) => [
       t.id,
       TOY_KIND_TO_IDX.get(t.kind) ?? 0,
       r1(t.x),
@@ -369,6 +376,8 @@ export class SnapshotPacker {
       .filter((c) => c.isPlayer && (c.downed || (c.reviveProgressTicks ?? 0) > 0 || (c.selfRevivesRemaining ?? 0) > 0))
       .map((c) => [c.id, Math.round(c.reviveProgressTicks ?? 0), c.selfRevivesRemaining ?? 0]);
 
+    const escorts = snapshot.creatures.flatMap((c): Array<[number, EscortView]> => (c.escort ? [[c.id, c.escort]] : []));
+
     return {
       t: snapshot.tick,
       rp: snapshot.runPhase,
@@ -377,6 +386,8 @@ export class SnapshotPacker {
       hs: snapshot.hitStopTicks,
       ...(shouldIncludeMeta ? { m: buildSnapshotMeta(snapshot) } : {}),
       ...(snapshot.boss ? { b: snapshot.boss } : {}),
+      ...(snapshot.approach ? { ap: snapshot.approach } : {}),
+      ...(escorts.length > 0 ? { es: escorts } : {}),
       ...(snapshot.telegraphs.length > 0 ? { tg: snapshot.telegraphs } : {}),
       ...(revives.length > 0 ? { rv: revives } : {}),
       c: creatures,
@@ -495,6 +506,7 @@ export class SnapshotUnpacker {
         isBoss: cm.isBoss,
         bossId: cm.bossId,
         minorEnemyKind: cm.minorEnemyKind,
+        escort: packed.es?.find((e) => e[0] === id)?.[1],
         immovable: (flags & FLAG_IMMOVABLE) !== 0 || undefined,
         reviveProgressTicks: rvEntry ? rvEntry[1] : 0,
         reviveTotalTicks: SIM_CONFIG.allyReviveTicks,
@@ -636,6 +648,7 @@ export class SnapshotUnpacker {
       })),
       telegraphs: packed.tg ?? [],
       boss: packed.b ?? null,
+      approach: packed.ap ?? null,
       winnerId: packed.w,
       matchStatsByCreatureId: packed.ms,
       hitStopTicks: packed.hs,

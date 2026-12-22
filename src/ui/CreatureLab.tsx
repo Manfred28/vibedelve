@@ -19,6 +19,7 @@ import { ALL_ORGAN_IDS, ORGAN_SPECS } from "../config.ts";
 import { soundEngine } from "../audio/soundEngine.ts";
 import { BOSS_SPECS, REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { getDifficultyIlvl } from "../sim/economy.ts";
+import { APPROACH_BUILDS } from "../sim/levels/approach.ts";
 import { MATERIAL_SPECS, getPartMaterial } from "../sim/materials.ts";
 import { isHuntUnlocked } from "../sim/progression.ts";
 import { countUnspentSkills } from "../sim/skills.ts";
@@ -49,7 +50,8 @@ interface CreatureLabProps {
   onUpdateBlueprint: (bp: CreatureBlueprint) => void;
   onResetToStarter: () => void;
   onSelectHunt: (bossId: BossId, difficulty: BossDifficulty) => void;
-  onLaunchHunt: (bossId: BossId, difficulty: BossDifficulty) => void;
+  /** `toDen` skips the way there. */
+  onLaunchHunt: (bossId: BossId, difficulty: BossDifficulty, toDen?: boolean) => void;
   onUpdateProfile: (change: (prev: PlayerProfile) => PlayerProfile) => void;
   onOpenCoopRoom: () => void;
   onToggleMute: () => void;
@@ -278,7 +280,7 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
                   >
                     <div>
                       <div className="text-[11px] font-mono text-cyan-300/80 uppercase tracking-wider">
-                        {spec.waveCount} Escort Waves → Boss
+                        {APPROACH_BUILDS[spec.mapId]?.name}
                       </div>
                       <h3 className="font-display font-bold text-lg text-slate-50 mt-0.5">
                         {spec.name}
@@ -381,6 +383,14 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
                         <Swords className="w-4 h-4" />
                         Launch {selectedBoss ? profile.selectedDifficulty : "NORMAL"} Hunt
                       </button>
+                      {selectedBoss && profile.firstClears.includes(`${bossId}:${profile.selectedDifficulty}`) && (
+                        <button
+                          onClick={() => onLaunchHunt(bossId, profile.selectedDifficulty, true)}
+                          className="h-8 rounded-lg border border-slate-700 bg-slate-900/75 hover:border-slate-500 text-slate-300 text-xs font-semibold cursor-pointer"
+                        >
+                          Straight to the den, without elites or glimmers
+                        </button>
+                      )}
                     </div>
                   </div>
                 );

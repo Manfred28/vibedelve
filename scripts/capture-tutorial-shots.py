@@ -22,6 +22,7 @@ SCENES = [
     "movement",
     "classes",
     "telegraphs",
+    "approach",
     "guard",
     "stagger",
     "siphon",

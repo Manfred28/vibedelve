@@ -44,8 +44,6 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
     HARD: 2.1,
     NIGHTMARE: 2.0,
   },
-  waveCount: 2,
-  minorEnemyKinds: ["SPARK_EEL", "VENT_SPITTER"],
   breakables: [
     {
       id: "angler_voltaic_lure",
