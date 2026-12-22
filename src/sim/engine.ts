@@ -4,7 +4,8 @@ import { getEscortDamageMult, isPlanted, noteEscortDeath, syncPack } from "./esc
 import { getWaterDepth, pullIntoWater } from "./levels/geometry.ts";
 import type { ApproachKey, EliteAffix, PlannedSpawn } from "./levels/types.ts";
 import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
-import { getBossSpec } from "./bosses/tiers.ts";
+import { getBossSpec, getCurrentBossSpec } from "./bosses/tiers.ts";
+import { createModifierState, drawBossModifier, getModifierSpec, noteCarriedPartBroken } from "./bossModifiers.ts";
 import { stepArenaHazards } from "./arenaHazards.ts";
 import { closeFortressVents, getChargingFortress, hitFortressVent } from "./bossFortress.ts";
 import { getGuardBrokenFrac, getRaisedGuardDamageMult } from "./bossGuard.ts";
@@ -80,6 +81,7 @@ import type {
   BossId,
   BossMoveSpec,
   BossRuntimeState,
+  BossModifierSpec,
   BossSpec,
   BossTelegraph,
   ContactEvent,
@@ -117,6 +119,8 @@ export interface SimulationInitOptions {
   approachKey?: Omit<ApproachKey, "duo">;
   /** Elites and glimmers of this draw that have already paid out. */
   claimedPrizes?: readonly string[];
+  /** The boss's modifier. Without it, the kill count in `approachKey` draws one. */
+  modifierId?: string;
   autoCycleBossMoves?: boolean;
   dragEnabled?: boolean;
 }
@@ -280,6 +284,9 @@ export class ArenaSimulation {
   /** @internal */ bossLastStringId: string | null = null;
   /** @internal How many HP thresholds each `atHpFracs` move has used up. */
   bossHpTriggersUsed = new Map<string, number>();
+  /** @internal The boss toppled and has not stood up since. */
+  bossToppledSinceForm = false;
+  private readonly modifier?: BossModifierSpec;
   private reinforcementTicks = 0;
 
   // Host 150ms-capped dodge rewind buffer for guest late-arriving dash i-frames
@@ -293,6 +300,9 @@ export class ArenaSimulation {
     this.mapId = options.mapId ?? bossSpec.mapId;
     this.testDriveMode = Boolean(options.testDriveMode);
     this.playerModifiers = options.playerModifiers;
+    this.modifier = options.modifierId
+      ? getModifierSpec(this.bossId, options.modifierId)
+      : drawBossModifier(this.bossId, options.approachKey?.index ?? 0);
     this.dragEnabled = options.dragEnabled ?? true;
     this.autoCycleBossMoves = options.autoCycleBossMoves ?? true;
     this.prng = new SeededPRNG(options.seed);
@@ -396,7 +406,7 @@ export class ArenaSimulation {
   }
 
   /** @internal */ getActiveBossSpec(): BossSpec {
-    return getBossSpec(this.bossId, this.difficulty, this.bossState?.phase ?? 1);
+    return this.bossState ? getCurrentBossSpec(this.bossState) : getBossSpec(this.bossId, this.difficulty);
   }
 
   /** @internal */ getSoloBossMaxHp(): number {
@@ -502,16 +512,27 @@ export class ArenaSimulation {
   spawnReinforcements(kind: MinorEnemyKind, count: number): void {
     const boss = this.getBoss();
     if (!boss) return;
-    const alive = this.creatures.filter((c) => c.minorEnemyKind && c.alive).length;
-    for (let i = alive; i < count; i++) {
+    const alive = this.creatures.filter((c) => c.minorEnemyKind && c.alive && !MINOR_ENEMY_SPECS[c.minorEnemyKind].prop).length;
+    this.spawnBesideBoss(kind, count - alive, () => ({}), alive);
+  }
+
+  /** @internal */ spawnBesideBoss(
+    kind: MinorEnemyKind,
+    count: number,
+    getOptions: (i: number) => { affix?: EliteAffix; hpMult?: number; sizeMult?: number },
+    firstPlace = 0
+  ): void {
+    const boss = this.getBoss();
+    if (!boss) return;
+    for (let i = firstPlace; i < firstPlace + count; i++) {
       const angle = boss.angle + (i % 2 === 0 ? 1 : -1) * (Math.PI * 0.5 + 0.35 * Math.floor(i / 2));
       const at = this.clampArenaPoint(
         boss.x + Math.cos(angle) * 210,
         boss.y + Math.sin(angle) * 210,
         MINOR_ENEMY_SPECS[kind].coreRadius + 130
       );
-      this.spawnMinor(kind, at, 60 + i * 20);
-      this.emitCue("REEF_BOUNCE", at.x, at.y, 1.1, 70, "#d97706", "ESCORT!");
+      const spawned = this.spawnMinor(kind, at, 60 + i * 20, getOptions(i - firstPlace));
+      this.emitCue("REEF_BOUNCE", at.x, at.y, 1.1, 70, "#d97706", spawned.escort?.affix ? "ELITE!" : "ESCORT!");
     }
   }
 
@@ -529,7 +550,7 @@ export class ArenaSimulation {
     const diffScale = SIM_CONFIG.difficultyScaling[this.difficulty];
     const tierHpMult = spec.difficultyHpMultOverride?.[this.difficulty] ?? diffScale.hpMult;
     const coopHpMult = isCoop ? (spec.coopHpMultByDifficulty?.[this.difficulty] ?? 2.6) : 1.0;
-    const hpScale = isTraining ? 1.0 : tierHpMult * coopHpMult;
+    const hpScale = isTraining ? 1.0 : tierHpMult * coopHpMult * (this.modifier?.hpMult ?? 1);
     const stagScale = isTraining
       ? 1.0
       : diffScale.staggerMult * (isCoop ? 2.1 : 1.0);
@@ -640,6 +661,7 @@ export class ArenaSimulation {
       rearWidenTicks: 0,
       challengerId: null,
       challengeTicks: 0,
+      ...(this.modifier ? { modifier: createModifierState(this.modifier) } : {}),
       seabedHazards: [],
       crowdedFrac: 0,
       rimCreepPx: 0,
@@ -648,7 +670,8 @@ export class ArenaSimulation {
     this.syncBossBreakablesWorldTransforms(boss);
 
     if (!isTraining) {
-      this.waveBannerLabel = `${spec.name.toUpperCase()} — ${this.difficulty}`;
+      const change = this.modifier ? `: ${this.modifier.name.toUpperCase()}` : "";
+      this.waveBannerLabel = `${spec.name.toUpperCase()} — ${this.difficulty}${change}`;
       this.waveBannerTicks = 150;
     }
   }
@@ -823,6 +846,7 @@ export class ArenaSimulation {
     this.bossState.ticksSinceLastStagger = 0;
     this.bossState.stagger = Math.min(this.bossState.maxStagger, this.bossState.stagger + amount);
     if (this.bossState.stagger >= this.bossState.maxStagger) {
+      this.bossToppledSinceForm = true;
       this.bossState.stage = "STAGGERED";
       this.bossState.staggerCount = (this.bossState.staggerCount ?? 0) + 1;
       this.bossState.activeMoveId = null;
@@ -861,7 +885,7 @@ export class ArenaSimulation {
     }
   }
 
-  private applyDamageToBossBreakable(
+  /** @internal */ applyDamageToBossBreakable(
     boss: CreatureEntity,
     breakable: BossBreakableState,
     rawDmg: number,
@@ -877,7 +901,7 @@ export class ArenaSimulation {
       breakable.timesBroken++;
       this.bossState.totalBreaks++;
 
-      const spec = this.getActiveBossSpec().breakables.find((s) => s.id === breakable.id);
+      const spec = [...this.getActiveBossSpec().breakables, this.modifier?.carries].find((s) => s?.id === breakable.id);
       const staggerChunk = spec?.staggerOnBreak ?? 44;
       this.applyBossStagger(boss, staggerChunk, breakable.worldX, breakable.worldY);
       this.hitStopTicks = Math.max(this.hitStopTicks, 4);
@@ -897,6 +921,7 @@ export class ArenaSimulation {
       if (this.bossState.stage === "TELL" && move?.interruptPartId === breakable.id) {
         this.applyBossStagger(boss, this.bossState.maxStagger, breakable.worldX, breakable.worldY);
       }
+      noteCarriedPartBroken(this, boss, breakable.id, attacker);
     }
   }
 
@@ -954,8 +979,10 @@ export class ArenaSimulation {
       // Check if attack landed on an unbroken oversized organ
       let hitBreakable: BossBreakableState | null = null;
       let bestBreakDist = Infinity;
+      const { submergedDamageMult, bareFrontMult } = this.getActiveBossSpec();
+      const isBuried = submergedDamageMult !== undefined;
       for (const b of this.bossState.breakables) {
-        if (b.broken || (fortress && b.id !== fortress.vent.id)) continue;
+        if (isBuried || b.broken || (fortress && b.id !== fortress.vent.id)) continue;
         const d = Math.hypot(sourceX - b.worldX, sourceY - b.worldY);
         if (d <= b.radius + 16 && d < bestBreakDist) {
           bestBreakDist = d;
@@ -963,7 +990,7 @@ export class ArenaSimulation {
         }
       }
       const aimedPart = this.bossState.breakables.find(
-        (b) => b.id === this.counterHit?.partId && !b.broken && !fortress
+        (b) => b.id === this.counterHit?.partId && !b.broken && !fortress && !isBuried
       );
       if (aimedPart) hitBreakable = aimedPart;
 
@@ -989,6 +1016,9 @@ export class ArenaSimulation {
         effectiveStagger = 0;
       } else if (this.bossState.stage === "STAGGERED") {
         dmg *= this.bossState.staggeredDamageMult;
+      } else if (submergedDamageMult !== undefined) {
+        dmg *= submergedDamageMult;
+        effectiveStagger = 0;
       } else if (isRearArmored && this.bossState.burrowCrashRecovery) {
         // On its back after a crash: the underside is the weak point, from every side
         dmg *= this.bossState.staggeredDamageMult;
@@ -1053,6 +1083,8 @@ export class ArenaSimulation {
                 sourceOrganId
               );
             }
+          } else if (!guard && bareFrontMult !== undefined) {
+            dmg *= bareFrontMult;
           } else {
             const isRaised = guard !== undefined && this.bossState.guardRaised;
             const frontMult = isRaised

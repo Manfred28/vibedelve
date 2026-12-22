@@ -188,7 +188,41 @@ Realistic bot, solo, wins and average boss phase on tuning / holdout seeds:
 - **Parked Bastion.** Perfect parries from one spot win at most 2 of 10.
 - **Class gap.** On Hard, Lancer takes 1.5 times as long as Bastion, at the edge of the limit.
 
-## 11. Risks and tuning history
+## 11. Modifiers
+
+The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). The first kill has none. After that every hunt has one, the same on all tiers.
+
+| | Rage | Boulder | Submerged | Cast Off |
+|---|---|---|---|---|
+| In short | Drops its guard and hardly pauses | Carries a rock as a shield, then throws it | Hunts from under the sand while elites attack | Leaves its shell and fights soft and fast |
+| Starts | Every time it gets up from a topple, or after 40s without one | After 12s, then 30s after the last one | After 70s, then 60s after it surfaced | Once: at the first topple below 60% health, or by itself at 45% |
+| Lasts | 14s | 12s, or until the rock breaks | 15s, or until it crashes or both elites are dead | 12s, or for good if its shell breaks |
+| Health | ×1.04 | ×1 | ×0.93 | ×1 |
+| Lancer | Hit it from any side | Go around: the rock only covers the front | Kill the elites; bait it into a rock or the rim | Chase it, or break the shell |
+| Bastion | More attacks to parry, and no guard to open | Break the rock: the guard falls with it | Parry the elites; bait it into a rock or the rim | Hold the shell and parry it when it comes |
+
+- **Rage.** The front takes 80% damage. Wind-ups stay as they are, so what you learned still works; only the pauses go.
+- **Boulder.** The rock is a part with its own health bar. Breaking it opens the guard and adds stagger. If it still has it after 12s, it throws the rock where you stand. Breaking the rock while it winds up topples the crab.
+- **Submerged.** Its body takes 65% damage and has no parts to hit. It only charges. Two elite Scuttlers come up, each Plated, Splitting or Relentless, with 75% of a normal Scuttler's health. A crash into a rock or the rim stuns it and ends the dive; so does killing both elites. Its stagger bar neither fills nor drains. Elites called by a boss pay nothing.
+  - The first dive comes at 70s and not at 30s. At 30s every fight saw at least two dives. Now about a third of won fights see a second one.
+- **Cast Off.** It slips out and leaves the shell lying there. Out of it: the front takes 90% damage and the rear stays soft, no guard, no Hammer Drop, no Tail Slam, and quick claw strings. Then it dives and comes up under its shell, which hits everyone near it and cannot be parried.
+  - **Hit the crab,** and it gets its shell and guard back in the end.
+  - **Break the shell,** and it stays soft and fast until it dies. Breaking it while the crab is on its way back also topples it.
+  - On Nightmare a crab without a shell cannot use Shell Fortress.
+
+Fight length in seconds, realistic bots, Normal / Hard / Nightmare. Without a modifier: Lancer 136 / 159 / 134, Bastion 138 / 112 / 134.
+
+| | Lancer | Bastion |
+|---|---|---|
+| Rage | 140 / 172 / 146 | 142 / 117 / 142 |
+| Boulder | 138 / 166 / 146 | 153 / 121 / 143 |
+| Submerged | 146 / 168 / 146 | 147 / 116 / 132 |
+| Cast Off, breaking the shell | 148 / 143 / 103 | 143 / 120 / 128 |
+| Cast Off, ignoring the shell | 138 / 161 / 131 | 140 / 116 / 139 |
+
+Watch in playtests: breaking the shell is clearly faster for Lancer on Hard and Nightmare, so there the choice is weak.
+
+## 12. Risks and tuning history
 
 - Trench Crush (`SPREAD`) was cut in phase 5. It was one more circle, and the crab's co-op play now comes from the grab rescue and from splitting bait and punish.
 - History: `docs/TUNING_LOG.md`.

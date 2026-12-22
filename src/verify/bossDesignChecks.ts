@@ -4,7 +4,7 @@
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { CORE_BODY_PLANS, SIM_CONFIG } from "../config.ts";
-import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
+import { BOSS_SPECS, REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
 import { isInTier, pickString } from "../sim/bossStrings.ts";
 import { startBossMove } from "../sim/bossController.ts";
@@ -37,19 +37,46 @@ const MIN_MARKER_TICKS = 30;
 const MIN_AREA_CONTRAST = 1.25;
 const MIN_FILL_CONTRAST = 1.7;
 
-function getMoves(bossId: BossId, difficulty: BossDifficulty): BossMoveSpec[] {
-  return getBossSpec(bossId, difficulty, 2).moves.filter((m) => isInTier(m, difficulty));
+/** The form of a modifier, or the plain boss. */
+type Form = { id: string; isActive: true } | undefined;
+
+function getForms(bossId: BossId): Form[] {
+  return [undefined, ...(BOSS_SPECS[bossId].modifiers ?? []).map((m) => ({ id: m.id, isActive: true as const }))];
 }
 
-function forEachFight(fn: (bossId: BossId, difficulty: BossDifficulty, moves: BossMoveSpec[], label: string) => void): void {
+function getMoves(bossId: BossId, difficulty: BossDifficulty, form?: Form): BossMoveSpec[] {
+  return getBossSpec(bossId, difficulty, 2, form).moves.filter((m) => isInTier(m, difficulty));
+}
+
+function createFight(seed: number, bossId: BossId, difficulty: BossDifficulty, form?: Form): ArenaSimulation {
+  const sim = new ArenaSimulation({
+    seed,
+    playerBlueprint: createStarterBlueprint("BASTION"),
+    bossId,
+    difficulty,
+    skipApproach: true,
+    autoCycleBossMoves: false,
+    modifierId: form?.id,
+  });
+  if (form) sim.getBossState()!.modifier!.isActive = true;
+  return sim;
+}
+
+function forEachFight(fn: (bossId: BossId, difficulty: BossDifficulty, moves: BossMoveSpec[], label: string, form: Form) => void): void {
   for (const bossId of REAL_BOSS_IDS) {
-    for (const difficulty of DIFFICULTIES) fn(bossId, difficulty, getMoves(bossId, difficulty), `${bossId} ${difficulty}`);
+    for (const form of getForms(bossId)) {
+      for (const difficulty of DIFFICULTIES) {
+        fn(bossId, difficulty, getMoves(bossId, difficulty, form), `${bossId} ${difficulty}${form ? ` in ${form.id}` : ""}`, form);
+      }
+    }
   }
 }
 
 function checkTellVariety(): void {
   const { perfectTicks } = CORE_BODY_PLANS.BASTION.guard!;
-  forEachFight((_bossId, difficulty, moves, label) => {
+  forEachFight((_bossId, difficulty, moves, label, form) => {
+    // A form is short, and may be about a single move
+    if (form) return;
     // Named checks have a long tell of their own and must not hide that all the others are alike
     const regular = moves.filter((m) => !m.atHpFracs && m.damageFrac > 0);
     const spread = (list: BossMoveSpec[]): [number, number] => {
@@ -70,15 +97,16 @@ function getReactionTick(bossId: BossId, difficulty: BossDifficulty, move: BossM
 }
 
 /** Whether a Bastion next to the boss gets away by swimming along `heading` and stepping at `stepTick`. */
-function escapes(bossId: BossId, difficulty: BossDifficulty, move: BossMoveSpec, heading: number, stepTick: number, isOpenWater: boolean): boolean {
-  const sim = new ArenaSimulation({
-    seed: 61,
-    playerBlueprint: createStarterBlueprint("BASTION"),
-    bossId,
-    difficulty,
-    skipApproach: true,
-    autoCycleBossMoves: false,
-  });
+function escapes(
+  bossId: BossId,
+  difficulty: BossDifficulty,
+  move: BossMoveSpec,
+  heading: number,
+  stepTick: number,
+  form: Form,
+  isOpenWater: boolean
+): boolean {
+  const sim = createFight(61, bossId, difficulty, form);
   if (isOpenWater) for (const toy of sim.arenaToys) toy.y += 3000;
   const boss = sim.getBoss()!;
   const p = sim.getPlayer();
@@ -115,6 +143,7 @@ function getStepWindow(
   difficulty: BossDifficulty,
   move: BossMoveSpec,
   enough: number,
+  form: Form,
   headings: readonly number[] = [0, 0.9, -0.9, Math.PI / 2, -Math.PI / 2],
   isOpenWater = false
 ): number {
@@ -123,7 +152,7 @@ function getStepWindow(
   for (const heading of headings) {
     let run = 0;
     for (let t = getReactionTick(bossId, difficulty, move); t <= last && best < enough; t++) {
-      run = escapes(bossId, difficulty, move, heading, t, isOpenWater) ? run + 1 : 0;
+      run = escapes(bossId, difficulty, move, heading, t, form, isOpenWater) ? run + 1 : 0;
       best = Math.max(best, run);
     }
   }
@@ -131,17 +160,20 @@ function getStepWindow(
 }
 
 function checkBastionEscapes(): void {
-  forEachFight((bossId, difficulty, moves, label) => {
+  forEachFight((bossId, difficulty, moves, label, form) => {
+    const plain = getMoves(bossId, difficulty);
     for (const move of moves) {
+      // A form that leaves a move alone needs no second look at it
+      if (form && plain.some((m) => m.id === move.id && m.shape === move.shape && m.radius === move.radius)) continue;
       // Named checks are answered by a position, which their own checks cover
       if (move.parryable || move.atHpFracs || move.damageFrac <= 0) continue;
       const needed = move.answer === "DASH_THROUGH" ? MIN_WAVE_STEP_WINDOW_TICKS : MIN_STEP_WINDOW_TICKS;
-      const window = getStepWindow(bossId, difficulty, move, needed);
+      const window = getStepWindow(bossId, difficulty, move, needed, form);
       assert(window >= needed, `${label}: ${move.id} leaves Bastion a step window of ${window} ticks, needs ${needed}`);
       if (move.answer !== "DASH_THROUGH") continue;
       // Swimming straight away is what most players do first, and it keeps them inside the wave for longest.
       // This is about the wave, so without rocks: whoever flees into one is stopped by it.
-      const fleeing = getStepWindow(bossId, difficulty, move, needed, [0], true);
+      const fleeing = getStepWindow(bossId, difficulty, move, needed, form, [0], true);
       assert(fleeing >= needed, `${label}: ${move.id} leaves a fleeing Bastion a step window of ${fleeing} ticks, needs ${needed}`);
     }
   });
@@ -162,127 +194,129 @@ function checkComboSpacing(): void {
 }
 
 function checkStrings(): void {
-  for (const bossId of REAL_BOSS_IDS) {
-    for (const difficulty of DIFFICULTIES) {
-      const spec = getBossSpec(bossId, difficulty, 2);
-      const label = `${bossId} ${difficulty}`;
-      if (spec.markerTicks) assert(spec.markerTicks[difficulty] >= MIN_MARKER_TICKS, `${label}: the floor marker shows for too short`);
-      for (const move of getMoves(bossId, difficulty)) {
-        const isHeavy = !move.atHpFracs && move.damageFrac > 0 && getTellTicks(move, difficulty) >= HEAVY_TELL_TICKS;
-        assert(!isHeavy || move.damageFrac >= MIN_HEAVY_DAMAGE, `${label}: ${move.id} winds up like a heavy attack but deals only ${move.damageFrac}`);
-      }
-      const strings = spec.strings ?? [];
-      const openers = strings.map((s) => s.beats[0].moveId);
-      assert(new Set(openers).size === openers.length, `${label}: two strings open with the same move, so the first pose does not name them`);
-      for (const { id, beats } of strings) {
-        assert(beats.length >= 2 && !beats[0].tellTicks, `${label}: ${id} needs a second beat, and an opening at full wind-up`);
-        beats.forEach((beat, i) => {
-          const move = spec.moves.find((m) => m.id === beat.moveId);
-          assert(move, `${label}: ${id} uses the unknown move ${beat.moveId}`);
-          const tell = beat.tellTicks?.[difficulty] ?? getTellTicks(move!, difficulty);
-          const isQuick = tell < getTellTicks(move!, difficulty);
-          assert(tell >= MIN_BEAT_TELL_TICKS, `${label}: ${id} beat ${i + 1} winds up for only ${tell} ticks`);
-          assert(!isQuick || (move!.parryable && move!.damageFrac <= MAX_QUICK_BEAT_DAMAGE), `${label}: ${id} beat ${i + 1} is quick, so it must be light and parryable`);
-          const last = beats[i - 1];
-          const lastMove = last && spec.moves.find((m) => m.id === last.moveId);
-          if (!lastMove || lastMove.parryable || move!.parryable) return;
-          const gap = (last.pauseTicks ?? lastMove.recoveryTicks) + tell;
-          assert(gap >= CORE_BODY_PLANS.BASTION.dashCooldownTicks, `${label}: ${id} asks for two steps ${gap} ticks apart`);
-        });
-      }
+  forEachFight((bossId, difficulty, moves, label, form) => {
+    const spec = getBossSpec(bossId, difficulty, 2, form);
+    if (spec.markerTicks) assert(spec.markerTicks[difficulty] >= MIN_MARKER_TICKS, `${label}: the floor marker shows for too short`);
+    for (const move of moves) {
+      const isHeavy = !move.atHpFracs && move.damageFrac > 0 && getTellTicks(move, difficulty) >= HEAVY_TELL_TICKS;
+      assert(!isHeavy || move.damageFrac >= MIN_HEAVY_DAMAGE, `${label}: ${move.id} winds up like a heavy attack but deals only ${move.damageFrac}`);
     }
-  }
+    const strings = spec.strings ?? [];
+    const openers = strings.map((s) => s.beats[0].moveId);
+    assert(new Set(openers).size === openers.length, `${label}: two strings open with the same move, so the first pose does not name them`);
+    for (const { id, beats } of strings) {
+      assert(beats.length >= 2 && !beats[0].tellTicks, `${label}: ${id} needs a second beat, and an opening at full wind-up`);
+      beats.forEach((beat, i) => {
+        const move = spec.moves.find((m) => m.id === beat.moveId);
+        assert(move, `${label}: ${id} uses the unknown move ${beat.moveId}`);
+        const tell = beat.tellTicks?.[difficulty] ?? getTellTicks(move!, difficulty);
+        const isQuick = tell < getTellTicks(move!, difficulty);
+        assert(tell >= MIN_BEAT_TELL_TICKS, `${label}: ${id} beat ${i + 1} winds up for only ${tell} ticks`);
+        assert(!isQuick || (move!.parryable && move!.damageFrac <= MAX_QUICK_BEAT_DAMAGE), `${label}: ${id} beat ${i + 1} is quick, so it must be light and parryable`);
+        const last = beats[i - 1];
+        const lastMove = last && spec.moves.find((m) => m.id === last.moveId);
+        if (!lastMove || lastMove.parryable || move!.parryable) return;
+        const gap = (last.pauseTicks ?? lastMove.recoveryTicks) + tell;
+        assert(gap >= CORE_BODY_PLANS.BASTION.dashCooldownTicks, `${label}: ${id} asks for two steps ${gap} ticks apart`);
+      });
+    }
+  });
+}
+
+/** Strings of the plain bosses and of every form that has its own. */
+function getAllStrings(): { bossId: BossId; form: Form; string: BossStringSpec }[] {
+  return REAL_BOSS_IDS.flatMap((bossId) => {
+    const plain = getBossSpec(bossId, "NORMAL", 1).strings;
+    return getForms(bossId).flatMap((form) => {
+      const { strings } = getBossSpec(bossId, "NORMAL", 1, form);
+      return form && strings === plain ? [] : (strings ?? []).map((string) => ({ bossId, form, string }));
+    });
+  });
 }
 
 /** The first tier that has every beat of the string. */
-function getStringTier(bossId: BossId, string: BossStringSpec): BossDifficulty {
-  const moves = getBossSpec(bossId, "NORMAL", 1).moves;
+function getStringTier(bossId: BossId, string: BossStringSpec, form: Form): BossDifficulty {
+  const moves = getBossSpec(bossId, "NORMAL", 1, form).moves;
   return DIFFICULTIES.find((d) => string.beats.every((b) => isInTier(moves.find((m) => m.id === b.moveId)!, d)))!;
 }
 
 /** A tier never starts a string whose first move it does not have. */
 function checkStringTiers(): void {
-  for (const bossId of REAL_BOSS_IDS) {
-    for (const difficulty of DIFFICULTIES) {
-      const spec = getBossSpec(bossId, difficulty, 1);
-      if (!spec.strings) continue;
-      const sim = new ArenaSimulation({ seed: 73, playerBlueprint: createStarterBlueprint("BASTION"), bossId, difficulty, skipApproach: true, autoCycleBossMoves: false });
-      const picked = new Set<string>();
-      for (let i = 0; i < 300; i++) picked.add(pickString(sim, 100)?.string.id ?? "");
-      for (const string of spec.strings) {
-        const isExpected = isInTier(spec.moves.find((m) => m.id === string.beats[0].moveId)!, difficulty);
-        assert(picked.has(string.id) === isExpected, `${bossId} ${difficulty}: ${string.id} ${isExpected ? "is never picked" : "belongs to a harder tier"}`);
-      }
+  forEachFight((bossId, difficulty, _moves, label, form) => {
+    const spec = getBossSpec(bossId, difficulty, 1, form);
+    if (!spec.strings?.length) return;
+    const sim = createFight(73, bossId, difficulty, form);
+    const picked = new Set<string>();
+    for (let i = 0; i < 300; i++) picked.add(pickString(sim, 100)?.string.id ?? "");
+    for (const string of spec.strings) {
+      const isExpected = isInTier(spec.moves.find((m) => m.id === string.beats[0].moveId)!, difficulty);
+      assert(picked.has(string.id) === isExpected, `${label}: ${string.id} ${isExpected ? "is never picked" : "belongs to a harder tier"}`);
     }
-  }
+  });
 }
 
 /** Plays every string to its end against a hunter who stays in front. */
 function checkStringsPlay(): void {
-  for (const bossId of REAL_BOSS_IDS) {
-    for (const string of getBossSpec(bossId, "NORMAL", 1).strings ?? []) {
-      const difficulty = getStringTier(bossId, string);
-      const spec = getBossSpec(bossId, difficulty, 1);
-      const sim = new ArenaSimulation({ seed: 71, playerBlueprint: createStarterBlueprint("BASTION"), bossId, difficulty, skipApproach: true, autoCycleBossMoves: false });
-      sim.step(makeInput());
-      const boss = sim.getBoss()!;
-      const p = sim.getPlayer();
-      startBossMove(sim, spec.moves.find((m) => m.id === string.beats[0].moveId)!, null, { string, index: 0 });
-      const played: string[] = [];
-      let markedTicks = 0;
-      for (let t = 0; t < 700 && sim.getBossState()!.stage !== "IDLE"; t++) {
-        const bs = sim.getBossState()!;
-        if (bs.stage === "TELL" && bs.stageTicksRemaining === bs.stageTotalTicks) {
-          played.push(bs.activeMoveId!);
-          markedTicks = 0;
-        }
-        // Held in front, out of a grab's reach, so that nothing but the string itself decides how it goes
-        p.x = boss.x + Math.cos(boss.angle) * 170;
-        p.y = boss.y + Math.sin(boss.angle) * 170;
-        p.vx = p.vy = 0;
-        p.hp = p.maxHp;
-        p.iframeTicks = 5;
-        const snap = sim.step(makeInput({ aimWorldX: boss.x, aimWorldY: boss.y, hasAimTarget: true }));
-        if (snap.telegraphs.some((tg) => tg.stage === "TELL")) markedTicks++;
-        assert(markedTicks <= (spec.markerTicks?.[difficulty] ?? Infinity) + 1, `${string.id}: the floor marker of ${bs.activeMoveId} shows too early`);
+  for (const { bossId, form, string } of getAllStrings()) {
+    const difficulty = getStringTier(bossId, string, form);
+    const spec = getBossSpec(bossId, difficulty, 1, form);
+    const sim = createFight(71, bossId, difficulty, form);
+    sim.step(makeInput());
+    const boss = sim.getBoss()!;
+    const p = sim.getPlayer();
+    startBossMove(sim, spec.moves.find((m) => m.id === string.beats[0].moveId)!, null, { string, index: 0 });
+    const played: string[] = [];
+    let markedTicks = 0;
+    for (let t = 0; t < 700 && sim.getBossState()!.stage !== "IDLE"; t++) {
+      const bs = sim.getBossState()!;
+      if (bs.stage === "TELL" && bs.stageTicksRemaining === bs.stageTotalTicks) {
+        played.push(bs.activeMoveId!);
+        markedTicks = 0;
       }
-      assert(played.join() === string.beats.map((b) => b.moveId).join(), `${string.id} must always play the same beats, got ${played.join()}`);
+      // Held in front, out of a grab's reach, so that nothing but the string itself decides how it goes
+      p.x = boss.x + Math.cos(boss.angle) * 170;
+      p.y = boss.y + Math.sin(boss.angle) * 170;
+      p.vx = p.vy = 0;
+      p.hp = p.maxHp;
+      p.iframeTicks = 5;
+      const snap = sim.step(makeInput({ aimWorldX: boss.x, aimWorldY: boss.y, hasAimTarget: true }));
+      if (snap.telegraphs.some((tg) => tg.stage === "TELL")) markedTicks++;
+      assert(markedTicks <= (spec.markerTicks?.[difficulty] ?? Infinity) + 1, `${string.id}: the floor marker of ${bs.activeMoveId} shows too early`);
     }
+    assert(played.join() === string.beats.map((b) => b.moveId).join(), `${string.id} must always play the same beats, got ${played.join()}`);
   }
 }
 
 /** Perfectly parries every beat. The riposte may only come after the last, and a flanked boss stops its string. */
 function checkStringEndings(): void {
-  for (const bossId of REAL_BOSS_IDS) {
-    for (const string of getBossSpec(bossId, "NORMAL", 1).strings ?? []) {
-      const difficulty = getStringTier(bossId, string);
-      const spec = getBossSpec(bossId, difficulty, 1);
-      const moves = string.beats.map((b) => spec.moves.find((m) => m.id === b.moveId)!);
-      for (const goesBehind of [false, true]) {
-        const sim = new ArenaSimulation({ seed: 72, playerBlueprint: createStarterBlueprint("BASTION"), bossId, difficulty, skipApproach: true, autoCycleBossMoves: false });
-        sim.step(makeInput());
-        const boss = sim.getBoss()!;
-        const p = sim.getPlayer();
-        startBossMove(sim, moves[0], null, { string, index: 0 });
-        let beat = 0;
-        let flank = 0;
-        const riposteBeats = new Set<number>();
-        for (let t = 0; t < 700 && sim.getBossState()!.stage !== "IDLE"; t++) {
-          const bs = sim.getBossState()!;
-          beat = sim.bossBeat?.index ?? beat;
-          if (goesBehind && bs.stage !== "TELL") flank = Math.PI;
-          p.x = boss.x + Math.cos(boss.angle + flank) * 150;
-          p.y = boss.y + Math.sin(boss.angle + flank) * 150;
-          p.vx = p.vy = 0;
-          p.hp = p.maxHp;
-          if (!moves[beat].parryable) p.iframeTicks = 5;
-          const guards = moves[beat].parryable && bs.stage === "TELL" && bs.stageTicksRemaining <= 5;
-          sim.step(makeInput({ aimWorldX: boss.x, aimWorldY: boss.y, hasAimTarget: true, altFire: guards }));
-          if (p.riposteTicks > 0) riposteBeats.add(beat);
-        }
-        if (goesBehind) assert(beat === 0, `${string.id}: getting behind the boss must end the string, it went on to beat ${beat + 1}`);
-        else assert([...riposteBeats].join() === String(moves.length - 1), `${string.id}: only the last beat may earn a riposte, got beats ${[...riposteBeats].join()}`);
+  for (const { bossId, form, string } of getAllStrings()) {
+    const difficulty = getStringTier(bossId, string, form);
+    const spec = getBossSpec(bossId, difficulty, 1, form);
+    const moves = string.beats.map((b) => spec.moves.find((m) => m.id === b.moveId)!);
+    for (const goesBehind of [false, true]) {
+      const sim = createFight(72, bossId, difficulty, form);
+      sim.step(makeInput());
+      const boss = sim.getBoss()!;
+      const p = sim.getPlayer();
+      startBossMove(sim, moves[0], null, { string, index: 0 });
+      let beat = 0;
+      let flank = 0;
+      const riposteBeats = new Set<number>();
+      for (let t = 0; t < 700 && sim.getBossState()!.stage !== "IDLE"; t++) {
+        const bs = sim.getBossState()!;
+        beat = sim.bossBeat?.index ?? beat;
+        if (goesBehind && bs.stage !== "TELL") flank = Math.PI;
+        p.x = boss.x + Math.cos(boss.angle + flank) * 150;
+        p.y = boss.y + Math.sin(boss.angle + flank) * 150;
+        p.vx = p.vy = 0;
+        p.hp = p.maxHp;
+        if (!moves[beat].parryable) p.iframeTicks = 5;
+        const guards = moves[beat].parryable && bs.stage === "TELL" && bs.stageTicksRemaining <= 5;
+        sim.step(makeInput({ aimWorldX: boss.x, aimWorldY: boss.y, hasAimTarget: true, altFire: guards }));
+        if (p.riposteTicks > 0) riposteBeats.add(beat);
       }
+      if (goesBehind) assert(beat === 0, `${string.id}: getting behind the boss must end the string, it went on to beat ${beat + 1}`);
+      else assert([...riposteBeats].join() === String(moves.length - 1), `${string.id}: only the last beat may earn a riposte, got beats ${[...riposteBeats].join()}`);
     }
   }
 }

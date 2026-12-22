@@ -7,11 +7,11 @@
 import { fork } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
-import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
+import { BOSS_SPECS, REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import { createStarterBlueprint, type Loadout } from "../sim/loadout.ts";
 import type { BossDifficulty, BossId } from "../sim/types.ts";
-import { runBotTrial, type BotTrialParams, type BotTrialResult } from "./bots.ts";
+import { runBotTrial, type BotTrialParams, type BotTrialResult, type ShellChoice } from "./bots.ts";
 import type { GearLevel } from "./gearProfiles.ts";
 
 const TUNING_SEEDS = [9501, 9517, 9533, 9551, 9577, 9593, 9611, 9629, 9647, 9661];
@@ -118,6 +118,40 @@ function buildCells(): Cell[] {
       seeds: TUNING_SEEDS,
       gate: maxStillShare !== undefined ? { maxWins: 2, minBossHpLeft: 0.12 } : undefined,
     });
+  }
+  // A modifier must not make a hunt longer, harder or a parry exercise
+  for (const { bossId, difficulty, gear, maxStillShare } of TUNED_TIERS) {
+    const base = { bossId, difficulty, gear, mode: "SOLO" as const, maxSec: MAX_FIGHT_SEC[difficulty], realisticDelayTicks: REALISTIC_DELAY_TICKS };
+    for (const mod of BOSS_SPECS[bossId].modifiers ?? []) {
+      const choices: ShellChoice[] = mod.castsShell ? ["SHELL", "BOSS"] : ["SHELL"];
+      for (const shellChoice of choices) {
+        const suffix = mod.castsShell ? ` for the ${shellChoice.toLowerCase()}` : "";
+        for (const [set, seeds] of [["tuning", TUNING_SEEDS], ["holdout", HOLDOUT_SEEDS]] as const) {
+          for (const body of CLASSES) {
+            cells.push({
+              label: `${difficulty} +${mod.id}${suffix} ${body} (${set})`,
+              params: { ...base, body, modifierId: mod.id, shellChoice },
+              seeds,
+              gate: { minWins: set === "holdout" ? 6 : 7, bossSec: BOSS_SEC, maxStillShare },
+            });
+          }
+        }
+      }
+      for (const body of CLASSES) {
+        cells.push({
+          label: `${difficulty} +${mod.id} DUO ${body}`,
+          params: { ...base, mode: "DUO", body, modifierId: mod.id },
+          seeds: TUNING_SEEDS,
+          gate: { minWins: 7, bossSec: BOSS_SEC, maxStillShare },
+        });
+      }
+      cells.push({
+        label: `${difficulty} +${mod.id} BASTION parked`,
+        params: { ...base, body: "BASTION", parked: true, modifierId: mod.id },
+        seeds: TUNING_SEEDS,
+        gate: { maxWins: 2 },
+      });
+    }
   }
   for (const body of CLASSES) {
     FORTRESS_LOADOUTS[body].forEach((loadout) => {
@@ -296,6 +330,12 @@ async function main(): Promise<void> {
       `| ${cell.label.padEnd(58)} | ${`${wins.length}/${cell.seeds.length}`.padStart(5)} | ${bossSec.toFixed(0).padStart(8)} | ${avg((r) => r.phase2Sec).toFixed(0).padStart(6)} | ${avg((r) => r.damageTaken).toFixed(0).padStart(3)} | ${avg((r) => r.staggers).toFixed(1).padStart(5)} | ${avg((r) => r.breaks).toFixed(1).padStart(6)} | ${avg((r) => r.guardOpens).toFixed(1).padStart(5)} | ${`${avg((r) => r.perfectParries).toFixed(1)}/${avg((r) => r.goodParries).toFixed(1)}`.padStart(9)} | ${`${(still * 100).toFixed(0)}%`.padStart(5)} | ${`${(hpLeft * 100).toFixed(0)}%`.padStart(7)} | ${`${top.id.slice(top.id.indexOf("_") + 1)} ${(top.share * 100).toFixed(0)}%`.padEnd(27)} | ${status.padEnd(4)} |`
     );
   });
+
+  const withForms = cells.map((cell, i) => ({ cell, wins: results[i].filter((r) => r.victory) })).filter(({ cell, wins }) => cell.params.modifierId && wins.length > 0);
+  if (withForms.length > 0) console.log("\n=== Modifiers: seconds into the fight at which the form started, per win ===");
+  for (const { cell, wins } of withForms) {
+    console.log(`${cell.label.padEnd(48)} ${wins.map((r) => r.formsAt.map((s) => s.toFixed(0)).join("/") || "never").join("  ")}`);
+  }
 
   if (violations.length > 0) {
     console.error(`\nBALANCE GATE FAILED:\n  ${violations.join("\n  ")}\n`);

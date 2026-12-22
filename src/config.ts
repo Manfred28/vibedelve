@@ -483,6 +483,8 @@ export const SIM_CONFIG = {
   rimHazardReboundSpeed: 310,
   /** HP of a part that regrows so hunters can break it to interrupt a move. */
   interruptPartRegrowFrac: 0.63,
+  /** Two hunters break what a boss carries about as fast as one. */
+  coopCarriedPartHpMult: 1.7,
 
   // Rank, Item Level, Apex & Netcode Constants
   ilvlPowerBonusPerStep: 0.12,

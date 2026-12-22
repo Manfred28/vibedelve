@@ -144,6 +144,20 @@ Tells may shorten within the minimums, and numbers scale. Readability never drop
 - Each boss file sets a floor for overgeared fights, about half the target.
 - Clear times stay within 1.5 times between classes at the same tier.
 
+## Modifiers
+
+A modifier is one announced change to a boss for one hunt, so the tenth kill does not play like the first. Data: `BossSpec.modifiers`. Shared code: `src/sim/bossModifiers.ts`.
+
+1. **Never on a first kill.** Until a boss has died once, on any tier, it fights without one. The first fight teaches the boss.
+2. **One per hunt, drawn from the kill count,** like elites. Every modifier comes up once before any repeats, and never twice in a row. Losing or restarting does not reroll it.
+3. **The same on every tier.** Harder tiers do not get a harder version. Only health scales, with the boss.
+4. **Announced.** The hub names it before the hunt, the banner when the fight starts, and the boss's health bar all through it. A short line says what to do.
+5. **It changes what the hunter does,** not only a number. It does not have to be big: dropping the guard is enough. A boss should have a mix of simple and involved ones.
+6. **It comes and goes.** The boss enters a *form* for a while, with a callout and a silhouette of its own, then returns to the fight you know. Causing it (a topple) beats a timer.
+7. **Both classes have an answer,** and hunters can do something to end the form early or profit from it.
+8. **All move rules still hold** inside a form: wind-ups, escapes, colors, poses.
+9. **Same fight length.** `hpMult` corrects the boss's health so that the hunt stays in the target window. Rewards do not change.
+
 ## Co-op
 
 - Stack, spread and split mechanics appear on Hard and above only, and are always solvable solo.
@@ -165,7 +179,8 @@ Every boss gets `docs/bosses/<boss>.md`, written before its code and kept curren
 8. **Intended counter-organs,** and whether any may be near-mandatory below a stated gear level.
 9. **Deviations** from this framework, each with a reason.
 10. **Targets:** fight length and win rate for each gear profile and class.
-11. **Risks and tuning history,** linking the relevant `TUNING_LOG.md` entries.
+11. **Modifiers:** for each, what starts and ends it, what changes, the answer of each class, and measured fight lengths.
+12. **Risks and tuning history,** linking the relevant `TUNING_LOG.md` entries.
 
 ## Process for a new boss
 
@@ -211,6 +226,7 @@ Only your eyes can check these. Look at the frames without the telegraphs in min
 | Starting gear loses on Nightmare | A realistic Bastion beats the Angler in it, in about 5 minutes. The crab holds. Not measured on the Siphon | Tuning after the playtest |
 | A second phase changes the moves or the answer | All three bosses only add a ring wave and speed. The crab's molt on Hard is the exception | Proposed: drop phase 2 |
 | Every boss file names its arena level | Only the crab's (Active). The Siphon and the Angler only have pylons on a bare floor | With their redesign |
+| Modifiers on every boss | Only the crab has them | After the crab's are playtested |
 | Strings to learn on every boss | Only the crab has them | Next, once the crab is playtested |
 
 Tests enforce the [design review](#design-review) limits, the timing minimums, the single answer, break and regrow behavior, determinism, and zero NaN or out-of-bounds (`npm run sim:contract`).

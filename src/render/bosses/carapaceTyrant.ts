@@ -1,4 +1,4 @@
-import { getBossSpec } from "../../sim/bosses/tiers.ts";
+import { getCurrentBossSpec } from "../../sim/bosses/tiers.ts";
 import type { BossBreakableState, BossRuntimeState, CreatureEntity } from "../../sim/types.ts";
 
 /** Bone, so that the ring around a claw is never read as a yellow parry telegraph. */
@@ -87,7 +87,7 @@ interface PincerPose {
 }
 
 function isCrabMolted(bs: BossRuntimeState | null): boolean {
-  return bs !== null && getBossSpec(bs.bossId, bs.difficulty, bs.phase).isRearArmored === true;
+  return bs !== null && getCurrentBossSpec(bs).isRearArmored === true;
 }
 
 /** Spines that replace the soft rear after the molt. */
@@ -132,6 +132,88 @@ function drawVent(ctx: CanvasRenderingContext2D, br: number, flash: boolean, tim
   ctx.strokeStyle = "#e0f2fe";
   ctx.lineWidth = 3;
   ctx.stroke();
+}
+
+/** A rock the crab carries, with cracks as it breaks. */
+function drawBoulder(ctx: CanvasRenderingContext2D, r: number, hpFrac: number, flash: boolean): void {
+  ctx.fillStyle = flash ? "#ffffff" : "#8a95a3";
+  ctx.strokeStyle = "#1c1917";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let k = 0; k < 9; k++) {
+    const a = (k / 9) * Math.PI * 2;
+    const d = r * (0.9 + ((k * 7) % 5) * 0.04);
+    ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "rgba(226, 232, 240, 0.35)";
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.25, -r * 0.3, r * 0.42, r * 0.26, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  for (let k = 0; k < Math.round((1 - hpFrac) * 5); k++) {
+    const a = k * 2.3 + 0.4;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * r * 0.1, Math.sin(a) * r * 0.1);
+    ctx.lineTo(Math.cos(a + 0.35) * r * 0.5, Math.sin(a + 0.35) * r * 0.5);
+    ctx.lineTo(Math.cos(a) * r * 0.88, Math.sin(a) * r * 0.88);
+    ctx.stroke();
+  }
+}
+
+/** Ticks the thrown rock is in the air. It lands as the wind-up ends. */
+const THROW_FLIGHT_TICKS = 11;
+
+/** The crab without its shell: a pale, ringed body that is soft on every side. */
+function drawSoftBody(ctx: CanvasRenderingContext2D, r: number, flash: boolean, timeSec: number): void {
+  const breath = 1 + Math.sin(timeSec * 9) * 0.025;
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#7f1d3a";
+  // Curled tail, normally hidden inside the shell
+  for (let k = 4; k >= 0; k--) {
+    ctx.fillStyle = flash ? "#ffffff" : k % 2 ? "#f3a8a0" : "#fbd0c6";
+    ctx.beginPath();
+    ctx.ellipse(-r * (0.3 + k * 0.17), Math.sin(timeSec * 5 + k * 0.8) * k * 2.6, r * 0.24, r * (0.52 - k * 0.075) * breath, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.fillStyle = flash ? "#ffffff" : "#fbd0c6";
+  ctx.beginPath();
+  ctx.ellipse(r * 0.2, 0, r * 0.62, r * 0.6 * breath, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(190, 18, 60, 0.45)";
+  ctx.lineWidth = 2.5;
+  for (const x of [-0.12, 0.12, 0.36]) {
+    ctx.beginPath();
+    ctx.moveTo(r * x, -r * 0.42);
+    ctx.quadraticCurveTo(r * (x + 0.12), 0, r * x, r * 0.42);
+    ctx.stroke();
+  }
+}
+
+/** Heat lines that rise from a crab in a rage. */
+function drawRageGlow(ctx: CanvasRenderingContext2D, r: number, timeSec: number): void {
+  const beat = 0.5 + 0.5 * Math.sin(timeSec * 14);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = `rgba(244, 63, 94, ${(0.75 + beat * 0.25).toFixed(2)})`;
+  ctx.lineWidth = 6 + beat * 4;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 1.06, r * 0.98, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 4;
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2 + 0.3;
+    const from = r * (1.2 + ((timeSec * 1.8 + k * 0.37) % 1) * 0.22);
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * from, Math.sin(a) * from);
+    ctx.lineTo(Math.cos(a) * (from + r * 0.22), Math.sin(a) * (from + r * 0.22));
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /** The small claw. While guarding it folds inward across the crab's front. */
@@ -290,6 +372,13 @@ export function drawCarapaceTyrantBoss(
   const isShellQuake = activeMoveId === "carapace_shell_quake";
   const isFortress = activeMoveId === "carapace_shell_fortress";
   const isMolted = isCrabMolted(bossState);
+  const form = bossState?.modifier?.isActive ? bossState.modifier.id : null;
+  const isRaging = form === "rage";
+  const isShellless = form === "cast_off";
+  const isBoulderThrow = activeMoveId === "carapace_boulder_throw";
+  const isHomecoming = activeMoveId === "carapace_homecoming";
+  /** The rock has left its claws. */
+  const isRockThrown = isBoulderThrow && (isActive || isRecovery || (isTell && (bossState?.stageTicksRemaining ?? 0) <= THROW_FLIGHT_TICKS));
 
   ctx.save();
   ctx.translate(boss.x, boss.y);
@@ -409,6 +498,11 @@ export function drawCarapaceTyrantBoss(
       bodyScaleX = bodyScaleY = 0.9;
       bodyOffsetX = Math.sin(timeSec * 52) * shake;
       bodyOffsetY = Math.cos(timeSec * 47) * shake;
+    } else if (isBoulderThrow) {
+      // Rears back under the rock it holds overhead
+      bodyOffsetX = isRockThrown ? 12 : -poseProgress * 16;
+      bodyScaleX = 1 - poseProgress * 0.07;
+      bodyScaleY = 1 + poseProgress * 0.05;
     } else if (isShellSnap) {
       // Coil tight with rear plates clamping inward before shock-jolt snap
       const coil = tellProgress * 0.11;
@@ -419,7 +513,7 @@ export function drawCarapaceTyrantBoss(
   } else if (isActive) {
     if (isTailSlam) {
       bodyOffsetX = -16 * (1 - activeProgress * 0.5);
-    } else if (isShellQuake || isShellSnap) {
+    } else if (isShellQuake || isShellSnap || isHomecoming) {
       bodyScaleX = 1.09;
       bodyScaleY = 1.09;
     } else if (isClawSweep || isCrusherGrab || isHammer) {
@@ -626,11 +720,17 @@ export function drawCarapaceTyrantBoss(
     ctx.beginPath();
     ctx.ellipse(0, 0, r * 0.98, r * 0.9, 0, 0, Math.PI * 2);
     ctx.stroke();
+  } else if (isShellless) {
+    drawSoftBody(ctx, r, boss.hitFlashTicks > 0, timeSec);
   } else {
     const grad = ctx.createRadialGradient(-r * 0.15, -r * 0.15, 12, 0, 0, r * 1.05);
     if (boss.hitFlashTicks > 0) {
       grad.addColorStop(0, "#ffffff");
       grad.addColorStop(1, "#fdba74");
+    } else if (isRaging) {
+      grad.addColorStop(0, "#fb7185");
+      grad.addColorStop(0.5, "#be123c");
+      grad.addColorStop(1, "#4c0519");
     } else if (platesShed) {
       // Phase 2 Shed Outer Plates: exposed heated amber-crimson inner ridge shell
       grad.addColorStop(0, "#ea580c");
@@ -731,6 +831,8 @@ export function drawCarapaceTyrantBoss(
     ctx.restore();
   }
 
+  if (isRaging && !isStaggered && !isSubmerged) drawRageGlow(ctx, r, timeSec);
+
   // Rubble Spit Body Tell: swelling front mandibles holding a glowing coral-stone boulder
   if (isRubbleSpit && (isTell || isActive) && !isStaggered) {
     ctx.save();
@@ -771,7 +873,7 @@ export function drawCarapaceTyrantBoss(
     const eyeCol =
       isRecovery
         ? "#a8a29e"
-        : isCrusherGrab && isTell
+        : isRaging || (isCrusherGrab && isTell)
         ? "#f43f5e"
         : platesShed || isTell || isActive
         ? "#fb923c"
@@ -797,6 +899,19 @@ export function drawCarapaceTyrantBoss(
     for (const b of bossState.breakables) {
       if (b.id === "carapace_vent") {
         drawBossBreakableOrgan(ctx, b, "#38bdf8", timeSec, (c, br) => drawVent(c, br, b.flashTicks > 0, timeSec));
+        continue;
+      }
+      if (b.id === "carapace_boulder") {
+        if (isRockThrown) continue;
+        // Held in front as a shield, then lifted overhead, where it looks larger
+        const lift = isBoulderThrow && isTell ? poseProgress : 0;
+        drawBossBreakableOrgan(ctx, b, PART_RING_COLOR, timeSec, (c, br) => {
+          c.save();
+          c.translate(-lift * 62, lift * 6);
+          c.scale(1 + lift * 0.55, 1 + lift * 0.55);
+          drawBoulder(c, br, b.hp / Math.max(1, b.maxHp), b.flashTicks > 0);
+          c.restore();
+        });
         continue;
       }
       // Both claws fold away inside the fortress
@@ -944,4 +1059,16 @@ export function drawCarapaceTyrantBoss(
 
   ctx.restore(); // bodyOffset/scale
   ctx.restore(); // boss.x, boss.y
+
+  const landing = bossState?.modifier?.throwAt;
+  if (landing && isRockThrown) {
+    const t = isTell ? 1 - bossState!.stageTicksRemaining / THROW_FLIGHT_TICKS : 1;
+    ctx.save();
+    ctx.translate(boss.x + (landing.x - boss.x) * t, boss.y + (landing.y - boss.y) * t);
+    ctx.rotate(t * 5);
+    const size = 1.55 - 0.45 * t;
+    ctx.scale(size, size);
+    drawBoulder(ctx, 42, isTell ? 1 : 0, false);
+    ctx.restore();
+  }
 }

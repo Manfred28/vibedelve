@@ -162,9 +162,10 @@ function drawGulper(ctx: CanvasRenderingContext2D, r: number, _spec: MinorEnemyS
 
 function drawShell(ctx: CanvasRenderingContext2D, r: number, spec: MinorEnemySpec, fill: string, timeSec: number, enemy: CreatureEntity): void {
   const lost = 1 - enemy.hp / enemy.maxHp;
-  const knock = Math.max(0, Math.sin((timeSec * Math.PI * 2) / 6) - 0.96) * 60;
+  // Something is still alive inside a sealed one
+  const knock = spec.kind === "CAST_SHELL" ? 0 : Math.max(0, Math.sin((timeSec * Math.PI * 2) / 6) - 0.96) * 60;
   ctx.fillStyle = fill;
-  ctx.strokeStyle = "#475569";
+  ctx.strokeStyle = spec.kind === "CAST_SHELL" ? "#1c1917" : "#475569";
   ctx.lineWidth = 4;
   disc(ctx, knock, 0, r, r * 0.92);
   ctx.fill();
@@ -198,6 +199,7 @@ const BODIES: Partial<Record<NonNullable<CreatureEntity["minorEnemyKind"]>, Draw
   SPARK_EEL: drawEel,
   GULPER: drawGulper,
   SHELL_PLUG: drawShell,
+  CAST_SHELL: drawShell,
 };
 
 /** Each affix has its own shape, turned with the body. */

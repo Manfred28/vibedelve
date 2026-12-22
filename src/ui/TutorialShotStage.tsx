@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { SIM_CONFIG } from "../config.ts";
+import { getCastShell } from "../sim/bossModifiers.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import { buildLoadoutBlueprint, createStarterBlueprint } from "../sim/loadout.ts";
 import { ParticlePool } from "../render/particles.ts";
@@ -13,6 +14,7 @@ export const TUTORIAL_SHOT_IDS = [
   "telegraphs",
   "approach",
   "guard",
+  "modifiers",
   "stagger",
   "siphon",
   "angler",
@@ -130,6 +132,34 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
       () => dashedAt >= 0 && p.dashActiveTicks > 0 && p.dashActiveTicks < 6
     );
     draw(ctx, sim, particles, { x: boss.x - 110, y: boss.y, zoom: 1.15 });
+  },
+
+  // The crab has left its shell and comes for a Bastion who stands by it
+  modifiers(ctx) {
+    const sim = new ArenaSimulation({
+      seed: 7110,
+      playerBlueprint: createStarterBlueprint("BASTION"),
+      bossId: "CARAPACE_TYRANT",
+      skipApproach: true,
+      modifierId: "cast_off",
+    });
+    const particles = new ParticlePool();
+    const p = sim.getPlayer();
+    const boss = sim.getBoss()!;
+    play(sim, particles, 30);
+    boss.hp = boss.maxHp * 0.4;
+    play(sim, particles, 1200, () => aimAt(boss.x, boss.y), (snap) => {
+      p.hp = p.maxHp;
+      return Boolean(snap.boss?.modifier?.isActive);
+    });
+    const shell = getCastShell(sim)!;
+    p.x = shell.x + 130;
+    p.y = shell.y + 60;
+    play(sim, particles, 300, () => aimAt(boss.x, boss.y), (snap) => {
+      p.hp = p.maxHp;
+      return snap.telegraphs.some((tg) => tg.stage === "TELL" && tg.progress > 0.3);
+    });
+    draw(ctx, sim, particles, { x: (boss.x + shell.x) / 2, y: (boss.y + shell.y) / 2, zoom: 1.15 });
   },
 
   // A Linked pack closing in at the wall

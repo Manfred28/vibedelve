@@ -426,3 +426,19 @@ The arena is now a choice in `BOSS_DESIGN.md`, from Backdrop to Central. The cra
 - **Watch:** Entry gear on Nightmare over 45 seeds: Lancer 36 → 29 wins, Bastion 28 → 25. Both stay above the goal of half.
 - **Checks:** the wave check for a Bastion that swims straight away now runs without rocks, because it measures the wave. With them, a Bastion that flees into the 60px shell is pinned: the step window on Nightmare falls to 1 tick. The check that some direction gets away still runs with the rocks in place. The skitter check also moved to open water.
 - Bug found by the new rock check: circling led the crab back the way it came, so it stayed on one side of a rock for good.
+
+### Phase 9 — Crab modifiers
+Realistic bots, tuning seeds. Gates: 100–180s, 7 of 10 wins, a parked Bastion wins at most 2 of 10.
+
+- **Submerged, first dive:** `30s` → `70s`. With `30s` every fight saw two dives or more, and Lancer on Hard took 269s.
+- **Submerged, health and damage:** `hpMult` `1` → `0.93`, damage taken under the sand `0.25` → `0.65`, stagger does not drain during a dive. Lower health than that let a parked Bastion win 3–4 of 10 on Hard, because it won before the first dive.
+- **Submerged, elites:** health `2` → `0.75` of a normal Scuttler, and killing both ends the dive. This fixed the length without lowering the boss's health further. Volatile is not used: its burst only exists on the way to a boss.
+- **Cast Off:** damage to the front `1.4` → `0.9`, and Burrow Charge at any range every 5s. A soft front let a parked Bastion win 4–5 of 10 on Hard.
+- **Rage:** pause `16` → `40` ticks, circling speed `240` → `330`, `hpMult` `1` → `1.04`, front damage `0.9` → `0.8`. With no pauses it stood still for 80% of the fight.
+
+### Merge of the crab modifiers with the solid shells
+No values changed. Cast Off's slip now stops at rocks, like every other movement of the crab.
+
+- **Four modifier gates fail after the merge,** though both branches passed alone: Normal Rage Bastion stands still for just over 78% (tuning and holdout), and a parked Bastion wins 3 of 10 on Hard Boulder and 5 of 10 on Nightmare Cast Off (limit 2).
+- **They sit on their limits; the merge did not move them.** Over 100 other seeds, modifiers branch → merged: Rage stands still `77.7%` → `77.7%`, parked wins on Boulder `8` → `10`, on Cast Off `34` → `34`.
+- **Open:** Nightmare Cast Off is too easy for a parked Bastion (34% against 9% without a modifier). The ten tuning seeds hid it before the merge.
