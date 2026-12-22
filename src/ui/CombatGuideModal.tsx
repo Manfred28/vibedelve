@@ -25,6 +25,11 @@ import { TutorialShotCanvas, type TutorialShotId } from "./TutorialShotStage.tsx
 
 const sec = (ticks: number, digits = 0): string => (ticks / SIM_CONFIG.tickRate).toFixed(digits);
 const ms = (ticks: number): number => Math.round((ticks / SIM_CONFIG.tickRate) * 1000);
+const QUICKEST_BEAT_TICKS = Math.min(
+  ...(CARAPACE_TYRANT_SPEC.strings ?? []).flatMap((s) => s.beats.map((b) => b.tellTicks?.NORMAL ?? Infinity))
+);
+const CRAB_STRINGS = (CARAPACE_TYRANT_SPEC.strings ?? []).map((s) => s.name).join(" · ");
+const HAMMER_DAMAGE = CARAPACE_TYRANT_SPEC.moves.find((m) => m.id === "carapace_hammer_drop")!.damageFrac;
 const pct = (frac: number): string => `${Math.round(frac * 100)}%`;
 const getMove = (spec: BossSpec, id: string) => spec.moves.find((m) => m.id === id)!;
 
@@ -89,12 +94,12 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     category: "BASICS",
     icon: Crosshair,
     summary:
-      "Every attack marks the floor first. The mark fills up and the attack lands when the fill reaches the border. Color and border tell you the answer: yellow and solid can be parried or dodged, orange and dashed must be left, blue double rings are dashed through. Each answer also has its own sound.",
+      "Watch the body first, then the floor. The mark on the floor fills up and the attack lands when the fill reaches the border. Color and border tell you the answer: yellow and solid can be parried or dodged, orange and dashed must be left, blue double rings are dashed through. Each answer also has its own sound.",
     lookFor:
       "In co-op, green circles with arrows pointing in want both of you inside. Circles with arrows pointing out want you apart. Alone, these attacks show the orange mark instead: leave. Purple edges with teeth are not a warning: that ground hurts for as long as it is there.",
     howToUse:
       "On Hard and Nightmare some attacks lead straight into another. The boss calls out COMBO, so wait before you strike back.",
-    stats: `Warning: at least ${ms(SIM_CONFIG.bossMinTellNormalTicks)}ms, on Nightmare ${ms(SIM_CONFIG.bossMinTellNightmareTicks)}ms`,
+    stats: `Warning: at least ${ms(SIM_CONFIG.bossMinTellNormalTicks)}ms, on Nightmare ${ms(SIM_CONFIG.bossMinTellNightmareTicks)}ms · Quick hits inside a string: ${ms(QUICKEST_BEAT_TICKS)}ms`,
   },
   {
     id: "approach",
@@ -127,7 +132,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     icon: Swords,
     summary: `The small claw raises a guard between attacks. Hits on it do almost nothing, but they fill its meter, and a full meter opens the front for ${sec(CRAB_GUARD.openTicks)}s at ${CRAB_GUARD.openDamageMult}x damage. The other way is around: the rear is soft, but stay there for ${TAIL_DWELL_SEC}s and the tail comes down. It circles for your side. Unless you parry it perfectly, Claw Sweep carries it past you with its back turned.`,
     lookFor: "The pale arc across its front. It fills with the meter.",
-    howToUse: "On Normal, Pincer Jab always leads into Claw Sweep: parry both, and riposte after the second. Crusher Grab cannot be parried, so step away. A perfect parry of the jab, or breaking the small claw, opens the guard. Bait Burrow Charge into a rock to stun it.",
+    howToUse: `Up close it attacks in fixed strings: ${CRAB_STRINGS}. Learn them by how they start, and riposte after the last hit. The hammer is held high before it falls and costs ${pct(HAMMER_DAMAGE)} of your health, so wait for it. Crusher Grab cannot be parried: step away. Breaking a claw takes its hits out of the strings. Bait Burrow Charge into a rock to stun it.`,
     stats: `Hard: it hits back at the guard, and molts · Nightmare: break the vent in Shell Fortress within ${FORTRESS_SEC}s`,
   },
   {

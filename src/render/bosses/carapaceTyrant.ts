@@ -188,6 +188,9 @@ const PLANTED_FRAC = 0.62;
 /** `locomotionPhase` per pixel walked, from the boss controller. */
 const LOCO_PHASE_PER_PX = 0.055;
 
+/** Share of Hammer Drop's wind-up spent lifting the claw. The rest is the hold. */
+const HAMMER_RAISE_FRAC = 0.35;
+
 interface CrabGait {
   /** Steps taken so far. */
   cycle: number;
@@ -273,6 +276,8 @@ export function drawCarapaceTyrantBoss(
       : 0;
   const tellProgress = isTell ? stageProgress : 0;
   const activeProgress = isActive ? stageProgress : 0;
+  /** Claw poses are complete early, because they warn before the floor does. */
+  const poseProgress = 1 - (1 - Math.min(1, tellProgress / 0.45)) ** 2;
 
   const isClawSweep = activeMoveId === "carapace_claw_sweep";
   const isPincerJab = activeMoveId === "carapace_pincer_jab";
@@ -281,6 +286,7 @@ export function drawCarapaceTyrantBoss(
   const isShellSnap = activeMoveId === "carapace_shell_snap";
   const isRubbleSpit = activeMoveId === "carapace_rubble_spit";
   const isBurrowCharge = activeMoveId === "carapace_burrow_charge";
+  const isHammer = activeMoveId === "carapace_hammer_drop";
   const isShellQuake = activeMoveId === "carapace_shell_quake";
   const isFortress = activeMoveId === "carapace_shell_fortress";
   const isMolted = isCrabMolted(bossState);
@@ -370,6 +376,12 @@ export function drawCarapaceTyrantBoss(
       bodyOffsetX = tellProgress * 10;
       bodyScaleX = 1 + tellProgress * 0.05;
       bodyScaleY = 1 - tellProgress * 0.04;
+    } else if (isHammer) {
+      // Rears back under the raised claw, then strains to hold it there
+      const raised = Math.min(1, tellProgress / HAMMER_RAISE_FRAC);
+      bodyOffsetX = -raised * 14;
+      bodyOffsetY = raised * 6 + (raised === 1 ? Math.sin(timeSec * 40) * 1.2 : 0);
+      bodyScaleX = 1 - raised * 0.06;
     } else if (isTailSlam) {
       // Pitch forward while coiling the rear tail upward
       bodyOffsetX = tellProgress * 12;
@@ -410,7 +422,7 @@ export function drawCarapaceTyrantBoss(
     } else if (isShellQuake || isShellSnap) {
       bodyScaleX = 1.09;
       bodyScaleY = 1.09;
-    } else if (isClawSweep || isCrusherGrab) {
+    } else if (isClawSweep || isCrusherGrab || isHammer) {
       bodyOffsetX = 11;
     }
   } else if (isRecovery) {
@@ -791,13 +803,13 @@ export function drawCarapaceTyrantBoss(
       if (isFortress && isTell) continue;
       if (b.id === "carapace_pincer") {
         const raise = isGuardRaised && !isStaggered ? 1 : 0;
-        const jab = isPincerJab ? (isTell ? -tellProgress * 0.5 : isActive ? 1.6 : 0) : 0;
+        const jab = isPincerJab ? (isTell ? -poseProgress * 1.1 : isActive ? 1.6 : 0) : 0;
         drawBossBreakableOrgan(ctx, b, PART_RING_COLOR, timeSec, (c, br) => {
           drawPincer(c, br, {
             flash: b.flashTicks > 0,
             raise,
             thrust: jab,
-            open: isStaggered ? 0.6 : isTell && isPincerJab ? 0.5 : 0.22,
+            open: isStaggered ? 0.6 : isTell && isPincerJab ? 0.22 + poseProgress * 0.55 : 0.22,
           });
         });
         if (raise && !b.broken) drawGuardGlow(ctx, r, guardFrac, timeSec);
@@ -807,25 +819,36 @@ export function drawCarapaceTyrantBoss(
         let clawRot = 0;
         let clawShiftX = 0;
         let clawOpen = 0.16;
+        let clawShiftY = 0;
+        let clawScale = 1;
 
         if (isStaggered) {
           clawRot = -0.35;
           clawOpen = 0.42;
+        } else if (isHammer) {
+          // Raised toward the surface it looks larger; the drop slams it down in front of the shell
+          const raised = isTell ? Math.sin(Math.min(1, tellProgress / HAMMER_RAISE_FRAC) * Math.PI * 0.5) : 0;
+          const down = isTell ? 0 : isActive ? Math.min(1, activeProgress * 3) : 1 - Math.max(0, stageProgress - 0.6) / 0.4;
+          clawScale = 1 + raised * 0.6 + down * 0.12;
+          clawShiftX = -raised * 34 + down * 72;
+          clawShiftY = raised * 26 + down * 52;
+          clawRot = -raised * 0.5 + down * 0.35;
+          clawOpen = isTell ? 0.02 : 0.1;
         } else if (isRecovery) {
           clawRot = 0.2;
           clawOpen = 0.28;
         } else if (isClawSweep) {
           if (isTell) {
-            clawRot = -0.78 * tellProgress;
-            clawOpen = 0.24 + tellProgress * 0.22;
+            clawRot = -1.15 * poseProgress;
+            clawOpen = 0.24 + poseProgress * 0.22;
           } else if (isActive) {
-            clawRot = -0.78 + activeProgress * 1.55;
+            clawRot = -1.15 + activeProgress * 1.95;
             clawOpen = 0.05;
           }
         } else if (isCrusherGrab) {
           if (isTell) {
-            clawShiftX = tellProgress * 16;
-            clawOpen = 0.2 + tellProgress * 0.48;
+            clawShiftX = poseProgress * 44;
+            clawOpen = 0.2 + poseProgress * 0.75;
           } else if (isActive) {
             clawShiftX = 18;
             clawOpen = -0.16;
@@ -833,8 +856,16 @@ export function drawCarapaceTyrantBoss(
         }
 
         c.save();
-        c.translate(clawShiftX, 0);
+        if (isHammer && isTell) {
+          // Its shadow stays where the claw will come down
+          c.fillStyle = "rgba(2, 6, 12, 0.5)";
+          c.beginPath();
+          c.ellipse(52, 40, br * 1.1, br * 0.9, 0, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.translate(clawShiftX, clawShiftY);
         c.rotate(clawRot);
+        c.scale(clawScale, clawScale);
 
         // Luminous blade/grip telegraph aura on the Crusher Claw itself
         if (isTell && (isClawSweep || isCrusherGrab)) {

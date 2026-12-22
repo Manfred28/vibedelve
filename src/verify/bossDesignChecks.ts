@@ -6,10 +6,11 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { CORE_BODY_PLANS, SIM_CONFIG } from "../config.ts";
 import { DIFFICULTY_ORDER, REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
+import { startBossMove } from "../sim/bossController.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
 import { createStarterBlueprint } from "../sim/loadout.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
-import { getTellTicks } from "../sim/moveTiming.ts";
+import { getMarkerTicks, getTellTicks } from "../sim/moveTiming.ts";
 import { HAZARD_EDGE_COLOR, TELEGRAPH_FILL_ALPHA, TELEGRAPH_STYLES } from "../sim/telegraphStyle.ts";
 import type { BossDifficulty, BossId, BossMoveSpec } from "../sim/types.ts";
 import { assert, makeInput, runCheck } from "./harness.ts";
@@ -23,6 +24,14 @@ const MIN_STEP_WINDOW_TICKS = 8;
 /** A wave is crossed inside the 12 dodge ticks of the step, so its window is always shorter. */
 const MIN_WAVE_STEP_WINDOW_TICKS = 6;
 const REACTION_TICKS = 15;
+/** A wind-up this long is a heavy attack, and has to cost this much of a hunter's health. */
+const HEAVY_TELL_TICKS = 75;
+const MIN_HEAVY_DAMAGE = 0.35;
+/** Beats of a string may be quicker than any other attack, but then they are light and can be parried. */
+const MIN_BEAT_TELL_TICKS = 24;
+const MAX_QUICK_BEAT_DAMAGE = 0.12;
+/** The floor marker leaves time to react and to act. */
+const MIN_MARKER_TICKS = 30;
 /** Luminance contrast of a warning against the arena floor: when it appears, and where its fill has reached. */
 const MIN_AREA_CONTRAST = 1.25;
 const MIN_FILL_CONTRAST = 1.7;
@@ -55,6 +64,12 @@ function checkTellVariety(): void {
   });
 }
 
+/** When a hunter who only watches the floor starts to act. */
+function getReactionTick(bossId: BossId, difficulty: BossDifficulty, move: BossMoveSpec): number {
+  const tell = getTellTicks(move, difficulty);
+  return tell - getMarkerTicks(getBossSpec(bossId, difficulty, 2), move, difficulty, tell) + REACTION_TICKS;
+}
+
 /** Whether a Bastion next to the boss gets away by swimming along `heading` and stepping at `stepTick`. */
 function escapes(bossId: BossId, difficulty: BossDifficulty, move: BossMoveSpec, heading: number, stepTick: number): boolean {
   const sim = new ArenaSimulation({
@@ -75,8 +90,9 @@ function escapes(bossId: BossId, difficulty: BossDifficulty, move: BossMoveSpec,
   p.vx = p.vy = 0;
   sim.triggerBossMove(move.id);
   const hp = p.hp;
+  const reactionTick = getReactionTick(bossId, difficulty, move);
   for (let t = 0; t < getTellTicks(move, difficulty) + move.activeTicks + 30; t++) {
-    const swims = t >= REACTION_TICKS;
+    const swims = t >= reactionTick;
     sim.step(
       makeInput({
         moveX: swims ? Math.cos(side + heading) : 0,
@@ -105,7 +121,7 @@ function getStepWindow(
   let best = 0;
   for (const heading of headings) {
     let run = 0;
-    for (let t = REACTION_TICKS; t <= last && best < enough; t++) {
+    for (let t = getReactionTick(bossId, difficulty, move); t <= last && best < enough; t++) {
       run = escapes(bossId, difficulty, move, heading, t) ? run + 1 : 0;
       best = Math.max(best, run);
     }
@@ -141,6 +157,107 @@ function checkComboSpacing(): void {
       }
     }
   });
+}
+
+function checkStrings(): void {
+  for (const bossId of REAL_BOSS_IDS) {
+    for (const difficulty of DIFFICULTIES) {
+      const spec = getBossSpec(bossId, difficulty, 2);
+      const label = `${bossId} ${difficulty}`;
+      if (spec.markerTicks) assert(spec.markerTicks[difficulty] >= MIN_MARKER_TICKS, `${label}: the floor marker shows for too short`);
+      for (const move of getMoves(bossId, difficulty)) {
+        const isHeavy = !move.atHpFracs && move.damageFrac > 0 && getTellTicks(move, difficulty) >= HEAVY_TELL_TICKS;
+        assert(!isHeavy || move.damageFrac >= MIN_HEAVY_DAMAGE, `${label}: ${move.id} winds up like a heavy attack but deals only ${move.damageFrac}`);
+      }
+      const strings = spec.strings ?? [];
+      const openers = strings.map((s) => s.beats[0].moveId);
+      assert(new Set(openers).size === openers.length, `${label}: two strings open with the same move, so the first pose does not name them`);
+      for (const { id, beats } of strings) {
+        assert(beats.length >= 2 && !beats[0].tellTicks, `${label}: ${id} needs a second beat, and an opening at full wind-up`);
+        beats.forEach((beat, i) => {
+          const move = spec.moves.find((m) => m.id === beat.moveId);
+          assert(move, `${label}: ${id} uses the unknown move ${beat.moveId}`);
+          const tell = beat.tellTicks?.[difficulty] ?? getTellTicks(move!, difficulty);
+          const isQuick = tell < getTellTicks(move!, difficulty);
+          assert(tell >= MIN_BEAT_TELL_TICKS, `${label}: ${id} beat ${i + 1} winds up for only ${tell} ticks`);
+          assert(!isQuick || (move!.parryable && move!.damageFrac <= MAX_QUICK_BEAT_DAMAGE), `${label}: ${id} beat ${i + 1} is quick, so it must be light and parryable`);
+          const last = beats[i - 1];
+          const lastMove = last && spec.moves.find((m) => m.id === last.moveId);
+          if (!lastMove || lastMove.parryable || move!.parryable) return;
+          const gap = (last.pauseTicks ?? lastMove.recoveryTicks) + tell;
+          assert(gap >= CORE_BODY_PLANS.BASTION.dashCooldownTicks, `${label}: ${id} asks for two steps ${gap} ticks apart`);
+        });
+      }
+    }
+  }
+}
+
+/** Plays every string to its end against a hunter who stays in front. */
+function checkStringsPlay(): void {
+  for (const bossId of REAL_BOSS_IDS) {
+    for (const string of getBossSpec(bossId, "NORMAL", 1).strings ?? []) {
+      const spec = getBossSpec(bossId, "NORMAL", 1);
+      const sim = new ArenaSimulation({ seed: 71, playerBlueprint: createStarterBlueprint("BASTION"), bossId, difficulty: "NORMAL", skipApproach: true, autoCycleBossMoves: false });
+      sim.step(makeInput());
+      const boss = sim.getBoss()!;
+      const p = sim.getPlayer();
+      startBossMove(sim, spec.moves.find((m) => m.id === string.beats[0].moveId)!, null, { string, index: 0 });
+      const played: string[] = [];
+      let markedTicks = 0;
+      for (let t = 0; t < 700 && sim.getBossState()!.stage !== "IDLE"; t++) {
+        const bs = sim.getBossState()!;
+        if (bs.stage === "TELL" && bs.stageTicksRemaining === bs.stageTotalTicks) {
+          played.push(bs.activeMoveId!);
+          markedTicks = 0;
+        }
+        // Held in front, out of a grab's reach, so that nothing but the string itself decides how it goes
+        p.x = boss.x + Math.cos(boss.angle) * 170;
+        p.y = boss.y + Math.sin(boss.angle) * 170;
+        p.vx = p.vy = 0;
+        p.hp = p.maxHp;
+        p.iframeTicks = 5;
+        const snap = sim.step(makeInput({ aimWorldX: boss.x, aimWorldY: boss.y, hasAimTarget: true }));
+        if (snap.telegraphs.some((tg) => tg.stage === "TELL")) markedTicks++;
+        assert(markedTicks <= (spec.markerTicks?.NORMAL ?? Infinity) + 1, `${string.id}: the floor marker of ${bs.activeMoveId} shows too early`);
+      }
+      assert(played.join() === string.beats.map((b) => b.moveId).join(), `${string.id} must always play the same beats, got ${played.join()}`);
+    }
+  }
+}
+
+/** Perfectly parries every beat. The riposte may only come after the last, and a flanked boss stops its string. */
+function checkStringEndings(): void {
+  for (const bossId of REAL_BOSS_IDS) {
+    const spec = getBossSpec(bossId, "NORMAL", 1);
+    for (const string of spec.strings ?? []) {
+      const moves = string.beats.map((b) => spec.moves.find((m) => m.id === b.moveId)!);
+      for (const goesBehind of [false, true]) {
+        const sim = new ArenaSimulation({ seed: 72, playerBlueprint: createStarterBlueprint("BASTION"), bossId, difficulty: "NORMAL", skipApproach: true, autoCycleBossMoves: false });
+        sim.step(makeInput());
+        const boss = sim.getBoss()!;
+        const p = sim.getPlayer();
+        startBossMove(sim, moves[0], null, { string, index: 0 });
+        let beat = 0;
+        let flank = 0;
+        const riposteBeats = new Set<number>();
+        for (let t = 0; t < 700 && sim.getBossState()!.stage !== "IDLE"; t++) {
+          const bs = sim.getBossState()!;
+          beat = sim.bossBeat?.index ?? beat;
+          if (goesBehind && bs.stage !== "TELL") flank = Math.PI;
+          p.x = boss.x + Math.cos(boss.angle + flank) * 150;
+          p.y = boss.y + Math.sin(boss.angle + flank) * 150;
+          p.vx = p.vy = 0;
+          p.hp = p.maxHp;
+          if (!moves[beat].parryable) p.iframeTicks = 5;
+          const guards = moves[beat].parryable && bs.stage === "TELL" && bs.stageTicksRemaining <= 5;
+          sim.step(makeInput({ aimWorldX: boss.x, aimWorldY: boss.y, hasAimTarget: true, altFire: guards }));
+          if (p.riposteTicks > 0) riposteBeats.add(beat);
+        }
+        if (goesBehind) assert(beat === 0, `${string.id}: getting behind the boss must end the string, it went on to beat ${beat + 1}`);
+        else assert([...riposteBeats].join() === String(moves.length - 1), `${string.id}: only the last beat may earn a riposte, got beats ${[...riposteBeats].join()}`);
+      }
+    }
+  }
 }
 
 type Rgb = readonly [number, number, number];
@@ -220,4 +337,7 @@ export function runBossDesignChecks(): void {
   runCheck("Boss design: warnings stand out from every arena floor and from hazards", checkTelegraphContrast);
   runCheck("Boss design: co-op attacks ask a solo hunter to leave", checkSoloCoopMoves);
   runCheck("Boss design: every attack has a pose of its own", checkBodyTells);
+  runCheck("Boss design: strings are fixed, open differently and end heavy", checkStrings);
+  runCheck("Boss design: every string plays all its beats and marks the floor late", checkStringsPlay);
+  runCheck("Boss design: a string pays its riposte on the last beat and ends when flanked", checkStringEndings);
 }

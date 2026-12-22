@@ -375,3 +375,16 @@ Measured with the realistic bot on crab Normal, ten tuning seeds: Bastion swam a
 - **Crab circling** eases in over `18` ticks (was instant). Top speed is still `190`.
 - **Essence** was shared by both classes and is now earned and spent per class. The first-clear bonus is paid once per class. The ceiling still counts clears of either class. Old saves (v6) give both classes everything saved and spent so far.
 - Result on the crab: realistic bots win 9–10 of 10 on every tier with both classes, in 156–177s on Normal, 189–272s on Hard and 225–241s on Nightmare.
+
+### After V2 — Crab strings, a wider tempo and a late floor marker
+Playtest: all wind-ups felt alike and there was no pattern to learn, only circles to leave.
+
+- **Strings** (new): `snip_snip_hammer`, `hammer_snip` and `grab_sweep` make up `0.75` of the attacks in front. The fixed jab into sweep on Normal, jab into grab on Hard and sweep into jab on Nightmare are gone.
+- **Tempo:** quick beats wind up for `27` ticks, Hammer Drop (new) for `88 / 88 / 78`. Before, everything the crab did up close wound up in `36–58`.
+- **Slow hits cost more:** Hammer Drop `0.42`; Shell Quake `0.24` → `0.28`; Burrow Charge `0.24` → `0.27`; Crusher Grab `0.20` → `0.22`. Pincer Jab `0.12` → `0.10`.
+- **Floor marker** (`markerTicks`, new): the last `36 / 33 / 30` ticks only, on every tier. Shell Quake is exempt: with a late marker a fleeing Bastion on Hard had a step window of 4 ticks, and the limit is 6.
+- **Jab parries pay less,** because there are more of them: `riposteMult` `0.35` (new), stagger `26` → `12`, and a parry opens the guard only on the last beat of a string. Before this, Hard and Nightmare Bastion fights took `150s` and `162s`, under their floors at the time.
+- Tried: a Hammer Drop riposte at `1.25`. Nightmare Bastion then sat 1s above its floor on the tuning seeds and 3s under it on holdout. At `1.0` it took `230s` on tuning seeds. More HP (`3.1×`) cost wins instead. The holdout miss is what prompted this change, so that cell's holdout is no longer fully blind.
+- **The bot changed too.** The realistic Bastion pressed guard for a hit that had already landed, because it still saw it coming in its delayed view. That locked its guard for the next beat, and it won 1 of 10 on Normal. It now knows when it was hit. This applies to every boss, so Bastion results before and after are not directly comparable.
+- **Contract:** the rear-arc check runs `1800` ticks instead of `640`, because the hunter in it is now held in front by strings for longer. What it asserts is unchanged.
+- Result, realistic bots: 10 of 10 wins with both classes on every tier, tuning and holdout.

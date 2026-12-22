@@ -426,6 +426,32 @@ export interface BossMoveSpec {
   carry?: { arcRad: number; ticks: number };
   /** A perfect parry throws the boss back this far. */
   parryKnockbackPx?: number;
+  /** Strength of the riposte a parry earns. Heavy attacks pay more than jabs. Default 1. */
+  riposteMult?: number;
+  /** Only used as a beat of a string, never picked on its own, so that its pose always means the same. */
+  stringOnly?: boolean;
+  /** Keeps aiming at the target for this share of the wind-up. */
+  trackFrac?: number;
+  /** Walks toward the target at this speed while it still aims. */
+  stalkSpeed?: number;
+}
+
+/** One attack of a string. */
+export interface BossBeatSpec {
+  moveId: string;
+  /** Replaces the move's own wind-up. For quick hits after the opening has already warned the hunter. */
+  tellTicks?: Record<BossDifficulty, number>;
+  /** Pause before the next beat. The last beat leaves the move's full recovery instead. */
+  pauseTicks?: number;
+}
+
+/** A fixed series of attacks. No two strings of a boss open with the same move, so the first pose names it. */
+export interface BossStringSpec {
+  id: string;
+  name: string;
+  /** Used against a target in front of the boss and at most this far away. */
+  withinPx: number;
+  beats: readonly BossBeatSpec[];
 }
 
 /** What a tier changes. Tiers stack, so Nightmare also gets every Hard change. */
@@ -469,6 +495,11 @@ export interface BossSpec {
   moves: readonly BossMoveSpec[];
   /** The rear takes shell damage. The weak point is the underside: a stagger break or a crash exposes it. */
   isRearArmored?: boolean;
+  strings?: readonly BossStringSpec[];
+  /** How often it uses a string rather than a single move, when one fits. */
+  stringShare?: number;
+  /** The floor marker only shows for this long before the hit. Until then the pose is the warning. */
+  markerTicks?: Record<BossDifficulty, number>;
   /** How many follow-ups one combo may chain. */
   maxComboFollowUps?: number;
   /** The rim beds grow inward while this is set. Replaces the timed soft enrage. */

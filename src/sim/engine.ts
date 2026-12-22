@@ -68,6 +68,7 @@ import {
 } from "./skillEffects.ts";
 import { startBossMove, stepBossAI } from "./bossController.ts";
 import type { BossSlide } from "./bossMovement.ts";
+import type { BossBeat } from "./bossStrings.ts";
 import { stepBossGrabTethers } from "./bossHits.ts";
 import { stepBossPull } from "./bossMovement.ts";
 import { createMinorRuntime, stepMinorEnemiesAI, type MinorEnemyRuntime } from "./minorEnemyController.ts";
@@ -274,6 +275,9 @@ export class ArenaSimulation {
   /** @internal Aims the current move at this player whatever the threat says. */
   bossForcedTargetId: number | null = null;
   /** @internal */ bossComboSteps = 0;
+  /** @internal The string being used and how far it is. */
+  bossBeat: BossBeat | null = null;
+  /** @internal */ bossLastStringId: string | null = null;
   /** @internal How many HP thresholds each `atHpFracs` move has used up. */
   bossHpTriggersUsed = new Map<string, number>();
   private reinforcementTicks = 0;
@@ -592,6 +596,7 @@ export class ArenaSimulation {
     this.recentPerfectParryTicks = [];
     this.moveParryStaggerAwarded = 0;
     this.bossComboFollowUpId = null;
+    this.bossBeat = null;
     this.bossComboCooldownTicks = 0;
     this.bossState = {
       creatureId: boss.id,
@@ -835,6 +840,7 @@ export class ArenaSimulation {
       this.bossGrabTethers = [];
       this.bossComboFollowUpId = null;
       this.bossForcedFollowUpId = null;
+      this.bossBeat = null;
       closeFortressVents(this);
       this.telegraphs = this.telegraphs.filter((t) => t.bossCreatureId !== boss.id);
       this.bossMoveHitPlayerIds.clear();
