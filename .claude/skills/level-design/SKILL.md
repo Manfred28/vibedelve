@@ -7,11 +7,10 @@ description: Design or revise an Abyssal Hunter level: the approach to a boss, i
 
 The contract is `docs/LEVEL_DESIGN.md`. Read it, `docs/ENEMIES.md`, the boss's file, and `docs/levels/carapace-trench.md` as the example. Then work in this order. Do not start with a map.
 
-## 1. Find the sentence
+## 1. Find the sentence and the structure
 
-Copy the boss's question from its file. Write one sentence: "The player learns to ___ because the place ___." If the second half would fit another boss, keep looking.
-
-Good sentences name something physical that works like the boss: a jet that turns at the same speed as the gun, a light that is dangerous because it holds still.
+- Copy the boss's question from its file. Write: "The player learns to ___ because the place ___." If the second half would fit another boss, keep looking.
+- Choose how wave and boss share the minute. Taken: duel (wave, then the boss at a door), siege (the boss fires from the start), pursuit (the boss comes down behind you). Find another before you reuse one.
 
 ## 2. Find the moment
 
@@ -19,28 +18,38 @@ What would a player tell a friend? It must happen on Normal, on the first visit,
 
 ## 3. Design the meeting before the ground
 
-The meeting carries the level. List the boss's existing moves and choose two or three. Then fill in this table before drawing anything:
+List the boss's existing moves and choose two or three. Fill in this table before drawing anything:
 
-| Way | Verb here | Exact trigger | Lancer does | Bastion does | Two do | Wound |
-|---|---|---|---|---|---|---|
-| Slip past | | | | | | |
-| Stand up to it | | | | | | |
-| Use the place | | | | | | |
+| Way | Exact trigger | Lancer, seconds | Bastion, seconds | Two hunters | What it does to the boss until its first stage change |
+|---|---|---|---|---|---|
+| Slip past | | | | | |
+| Stand up to it | | | | | |
+| Use the place | | | | | |
 
-Every cell must be filled. "Harder for this class" is fine, "not possible" is not.
+Every cell must be filled. "Slower for this class" is fine, "not possible" is not. No way may be both the fastest and the safest.
 
-## 4. Design the ground backwards
+## 4. Design the known ground first, then the ground
 
-What does the player need to have learned to enjoy the meeting? Build one terrain feature that teaches it, with two or three ways through that differ in size, time and risk. Mirror images are not a choice.
+Farmers see the shortened wave (`known`) far more often than the full one. Write its three versions first, two or three enemies each, with a different first five seconds. Then build the full casts around them, and one terrain feature that teaches what the meeting asks.
 
-## 5. Write three casts
-
-One question each. Pick pairs from the table in `ENEMIES.md`. Then test each on paper:
+Test each cast on paper:
 
 - Delete the terrain. Does the cast still play the same? Rework it.
-- Swim past everything. What does that cost? If nothing, it is not a wave.
-- Play it as Bastion: 337px/s, a 90px step. Then as Lancer: 494px/s, two 220px dashes.
-- Add a second hunter. What can they do that one cannot?
+- Swim past everything, or take the side way. What does that cost? If nothing, it is not a wave.
+- Play it as Bastion, as Lancer, then with a second hunter.
+
+## 5. Read the code for every number you lean on
+
+Boss moves live in `src/sim/bosses/<boss>.ts`, minor enemies in `src/sim/minorEnemyController.ts`. Look up travel distance, projectile speed and range, spread, turn rate, tell, recovery, cooldown, guard window. The worst error so far was a gun whose bolts needed 4s to arrive.
+
+| Fact | Value |
+|---|---|
+| Swim speed, Lancer / Bastion | 494 / 337 px/s |
+| Body radius, Lancer / Bastion | 23 / 35 px |
+| Dash, step | 2 × 220px, 1 × 90px |
+| View | about 1940 × 1090 px |
+| Time to beat one Scuttler with starting gear | about 5.5s |
+| A turn of w °/s at distance r | moves at r × w × π / 180 px/s |
 
 ## 6. Draw and check
 
@@ -50,30 +59,36 @@ Put the layout in the level file as JSON, then run:
 python3 .claude/skills/level-design/scripts/level_tool.py docs/levels/<level>.md --png /tmp/level.png
 ```
 
-It checks reach, gaps, spawns, Knot range, hazards on the main path, length and views. Look at the picture too: `--zoom <space id>` and `--cast 1` show one space and one cast. The checker finds impossible levels, not dull ones.
+Look at the picture too: `--zoom <space id>` and `--cast 1` show one space and one cast.
 
-## 7. Do the arithmetic
+It checks reach, gaps, spawns, known-ground variety, Knot range, time per class and views. State your own promises in the layout so that it checks them as well: `reach` for any distance the text relies on, `near_in_every_cast` for a thing that needs a target, `gun` for a boss that shoots into a space, `ways` for routes that should differ. **When a reviewer finds an error that arithmetic could have found, add the check before you fix the level.**
 
-Every claim with a number gets checked: who outruns what, how long a way takes, how often two hazards meet, parts per minute. Take speeds from the game, never from memory. Useful facts:
+It finds impossible levels, not dull ones.
 
-| Fact | Value |
-|---|---|
-| Swim speed, Lancer / Bastion | 494 / 337 px/s |
-| Body radius, Lancer / Bastion | 23 / 35 px |
-| View | about 1940 × 1090 px |
-| Time to beat one Scuttler with starting gear | about 5.5s |
-| A turn of w °/s at distance r | moves at r × w × π / 180 px/s |
+## 7. Get it scored by someone else
 
-## 8. Get it scored by someone else
+Never score your own draft. Start two fresh reviewers in parallel with `references/rubric.md`, new ones every round:
 
-Never score your own draft. Start two fresh reviewers with `references/rubric.md`: one level designer (space, lesson, pace, identity) and one encounter designer (casts, classes, farming, exploits). Give them the files and the map picture, not your reasoning, and tell them not to read earlier scores until they have finished.
+- a lead level designer: space, lesson, pace, identity, variety between levels
+- an encounter designer who also reads the code: casts, classes, farming, exploits, undefined states
 
-Fix causes, not lines. Log the version and both scores in `docs/levels/ITERATIONS.md`. Stop at 8 from both reviewers, or when two rounds in a row gain less than 0.3; then say so.
+Give them the files and the map pictures, not your reasoning. Tell them not to read `ITERATIONS.md` or the git history before scoring, to check claims by arithmetic, and to give a fix with numbers for every line under 8.
+
+Wait for both before you edit. Fix what both name first. Log the version and both scores in `docs/levels/ITERATIONS.md`.
+
+## 8. When the score stops rising
+
+- **Two rounds within 0.3 means the structure is wrong, not the details.** Find the one rule that most defects hang on and remove it. In the first three levels it was "a wound takes two blows of the same kind": cutting it closed a dozen holes at once.
+- If a fix needs a new rule, look for a rule to delete first.
+- Rewrite a file from top to bottom after a structural change. Patches leave contradictions.
+- Stop at 8 from both reviewers. If you stop earlier, say so and say why.
 
 ## Mistakes already made
 
 - Three similar rooms behind a fork. A sign is not a choice; make the player choose by playing.
 - An elite that imitates the boss. The boss itself is better and costs less.
-- A reward too small to beat skipping the level. Work out parts per minute first.
+- A side route that is as short as the main one and safer. Everyone takes it, always.
+- A reward too small to beat skipping the level. Work out parts per minute for slow, normal and strong gear.
+- A bait spot nobody can stand in, because one rule needs you near and another needs you far.
 - The best idea kept for Nightmare.
-- Terrain only one class can use.
+- The same room shape, the same order and the same minute in every level.

@@ -13,3 +13,4 @@ Each version is scored by two reviewers who start fresh and never see earlier sc
 | 6 | 7.3 and 7.3 | A second route in the Caldera, the Angler's feint, pips that teach the wound. Held back by ways that were both fastest and safest, routes that died mid-meeting, look-alike waves on repeat visits, and missing data for two players and Nightmare |
 | 7 | 7.1 and 7.5 | Loopholes closed, two-player and Nightmare data. A plateau: three rounds between 7.1 and 7.5, because every fix added a rule and every rule brought new errors |
 | 8 | 7.0 and 7.3 | One wound per way, and a structure of its own for each boss: duel, siege, pursuit. Fewer rules. Held back by the siege, whose bolts took 4s to arrive and turned its lesson upside down |
+| 9 | 7.5 and 7.5 | Siege bolts that arrive in time, a corner before the gun, wounds split between Drift and Nave. Held back by a dark that never caught anyone, blocks spent in the wrong order, and states no document defined |

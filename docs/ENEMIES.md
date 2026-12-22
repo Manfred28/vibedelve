@@ -31,13 +31,13 @@ Built today: Scuttler, Spitter, Eel. The Scuttler changes: it is faster, closes 
 
 ## Behavior
 
-- **Scuttler:** keeps its front toward the nearest hunter, turning at 2.5 rad/s. A Lancer circling at 150px turns faster than that (3.3) and gets behind it; a Bastion does not (2.2) and parries instead. A perfect parry throws it 200px and flips it for 2s.
+- **Scuttler:** keeps its front toward the nearest hunter, turning at 2.5 rad/s, but not while it attacks: it stops turning when its tell locks and starts again after its recovery. A Lancer circling at 150px turns faster than that (3.3) and gets behind it; a Bastion does not (2.2) and parries instead. A perfect parry throws it 200px and flips it for 2s.
 - **Tick:** hops one after another, never more than two in the air. Dies to any hit, or to two under a Knot's strand.
 - **Knot:** sits on terrain. A visible strand runs to each escort it armors. A Scuttler thrown into it breaks it.
 - **Spitter:** keeps 300px away. In the open it lobs at where you are; along a lane it leads you by 0.8s, so a straight run gets hit. Fires from its post as soon as it sees someone within 450px.
-- **Skate:** lines up across your path, not at you. Its trail is what matters.
+- **Skate:** lines up across your path, not at you. Its trail is what matters: 60px wide, hot after 0.5s, gone after 4s, 4% per touch, at most every 0.5s, 40 to escorts.
 - **Eel:** rides currents where there are any.
-- **Gulper:** invisible except for its light until it snaps or is hit. It starts to snap when any body, escort or hunter, comes within 100px of the light. Its circle reaches 130px, so leaving at once is enough. Then its mouth stays shut for 1.5s, with prey or without, and it takes double damage from everyone. **It missed, now hit it.** It can snap again 2s after it has recovered. Hitting it before it snaps stuns it for 2s.
+- **Gulper:** invisible except for its light until it snaps or is hit. It starts to snap when any body, escort or hunter, comes within 100px of the light. Its circle reaches 130px, so leaving at once is enough. Then its mouth stays shut for 1.5s, with prey or without, and it takes double damage from everyone. **It missed, now hit it.** It can snap again 2s after it has recovered. Hitting it before it snaps makes it snap at once, with its normal tell: a way to set it off from afar, never a way to kill it asleep.
 
 ## Pairs
 

@@ -18,7 +18,7 @@ A gallery of 2000 × 1000. Across it stands a wall of the crab's old shells, sta
 
 | Way | Opening | What it costs | Favors |
 |---|---|---|---|
-| The plug | 150px, blocked by a shell that is still sealed, 100 HP. Each thump takes 10 | About 2.5s of hits, or one parry counter or charged maul. The burst throws every escort within 170px behind it onto its back for 2s, and one always waits there | Bastion: come through the wall and hit first |
+| The plug | 150px, blocked by a shell that is still sealed, 100 HP. Each thump takes 10 | About 2.5s of hits, or one parry counter or charged maul. The burst throws every escort within 170px behind it onto its back for 2s. In two casts of three somebody waits there | Bastion: come through the wall and hit first |
 | The slit | 130px | The straight line. One escort can cover all of it | Lancer: dash through, turn, and the one that watches it shows you its back |
 | The broad gap | 330px | Open. You arrive in front of everyone at once | Anyone with a plan for a crowd |
 
@@ -32,14 +32,14 @@ A gallery of 2000 × 1000. Across it stands a wall of the crab's old shells, sta
 | Cast | Beat 1 | Beat 2 | Asks |
 |---|---|---|---|
 | Two at the wall (first visit) | One Scuttler watches the slit from beside the plug, one the broad gap | A Scuttler and two Ticks, through burrows on the other side of the wall | Both watch an opening. Which one do you come up behind? Then you hold the wall and they come through |
-| The armored door | A Scuttler in the broad gap, armored by a Knot behind the wall next to it. Another watches the slit, unarmored | Two Ticks | Beat the armored front, or fight your way through the slit to the Knot? |
+| The armored door | A Scuttler in the broad gap, armored by a Knot behind the wall next to it. Another watches the slit from beside the loose shell. Nobody is behind the plug | Two Ticks | Beat the armored front, or get to the Knot, through the plug where nobody waits or the slit where somebody does? |
 | Spilling brood | Three Ticks come through the broad gap at once, two more wait behind the plug | Two Scuttlers, above and below | They come to you. Take them in the slit one by one, or in the open with one sweep? |
 
-**Known ground:** two Ticks rush out through the slit while the Scuttler beside the plug waits behind it; the armored Scuttler and its Knot, one Tick behind the plug; two Ticks through the gap, with the Scuttler beside the plug closing in while they hop.
+**Known ground:** two Ticks rush out through the slit while the Scuttler beside the plug waits behind it; the armored Scuttler and its Knot, one Tick at the slit; two Ticks behind the plug and a Scuttler in front of the broad gap.
 
 ## 4. The meeting: the Moult
 
-A hall of 1520 × 720 inside the empty shell. The crab plugs the 240px way out at the right end: its raised claws fill the door, and nobody gets by while it is at its post. Two pale ribs stand in the hall. A side passage, the Gill, leaves at the upper left and comes back in behind the crab.
+A hall of 1220 × 720 inside the empty shell. The crab plugs the 240px way out at the right end: its raised claws fill the door, and nobody gets by while it is at its post. Two pale ribs stand in the hall. A side passage, the Gill, leaves at the upper left and comes back in behind the crab.
 
 **How the crab behaves**
 
@@ -66,8 +66,8 @@ A wounded crab answers with Tail Slam if you are behind it and with a charge if 
 | Mood | What is different | Easy pair |
 |---|---|---|
 | Guarding (first visit) | As above | Stand up to it and any other |
-| Hungry | The hall is empty, the door open, the camera finds nobody. When a hunter in the hall crosses x -1900 it bursts up at (-2130, -700), facing right, and charges at once: both ribs stand behind you, and the Gill's mouth is beside it. It then takes its post. If you came through the Gill, it rises at its post | Shell first, then its rear as it backs up |
-| Asleep | It lies at (-1900, -700), facing left, closed. The first hit wakes it and wounds nothing, so take your place first. It wakes with a Claw Sweep all round it, then takes its post | A parry of that sweep, or its rear on the way to its post |
+| Hungry | The hall is empty, the door open, the camera finds nobody. When a hunter in the hall crosses x -1900 it bursts up at (-2130, -700), facing right, and charges at once, twice before it goes to its post: both ribs stand behind you, and the Gill's mouth is beside it. It then takes its post. If you came through the Gill, it rises at its post | Shell first, then its rear as it backs up. Nothing to parry before it stands at its post |
+| Asleep | It lies at (-1900, -700), facing left, closed. The first hit wakes it and wounds nothing, so take your place first. It wakes with a Claw Sweep, normal tell, toward whoever hit it, then takes its post | A parry of that sweep, or its rear on the way to its post |
 
 ## 5. What the den keeps
 
@@ -83,7 +83,7 @@ Until the crab's first stage change:
 
 | | Broken Wall | The Moult |
 |---|---|---|
-| Hard | As beat 2 starts, the crab burrows straight across from (-3200, -365) to (-4650, -365), shown 0.7s ahead. It throws escorts too, and leaves an urchin trench in the broad gap for 8s: now there are two ways | Hitting the raised guard draws a riposte jab. The charge leaves a trench in the hall |
+| Hard | As beat 2 starts, the crab burrows straight across from (-2900, -365) to (-4350, -365), shown 0.7s ahead: 1100px/s, 1.3s, 24% damage. It throws escorts too, and leaves an urchin trench in the broad gap for 8s: now there are two ways | Hitting the raised guard draws a riposte jab. The charge leaves a trench in the hall |
 | Nightmare | A Knot behind the wall in every cast | Both claws guard. After the last wound the shell folds in earnest: from 350px behind the last hunter, at 300px/s for up to 5s, and the crab charges across the door lane once. Being caught costs 20% and throws you forward |
 
 ## 7. Sound and signs
@@ -98,16 +98,16 @@ Until the crab's first stage change:
 ```json layout
 {
  "id": "CARAPACE_TRENCH",
- "start": [-5450, -700],
+ "start": [-5150, -700],
  "den_entry": [-600, -560],
  "pauses_sec": 4,
  "palette": {"water": "#0b2333", "rim": "#28506a", "rock": "#4b5b6b"},
  "water": [
-  {"id": "shelf", "name": "Shelf", "circle": [-5360, -700, 230]},
-  {"id": "l1", "lane": [-5360, -700, -4600, -700, 260]},
-  {"id": "broken_wall", "name": "Broken Wall", "lane": [-4600, -700, -3600, -700, 1000], "entry": [-5090, -700]},
-  {"id": "l2", "lane": [-3600, -700, -2350, -700, 260]},
-  {"id": "moult", "name": "The Moult", "lane": [-2350, -700, -1550, -700, 720]},
+  {"id": "shelf", "name": "Shelf", "circle": [-5060, -700, 230]},
+  {"id": "l1", "lane": [-5060, -700, -4300, -700, 260]},
+  {"id": "broken_wall", "name": "Broken Wall", "lane": [-4300, -700, -3300, -700, 1000], "entry": [-4790, -700]},
+  {"id": "l2", "lane": [-3300, -700, -2050, -700, 260]},
+  {"id": "moult", "name": "The Moult", "lane": [-2050, -700, -1550, -700, 720]},
   {"id": "door", "lane": [-1550, -700, -760, -820, 240]},
   {"id": "gill1", "lane": [-2080, -900, -2000, -1250, 240]},
   {"id": "gill2", "name": "Gill", "lane": [-2000, -1250, -1280, -1250, 240]},
@@ -117,50 +117,50 @@ Until the crab's first stage change:
   {"id": "den", "name": "Den", "circle": [0, 0, 920]}
  ],
  "solid": [
-  {"id": "wall_top", "lane": [-4060, -1200, -4060, -1160, 80]},
-  {"id": "wall_mid", "lane": [-4060, -930, -4060, -880, 80]},
-  {"id": "wall_low", "lane": [-4060, -670, -4060, -570, 80]},
-  {"id": "loose_shell", "circle": [-3600, -560, 90]},
+  {"id": "wall_top", "lane": [-3760, -1200, -3760, -1160, 80]},
+  {"id": "wall_mid", "lane": [-3760, -930, -3760, -880, 80]},
+  {"id": "wall_low", "lane": [-3760, -670, -3760, -570, 80]},
+  {"id": "loose_shell", "circle": [-3300, -560, 90]},
   {"id": "rib_n", "circle": [-1700, -890, 55]},
   {"id": "rib_s", "circle": [-1640, -560, 55]},
   {"id": "rock1", "circle": [-330, -230, 48]},
   {"id": "rock2", "circle": [350, -190, 48]},
   {"id": "rock3", "circle": [10, 340, 48]}
  ],
- "paths": {"door": [[-5450, -700], [-4400, -700], [-4160, -775], [-3960, -775], [-3600, -700], [-1300, -715], [-760, -820], [-600, -560]], "gill": [[-5450, -700], [-4400, -700], [-4160, -775], [-3960, -775], [-3600, -700], [-2080, -760], [-2000, -1250], [-1280, -1250], [-980, -800], [-760, -820], [-600, -560]]},
+ "paths": {"door": [[-5150, -700], [-4100, -700], [-3860, -775], [-3660, -775], [-3300, -700], [-1300, -715], [-760, -820], [-600, -560]], "gill": [[-5150, -700], [-4100, -700], [-3860, -775], [-3660, -775], [-3300, -700], [-2080, -760], [-2000, -1250], [-1280, -1250], [-980, -800], [-760, -820], [-600, -560]]},
  "ways": [
-  {"what": "the Broken Wall", "from": [-5085, -700], "to": [-3115, -700], "shut": {"plug": [[-4060, -775, 70], [-4060, -365, 170]], "slit": [[-4060, -1045, 80], [-4060, -365, 170]], "broad gap": [[-4060, -1045, 80], [-4060, -775, 70]]}},
+  {"what": "the Broken Wall", "from": [-4785, -700], "to": [-2815, -700], "shut": {"plug": [[-3760, -775, 70], [-3760, -365, 170]], "slit": [[-3760, -1045, 80], [-3760, -365, 170]], "broad gap": [[-3760, -1045, 80], [-3760, -775, 70]]}},
   {"what": "the Moult, from the Gill's mouth to behind the crab", "from": [-2065, -930], "to": [-1020, -800], "shut": {"gill": [[-1190, -755, 130]]}}
  ],
  "scenes": {"moult": 14},
- "burrows": {"broken_wall": [[-3300, -700], [-3380, -900], [-3380, -500], [-3700, -330], [-3700, -1050], [-4750, -700], [-4600, -950], [-4600, -450]]},
- "near_in_every_cast": {"broken_wall": {"what": "the plug, for its burst", "at": [-4060, -1045], "max": 170}},
+ "burrows": {"broken_wall": [[-3000, -700], [-3080, -900], [-3080, -500], [-3400, -330], [-3400, -1050], [-4450, -700], [-4300, -950], [-4300, -450]]},
+ "near_in_every_cast": {"broken_wall": {"what": "the plug, for its burst", "at": [-3760, -1045], "max": 170}},
  "reach": [
   {"what": "charge from the post reaches the upper rib (440 travel + 121 contact)", "from": [-1190, -755], "to": [-1700, -890], "max": 530},
   {"what": "charge from the post reaches the lower rib", "from": [-1190, -755], "to": [-1640, -560], "max": 530},
   {"what": "Hungry: charge reaches the upper rib", "from": [-2130, -700], "to": [-1700, -890], "max": 530},
   {"what": "Hungry: charge reaches the lower rib", "from": [-2130, -700], "to": [-1640, -560], "max": 530},
-  {"what": "breath between the wall's ground and the hall", "from": [-3100, -700], "to": [-2710, -700], "min": 340},
+  {"what": "breath between the wall's ground and the hall", "from": [-2800, -700], "to": [-2410, -700], "min": 340},
   {"what": "bait spot before the upper rib is beyond the 260px that stops a charge", "from": [-1190, -755], "to": [-1605, -865], "min": 290},
   {"what": "bait spot before the lower rib", "from": [-1190, -755], "to": [-1555, -590], "min": 290}
  ],
  "props": [
-  {"id": "plug", "at": [-4060, -1045], "r": 70},
+  {"id": "plug", "at": [-3760, -1045], "r": 70},
   {"id": "crab", "at": [-1190, -755], "r": 72},
   {"id": "rib in den", "at": [-420, 330], "r": 55},
   {"id": "rib in den ", "at": [560, 230], "r": 55}
  ],
  "casts": {"broken_wall": [
-  {"id": "two-at-the-wall", "spawns": [{"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}, {"kind": "SCUTTLER", "at": [-3900, -365]}, {"kind": "SCUTTLER", "at": [-3300, -700], "beat": 2}, {"kind": "TICK", "at": [-3380, -900], "beat": 2}, {"kind": "TICK", "at": [-3380, -500], "beat": 2}], "beat2_side": "opposite", "known": [{"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}, {"kind": "TICK", "at": [-3800, -700], "hold": false}, {"kind": "TICK", "at": [-3760, -800], "hold": false}], "duo": [{"kind": "TICK", "at": [-3850, -560]}, {"kind": "TICK", "at": [-3820, -640]}, {"kind": "SCUTTLER", "at": [-3400, -700], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3790, -880]}]},
-  {"id": "armored-door", "spawns": [{"kind": "SCUTTLER", "at": [-4040, -400]}, {"kind": "KNOT", "at": [-3970, -570]}, {"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}, {"kind": "TICK", "at": [-3700, -330], "beat": 2}, {"kind": "TICK", "at": [-3700, -1050], "beat": 2}], "known": [{"kind": "SCUTTLER", "at": [-4040, -400]}, {"kind": "KNOT", "at": [-3970, -570]}, {"kind": "TICK", "at": [-3960, -1080]}], "duo": [{"kind": "SCUTTLER", "at": [-3880, -300]}, {"kind": "TICK", "at": [-3500, -700], "beat": 2}, {"kind": "TICK", "at": [-3450, -800], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3780, -1010]}]},
-  {"id": "spilling-brood", "spawns": [{"kind": "TICK", "at": [-3900, -420], "hold": false}, {"kind": "TICK", "at": [-3840, -340], "hold": false}, {"kind": "TICK", "at": [-3820, -470], "hold": false}, {"kind": "TICK", "at": [-3950, -960], "leash": 0}, {"kind": "TICK", "at": [-3960, -1080]}, {"kind": "SCUTTLER", "at": [-3700, -330], "beat": 2}, {"kind": "SCUTTLER", "at": [-3700, -1050], "beat": 2}], "known": [{"kind": "TICK", "at": [-3900, -420], "hold": false}, {"kind": "TICK", "at": [-3840, -340], "hold": false}, {"kind": "SCUTTLER", "at": [-3940, -940]}], "duo": [{"kind": "TICK", "at": [-3780, -300], "hold": false}, {"kind": "TICK", "at": [-3780, -480], "hold": false}, {"kind": "SCUTTLER", "at": [-3400, -700], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3660, -420]}]}
+  {"id": "two-at-the-wall", "spawns": [{"kind": "SCUTTLER", "at": [-3640, -940], "leash": 0}, {"kind": "SCUTTLER", "at": [-3600, -365]}, {"kind": "SCUTTLER", "at": [-3000, -700], "beat": 2}, {"kind": "TICK", "at": [-3080, -900], "beat": 2}, {"kind": "TICK", "at": [-3080, -500], "beat": 2}], "beat2_side": "opposite", "known": [{"kind": "SCUTTLER", "at": [-3640, -940], "leash": 0}, {"kind": "TICK", "at": [-3500, -700], "hold": false}, {"kind": "TICK", "at": [-3460, -800], "hold": false}], "duo": [{"kind": "TICK", "at": [-3550, -560]}, {"kind": "TICK", "at": [-3520, -640]}, {"kind": "SCUTTLER", "at": [-3100, -700], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3490, -880]}]},
+  {"id": "armored-door", "spawns": [{"kind": "SCUTTLER", "at": [-3740, -400]}, {"kind": "KNOT", "at": [-3670, -570]}, {"kind": "SCUTTLER", "at": [-3520, -690]}, {"kind": "TICK", "at": [-3400, -330], "beat": 2}, {"kind": "TICK", "at": [-3400, -1050], "beat": 2}], "known": [{"kind": "SCUTTLER", "at": [-3740, -400]}, {"kind": "KNOT", "at": [-3670, -570]}, {"kind": "TICK", "at": [-3560, -775]}], "duo": [{"kind": "SCUTTLER", "at": [-3580, -300]}, {"kind": "TICK", "at": [-3200, -700], "beat": 2}, {"kind": "TICK", "at": [-3150, -800], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3600, -800]}], "target_missing": true},
+  {"id": "spilling-brood", "spawns": [{"kind": "TICK", "at": [-3600, -420], "hold": false}, {"kind": "TICK", "at": [-3540, -340], "hold": false}, {"kind": "TICK", "at": [-3520, -470], "hold": false}, {"kind": "TICK", "at": [-3650, -960], "leash": 0}, {"kind": "TICK", "at": [-3660, -1080]}, {"kind": "SCUTTLER", "at": [-3400, -330], "beat": 2}, {"kind": "SCUTTLER", "at": [-3400, -1050], "beat": 2}], "known": [{"kind": "TICK", "at": [-3650, -960]}, {"kind": "TICK", "at": [-3660, -1080]}, {"kind": "SCUTTLER", "at": [-3600, -365]}], "duo": [{"kind": "TICK", "at": [-3480, -300], "hold": false}, {"kind": "TICK", "at": [-3480, -480], "hold": false}, {"kind": "SCUTTLER", "at": [-3100, -700], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3360, -420]}]}
  ]},
  "views": [
-  {"what": "all three ways through, from the left", "from": [-4600, -700], "to": [-4060, -1045]},
-  {"what": "the crab from the line, camera leading 700px", "from": [-2010, -700], "to": [-1190, -755]}
+  {"what": "all three ways through, from the left", "from": [-4300, -700], "to": [-3760, -1045]},
+  {"what": "the crab from the line, camera leading 700px", "from": [-1710, -700], "to": [-1190, -755]}
  ],
- "meeting_starts": "a hunter crosses x -2710",
- "known_start": [-4700, -700],
+ "meeting_starts": "a hunter crosses x -2410",
+ "known_start": [-4200, -700],
  "mirror": "y = -700, ground only"
 }
 ```

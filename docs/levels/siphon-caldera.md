@@ -16,16 +16,16 @@ A crater with one gate. The Siphon has fired out through that gate for so long t
 
 A gallery of 1350 × 500, open at the far end to the gate and the gun behind it. You come in round a corner from below. In the Trough and the gate stand four blocks of slag, staggered. Two pockets, 240px wide and 280px deep, one below and one above, lie out of the gun's sight.
 
-**The gun** uses the pattern of its Suppressing Volley with siege bolts: full tell, 4.2s of fire, 1.4s pause.
+**The gun** uses the pattern of its Suppressing Volley with siege bolts: full tell, fire, 1.4s pause. The first volley lasts 2s, the second 3s, all others 4.2s: the rhythm is learned while it is still kind.
 
 | | Value |
 |---|---|
-| Siege bolts, used only into the Trough | 1800px/s and a wobble of 1°, instead of 440px/s and 3°. They arrive within 1s, so the silence you hear is the silence you swim in |
+| Siege bolts, used only into the Trough | 1800px/s and a wobble of 1°, instead of 440px/s and 3°. They leave from the center line and arrive within 1s, so the silence you hear is the silence you swim in |
 | Silence between two volleys | 2.1s, pause and tell together |
 | From cover to cover | At most 410px: 1.2s for Bastion, 0.8s for Lancer |
 | Target | The nearest hunter it can see. If it sees nobody it keeps its rhythm and holds its last aim. This far away nobody outruns the aim; you use the silence |
-| A block | Stops one whole volley aimed at someone behind it, then falls. Other bolts do it no harm |
-| A bolt | 8% to a hunter, 40 to an escort. Bastion can parry it: one every 0.18s |
+| A block | Stops one whole volley, then falls. Only the block nearest to the target on the aim line stops bolts; they pass over all others. Slag never hides you from the gun, only a pocket does |
+| A bolt | 8% to a hunter, 40 to an escort. Bastion can parry it: one every 0.18s, every third one glows. A perfect parry of a **glowing** bolt, with the guard raised at most 6 ticks before, swallows the next two as well and does not slow the Bastion for 0.55s. So one timed press per 0.55s walks through a volley, and mashing does not |
 | A pocket | Safe from the volley. Whoever stays longer than 4s gets one Siege Barrage zone on their head, normal tell |
 
 So there is one way in and three speeds: block to block and fight as you go; two blocks at a time in one silence, if you leave on the last bolt; or, for a Bastion, straight down the middle behind perfect parries.
@@ -38,11 +38,11 @@ The gun is part of every cast: escorts ruin your cover, the gun punishes you for
 
 | Cast | Beat 1 | Beat 2 | Asks |
 |---|---|---|---|
-| Two batteries (first visit) | A Spitter behind the third block, a Skate beside the second | A Scuttler out of the lower pocket, behind you | The Spitter burns the place you hide in. Leave now, or in the silence? |
-| Hot trails | Two Skates, one out of each pocket, that cut across between the blocks | A Spitter beside the gate | Trails close the ground between two blocks. Which gap is still open when the gun stops? |
-| The stoker | A Knot in the upper pocket, armoring a Spitter at its mouth | A Scuttler out of the lower pocket | Break the Knot in the quiet of the pocket, with 4s before the Barrage? Or take the armored Spitter under fire? |
+| Two batteries (first visit) | A Skate that comes for you at the first block, a Spitter behind the third | A Scuttler out of the lower pocket, behind you | The Spitter burns the place you hide in. Leave now, or in the silence? |
+| Hot trails | Two Skates, one out of each pocket. The lower one comes at once | A Spitter beside the gate | Trails close the ground between two blocks. Which gap is still open when the gun stops? |
+| The stoker | A Scuttler out of the lower pocket at once. A Knot in the upper pocket, armoring a second Scuttler at its mouth | A Spitter behind the third block | Break the Knot in the quiet of the pocket, with 4s before the Barrage? Or lure the armored one into the volley? |
 
-**Known ground:** the Spitter and the Scuttler of the lower pocket; the two Skates; the Knot and its Spitter.
+**Known ground:** the Skate and the Spitter; two Skates; the Knot and its Scuttler.
 
 ## 4. The meeting: the Gun Road
 
@@ -63,7 +63,7 @@ Same gun, same rhythm, but now you are close: it fires its normal bolts, and the
 | Way | A wound is | Lancer | Bastion | Two hunters |
 |---|---|---|---|---|
 | Slip past → Anchor Clamp | A hit on the rear intake, from a ramp or the chimney | Run round in the light: the third ramp for free, the second for both dashes. About 4s | Hug the parapet, in by the third ramp. About 6s | One draws the aim, the other takes the ramp behind it |
-| Stand up to it → Mortar Battery | 3 points, kept until used. A perfect parry of a glowing bolt gives 1 if the guard went up at most 6 ticks before it: mashing does not work. Weapon hits give 1 per 25 damage, double in the pause, at most 1 per 0.3s | One pause of hits from a ramp, or two | Stand in the lane and parry: every third bolt glows, one every 0.55s | Bastion parries, Lancer strikes |
+| Stand up to it → Mortar Battery | 3 points, kept until used. A perfect parry of a glowing bolt gives 1, as in the Trough. Weapon hits from outside its rear arc give 1 per 25 damage, double in the pause, at most 1 per 0.5s | One pause of hits from a ramp, or two | Stand in the lane and parry: every third bolt glows, one every 0.55s | Bastion parries, Lancer strikes |
 | Use the place → Shell | It shoots down a screen with a hunter in its shade, and that hunter reaches another shade within 1.5s without being hit | Leave as it falls: 0.7s | Leave as it falls: 1.0s | The one it aims at is the bait; the other is free |
 
 Wounded behind, it whips round in 0.6s and fires. Wounded in front or on the shell, it goes on with its next volley. After the second wound it leaps over the rim toward the den.
@@ -76,7 +76,7 @@ Wounded behind, it whips round in 0.6s and fires. Wounded in front or on the she
 |---|---|---|
 | On watch (first visit) | As above | Slip past and the screens |
 | Ranging | It fires at its own pack in the Trough first: the first volley sweeps the gallery at 10°/s from bottom to top and back, whoever is in it. On the road it uses Siege Barrage every second pause: three zones on the road | The battery, in the pauses without a Barrage |
-| Overheated | Volleys last 3s, pauses 1.0s, and every pause vents a heat ring 110px around the chimney | The screens and slip past; the pauses are too short for the battery |
+| Overheated | Volleys last 3s, pauses 1.0s. For the first two volleys on the road no bolt glows | The screens and slip past |
 
 ## 5. What the den keeps
 
@@ -93,7 +93,7 @@ Until the Siphon's first stage change:
 | | The Trough | The Gun Road |
 |---|---|---|
 | Hard | Aim 28°/s and 25 bolts, which is also what a block stops. Bolts that hit a block splash 60px to its sides | Aim 28°/s. Bolts that hit the outer wall leave a heat pool for 6s |
-| Nightmare | Each cast's `nightmare` spawns. Two parallel barrels, 40px apart: a block lasts half a volley, so you change cover while it fires | Two barrels. After the last wound it fires one more volley down the way out before it leaps. Weave through it, or parry it |
+| Nightmare | Each cast's `nightmare` spawns. Two parallel barrels, 40px apart: a block lasts 3s of fire, and the gun stops for 0.8s when one falls. That is when you change cover | Two barrels. After the last wound it fires one more volley down the way out before it leaps. Weave through it, or parry it |
 
 ## 7. Sound and signs
 
@@ -155,9 +155,9 @@ Until the Siphon's first stage change:
  ],
  "props": [],
  "casts": {"trough": [
-  {"id": "two-batteries", "spawns": [{"kind": "SPITTER", "at": [-3180, -110]}, {"kind": "SKATE", "at": [-3640, 190]}, {"kind": "SCUTTLER", "at": [-3820, 380], "beat": 2}], "known": [{"kind": "SPITTER", "at": [-3180, -110]}, {"kind": "SCUTTLER", "at": [-3820, 380]}], "duo": [{"kind": "SKATE", "at": [-3800, -170]}, {"kind": "SCUTTLER", "at": [-3480, -380], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3170, -10]}]},
-  {"id": "hot-trails", "spawns": [{"kind": "SKATE", "at": [-3820, 300]}, {"kind": "SKATE", "at": [-3480, -300]}, {"kind": "SPITTER", "at": [-3100, -110], "beat": 2}], "known": [{"kind": "SKATE", "at": [-3820, 300]}, {"kind": "SKATE", "at": [-3480, -300]}], "duo": [{"kind": "SPITTER", "at": [-3250, 170]}, {"kind": "SKATE", "at": [-3640, -150], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3480, -400]}]},
-  {"id": "the-stoker", "spawns": [{"kind": "KNOT", "at": [-3490, -350]}, {"kind": "SPITTER", "at": [-3400, -190]}, {"kind": "SCUTTLER", "at": [-3820, 380], "beat": 2}], "known": [{"kind": "KNOT", "at": [-3490, -350]}, {"kind": "SPITTER", "at": [-3400, -190]}], "duo": [{"kind": "SPITTER", "at": [-3150, 130]}, {"kind": "SCUTTLER", "at": [-3640, 190], "beat": 2}], "nightmare": [{"kind": "SKATE", "at": [-3640, 190]}]}
+  {"id": "two-batteries", "spawns": [{"kind": "SKATE", "at": [-3820, 170], "hold": false}, {"kind": "SPITTER", "at": [-3180, -110]}, {"kind": "SCUTTLER", "at": [-3820, 380], "beat": 2}], "known": [{"kind": "SKATE", "at": [-3820, 170], "hold": false}, {"kind": "SPITTER", "at": [-3180, -110]}], "duo": [{"kind": "SKATE", "at": [-3800, -170]}, {"kind": "SCUTTLER", "at": [-3480, -380], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3170, -10]}]},
+  {"id": "hot-trails", "spawns": [{"kind": "SKATE", "at": [-3820, 260], "hold": false}, {"kind": "SKATE", "at": [-3480, -300]}, {"kind": "SPITTER", "at": [-3100, -110], "beat": 2}], "known": [{"kind": "SKATE", "at": [-3480, -300], "hold": false}, {"kind": "SKATE", "at": [-3300, 170]}], "duo": [{"kind": "SPITTER", "at": [-3250, 170]}, {"kind": "SKATE", "at": [-3640, -150], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3480, -400]}]},
+  {"id": "the-stoker", "spawns": [{"kind": "SCUTTLER", "at": [-3820, 260], "hold": false}, {"kind": "KNOT", "at": [-3490, -350]}, {"kind": "SCUTTLER", "at": [-3480, -180]}, {"kind": "SPITTER", "at": [-3180, -110], "beat": 2}], "known": [{"kind": "KNOT", "at": [-3490, -350]}, {"kind": "SCUTTLER", "at": [-3480, -180]}], "duo": [{"kind": "SPITTER", "at": [-3150, 130]}, {"kind": "SCUTTLER", "at": [-3640, 190], "beat": 2}], "nightmare": [{"kind": "SKATE", "at": [-3640, 190]}]}
  ]},
  "views": [
   {"what": "the Siphon from the bottom of the road", "from": [-2150, 420], "to": [-2150, 0]},

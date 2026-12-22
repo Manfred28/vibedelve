@@ -18,7 +18,7 @@ It has two ingredients, a **wave** and a **meeting** with the boss itself, and e
 | Siphon Caldera | **Siege:** the boss fires at you from the first seconds, through the wave and until you stand beside it | Storming a gun | How do you get around a gun that keeps firing? | Cover ends. Move in the pause. Then get round it |
 | Voltaic Rift | **Pursuit:** after the first enemies the boss comes down behind you, and so does the dark | Being hunted | How do you fight something that will not hold still? | What holds still is a trap, until it is the boss that does |
 
-Each ends in still water: full heal, a look into the den. Then the den closes behind you.
+Each ends in still water: once the boss has left, one full heal and a look into the den. Then the den closes behind you.
 
 A new boss gets a new structure, or a good reason to share one.
 
@@ -51,6 +51,18 @@ The rules, all of them:
 7. Going down costs nothing you have won, only your self-revive.
 8. Two hunters share the wounds. Rewards are rolled for each, as always.
 
+**States every level shares**
+
+| State | What happens |
+|---|---|
+| Escorts still alive at the meeting | The 40s clock stands still, for up to 15s |
+| The boss travels from one place to another | The clock stands still |
+| Two hunters far apart | The first to cross a line starts what the line starts, for both |
+| A hunter in still water before the boss has left | No heal. The boss cannot see them, and nothing done from there wounds it |
+| The boss has no target | It holds its facing and its rhythm |
+| A boss would appear on top of a hunter | 0.7s of warning, then a push of 200px without damage |
+| Known ground | The camera does not lead; still water takes 2s instead of 4s |
+
 **How a new player learns it:** a part that can be wounded right now shines. When you hit it, it cracks loudly and stays cracked, and its material shows for 2s. Nothing else needs explaining.
 
 The choice of what to farm is made by playing, not on a sign: want Pincer Blades, go and stand in front of the Pincer.
@@ -71,7 +83,7 @@ The choice of what to farm is made by playing, not on a sign: want Pincer Blades
 ### Waves
 
 1. A cast asks one thing in one sentence.
-2. **Escorts hold their post.** Each stays within 90px of its spawn (`leash` in the layout overrides this) until a hunter comes within 260px with a clear line, hits it, or 6s have passed since it first saw one. Only then does it hunt. This is what makes the terrain matter. Spitters fire from their post at anyone they can see within 450px, and a spawn marked `"hold": false` hunts at once.
+2. **Escorts hold their post.** Each stays within 90px of its spawn (`leash` in the layout overrides this) until a hunter comes within 260px with a clear line, hits it, or 6s have passed since it first saw one (600px with a clear line, 380px in the dark). Only then does it hunt. This is what makes the terrain matter. Spitters fire from their post at anyone they can see within 450px, and a spawn marked `"hold": false` hunts at once.
 3. A wave has one or two beats. The second enters when one enemy of the first is left, when a hunter has passed them all, or after 9s.
 4. At most two roles per beat on Normal, three above. Planted lures do not count: they only act on whoever comes to them.
 5. **Attack tokens** limit simultaneous wind-ups: 2 on Normal, 3 on Hard, 4 on Nightmare, +1 in co-op. At most one zone attack (Spitter lob, Eel ring) winds up at a time on Normal, two above. A token is held from tell to the end of the attack, not for what it leaves behind. At most two hot trails lie at once on Normal, three above. Two Eel rings are at least 1.6s apart.
@@ -83,7 +95,7 @@ The choice of what to farm is made by playing, not on a sign: want Pincer Blades
 Each hunt draws from its seed: one of three **casts**, one of three **moods** of the boss (40 / 30 / 30%), and whether the ground is mirrored. The meeting and the den are never mirrored. `mirror` in the layout names the axis; everything on the ground flips with it, hazards and tier events included.
 
 - That is nine different starts, each in two mirrorings. No cast or mood comes twice in a row.
-- A mood changes where the boss is and how it begins, so a different pair of wounds is the easy one. No mood gives a wound away.
+- A mood changes where the boss is and how it begins, so a different pair of wounds is the easy one. No mood gives a wound away, and in one mood per boss there is nothing to parry for the first 6s.
 - The draw is fixed until the boss dies, so leaving and coming back changes nothing.
 - The very first hunt on a level is always the first cast and the first mood.
 - **Known ground:** after two clears of a boss on a tier, you start further in (`known_start`) and each cast shrinks to a single beat, about 9s, written by hand (`known`). It keeps the pair that makes the cast what it is. This is the version farmers play most, so it is designed first.
@@ -109,13 +121,13 @@ Each hunt draws from its seed: one of three **casts**, one of three **moods** of
 
 ## Is it worth a farmer's time?
 
-Materials per minute against "Straight to the den", with 5.1 breaks and 15s in the hub. Approach times come from the checker: about 48s with two wounds on a first visit; on known ground about 36s for Lancer and 40s for Bastion. Leaving after one wound saves about 6s. Each wound shortens the fight by about 4s, a guess to measure.
+Materials per minute against "Straight to the den", with 5.1 breaks and 15s in the hub. Approach times come from the checker: about 47s with two wounds on a first visit; on known ground about 33s for Lancer and 37s for Bastion. Leaving after one wound saves about 6s. Each wound shortens the fight by about 4s, a guess to measure.
 
 | | Straight to the den, per minute | One part | Both parts | One part, known ground (Lancer / Bastion) | Both parts, known ground (Lancer / Bastion) |
 |---|---|---|---|---|---|
-| Slow Normal fight, 169s | 1.66 | +7% | +22% | +13% / +11% | +29% / +27% |
-| Normal fight, 118s | 2.30 | +1% | +15% | +8% / +6% | +23% / +20% |
-| Strong gear, 82s | 3.15 | -7% | +6% | +2% / -1% | +16% / +12% |
+| Slow Normal fight, 169s | 1.66 | +8% | +23% | +15% / +13% | +31% / +29% |
+| Normal fight, 118s | 2.30 | +1% | +15% | +10% / +8% | +25% / +22% |
+| Strong gear, 82s | 3.15 | -6% | +6% | +5% / +1% | +18% / +15% |
 
 - The shell in place of a second part gives 2 shards more instead of 1 material, 40% more shards for the kill.
 - Never more than one guaranteed rare per fight. The first wound chooses its part and makes it come one break sooner. No other choice does that, at any gear level.

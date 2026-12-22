@@ -181,7 +181,7 @@ def check(level):
                 if len(same) > 1: fails.append(f"{gid}: known {a['id']} and {b['id']} share {len(same)} enemies")
         for cast in casts:
             first = [s for s in cast["spawns"] if s.get("beat", 1) == 1]
-            if need and not any(math.dist(s["at"], need["at"]) <= need["max"] for s in first): fails.append(f"{gid}/{cast['id']}: nobody within {need['max']}px of {need['what']}")
+            if need and not cast.get("target_missing") and not any(math.dist(s["at"], need["at"]) <= need["max"] for s in first): fails.append(f"{gid}/{cast['id']}: nobody within {need['max']}px of {need['what']}")
             for s in ([] if any(x["kind"] == "KNOT" for x in first) else first):  # A Knot's strand is proof against heat
                 for h in level.get("hazards", []):
                     if h["kind"] == "sweep" and depth_in(h, *s["at"]) > -25: fails.append(f"{gid}/{cast['id']}: {s['kind']} at {s['at']} starts inside {h['id']}")
@@ -194,7 +194,7 @@ def check(level):
                     if s["kind"] == "KNOT" and not any(math.dist(o["at"], s["at"]) <= KNOT_RANGE for o in cast["spawns"]): fails.append(f"{gid}/{cast['id']}: the {tier} Knot reaches nobody")
             if not 2 <= sum(0.5 if s["kind"] == "TICK" else 1 for s in known) <= 3: fails.append(f"{gid}/{cast['id']}: the known-ground version needs 2-3 enemies, has {len(known)}")
             if first and not {s["kind"] for s in known} & {s["kind"] for s in cast["spawns"]}: fails.append(f"{gid}/{cast['id']}: the known-ground version shares nothing with the cast")
-            if need and any(s["kind"] in ("SCUTTLER", "TICK") for s in known) and not any(math.dist(s["at"], need["at"]) <= need["max"] for s in known): fails.append(f"{gid}/{cast['id']}: on known ground nobody is within {need['max']}px of {need['what']}")
+            if need and not cast.get("target_missing") and any(s["kind"] in ("SCUTTLER", "TICK") for s in known) and not any(math.dist(s["at"], need["at"]) <= need["max"] for s in known): fails.append(f"{gid}/{cast['id']}: on known ground nobody is within {need['max']}px of {need['what']}")
             for s in known:
                 if clearance(level, *s["at"]) < 24: fails.append(f"{gid}/{cast['id']}: known {s['kind']} at {s['at']} is in a wall")
                 if s["kind"] == "KNOT" and not any(o is not s and math.dist(o["at"], s["at"]) <= KNOT_RANGE for o in known): fails.append(f"{gid}/{cast['id']}: the known Knot reaches nobody")
@@ -260,7 +260,7 @@ def check(level):
             i = min(range(len(pts)), key=lambda i: math.dist(pts[i], ks)); i += 1 if i < len(pts) - 1 else 0
             rest.append(math.dist(ks, pts[i]) + sum(math.dist(a, b) for a, b in zip(pts[i:], pts[i + 1:])))
         for c, (v, _) in CLASSES.items():
-            print(f"Known ground, {c}: {sum(t) / len(t) + min(rest) / v + sum(level['scenes'].values()) + level.get('pauses_sec', 0):.0f}s with a wound")
+            print(f"Known ground, {c}: {sum(t) / len(t) + min(rest) / v + sum(level['scenes'].values()) + level.get('pauses_sec', 0) / 2:.0f}s with two wounds")
     for v in level.get("views", []):
         dx, dy = abs(v["to"][0] - v["from"][0]), abs(v["to"][1] - v["from"][1])
         ok = dx <= VIEW[0] and dy <= VIEW[1]
