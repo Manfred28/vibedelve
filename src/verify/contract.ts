@@ -931,6 +931,8 @@ runCheck("Invariant 15: Solo 1 self-revive per fight, co-op 2.0s ally revive cha
     );
     if (snap.creatures[0].downed) {
       p1Downed = true;
+      // This is about the revive: a scripted ally that never dodges must not lose it to a lucky hit
+      coopSim.getBossState()!.autoCycleMoves = false;
       if (!snap.creatures[1].downed) {
         assert(snap.runPhase !== "DEFEAT", "Co-op run must NOT fail while ally is still standing");
       }

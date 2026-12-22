@@ -16,6 +16,34 @@ interface SiphonPose {
   draw?: (ctx: CanvasRenderingContext2D, r: number, k: number, timeSec: number) => void;
 }
 
+/** A perfect parry split the hull: the light of the weak point shows through from every side. */
+function drawShellCracks(ctx: CanvasRenderingContext2D, r: number, strength: number, timeSec: number): void {
+  ctx.save();
+  ctx.globalAlpha = strength;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + 0.3;
+    ctx.moveTo(Math.cos(a) * r * 0.36, Math.sin(a) * r * 0.36);
+    ctx.lineTo(Math.cos(a + 0.2) * r * 0.62, Math.sin(a + 0.2) * r * 0.62);
+    ctx.lineTo(Math.cos(a - 0.06) * r * 0.8, Math.sin(a - 0.06) * r * 0.8);
+    ctx.lineTo(Math.cos(a + 0.1) * r, Math.sin(a + 0.1) * r);
+  }
+  ctx.strokeStyle = "#0c4a6e";
+  ctx.lineWidth = 9;
+  ctx.stroke();
+  ctx.strokeStyle = "#7dd3fc";
+  ctx.lineWidth = 4 + Math.sin(timeSec * 12);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.9)";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
 const REST_POSE: SiphonPose = { lean: 0, stretch: 1, widen: 1, finReach: 1, finTurn: 0, bore: 1 };
 
 function dot(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string): void {
@@ -244,6 +272,8 @@ export function drawSiegeSiphonBoss(
   ctx.arc(4, 0, boreR * 0.32, 0, Math.PI * 2);
   ctx.fill();
 
+  const crackTicks = bossState?.shellCrackedTicks ?? 0;
+  if (crackTicks > 0) drawShellCracks(ctx, r, Math.min(1, crackTicks / 30), timeSec);
   if (poseK > 0) pose.draw?.(ctx, r, isTell ? tellProgress : 1, timeSec);
   ctx.restore();
 

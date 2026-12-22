@@ -143,7 +143,7 @@ function planBossFight(
     const angle = Math.atan2(vent.worldY - boss.y, vent.worldX - boss.x);
     return { x: vent.worldX, y: vent.worldY, radius: vent.radius, style: "FLANK", angle };
   }
-  if (bs.stage === "STAGGERED" || (spec.isRearArmored && bs.burrowCrashRecovery)) return { ...body, style: "RUSH" };
+  if (bs.stage === "STAGGERED" || bs.shellCrackedTicks > 0 || (spec.isRearArmored && bs.burrowCrashRecovery)) return { ...body, style: "RUSH" };
   if (flanks && !spec.isRearArmored) return { ...body, style: "FLANK" };
 
   if (spec.isRearArmored) {
@@ -238,6 +238,8 @@ function steerAroundHazards(
 
 /** Distance from the rim to keep. */
 const RIM_MARGIN = 185;
+/** Farther than this from the target, a step that ends in a speed burst is worth spending on the chase. */
+const CHASE_STEP_DIST = 330;
 
 /** Slot buttons: the weapon in reach, abilities up close, Piercing Lunge from a safe moment. */
 function useSlots(
@@ -861,6 +863,19 @@ export function computeRealisticHunterBotInput(
     const zl = Math.hypot(zoneEscX, zoneEscY) || 1;
     moveX = zoneEscX / zl;
     moveY = zoneEscY / zl;
+  }
+
+  // A step that starts a speed burst also closes distance, when no zone or wave needs it
+  if (
+    CORE_BODY_PLANS[liveSelf.coreBodyPlan].dashBoost &&
+    boss &&
+    !inDanger &&
+    !bolt &&
+    dist > CHASE_STEP_DIST &&
+    liveSelf.dashCharges > 0 &&
+    !delayedSnap.telegraphs.some((tg) => tg.shape === "RING" || tg.shape === "TARGET_ZONE")
+  ) {
+    wantDash = true;
   }
 
   const ml = Math.hypot(moveX, moveY);

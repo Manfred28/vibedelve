@@ -87,13 +87,13 @@ None may be mandatory.
 
 The tier targets in `BOSS_DESIGN.md` apply unchanged.
 
-Measured in phase 6 with bots, ten fights each, solo at Expected gear. Wins and boss-phase seconds, tuning then holdout:
+Measured with bots after the Bastion speed change, ten fights each, solo at Expected gear. Wins and boss-phase seconds, tuning then holdout:
 
 | | Lancer | Bastion |
 |---|---|---|
-| Normal | 10 and 10 wins, 171s and 194s | 10 and 10 wins, 118s and 115s |
-| Hard | 10 and 10 wins, 191s and 183s | 7 and 8 wins, 182s and 191s |
-| Nightmare | 8 and 7 wins, 228s and 228s | 10 and 10 wins, 227s and 221s |
+| Normal | 10 and 10 wins, 162s and 157s | 10 and 10 wins, 106s and 108s |
+| Hard | 10 and 10 wins, 180s and 182s | 10 and 10 wins, 189s and 184s |
+| Nightmare | 10 and 9 wins, 228s and 227s | 10 and 10 wins, 223s and 221s |
 
 Open: Lancer takes about 1.5× as long as Bastion on Normal, at the edge of the class spread. Recovery is 32–43% of the fight, most of it spent gliding.
 

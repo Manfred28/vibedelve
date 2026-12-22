@@ -31,7 +31,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   shellDamageMult: 0.22,
   weakPointDamageMult: 1.55,
   staggeredDamageMult: 1.6,
-  maxStagger: 190,
+  maxStagger: 220,
   idlePauseTicks: 32,
   phase2HpFrac: 0.55,
   targetDurationSec: {
@@ -100,7 +100,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       answer: "MOVE_OUT",
       parryable: false,
       rangeBand: "CLOSE",
-      weight: 2.2,
+      weight: 1.9,
       cooldownTicks: 240,
       tellTicks: 48,          // 800ms
       hardTellTicks: 45,      // 750ms

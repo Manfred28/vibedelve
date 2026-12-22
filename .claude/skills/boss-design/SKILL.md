@@ -24,6 +24,7 @@ description: Design, build, change or review a boss, minor enemy, boss move, are
 | Same tempo everywhere | Wind-ups sat within 0.2s of each other. One parry rhythm beat every Angler attack | Decide quick, medium or slow per move first, then the ticks |
 | One move fills the fight | Tail Slam was 47% of the crab's attacks against Lancer, which lives behind it | Ask what each class sees from where it stands. Give side-only moves long cooldowns |
 | Slow class, big circle | Bastion cannot swim out of most zones | Plan the timed step as the answer, and leave 90 ticks between two of them |
+| One class has no opening | The Siphon had little to parry up close. Bastion dealt half of Lancer's damage there and took 1.6 to 1.8 times as long | Give each class an opening. A perfect parry can open the boss: `parryOpensGuard`, `parryCracksShellTicks` |
 | Co-op warning for one player | Thermal Vent told a lone hunter to stand in it | Use `coopMechanic`. Shared code then shows `MOVE_OUT` to a lone hunter |
 | Hazard looks like a warning | Lava pools shared the orange dashes of an attack about to land | Hazard edge: purple, solid, toothed |
 | Fill that lies | A wave filled its whole reach, like one huge blast | Fill only the area that is hit when the fill completes |

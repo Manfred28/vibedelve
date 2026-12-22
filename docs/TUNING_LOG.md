@@ -330,3 +330,14 @@ Findings from bot fights and rendered frames. The rules that came out of it are 
 - **Bastion** `cruiseMult` `0.90` → `0.95`. Its real answer to a big circle is the short step: next to the boss, it works over at least 11 ticks of timing on every such move, and at least 7 against waves.
 - **Solo HP,** to pay for the slower attacks: Siphon multipliers `2.2 / 3.3` → `2.3 / 3.35` (Hard Lancer had fallen to `145s`, under its `150s` floor), crab Nightmare `2.86×` → `2.75×` (one Fortress loadout won `6/10`).
 - Result: full gate passes, tuning and holdout.
+
+### After V2 — Bastion speed and the Siphon
+Bastion took 1.6–1.8× as long as Lancer on Siphon Hard and Nightmare; the limit is 1.5×. On Hard it spent about 30s longer out of reach, and 86s longer next to the boss at half of Lancer's damage per second.
+
+- **Speed burst after a step** (`dashBoost`, new): +40% for `45` ticks, keeping `0.55` of the dash speed instead of `0.26`. A step used to brake so hard that it gained nothing over swimming (503 against 500px in 1.5s); now it covers about 655px.
+- **Bastion** `cruiseMult` `0.95` → `1.0`. At `1.05` Angler Normal took `93s`, under its `100s` floor.
+- **Cracked shell** (`parryCracksShellTicks`, new): a perfect parry of Blister Pop makes the Siphon's front count as a weak point for `300` ticks.
+- **Angler** `maxStagger` `190` → `220`, Lure Flash weight `2.2` → `1.9`: the faster Bastion ended Normal in 99–102s, half of its damage during stagger breaks.
+- The realistic Bastion bot now also steps to close distance, and rushes a cracked shell.
+- Tried and dropped: a parryable Thermal Vent, more Blister Pops and a slower-turning Siphon did not shorten the fight. A longer wait before the Siphon jumps away helped less than the burst.
+- Siphon, Bastion solo, tuning seeds: Hard `272s` → `194s` (Lancer `153s`), Nightmare `290s` → `229s` (Lancer `178s`). Duo, Bastion pair: Hard `300s` → `226s`, Nightmare `341s` → `275s`. Full gate passes, tuning and holdout.

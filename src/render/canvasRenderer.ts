@@ -1198,7 +1198,28 @@ function drawCreature(
     ctx.restore();
   }
 
-  // 0b. Lancer Dash-Strike empowered edge ring (bonus stagger window after dash)
+  // 0b. Speed burst after a dash: wake lines behind the direction of travel
+  const boost = CORE_BODY_PLANS[creature.coreBodyPlan].dashBoost;
+  if (boost && creature.dashBoostTicks > 0) {
+    const r = creature.coreRadius;
+    ctx.save();
+    ctx.translate(creature.x, creature.y);
+    ctx.rotate(Math.atan2(creature.vy, creature.vx));
+    ctx.globalAlpha = Math.min(1, creature.dashBoostTicks / (boost.ticks * 0.5));
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.8)";
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    for (const [y, length] of [[-0.75, 26], [0, 40], [0.75, 26]]) {
+      const start = -r * 1.15 - ((timeSec * 160 + y * 20 + 40) % 14);
+      ctx.beginPath();
+      ctx.moveTo(start, y * r);
+      ctx.lineTo(start - length, y * r);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 0b2. Lancer Dash-Strike empowered edge ring (bonus stagger window after dash)
   if (creature.dashStrikeTicks > 0 && creature.coreBodyPlan === "LANCER") {
     const ringR = Math.max(creature.coreRadius + 10, creature.boundingRadius * 0.78);
     ctx.save();
@@ -2922,6 +2943,7 @@ export function renderBlueprintPreviewCanvas(
     dashTargetSpeed: 0,
     dashWasPressed: false,
     iframeTicks: 0,
+    dashBoostTicks: 0,
     dashStrikeTicks: 0,
     guardTicks: 0,
     guardBlocked: false,

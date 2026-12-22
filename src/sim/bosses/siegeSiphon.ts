@@ -121,6 +121,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       damageFrac: 0.18,
       knockbackSpeed: 420,
       staggerOnPerfectParry: 40,
+      parryCracksShellTicks: 300, // 5s
       comboFollowUpMoveId: "siphon_thermal_stack", // Nightmare: Blister Pop chains into Thermal Vent!
       comboMinDifficulty: "NIGHTMARE",
     },

@@ -594,6 +594,7 @@ export class ArenaSimulation {
       guardMeter: 0,
       guardMeterMax: Math.round((spec.guard?.meterMax ?? 0) * Math.pow(hpScale, 0.72)),
       guardOpenTicks: 0,
+      shellCrackedTicks: 0,
       ticksSinceGuardHit: 0,
       enraged: false,
       rearWidenTicks: 0,
@@ -963,7 +964,7 @@ export class ArenaSimulation {
         if (isRearHit && isRearArmored) {
           dmg *= this.bossState.shellDamageMult;
           effectiveStagger *= 0.45;
-        } else if (isRearHit) {
+        } else if (isRearHit || this.bossState.shellCrackedTicks > 0) {
           const activeSpec = this.getActiveBossSpec();
           const activeMv = this.bossState.activeMoveId
             ? activeSpec.moves.find((m) => m.id === this.bossState!.activeMoveId)
@@ -1281,6 +1282,13 @@ export class ArenaSimulation {
       attacker?.id,
       boss.id
     );
+  }
+
+  /** @internal */ crackBossShell(boss: CreatureEntity, by: CreatureEntity, ticks: number): void {
+    const bs = this.bossState;
+    if (!bs) return;
+    bs.shellCrackedTicks = Math.max(bs.shellCrackedTicks, ticks);
+    this.emitCue("BOSS_GUARD_OPEN", boss.x, boss.y, 1.35, boss.coreRadius + 48, "#38bdf8", "SHELL CRACKED!", by.id, boss.id);
   }
 
   /** @internal */ healCreature(target: CreatureEntity, amount: number): void {

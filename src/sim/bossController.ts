@@ -703,6 +703,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
 
   if (bs.challengeTicks > 0) bs.challengeTicks--;
   if (bs.rearWidenTicks > 0) bs.rearWidenTicks--;
+  if (bs.shellCrackedTicks > 0) bs.shellCrackedTicks--;
   bs.rearWeakArcRad =
     spec.rearWeakArcRad + (bs.rearWidenTicks > 0 ? SKILL_CONFIG.flankWidenRad : 0);
 

@@ -35,6 +35,7 @@ const TAIL_DWELL_SEC = sec(getMove(CARAPACE_TYRANT_SPEC, "carapace_tail_slam").m
 const FORTRESS_SEC = sec(getBossSpec("CARAPACE_TYRANT", "NIGHTMARE", 2).moves.find((m) => m.fortress)!.nightmareTellTicks!);
 const ERUPTION_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_caldera_eruption").tellTicks, 1);
 const VOLLEY_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_suppressing_volley").activeTicks);
+const CRACK_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_blister_pop").parryCracksShellTicks!);
 const MAW_SEC = sec(getMove(ABYSSAL_ANGLER_SPEC, "angler_abyssal_maw").tellTicks, 1);
 const BOSSES = [CARAPACE_TYRANT_SPEC, SIEGE_SIPHON_SPEC, ABYSSAL_ANGLER_SPEC];
 const BEST_REAR_MULT = Math.max(...BOSSES.map((b) => b.weakPointDamageMult));
@@ -64,7 +65,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     title: "Swimming and Dashing",
     category: "BASICS",
     icon: Wind,
-    summary: `Swim with WASD, aim with the cursor, and dash with Space or Shift. Nothing can hit you during the first part of a dash. Lancer has ${LANCER.dashMaxCharges} long dashes, Bastion ${BASTION.dashMaxCharges} short step.`,
+    summary: `Swim with WASD, aim with the cursor, and dash with Space or Shift. Nothing can hit you during the first part of a dash. Lancer has ${LANCER.dashMaxCharges} long dashes, Bastion ${BASTION.dashMaxCharges} short step that leaves it ${pct(BASTION.dashBoost!.speedMult - 1)} faster for ${sec(BASTION.dashBoost!.ticks, 2)}s.`,
     lookFor: "The pale shimmer around your hunter: while it shows, attacks pass through you.",
     howToUse: "Dash across a shockwave, toward the boss. Keep a dash ready for the moment something grabs you.",
     stats: `Untouchable for ${ms(LANCER.dashIframeTicks)}ms (Lancer), ${ms(BASTION.dashIframeTicks)}ms (Bastion)`,
@@ -124,7 +125,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     icon: Flame,
     summary: `When you stay close for long, it jumps to a far pylon and opens fire for ${VOLLEY_SEC}s. The spray follows you, but it turns slowly: circle it instead of rushing in, and you reach its soft rear while it is still firing at where you were.`,
     lookFor: "The ring on its green clamp fills up before it jumps away. The yellow lane shows where the shots go, and the white ring at the barrels how long they last.",
-    howToUse: "Bastion can parry each shot, and perfect parries add stagger. Breaking the Mortar Battery stops a volley at once. Breaking the clamp keeps it from leaving. Both regrow.",
+    howToUse: `Bastion can parry each shot, and perfect parries add stagger. A perfect parry of its Blister Pop cracks the shell for ${CRACK_SEC}s: every side is then as soft as its rear. Breaking the Mortar Battery stops a volley at once. Breaking the clamp keeps it from leaving. Both regrow.`,
     stats: `Hard: barrages leave hot pools · Nightmare: reach the calm ring around it within ${ERUPTION_SEC}s`,
   },
   {

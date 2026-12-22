@@ -69,6 +69,8 @@ export interface CoreBodyPlanSpec {
   dashIframeTicks: number;
   dashCooldownTicks: number;
   dashStrikeWindowTicks: number;
+  /** Faster swimming right after a dash, and the share of dash speed kept into it; null for none. */
+  dashBoost: { speedMult: number; ticks: number; exitSpeedFrac: number } | null;
   /** Parry and guard; null for bodies that cannot guard. */
   guard: GuardSpec | null;
 }
@@ -262,6 +264,7 @@ export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
     dashIframeTicks: 9,    // 0.150s
     dashCooldownTicks: 150, // 2.50s base (2.30s with one Jet)
     dashStrikeWindowTicks: 22,
+    dashBoost: null,
     guard: null,
   },
   BASTION: {
@@ -270,14 +273,14 @@ export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
     roleTitle: "Parrying Fortress",
     traitName: "Parry & Rally",
     traitShort: "Parry yellow attacks · Win back lost HP by hitting back · Rear shell -55% damage",
-    dashSummary: "1 charge · Short step (~90px) with brief invulnerability",
+    dashSummary: "1 charge · Short step (~90px) with brief invulnerability, then a burst of speed",
     weakness: "Slow. Orange attacks cannot be parried: step or walk out of them",
     tagline: "Armored dreadnought that holds the front, parries and punishes.",
     radius: 35,
     mass: 18.0,
     maxHp: 320,
     turnTorqueMult: 0.88,
-    cruiseMult: 0.95,
+    cruiseMult: 1.0,
     accentColor: "#f59e0b",
     // The rear 150° shell carries no mounts
     hardpoints: [
@@ -301,6 +304,7 @@ export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
     dashIframeTicks: 12,   // 0.200s
     dashCooldownTicks: 90, // 1.50s
     dashStrikeWindowTicks: 0,
+    dashBoost: { speedMult: 1.4, ticks: 45, exitSpeedFrac: 0.55 }, // 0.75s
     guard: {
       frontArcRad: (165 * Math.PI) / 180,
       perfectTicks: 11,          // ~180ms

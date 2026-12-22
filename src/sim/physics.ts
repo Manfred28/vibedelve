@@ -61,6 +61,7 @@ export function getCreatureThrustMultiplier(body: CreatureEntity): number {
   if (body.downed) {
     mult *= 0.34;
   }
+  if (body.dashBoostTicks > 0) mult *= CORE_BODY_PLANS[body.coreBodyPlan].dashBoost?.speedMult ?? 1;
   if (body.skillState.speedTicks > 0) mult *= 1 + SKILL_CONFIG.thirdWindSpeed;
   return mult;
 }
@@ -224,6 +225,7 @@ export function createCreatureEntity(params: {
     dashTargetSpeed: 0,
     dashWasPressed: false,
     iframeTicks: 0,
+    dashBoostTicks: 0,
     dashStrikeTicks: 0,
     guardTicks: 0,
     guardBlocked: false,
@@ -594,12 +596,15 @@ export function stepCreatureDashTimers(body: CreatureEntity): void {
 
   if (body.iframeTicks > 0) body.iframeTicks--;
   if (body.dashStrikeTicks > 0) body.dashStrikeTicks--;
+  if (body.dashBoostTicks > 0) body.dashBoostTicks--;
 
   if (body.dashActiveTicks > 0) {
     body.dashActiveTicks--;
     if (body.dashActiveTicks === 0) {
+      const boost = CORE_BODY_PLANS[body.coreBodyPlan].dashBoost;
+      body.dashBoostTicks = boost?.ticks ?? 0;
       // Crisp dash-end braking impulse so the hunter settles smoothly without skating or freezing
-      const keepFrac = SIM_CONFIG.dashExitResidualSpeedFrac;
+      const keepFrac = boost?.exitSpeedFrac ?? SIM_CONFIG.dashExitResidualSpeedFrac;
       const targetVx = body.dashDirX * body.dashTargetSpeed * keepFrac;
       const targetVy = body.dashDirY * body.dashTargetSpeed * keepFrac;
       applyImpulseAtWorldPoint(

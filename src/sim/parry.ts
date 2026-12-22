@@ -13,7 +13,7 @@ export const PARRY_COLOR = "#F0E442";
 /** What a perfect parry needs to know about the attack. */
 export type ParriedMove = Pick<
   BossMoveSpec,
-  "staggerOnPerfectParry" | "parryOpensGuard" | "tiedBreakableId"
+  "staggerOnPerfectParry" | "parryOpensGuard" | "parryCracksShellTicks" | "tiedBreakableId"
 >;
 
 const TICK_MS = 1000 / SIM_CONFIG.tickRate;
@@ -67,6 +67,7 @@ export function resolvePerfectParry(
     const stats = sim.matchStats.get(target.id);
     if (stats) stats.staggerDealt += stagger;
     if (move.parryOpensGuard) sim.openBossGuard(attacker, target);
+    if (move.parryCracksShellTicks) sim.crackBossShell(attacker, target, move.parryCracksShellTicks);
   }
 
   const stats = sim.matchStats.get(target.id);
