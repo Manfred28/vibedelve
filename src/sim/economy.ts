@@ -12,6 +12,7 @@ import {
   getShardOf,
   materialKey,
   parseMaterialKey,
+  type HuntBossId,
 } from "./materials.ts";
 import { SeededPRNG } from "./prng.ts";
 import { SKILL_ROWS } from "./skills.ts";
@@ -21,6 +22,7 @@ import type {
   CoreBodyPlanId,
   EssenceStatId,
   HuntResult,
+  MaterialGain,
   MaterialId,
   MaterialStock,
   OrganId,
@@ -28,6 +30,7 @@ import type {
   OrganRank,
   OwnedOrgan,
   PlayerProfile,
+  PrizeClaim,
 } from "./types.ts";
 
 const DIFFICULTIES: readonly BossDifficulty[] = ["NORMAL", "HARD", "NIGHTMARE"];
@@ -100,6 +103,19 @@ export function rollHuntRewards(options: {
     isFirstClearForBody: victory && !clears.clearsByBody[body].includes(clearKey),
     materials,
   };
+}
+
+/** One player's own reward from an elite or a glimmer. It is theirs at once, whatever happens next. */
+export function rollPrize(options: { seed: number; bossId: HuntBossId; difficulty: BossDifficulty; prize: PrizeClaim }): MaterialGain[] {
+  const { bossId, difficulty, prize } = options;
+  const tier = getDifficultyIlvl(difficulty);
+  const gains: MaterialGain[] = [{ id: getShardOf(bossId), tier, count: 1 }];
+  if (!prize.isBig) return gains;
+  let seed = options.seed >>> 0;
+  for (const ch of prize.id) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const parts = BOSS_SPECS[bossId].breakables;
+  const part = parts[new SeededPRNG(seed).int(0, parts.length - 1)];
+  return [{ id: getPartMaterial(part.id, "PART")!, tier, count: 1 }, ...gains];
 }
 
 // ============================================================================

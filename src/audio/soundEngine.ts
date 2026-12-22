@@ -319,6 +319,12 @@ export class SoundEngine {
       case "PLAYER_REVIVED":
         if (this.canTrigger(cue.kind, 0.2)) this.synthLimbGraft(gainScale * 1.0);
         break;
+      case "PRIZE":
+        if (this.canTrigger(cue.kind, 0.15)) this.synthLimbGraft(gainScale * 0.9);
+        break;
+      case "BURROW":
+        if (this.canTrigger(cue.kind, 0.2)) this.synthReefKnock(gainScale * 0.9);
+        break;
       case "WAVE_CLEAR":
         if (this.canTrigger(cue.kind, 0.25)) this.synthBloomConsume(gainScale * 0.95);
         break;

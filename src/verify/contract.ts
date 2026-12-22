@@ -41,6 +41,9 @@ import { runEconomyChecks } from "./economyChecks.ts";
 import { runHunterChecks } from "./hunterChecks.ts";
 import { runTierChecks } from "./tierChecks.ts";
 import { runBossPatternChecks } from "./bossPatternChecks.ts";
+import { getApproachPlan } from "../sim/levels/approach.ts";
+import { getWaterDepth } from "../sim/levels/geometry.ts";
+import { runApproachChecks } from "./approachChecks.ts";
 import { runBossDesignChecks } from "./bossDesignChecks.ts";
 import { runSkillChecks } from "./skillChecks.ts";
 
@@ -241,8 +244,8 @@ runCheck("Invariant 1: Organ specs and plugins", () => {
     // Guard organs act through getGuardParams instead of a plugin
     assert(spec.slot === "GUARD" || ORGAN_PLUGINS[id], `Missing ORGAN_PLUGINS[${id}]`);
     assert(
-      spec.slot !== "WEAPON" || ORGAN_PLUGINS[id]?.onPerfectParry,
-      `${id}: every weapon needs a parry counter`
+      spec.slot !== "WEAPON" || ORGAN_PLUGINS[id]?.onRiposte,
+      `${id}: every weapon needs a riposte`
     );
   }
 });
@@ -615,9 +618,9 @@ runCheck("Invariant 11: Target Barrage threatens ranged kiters, and only after i
 });
 
 // ----------------------------------------------------------------------------
-// Invariant 12: All 4 Bosses & 3 Minor Enemies Telegraph Timing & Design Contract
+// Invariant 12: All Bosses & Minor Enemies Telegraph Timing & Design Contract
 // ----------------------------------------------------------------------------
-runCheck("Invariant 12: All 4 Bosses & 3 Minor Enemies satisfy >=600ms Normal / >=450ms Nightmare tells & >=800ms recovery", () => {
+runCheck("Invariant 12: All bosses and minor enemies satisfy >=600ms Normal / >=450ms Nightmare tells & >=800ms recovery", () => {
   assert(ALL_BOSS_IDS.length === 4, `Expected 4 bosses, got ${ALL_BOSS_IDS.length}`);
   assert(REAL_BOSS_IDS.length === 3, `Expected 3 real bosses, got ${REAL_BOSS_IDS.length}`);
 
@@ -644,13 +647,12 @@ runCheck("Invariant 12: All 4 Bosses & 3 Minor Enemies satisfy >=600ms Normal / 
     assert(hasFarAntiKite, `${bossId} must have at least one FAR/ANY anti-kite move`);
     if (bossId !== "TRAINING_DUMMY") {
       assert(spec.breakables.length >= 1 && spec.breakables.length <= 2, `${bossId} must have 1–2 breakables`);
-      assert(spec.waveCount >= 1 && spec.waveCount <= 2, `${bossId} must have 1–2 escort waves`);
       assert(hasHardCoopMove, `${bossId} must include a Hard/Nightmare co-op mechanic`);
     }
   }
 
   for (const [kind, spec] of Object.entries(MINOR_ENEMY_SPECS)) {
-    assert(spec.moves.length >= 1, `Minor ${kind} must define at least 1 move`);
+    assert(spec.moves.length >= 1 || spec.moveSpeed === 0, `Minor ${kind} moves but never attacks`);
     for (const mv of spec.moves) {
       assert(mv.tellTicks >= 36, `Minor ${kind}.${mv.id} tellTicks ${mv.tellTicks} < 36 (600ms)`);
       assert(mv.recoveryTicks >= 48, `Minor ${kind}.${mv.id} recoveryTicks ${mv.recoveryTicks} < 48 (800ms)`);
@@ -659,9 +661,9 @@ runCheck("Invariant 12: All 4 Bosses & 3 Minor Enemies satisfy >=600ms Normal / 
 });
 
 // ----------------------------------------------------------------------------
-// Invariant 13: Multi-Boss Determinism & Escort Wave Safety
+// Invariant 13: Multi-Boss Determinism & Approach Safety
 // ----------------------------------------------------------------------------
-runCheck("Invariant 13: All 3 real bosses + escort waves run deterministically with zero NaN/OOB", () => {
+runCheck("Invariant 13: All 3 approaches run deterministically with zero NaN/OOB", () => {
   for (const bossId of REAL_BOSS_IDS) {
     const runShort = () => {
       const sim = new ArenaSimulation({
@@ -670,7 +672,7 @@ runCheck("Invariant 13: All 3 real bosses + escort waves run deterministically w
         allyBlueprint: createStarterBlueprint("BASTION"),
         bossId,
         difficulty: "HARD",
-        skipWaves: false,
+        skipApproach: false,
       });
       for (let t = 0; t < 240; t++) {
         const p = sim.getPlayer();
@@ -700,8 +702,8 @@ runCheck("Invariant 13: All 3 real bosses + escort waves run deterministically w
             `${bossId}: NaN/Infinity on ${c.name} at tick ${t}`
           );
           assert(
-            Math.hypot(c.x, c.y) <= snap.arenaRadius + 90,
-            `${bossId}: OOB escape on ${c.name} (${Math.hypot(c.x, c.y).toFixed(1)} > ${snap.arenaRadius + 90})`
+            getWaterDepth(getApproachPlan(snap.mapId, snap.difficulty, snap.approach!.key)!.water, c.x, c.y) >= -1,
+            `${bossId}: OOB escape on ${c.name} at ${c.x.toFixed(0)}, ${c.y.toFixed(0)}`
           );
         }
       }
@@ -724,7 +726,7 @@ runCheck("Invariant 14: Boss breakable organ breaks (stagger + cue), regrows aft
     playerBlueprint: spitterBp,
     bossId: "CARAPACE_TYRANT",
     difficulty: "NORMAL",
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves: false,
   });
 
@@ -781,7 +783,7 @@ runCheck("Invariant 14: Boss breakable organ breaks (stagger + cue), regrows aft
       playerBlueprint: buildLoadoutBlueprint("BASTION", { weapon }),
       bossId: "CARAPACE_TYRANT",
       difficulty: "NORMAL",
-      skipWaves: true,
+      skipApproach: true,
       autoCycleBossMoves: false,
     });
     let sawRaised = false;
@@ -826,7 +828,7 @@ runCheck("Invariant 15: Solo 1 self-revive per fight, co-op 2.0s ally revive cha
     playerBlueprint: createStarterBlueprint("LANCER"),
     bossId: "CARAPACE_TYRANT",
     difficulty: "NIGHTMARE",
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves: true,
   });
   assert(
@@ -871,7 +873,7 @@ runCheck("Invariant 15: Solo 1 self-revive per fight, co-op 2.0s ally revive cha
     allyBlueprint: createStarterBlueprint("BASTION"),
     bossId: "CARAPACE_TYRANT",
     difficulty: "NORMAL",
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves: true,
   });
   let p1Downed = false;
@@ -990,7 +992,7 @@ runCheck("Invariant 17: Netcode Option B vs Abyssal Angler at 120ms/20ms/2% (inp
     allyBlueprint: guestBp,
     bossId: "ABYSSAL_ANGLER",
     difficulty: "NORMAL",
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves: true,
   });
   const initSnap = hostWorld.getSnapshot();
@@ -1257,7 +1259,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
     playerBlueprint: createStarterBlueprint("LANCER"),
     bossId: "CARAPACE_TYRANT",
     difficulty: "NORMAL",
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves: false,
   });
   // A hunter circling at mid range makes the crab slide sideways and turn, not turn on the spot
@@ -1301,7 +1303,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
     playerBlueprint: createStarterBlueprint("LANCER"),
     bossId: "CARAPACE_TYRANT",
     difficulty: "NORMAL",
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves: false,
   });
   // Move player laterally to y = -95 (outside ±56px burrow half-width along x-axis, inside the old bloated ~100px hitbox!)
@@ -1349,7 +1351,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
     playerBlueprint: createStarterBlueprint("LANCER"),
     bossId: "CARAPACE_TYRANT",
     difficulty: "NORMAL",
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves: false,
   });
   // Position player directly behind the (-330, -230) rock relative to boss at (180, 0)
@@ -1389,7 +1391,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
       playerBlueprint: createStarterBlueprint("LANCER"),
       bossId: "CARAPACE_TYRANT",
       difficulty: "NORMAL",
-      skipWaves: true,
+      skipApproach: true,
       autoCycleBossMoves: false,
     });
     // Move player right in front of Carapace Tyrant (~160px away)
@@ -1453,7 +1455,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
     playerBlueprint: createRangedTestCreature(),
     bossId: "CARAPACE_TYRANT",
     difficulty: "NORMAL",
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves: false,
   });
   // Build stagger with several shots, then wait 245 ticks (>3s decay delay) and verify decay
@@ -1476,7 +1478,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
     playerBlueprint: createRangedTestCreature(),
     bossId: "CARAPACE_TYRANT",
     difficulty: "NORMAL",
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves: false,
   });
   let sawUrchinCue = false;
@@ -1506,7 +1508,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
     playerBlueprint: createStarterBlueprint("LANCER"),
     bossId: "CARAPACE_TYRANT",
     difficulty: "HARD",
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves: true,
   });
   let maxBehindTicksAt52Deg = 0;
@@ -1514,10 +1516,11 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
   let sawFrontMoveWhileBehind = false;
   let sawSnapReface = false;
 
-  for (let t = 0; t < 480; t++) {
+  for (let t = 0; t < 640; t++) {
     const b = rearSim.getBoss()!;
     const p = rearSim.getPlayer();
     const bs = rearSim.getBossState()!;
+    p.hp = p.maxHp; // A downed hunter is no target, and this is about aiming
     // Orbit at +50° off dead-rear (inside ±57.5° weak point — previously a blind-spot gap!)
     const targetAng = b.angle + Math.PI + (50 * Math.PI) / 180;
     const tx = b.x + Math.cos(targetAng) * 105;
@@ -1564,7 +1567,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
     playerBlueprint: createStarterBlueprint("BASTION"),
     bossId: "CARAPACE_TYRANT",
     difficulty: "NORMAL",
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves: false,
   });
   const walkIn = (sim: ArenaSimulation, input: Partial<ControlInput>) => {
@@ -1612,7 +1615,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
     playerBlueprint: createStarterBlueprint("BASTION"),
     bossId: "CARAPACE_TYRANT",
     difficulty: "HARD",
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves: false,
   });
   // Walk Bastion into frontal melee range before testing 2 consecutive perfect parries inside 10s
@@ -1690,7 +1693,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
     playerBlueprint: createRangedTestCreature(),
     bossId: "CARAPACE_TYRANT",
     difficulty: "HARD",
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves: false,
   });
   comboSim.triggerBossMove("carapace_burrow_charge");
@@ -1709,6 +1712,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
 });
 
 runHunterChecks();
+runApproachChecks();
 runTierChecks();
 runBossPatternChecks();
 runBossDesignChecks();

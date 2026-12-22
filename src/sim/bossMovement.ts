@@ -33,6 +33,11 @@ export function skitterToTarget(
   }
   const pace = (bs.phase === 2 ? skitter.phase2Mult : 1) * (bs.enraged ? 1.2 : 1);
   const err = turnTowards(sim, boss, targetAngle, skitter.turnRateRad * pace);
+  const { circle } = skitter;
+  if (circle && Math.abs(err) < 0.6 && targetDist <= circle.withinPx) {
+    circleForOpenSide(sim, boss, circle.speed * pace, targetAngle, targetDist);
+    return;
+  }
   if (Math.abs(err) < 0.12) return;
   const side = Math.sign(err) * Math.min(1, Math.abs(err) / 0.5);
   // A target hugging the shell is outrun by the turn; sliding matters at range
@@ -44,6 +49,96 @@ export function skitterToTarget(
     SIM_CONFIG.dt,
     sim.arenaRadius
   );
+}
+
+/** Walks around the target toward whichever of its sides it is not covering. */
+function circleForOpenSide(
+  sim: ArenaSimulation,
+  boss: CreatureEntity,
+  speed: number,
+  targetAngle: number,
+  targetDist: number
+): void {
+  if (sim.bossCircleSide === 0) {
+    const target = sim.creatures.find((c) => c.id === sim.bossState!.targetCreatureId);
+    const facingOff = target ? wrapAngleRad(targetAngle + Math.PI - target.angle) : 0;
+    sim.bossCircleSide = Math.abs(facingOff) > 0.15 ? Math.sign(facingOff) : sim.prng.next() < 0.5 ? 1 : -1;
+  }
+  // Turn ahead of the circle, or the front lags behind the target
+  const turnRate = (sim.bossCircleSide * speed) / Math.max(1, targetDist);
+  sim.bossLockedAngle = wrapAngleRad(targetAngle + getBossTurnLead(turnRate, sim.getBossTurnStiffness()));
+  orbit(
+    sim,
+    boss,
+    { x: boss.x + Math.cos(targetAngle) * targetDist, y: boss.y + Math.sin(targetAngle) * targetDist },
+    sim.bossCircleSide * speed * SIM_CONFIG.dt
+  );
+}
+
+/** Moves the boss along a circle around a point, by a signed distance. */
+function orbit(sim: ArenaSimulation, boss: CreatureEntity, center: { x: number; y: number }, arcPx: number): void {
+  const radius = Math.max(1, Math.hypot(boss.x - center.x, boss.y - center.y));
+  const at = Math.atan2(boss.y - center.y, boss.x - center.x) + arcPx / radius;
+  stepBossKinematicTranslate(
+    boss,
+    (center.x + Math.cos(at) * radius - boss.x) / SIM_CONFIG.dt,
+    (center.y + Math.sin(at) * radius - boss.y) / SIM_CONFIG.dt,
+    SIM_CONFIG.dt,
+    sim.arenaRadius
+  );
+}
+
+/** A slide during recovery: carried past the target by its own swing, or thrown back by a parry. */
+export type BossSlide =
+  | { kind: "CARRY"; x: number; y: number; arcPx: number; ticks: number }
+  | { kind: "KNOCKBACK"; dirX: number; dirY: number; px: number; ticks: number };
+
+const KNOCKBACK_TICKS = 14;
+
+/** Throws the boss back from the hunter who parried it. Starts when its attack is over. */
+export function pushBossBack(sim: ArenaSimulation, boss: CreatureEntity, from: CreatureEntity, px: number): void {
+  const d = Math.max(1, Math.hypot(boss.x - from.x, boss.y - from.y));
+  sim.bossSlide = {
+    kind: "KNOCKBACK",
+    dirX: (boss.x - from.x) / d,
+    dirY: (boss.y - from.y) / d,
+    px: px / KNOCKBACK_TICKS,
+    ticks: KNOCKBACK_TICKS,
+  };
+}
+
+/** Longest way a carried boss goes, so that a swing at a distant target does not cross the arena. */
+const MAX_CARRY_PX = 380;
+
+export function startBossCarry(
+  sim: ArenaSimulation,
+  boss: CreatureEntity,
+  carry: { arcRad: number; ticks: number },
+  target: { x: number; y: number }
+): void {
+  if (sim.bossSlide) return;
+  const dist = Math.hypot(target.x - boss.x, target.y - boss.y);
+  const px = Math.min(MAX_CARRY_PX, carry.arcRad * dist);
+  // To the side that ends nearer the middle, so its rear is never out among the rim hazards
+  const from = Math.atan2(boss.y - target.y, boss.x - target.x);
+  const endRimDist = (side: number): number => {
+    const at = from + (side * px) / Math.max(1, dist);
+    return Math.hypot(target.x + Math.cos(at) * dist, target.y + Math.sin(at) * dist);
+  };
+  const side = endRimDist(1) <= endRimDist(-1) ? 1 : -1;
+  sim.bossSlide = { kind: "CARRY", x: target.x, y: target.y, arcPx: (side * px) / carry.ticks, ticks: carry.ticks };
+}
+
+export function stepBossSlide(sim: ArenaSimulation, boss: CreatureEntity): void {
+  const slide = sim.bossSlide;
+  if (!slide) return;
+  if (slide.kind === "CARRY") {
+    orbit(sim, boss, slide, slide.arcPx);
+  } else {
+    const speed = slide.px / SIM_CONFIG.dt;
+    stepBossKinematicTranslate(boss, slide.dirX * speed, slide.dirY * speed, SIM_CONFIG.dt, sim.arenaRadius);
+  }
+  if (--slide.ticks <= 0) sim.bossSlide = null;
 }
 
 /** Circles the target at a set distance, turning around now and then and at the rim. */

@@ -1,0 +1,414 @@
+/** Contract checks for the way to a boss: plans, escorts, elites, the barrage, the current, and prizes. */
+import { APPROACH_CONFIG, ELITE_CONFIG, ESCORT_CONFIG } from "../config.ts";
+import { GuestSelfPredictor } from "../net/guestPredictor.ts";
+import { SnapshotPacker, SnapshotUnpacker } from "../net/snapshotCodec.ts";
+import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
+import { rollPrize } from "../sim/economy.ts";
+import { ArenaSimulation, type SimulationInitOptions } from "../sim/engine.ts";
+import { noteEscortParried } from "../sim/escortRules.ts";
+import { APPROACH_BUILDS, buildApproachPlan } from "../sim/levels/approach.ts";
+import { NavGrid, getDepth, getWaterDepth } from "../sim/levels/geometry.ts";
+import type { ApproachKey, ApproachPlan, EliteAffix, PlannedSpawn } from "../sim/levels/types.ts";
+import { createStarterBlueprint } from "../sim/loadout.ts";
+import type { HuntBossId } from "../sim/materials.ts";
+import { applyHuntResult, applyPrize, createDefaultProfile, getApproachKey, migratePlayerProfile } from "../sim/progression.ts";
+import type { ArenaMapId, BossDifficulty, CreatureEntity, MinorEnemyKind } from "../sim/types.ts";
+import { runApproachTrial } from "./approachBot.ts";
+import { assert, makeInput, runCheck } from "./harness.ts";
+
+const HUNTS: ReadonlyArray<[HuntBossId, ArenaMapId]> = [
+  ["CARAPACE_TYRANT", "CARAPACE_TRENCH"],
+  ["SIEGE_SIPHON", "SIPHON_CALDERA"],
+  ["ABYSSAL_ANGLER", "ANGLER_RIFT"],
+];
+const TIERS: readonly BossDifficulty[] = ["NORMAL", "HARD", "NIGHTMARE"];
+const CORE = { kind: "CORE", organIndex: null, organId: null } as const;
+
+function eachPlan(visit: (plan: ApproachPlan, label: string, difficulty: BossDifficulty) => void): void {
+  for (const [, mapId] of HUNTS) {
+    for (const difficulty of TIERS) {
+      for (const start of ["ENTRY", "KNOWN"] as const) {
+        for (let index = 0; index < 12; index++) {
+          const key: ApproachKey = { index, start, duo: index % 2 === 1 };
+          visit(buildApproachPlan(mapId, difficulty, key)!, `${mapId} ${difficulty} ${start} #${index}`, difficulty);
+        }
+      }
+    }
+  }
+}
+
+/** A quiet arena on a real approach: the escorts of the plan are gone, and tests bring their own. */
+function stage(options: Partial<SimulationInitOptions> = {}): ArenaSimulation {
+  const sim = new ArenaSimulation({
+    seed: 77,
+    playerBlueprint: createStarterBlueprint("BASTION"),
+    bossId: "CARAPACE_TYRANT",
+    ...options,
+  });
+  for (const c of [...sim.creatures]) if (c.minorEnemyKind) sim.minorRuntimes.delete(c.id);
+  sim.creatures = sim.creatures.filter((c) => c.isPlayer);
+  return sim;
+}
+
+function put(sim: ArenaSimulation, kind: MinorEnemyKind, dx: number, dy: number, affix?: EliteAffix): CreatureEntity {
+  const p = sim.getPlayer();
+  const at = { x: p.x + dx, y: p.y + dy };
+  const spawn: PlannedSpawn = { id: "test:0", kind, ...at, beat: 1, face: Math.atan2(-dy, -dx), hold: true, optional: false, affix };
+  return sim.spawnMinor(kind, at, 9999, { spawn: affix ? spawn : undefined, affix });
+}
+
+function runTicks(sim: ArenaSimulation, ticks: number, each?: () => void): void {
+  for (let i = 0; i < ticks; i++) {
+    sim.step(makeInput({}));
+    each?.();
+  }
+}
+
+function checkPlans(): void {
+  runCheck("Approach plans: every spawn, burrow, glimmer and start is in open water, and the den can be reached", () => {
+    eachPlan((plan, label) => {
+      const points = [
+        ...plan.spawns.filter((s) => s.kind !== "SHELL_PLUG").map((s) => ({ ...s, r: MINOR_ENEMY_SPECS[s.kind].coreRadius, what: s.id })),
+        ...plan.burrows.map((b) => ({ ...b, r: 20, what: "burrow" })),
+        ...plan.glimmers.map((g) => ({ ...g, r: 20, what: g.id })),
+        { ...plan.start, r: 30, what: "start" },
+      ];
+      for (const p of points) {
+        assert(getWaterDepth(plan.water, p.x, p.y) >= p.r * 0.8, `${label}: ${p.what} is outside the water`);
+        assert(getWaterDepth(plan.walls, p.x, p.y) <= -p.r * 0.5, `${label}: ${p.what} is inside a wall`);
+      }
+      const nav = new NavGrid(plan.water, plan.walls, 30);
+      const at = { ...plan.start };
+      for (let i = 0; i < 1200 && Math.hypot(at.x, at.y) > 40; i++) {
+        const dir = nav.getDirection(at.x, at.y, 0, 0);
+        at.x += dir.x * 20;
+        at.y += dir.y * 20;
+      }
+      assert(Math.hypot(at.x, at.y) <= 40, `${label}: no way from the start to the den`);
+    });
+  });
+
+  runCheck("Approach plans: the first hunt has no elite, the second always does, and casts never repeat in a row", () => {
+    const hasBig = (p: ApproachPlan): boolean => p.spawns.some((s) => s.affix) || p.glimmers.some((g) => g.isBig);
+    for (const [, mapId] of HUNTS) {
+      let last = "";
+      let count = 0;
+      for (let index = 0; index < 200; index++) {
+        const plan = buildApproachPlan(mapId, "NORMAL", { index, start: "ENTRY", duo: false })!;
+        if (index === 0) assert(!hasBig(plan), `${mapId}: the first hunt has an elite`);
+        if (index === 1) assert(hasBig(plan), `${mapId}: the second hunt has no elite`);
+        if (hasBig(plan)) count++;
+        assert(plan.castId !== last, `${mapId}: the same cast twice in a row at #${index}`);
+        last = plan.castId;
+        for (const s of plan.spawns) {
+          if (s.affix) assert(MINOR_ENEMY_SPECS[s.kind].eliteAffixes?.includes(s.affix), `${s.kind} may not be ${s.affix}`);
+        }
+      }
+      const share = count / 200;
+      assert(Math.abs(share - ELITE_CONFIG.chance.NORMAL) < 0.12, `${mapId}: elites in ${share} of hunts`);
+    }
+  });
+}
+
+function checkEscorts(): void {
+  runCheck("Escorts: a Scuttler's shield halves hits in front, and a perfect parry flips it", () => {
+    const sim = stage();
+    const p = sim.getPlayer();
+    const crab = put(sim, "REEF_SCUTTLER", 90, 0);
+    crab.angle = Math.PI;
+    const hit = (fromX: number): number => sim.applyDamage(crab, 10, CORE, fromX, crab.y, p);
+    assert(Math.abs(hit(crab.x - 60) - 5) < 0.01, "front hit is not halved");
+    assert(Math.abs(hit(crab.x + 60) - 15) < 0.01, "rear hit is not 150%");
+    noteEscortParried(sim, crab, p);
+    assert(Math.abs(hit(crab.x - 60) - 15) < 0.01, "a flipped Scuttler still has a shield");
+  });
+
+  runCheck("Escorts: a Knot armors those around it, and a Scuttler thrown into it breaks it", () => {
+    const sim = stage();
+    const p = sim.getPlayer();
+    const skate = put(sim, "CINDER_SKATE", 120, 0);
+    const knot = put(sim, "BARNACLE_KNOT", 200, 40);
+    assert(Math.abs(sim.applyDamage(skate, 10, CORE, p.x, p.y, p) - 6) < 0.01, "the Knot does not armor");
+    sim.killEscort(skate);
+    const crab = put(sim, "REEF_SCUTTLER", 110, 20);
+    noteEscortParried(sim, crab, p);
+    runTicks(sim, 40);
+    assert(!knot.alive, "the thrown Scuttler did not break the Knot");
+  });
+
+  runCheck("Escorts: the Spark Eel's ring hits once, and a step passes it", () => {
+    for (const evades of [false, true]) {
+      const sim = stage();
+      const p = sim.getPlayer();
+      const eel = put(sim, "SPARK_EEL", 130, 0);
+      sim.minorRuntimes.get(eel.id)!.stageTicksRemaining = 1;
+      let hits = 0;
+      let hp = p.hp;
+      runTicks(sim, 90, () => {
+        if (evades && sim.minorRuntimes.get(eel.id)!.stage === "ACTIVE") p.iframeTicks = 4;
+        if (p.hp < hp) hits++;
+        hp = p.hp;
+      });
+      assert(hits === (evades ? 0 : 1), `ring hit ${hits} times (evades: ${evades})`);
+    }
+  });
+
+  runCheck("Escorts: a Gulper sleeps unharmed, snaps at whoever comes close, then takes double damage", () => {
+    const sim = stage();
+    const p = sim.getPlayer();
+    const gulper = put(sim, "GULPER", 90, 0);
+    const rt = sim.minorRuntimes.get(gulper.id)!;
+    rt.stageTicksRemaining = 0;
+    assert(sim.applyDamage(gulper, 10, CORE, p.x, p.y, p) === 0, "a sleeping Gulper took damage");
+    runTicks(sim, 60, () => (p.iframeTicks = 5));
+    assert(gulper.escort?.isOpen, "its mouth is not shut after the snap");
+    assert(Math.abs(sim.applyDamage(gulper, 10, CORE, p.x, p.y, p) - 20) < 0.01, "not double damage");
+  });
+
+  runCheck("Escorts: no more wind up at once than there are tokens, and one zone at a time on Normal", () => {
+    for (const difficulty of TIERS) {
+      const sim = stage({ difficulty });
+      const p = sim.getPlayer();
+      const kinds: MinorEnemyKind[] = ["REEF_SCUTTLER", "REEF_SCUTTLER", "VENT_SPITTER", "VENT_SPITTER", "CINDER_SKATE", "SPARK_EEL"];
+      kinds.forEach((kind, i) => {
+        const e = put(sim, kind, Math.cos(i) * 130, Math.sin(i) * 130);
+        sim.minorRuntimes.get(e.id)!.stageTicksRemaining = 1;
+      });
+      let most = 0;
+      let zones = 0;
+      runTicks(sim, 400, () => {
+        p.hp = p.maxHp;
+        const busy = [...sim.minorRuntimes.values()].filter((rt) => rt.stage === "TELL" || rt.stage === "ACTIVE");
+        most = Math.max(most, busy.length);
+        zones = Math.max(zones, busy.filter((rt) => rt.kind === "VENT_SPITTER" || rt.kind === "SPARK_EEL").length);
+      });
+      assert(most > 0 && most <= ESCORT_CONFIG.attackTokens[difficulty], `${difficulty}: ${most} attacked at once`);
+      assert(zones <= ESCORT_CONFIG.zoneTokens[difficulty], `${difficulty}: ${zones} zones at once`);
+    }
+  });
+}
+
+function checkElites(): void {
+  runCheck("Elites: plates only let hits through from behind or after a perfect parry", () => {
+    const sim = stage();
+    const p = sim.getPlayer();
+    const elite = put(sim, "CINDER_SKATE", 90, 0, "PLATED");
+    elite.angle = Math.PI;
+    const hit = (fromX: number): number => sim.applyDamage(elite, 10, CORE, fromX, elite.y, p);
+    assert(hit(elite.x - 60) === 0 && hit(elite.x + 60) > 0, "plates do not guard the front only");
+    noteEscortParried(sim, elite, p);
+    assert(hit(elite.x - 60) > 0, "plates stay up after a perfect parry");
+  });
+
+  runCheck("Elites: Splitting leaves two, Volatile bursts, Linked share one bar, and each pays exactly once", () => {
+    for (const affix of ["SPLITTING", "VOLATILE", "LINKED"] as const) {
+      const sim = stage();
+      const p = sim.getPlayer();
+      const pack = affix === "LINKED" ? [0, 1, 2, 3].map((i) => put(sim, "REEF_SCUTTLER", 90, i * 60 - 90, affix)) : [put(sim, "REEF_SCUTTLER", 90, 0, affix)];
+      if (affix === "LINKED") {
+        for (const c of pack) c.escort!.packId = 5;
+        sim.applyDamage(pack[0], 10, CORE, pack[0].x + 60, pack[0].y, p);
+        assert(pack.every((c) => c.hp === pack[0].hp && c.hp < c.maxHp), "the pack does not share damage");
+      }
+      const before = p.hp;
+      sim.applyDamage(pack[0], 5000, CORE, pack[0].x + 60, pack[0].y, p);
+      assert(pack.every((c) => !c.alive), `${affix}: part of it survived`);
+      const left = sim.creatures.filter((c) => c.alive && c.minorEnemyKind).length;
+      assert(left === (affix === "SPLITTING" ? ELITE_CONFIG.splitCount : 0), `${affix}: ${left} left`);
+      if (affix === "VOLATILE") {
+        runTicks(sim, ELITE_CONFIG.volatileDelayTicks - 5);
+        assert(p.hp === before, "burst too early");
+        runTicks(sim, 8);
+        assert(p.hp < before, "no burst");
+      }
+      assert(sim.getSnapshot().approach!.prizes.length === 1, `${affix}: did not pay exactly once`);
+    }
+  });
+
+  runCheck("Elites: Relentless attacks twice, and one that has paid out comes back as a normal enemy", () => {
+    const sim = stage();
+    const elite = put(sim, "SPARK_EEL", 130, 0, "RELENTLESS");
+    const rt = sim.minorRuntimes.get(elite.id)!;
+    rt.isAwake = true;
+    rt.stageTicksRemaining = 1;
+    let starts = 0;
+    let last = rt.stage;
+    runTicks(sim, 190, () => {
+      sim.getPlayer().hp = 100;
+      if (rt.stage === "TELL" && last !== "TELL") starts++;
+      last = rt.stage;
+    });
+    assert(starts === 2, `attacked ${starts} times before its rest`);
+
+    const key = { index: 1, start: "ENTRY" as const };
+    const plan = buildApproachPlan("CARAPACE_TRENCH", "NORMAL", { ...key, duo: false })!;
+    const eliteId = plan.spawns.find((s) => s.affix)!.id;
+    const again = new ArenaSimulation({ seed: 1, playerBlueprint: createStarterBlueprint("LANCER"), approachKey: key, claimedPrizes: [eliteId] });
+    assert(!again.creatures.some((c) => c.escort?.affix), "a paid-out elite came back");
+  });
+}
+
+function checkPlaces(): void {
+  runCheck("Caldera: the barrage falls only in its area, warns first, and hurts escorts too", () => {
+    const sim = stage({ bossId: "SIEGE_SIPHON", approachKey: { index: 0, start: "STILL" } });
+    const p = sim.getPlayer();
+    const plan = buildApproachPlan(sim.mapId, "NORMAL", { index: 0, start: "ENTRY", duo: false })!;
+    const area = plan.mortarArea[0];
+    p.x = (area.x1 + area.x2) / 2;
+    p.y = (area.y1 + area.y2) / 2;
+    const crab = put(sim, "REEF_SCUTTLER", 60, 0);
+    let warned = 0;
+    let hp = p.hp;
+    let firstHit = 0;
+    runTicks(sim, 700, () => {
+      if (sim.telegraphs.some((t) => t.moveId === "barrage")) warned++;
+      if (p.hp < hp && !firstHit) firstHit = warned;
+      hp = p.hp;
+      if (!firstHit) sim.minorRuntimes.get(crab.id)!.stageTicksRemaining = 900;
+    });
+    assert(firstHit >= 36, `the first shell hit after ${firstHit} ticks of warning`);
+    assert(crab.hp <= crab.maxHp - ESCORT_CONFIG.hazardDamageToEscorts || !crab.alive, "shells spare escorts");
+    assert(APPROACH_BUILDS.SIPHON_CALDERA!.mortar, "no mortar in the Caldera");
+  });
+
+  runCheck("Rift: the current carries both classes at one speed, and nobody can swim back up", () => {
+    const sunk = (["LANCER", "BASTION"] as const).map((body) => {
+      const sim = stage({ bossId: "ABYSSAL_ANGLER", playerBlueprint: createStarterBlueprint(body) });
+      const p = sim.getPlayer();
+      const carry = buildApproachPlan(sim.mapId, "NORMAL", { index: 0, start: "ENTRY", duo: false })!.carry!;
+      p.x = carry.x - carry.halfWidth + 60;
+      p.y = carry.top + 40;
+      for (let i = 0; i < 30; i++) sim.step(makeInput({}));
+      const y0 = p.y;
+      for (let i = 0; i < 60; i++) sim.step(makeInput({ moveY: -1 }));
+      return p.y - y0;
+    });
+    assert(Math.abs(sunk[0] - sunk[1]) < 12, `classes sink differently: ${sunk.map(Math.round)}`);
+    assert(sunk[0] > 100, `swimming up beats the current: ${Math.round(sunk[0])}px`);
+  });
+
+  runCheck("Rift: wreckage never holds anyone who does not steer", () => {
+    eachPlan((plan, label, difficulty) => {
+      if (!plan.carry || plan.key.duo || plan.key.index > 6) return;
+      for (const off of [-300, 0, 300]) {
+        const sim = stage({ bossId: "ABYSSAL_ANGLER", difficulty, approachKey: plan.key });
+        const p = sim.getPlayer();
+        p.x = plan.carry.x + off;
+        p.y = Math.max(plan.start.y, plan.carry.top) + 60;
+        let ticks = 0;
+        while (p.y < plan.carry.bottom && ticks < 60 * 30) {
+          p.hp = p.maxHp;
+          sim.step(makeInput({}));
+          for (const c of sim.creatures) if (c.minorEnemyKind && c.alive) sim.killEscort(c);
+          ticks++;
+        }
+        assert(p.y >= plan.carry.bottom, `${label}: held at ${Math.round(p.x)}, ${Math.round(p.y)}`);
+      }
+    });
+  });
+
+  runCheck("Still water fills everyone up once, and the den closes with nothing left outside", () => {
+    const sim = stage({ approachKey: { index: 0, start: "STILL" } });
+    const p = sim.getPlayer();
+    p.hp = 20;
+    runTicks(sim, APPROACH_CONFIG.healTicks + 5);
+    assert(p.hp === p.maxHp, `healed to ${p.hp}/${p.maxHp}`);
+    p.hp = 20;
+    runTicks(sim, 60);
+    assert(p.hp === 20, "still water healed twice");
+    p.x = 0;
+    p.y = 0;
+    runTicks(sim, 1);
+    const snap = sim.getSnapshot();
+    assert(snap.runPhase === "BOSS" && snap.approach === null && snap.boss !== null, "the den did not close");
+    assert(!snap.creatures.some((c) => c.minorEnemyKind) && !snap.arenaToys.some((t) => t.kind === "WALL"), "something followed");
+  });
+
+  runCheck("Approach: bots of both classes, alone and together, reach every den on every tier", () => {
+    for (const [bossId] of HUNTS) {
+      for (const difficulty of TIERS) {
+        for (const body of ["LANCER", "BASTION"] as const) {
+          const isCoop = body === "BASTION" && difficulty === "HARD";
+          const r = runApproachTrial({ bossId, body, difficulty, isCoop, key: { index: 1, start: "ENTRY" }, seed: 9 });
+          const label = `${bossId} ${difficulty} ${body}${isCoop ? " co-op" : ""}`;
+          assert(r.reachedDen, `${label}: stopped after ${r.sec.toFixed(0)}s, ${r.deaths} deaths`);
+          assert(r.isFinite && r.maxOutsidePx <= 1, `${label}: ${r.maxOutsidePx.toFixed(0)}px outside the water`);
+        }
+      }
+    }
+  });
+}
+
+function checkRewardsAndNet(): void {
+  runCheck("Prizes: banked at once, kept on a wipe, remembered until the boss dies", () => {
+    const hunt = { bossId: "CARAPACE_TYRANT", difficulty: "HARD" } as const;
+    const small = rollPrize({ ...hunt, seed: 5, prize: { id: "a", isBig: false } });
+    const big = rollPrize({ ...hunt, seed: 5, prize: { id: "b", isBig: true } });
+    assert(small.length === 1 && big.length === 2 && big.every((g) => g.tier === 2 && g.count === 1), "wrong reward");
+    let profile = applyPrize(createDefaultProfile(), { ...hunt, prizeId: "b", gains: big, isOwnDraw: true });
+    assert(Object.values(profile.materials).reduce((a, b) => a + b, 0) === 2, "not banked");
+    assert(profile.claimedPrizes["CARAPACE_TYRANT:HARD"].includes("b"), "not remembered");
+    const result = { ...hunt, durationSec: 1, breaksAchieved: 0, essenceEarned: 0, body: "LANCER", isFirstClear: false, isFirstClearForBody: false, materials: [] } as const;
+    profile = applyHuntResult(profile, { ...result, materials: [], victory: false });
+    assert(getApproachKey(profile, hunt.bossId, "HARD").index === 0 && profile.claimedPrizes["CARAPACE_TYRANT:HARD"].length === 1, "a wipe changed the draw");
+    for (let i = 0; i < 2; i++) profile = applyHuntResult(profile, { ...result, materials: [], victory: true });
+    const key = getApproachKey(profile, hunt.bossId, "HARD");
+    assert(key.index === 2 && key.start === "KNOWN", `after two kills: ${JSON.stringify(key)}`);
+    assert(getApproachKey(profile, hunt.bossId, "NORMAL").start === "ENTRY", "known ground leaks between tiers");
+    assert(!profile.claimedPrizes["CARAPACE_TYRANT:HARD"], "claims outlive the boss");
+    const old = migratePlayerProfile({ ...createDefaultProfile(), schemaVersion: 5, firstClears: ["SIEGE_SIPHON:NORMAL"], bossKills: undefined, claimedPrizes: undefined });
+    assert(old.bossKills["SIEGE_SIPHON:NORMAL"] === 1 && Object.keys(old.claimedPrizes).length === 0, "v5 save not migrated");
+  });
+
+  runCheck("Netcode: an approach survives the codec, and the guest predicts its walls and current", () => {
+    for (const [bossId] of HUNTS) {
+      const sim = new ArenaSimulation({
+        seed: 4,
+        playerBlueprint: createStarterBlueprint("LANCER"),
+        allyBlueprint: createStarterBlueprint("BASTION"),
+        bossId,
+        approachKey: { index: 1, start: "ENTRY" },
+      });
+      // The guest cannot foresee being hit, so nothing hits it here
+      for (const rt of sim.minorRuntimes.values()) rt.stageTicksRemaining = 9999;
+      const packer = new SnapshotPacker();
+      const unpacker = new SnapshotUnpacker();
+      const guest = sim.creatures.filter((c) => c.isPlayer)[1];
+      const predictor = new GuestSelfPredictor({
+        creatureId: guest.id,
+        blueprint: createStarterBlueprint("BASTION"),
+        spawnX: guest.x,
+        spawnY: guest.y,
+        spawnAngle: 0,
+        arenaRadius: sim.arenaRadius,
+        currentStartRadius: sim.getSnapshot().currentStartRadius,
+        arenaToys: [],
+      });
+      predictor.reconcileFromHost(sim.getSnapshot(), 0);
+      const queue: ReturnType<typeof makeInput>[] = [];
+      for (let t = 0; t < 240; t++) {
+        const step = predictor.predictLocalStep(makeInput({ moveX: 1, moveY: 0.2 }), t * 16.7);
+        queue.push(step.input);
+        const input = queue.length > 6 ? queue.shift() : undefined;
+        const snap = sim.step(makeInput({ moveX: 1 }), input);
+        if (t % 3 !== 0) continue;
+        const sent = unpacker.unpack(JSON.parse(JSON.stringify(packer.pack({ ...snap, ackGuestInputSeq: input?.inputSeq }, []))))!;
+        assert(JSON.stringify(sent.approach) === JSON.stringify(snap.approach), `${bossId}: approach changed in transit`);
+        assert(!sent.arenaToys.some((toy) => toy.kind === "WALL"), "walls are sent");
+        const sentEscorts = sent.creatures.filter((c) => c.escort).length;
+        assert(sentEscorts === snap.creatures.filter((c) => c.escort).length, `${bossId}: escorts lost`);
+        if (input) predictor.reconcileFromHost(sent, t * 16.7);
+      }
+      const { snapCount, avgCorrectionPx } = predictor.getMetrics();
+      assert(snapCount <= 1 && avgCorrectionPx < 12, `${bossId}: guest off by ${avgCorrectionPx.toFixed(1)}px, ${snapCount} snaps`);
+    }
+  });
+}
+
+export function runApproachChecks(): void {
+  checkPlans();
+  checkEscorts();
+  checkElites();
+  checkPlaces();
+  checkRewardsAndNet();
+}

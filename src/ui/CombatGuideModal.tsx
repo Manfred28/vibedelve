@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
+  Compass,
   Crosshair,
   Flame,
   Hammer,
@@ -14,7 +15,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { CORE_BODY_PLANS, ECONOMY_CONFIG, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
+import { APPROACH_CONFIG, CORE_BODY_PLANS, ECONOMY_CONFIG, ELITE_CONFIG, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { ABYSSAL_ANGLER_SPEC } from "../sim/bosses/abyssalAngler.ts";
 import { CARAPACE_TYRANT_SPEC } from "../sim/bosses/carapaceTyrant.ts";
 import { SIEGE_SIPHON_SPEC } from "../sim/bosses/siegeSiphon.ts";
@@ -76,8 +77,8 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     title: "Lancer Flanks, Bastion Parries",
     category: "CLASSES",
     icon: Shield,
-    summary: `Lancer has a weapon, two mobility organs and one ability, and wins by being where the boss is not looking. Bastion has a weapon, a guard and two abilities, and stands its ground. Press right-click or R just before a yellow attack lands: up to ${ms(GUARD.perfectTicks)}ms early is perfect, and your weapon strikes back. Up to ${ms(GUARD.goodTicks)}ms early is good, and takes off ${pct(GUARD.goodDamageReduction)} of the damage.`,
-    lookFor: "The attacker flashes yellow when a perfect parry is possible. After a good parry, the health you lost turns grey.",
+    summary: `Lancer has a weapon, two mobility organs and one ability, and wins by being where the boss is not looking. Bastion has a weapon, a guard and two abilities, and stands its ground. Press right-click or R just before a yellow attack lands: up to ${ms(GUARD.perfectTicks)}ms early is perfect and stops the hit. Up to ${ms(GUARD.goodTicks)}ms early is good, and takes off ${pct(GUARD.goodDamageReduction)} of the damage. Either one earns a riposte: your next weapon strike within ${sec(SIM_CONFIG.riposteWindowTicks, 2)}s lunges in and hits very hard, at ${pct(SIM_CONFIG.goodRiposteMult)} strength after a good parry.`,
+    lookFor: "The attacker flashes yellow when a perfect parry is possible. Two white blades in front of your hunter mean a riposte is waiting; they close as time runs out. After a good parry, the health you lost turns grey.",
     howToUse: `Deal damage within ${sec(SIM_CONFIG.rallyWindowTicks)}s to win grey health back. A press that stops nothing locks your guard for ${sec(GUARD.whiffLockoutTicks, 1)}s. Holding the guard only blocks ${pct(GUARD.heldDamageReduction)}.`,
     stats: `Perfect ${ms(GUARD.perfectTicks)}ms · Good ${ms(GUARD.goodTicks)}ms`,
   },
@@ -96,6 +97,18 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     stats: `Warning: at least ${ms(SIM_CONFIG.bossMinTellNormalTicks)}ms, on Nightmare ${ms(SIM_CONFIG.bossMinTellNightmareTicks)}ms`,
   },
   {
+    id: "approach",
+    tab: "The way there",
+    title: "The Way to the Boss",
+    category: "BEFORE THE FIGHT",
+    icon: Compass,
+    summary: `You can fight or slip past what guards the way. The green still water before the den heals you in ${sec(APPROACH_CONFIG.healTicks)}s, and nothing follows you in. In the Rift, a current carries you down: steer sideways.`,
+    lookFor: `A named health bar is an elite. Plated: hit its back. Volatile: leave the circle when it dies. Splitting: two small ones come out. Relentless: it attacks twice, then rests longer. Linked: ${ELITE_CONFIG.linkedCount} share one health bar.`,
+    howToUse:
+      "Elites and glimmers always pay materials, and you keep them even if you die later. Hanging lamps swing. A light that does not swing is a trap.",
+    stats: `Elite or large glimmer: ${pct(ELITE_CONFIG.chance.NORMAL)} of Normal, ${pct(ELITE_CONFIG.chance.HARD)} of Hard, ${pct(ELITE_CONFIG.chance.NIGHTMARE)} of Nightmare hunts`,
+  },
+  {
     id: "stagger",
     tab: "Openings",
     title: "Weak Points, Parts and Stagger",
@@ -112,9 +125,9 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     title: "Carapace Tyrant: Get Past the Guard",
     category: "BOSS 1",
     icon: Swords,
-    summary: `The small claw raises a guard between attacks. Hits on it do almost nothing, but they fill its meter, and a full meter opens the front for ${sec(CRAB_GUARD.openTicks)}s at ${CRAB_GUARD.openDamageMult}x damage. The other way is around: the rear is soft, but stay there for ${TAIL_DWELL_SEC}s and the tail comes down.`,
+    summary: `The small claw raises a guard between attacks. Hits on it do almost nothing, but they fill its meter, and a full meter opens the front for ${sec(CRAB_GUARD.openTicks)}s at ${CRAB_GUARD.openDamageMult}x damage. The other way is around: the rear is soft, but stay there for ${TAIL_DWELL_SEC}s and the tail comes down. It circles for your side. Unless you parry it perfectly, Claw Sweep carries it past you with its back turned.`,
     lookFor: "The pale arc across its front. It fills with the meter.",
-    howToUse: "Parry Pincer Jab or break the small claw to open the guard. Bait Burrow Charge into a rock to stun it.",
+    howToUse: "On Normal, Pincer Jab always leads into Claw Sweep: parry both, and riposte after the second. Crusher Grab cannot be parried, so step away. A perfect parry of the jab, or breaking the small claw, opens the guard. Bait Burrow Charge into a rock to stun it.",
     stats: `Hard: it hits back at the guard, and molts · Nightmare: break the vent in Shell Fortress within ${FORTRESS_SEC}s`,
   },
   {

@@ -29,6 +29,10 @@ interface Gate {
   bossSec?: readonly [min: number, max: number];
   /** Largest share of the boss's free picks that one move may take. */
   maxPickShare?: number;
+  /** Largest share of the fight the boss may spend standing still. */
+  maxStillShare?: number;
+  /** Least boss HP a losing bot may leave, averaged over all fights. */
+  minBossHpLeft?: number;
 }
 
 /** Every move is worth seeing, so none may fill a fight, whichever side a class fights from. */
@@ -47,10 +51,12 @@ const TUNED_TIERS: ReadonlyArray<{
   difficulty: BossDifficulty;
   gear: GearLevel;
   bossSec: readonly [number, number];
+  /** Set when a boss has been rebuilt to keep moving. The others are measured only. */
+  maxStillShare?: number;
 }> = [
-  { bossId: "CARAPACE_TYRANT", difficulty: "NORMAL", gear: "STARTER", bossSec: [100, 200] },
-  { bossId: "CARAPACE_TYRANT", difficulty: "HARD", gear: "EXPECTED", bossSec: [170, 300] },
-  { bossId: "CARAPACE_TYRANT", difficulty: "NIGHTMARE", gear: "EXPECTED", bossSec: [220, 330] },
+  { bossId: "CARAPACE_TYRANT", difficulty: "NORMAL", gear: "STARTER", bossSec: [100, 200], maxStillShare: 0.78 },
+  { bossId: "CARAPACE_TYRANT", difficulty: "HARD", gear: "EXPECTED", bossSec: [170, 300], maxStillShare: 0.78 },
+  { bossId: "CARAPACE_TYRANT", difficulty: "NIGHTMARE", gear: "EXPECTED", bossSec: [220, 330], maxStillShare: 0.8 },
   { bossId: "SIEGE_SIPHON", difficulty: "NORMAL", gear: "EXPECTED", bossSec: [100, 200] },
   { bossId: "SIEGE_SIPHON", difficulty: "HARD", gear: "EXPECTED", bossSec: [150, 300] },
   { bossId: "SIEGE_SIPHON", difficulty: "NIGHTMARE", gear: "EXPECTED", bossSec: [170, 330] },
@@ -75,7 +81,7 @@ const FORTRESS_LOADOUTS: Record<(typeof CLASSES)[number], readonly Loadout[]> = 
 
 function buildCells(): Cell[] {
   const cells: Cell[] = [];
-  for (const { bossId, difficulty, gear, bossSec } of TUNED_TIERS) {
+  for (const { bossId, difficulty, gear, bossSec, maxStillShare } of TUNED_TIERS) {
     const base = { bossId, difficulty, gear, maxSec: MAX_FIGHT_SEC[difficulty] };
     for (const [set, seeds] of [["tuning", TUNING_SEEDS], ["holdout", HOLDOUT_SEEDS]] as const) {
       for (const [bot, delay] of [["realistic", REALISTIC_DELAY_TICKS], ["expert", 0]] as const) {
@@ -85,7 +91,7 @@ function buildCells(): Cell[] {
             params: { ...base, mode: "SOLO", body, realisticDelayTicks: delay },
             seeds,
             // Holdout gets one win and 5 points of pick share as slack for ten-seed noise. Experts may finish early.
-            gate: { minWins: set === "holdout" ? 6 : 7, bossSec: delay > 0 ? bossSec : undefined, maxPickShare: delay > 0 ? MAX_PICK_SHARE + (set === "holdout" ? 0.05 : 0) : undefined },
+            gate: { minWins: set === "holdout" ? 6 : 7, bossSec: delay > 0 ? bossSec : undefined, maxPickShare: delay > 0 ? MAX_PICK_SHARE + (set === "holdout" ? 0.05 : 0) : undefined, maxStillShare: delay > 0 ? maxStillShare : undefined },
           });
         }
       }
@@ -98,6 +104,15 @@ function buildCells(): Cell[] {
         gate: { minWins: 7 },
       });
     }
+  }
+  // Parrying well from one spot must not win: the fight has to ask for movement too
+  for (const { bossId, difficulty, gear, maxStillShare } of TUNED_TIERS) {
+    cells.push({
+      label: `${bossId} ${difficulty} BASTION parked`,
+      params: { bossId, difficulty, gear, mode: "SOLO", body: "BASTION", parked: true, maxSec: MAX_FIGHT_SEC[difficulty], realisticDelayTicks: REALISTIC_DELAY_TICKS },
+      seeds: TUNING_SEEDS,
+      gate: maxStillShare !== undefined ? { maxWins: 2, minBossHpLeft: 0.12 } : undefined,
+    });
   }
   for (const body of CLASSES) {
     FORTRESS_LOADOUTS[body].forEach((loadout) => {
@@ -210,7 +225,7 @@ function topPick(trials: readonly BotTrialResult[]): { id: string; share: number
   return { id, share: n / Math.max(1, all) };
 }
 
-function gateViolations(cell: Cell, wins: number, bossSec: number, top: { id: string; share: number }): string[] {
+function gateViolations(cell: Cell, wins: number, bossSec: number, top: { id: string; share: number }, still: number, hpLeft: number): string[] {
   const { gate } = cell;
   if (!gate) return [];
   const out: string[] = [];
@@ -227,6 +242,12 @@ function gateViolations(cell: Cell, wins: number, bossSec: number, top: { id: st
   if (gate.maxPickShare !== undefined && top.share > gate.maxPickShare) {
     out.push(`${cell.label}: ${top.id} is ${(top.share * 100).toFixed(0)}% of picks, allows at most ${gate.maxPickShare * 100}%`);
   }
+  if (gate.maxStillShare !== undefined && still > gate.maxStillShare) {
+    out.push(`${cell.label}: the boss stands still ${(still * 100).toFixed(0)}% of the fight, allows at most ${gate.maxStillShare * 100}%`);
+  }
+  if (gate.minBossHpLeft !== undefined && hpLeft < gate.minBossHpLeft) {
+    out.push(`${cell.label}: leaves the boss ${(hpLeft * 100).toFixed(0)}% HP, needs at least ${gate.minBossHpLeft * 100}%`);
+  }
   return out;
 }
 
@@ -238,7 +259,7 @@ function idleHunterSurvivors(): BossId[] {
       playerBlueprint: createStarterBlueprint("LANCER"),
       bossId,
       difficulty: "NORMAL",
-      skipWaves: true,
+      skipApproach: true,
     });
     for (let t = 0; t < 60 * 65; t++) {
       if (sim.step(NEUTRAL_INPUT).runPhase === "DEFEAT") return false;
@@ -253,18 +274,20 @@ async function main(): Promise<void> {
   const violations = idleHunterSurvivors().map((b) => `${b}: an idle hunter survived 65s`);
 
   console.log("\n=== Balance matrix (averages over wins; damage and staggers per win) ===");
-  console.log("| Cell                                                       | Wins  | Boss (s) | P2 (s) | Dmg | Stags | Breaks | Guard | Parry P/G | Top pick                    | Gate |");
-  console.log("|------------------------------------------------------------|-------|----------|--------|-----|-------|--------|-------|-----------|-----------------------------|------|");
+  console.log("| Cell                                                       | Wins  | Boss (s) | P2 (s) | Dmg | Stags | Breaks | Guard | Parry P/G | Still | HP left | Top pick                    | Gate |");
+  console.log("|------------------------------------------------------------|-------|----------|--------|-----|-------|--------|-------|-----------|-------|---------|-----------------------------|------|");
   cells.forEach((cell, i) => {
     const wins = results[i].filter((r) => r.victory);
     const avg = (pick: (r: BotTrialResult) => number): number => mean(wins.map(pick));
     const bossSec = avg((r) => r.bossSec);
     const top = topPick(results[i]);
-    const failed = gateViolations(cell, wins.length, bossSec, top);
+    const still = mean(results[i].map((r) => r.stillFrac));
+    const hpLeft = mean(results[i].map((r) => r.bossHpFrac));
+    const failed = gateViolations(cell, wins.length, bossSec, top, still, hpLeft);
     violations.push(...failed);
     const status = !cell.gate ? "-" : failed.length > 0 ? "FAIL" : "ok";
     console.log(
-      `| ${cell.label.padEnd(58)} | ${`${wins.length}/${cell.seeds.length}`.padStart(5)} | ${bossSec.toFixed(0).padStart(8)} | ${avg((r) => r.phase2Sec).toFixed(0).padStart(6)} | ${avg((r) => r.damageTaken).toFixed(0).padStart(3)} | ${avg((r) => r.staggers).toFixed(1).padStart(5)} | ${avg((r) => r.breaks).toFixed(1).padStart(6)} | ${avg((r) => r.guardOpens).toFixed(1).padStart(5)} | ${`${avg((r) => r.perfectParries).toFixed(1)}/${avg((r) => r.goodParries).toFixed(1)}`.padStart(9)} | ${`${top.id.slice(top.id.indexOf("_") + 1)} ${(top.share * 100).toFixed(0)}%`.padEnd(27)} | ${status.padEnd(4)} |`
+      `| ${cell.label.padEnd(58)} | ${`${wins.length}/${cell.seeds.length}`.padStart(5)} | ${bossSec.toFixed(0).padStart(8)} | ${avg((r) => r.phase2Sec).toFixed(0).padStart(6)} | ${avg((r) => r.damageTaken).toFixed(0).padStart(3)} | ${avg((r) => r.staggers).toFixed(1).padStart(5)} | ${avg((r) => r.breaks).toFixed(1).padStart(6)} | ${avg((r) => r.guardOpens).toFixed(1).padStart(5)} | ${`${avg((r) => r.perfectParries).toFixed(1)}/${avg((r) => r.goodParries).toFixed(1)}`.padStart(9)} | ${`${(still * 100).toFixed(0)}%`.padStart(5)} | ${`${(hpLeft * 100).toFixed(0)}%`.padStart(7)} | ${`${top.id.slice(top.id.indexOf("_") + 1)} ${(top.share * 100).toFixed(0)}%`.padEnd(27)} | ${status.padEnd(4)} |`
     );
   });
 

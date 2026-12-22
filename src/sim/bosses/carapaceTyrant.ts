@@ -20,7 +20,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   coreRadius: 72,
   moveSpeed: 132,
   turnSpeed: 3.4,
-  skitter: { speed: 250, turnRateRad: 2.0, phase2Mult: 1.2 },
+  skitter: { speed: 250, turnRateRad: 2.0, phase2Mult: 1.2, circle: { speed: 190, withinPx: 300 } },
   guard: {
     partId: "carapace_pincer",
     raisedDamageMult: 0.05,
@@ -28,6 +28,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     openDamageMult: 1.6,
     openStaggerMult: 1.2,
     openTicks: 240,
+    parryOpenTicks: 80,
     brokenDamageMult: 0.8,
     meterMax: 230,
     maxFillFracPerHit: 0.4,
@@ -50,15 +51,13 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   },
   difficultyHpMultOverride: {
     HARD: 1.9,
-    NIGHTMARE: 2.75,
+    NIGHTMARE: 2.85,
   },
   coopHpMultByDifficulty: {
     NORMAL: 2.20,
     HARD: 2.3,
     NIGHTMARE: 2.5,
   },
-  waveCount: 1,
-  minorEnemyKinds: ["REEF_SCUTTLER"],
   breakables: [
     {
       id: "carapace_crusher_claw",
@@ -94,11 +93,13 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       sideRequirement: "FRONT",
       weight: 2.9,
       cooldownTicks: 155,     // ~2.6s keeps front route varied instead of non-stop sweep spam
-      tellTicks: 44,          // 733ms
-      hardTellTicks: 41,      // 683ms
-      nightmareTellTicks: 32, // 533ms
+      tellTicks: 50,          // 833ms, clearly later than the jab it can follow
+      hardTellTicks: 48,      // 800ms
+      nightmareTellTicks: 40, // 667ms
       activeTicks: 10,
       recoveryTicks: 50,      // 833ms
+      carry: { arcRad: 2.3, ticks: 20 },
+      parryKnockbackPx: 120,
       shape: "CONE",
       radius: 250,
       arcRad: (108 * Math.PI) / 180,
@@ -129,13 +130,16 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       knockbackSpeed: 180,
       staggerOnPerfectParry: 26,
       parryOpensGuard: true,
+      parryKnockbackPx: 70,
+      nextMoveId: "carapace_claw_sweep",
+      comboRecoveryTicks: 20, // One phrase: jab, a beat, sweep
       tiedBreakableId: "carapace_pincer",
     },
     {
       id: "carapace_crusher_grab",
       name: "Crusher Grab",
       answer: "BREAK_LINE",
-      parryable: true,
+      parryable: false,       // The answer in front that is not a parry
       rangeBand: "ANY",
       sideRequirement: "FRONT",
       weight: 3.0,
@@ -148,7 +152,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       shape: "LINE",
       radius: 380,
       width: 72,
-      damageFrac: 0.16,       // Lower upfront hit; real threat is pin crush ticks + rim throw!
+      damageFrac: 0.20,       // Then pin crush ticks and a rim throw
       knockbackSpeed: 0,      // Pins target into claw instead of knocking them away
       staggerOnPerfectParry: 40,
       isSignature: true,
@@ -336,12 +340,23 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       reinforcements: { kind: "REEF_SCUTTLER", count: 1, everyTicks: 2700 },
       moveChanges: {
         carapace_burrow_charge: { trail: { kind: "URCHIN", ticks: 480, armTicks: 30, width: 64 } },
-        carapace_pincer_jab: { comboFollowUpMoveId: "carapace_crusher_grab" },
+        // The second beat is no longer always the same: often a grab, which cannot be parried
+        carapace_pincer_jab: {
+          nextMoveId: undefined,
+          comboRecoveryTicks: undefined,
+          comboFollowUpMoveId: "carapace_crusher_grab",
+        },
       },
       // Molt: the rear grows spines, so the answer becomes baiting it into rocks
       phase2: {
         isRearArmored: true,
-        skitter: { speed: 250, turnRateRad: 2.0, phase2Mult: 1.2, homeRadiusPx: 420 },
+        skitter: {
+          speed: 250,
+          turnRateRad: 2.0,
+          phase2Mult: 1.2,
+          homeRadiusPx: 420,
+          circle: { speed: 190, withinPx: 300 },
+        },
         moveChanges: {
           carapace_tail_slam: { minBehindTicks: 26 },
           carapace_burrow_charge: { weight: 7, rangeBand: "ANY", cooldownTicks: 420 },

@@ -1,6 +1,10 @@
 import { CORE_BODY_PLANS, SIM_CONFIG } from "../config.ts";
+import { getApproachPlan } from "../sim/levels/approach.ts";
+import { getWallCircles } from "../sim/levels/geometry.ts";
+import type { ApproachPlan } from "../sim/levels/types.ts";
 import {
   applyCoreControlForces,
+  createArenaToyEntity,
   createCreatureEntity,
   stepCreatureDashTimers,
   stepPhysicsSubsteps,
@@ -133,6 +137,8 @@ export class GuestSelfPredictor {
   private readonly arenaRadius: number;
   private readonly currentStartRadius: number;
   private readonly arenaToys: ArenaToyEntity[];
+  private approach: ApproachPlan | null = null;
+  private walls: ArenaToyEntity[] = [];
 
   private predicted: CreatureEntity;
   private inputBuffer: BufferedGuestInput[] = [];
@@ -182,6 +188,16 @@ export class GuestSelfPredictor {
     });
   }
 
+  /** The walls and the current of an approach come from its plan; the host only sends its key. */
+  private setApproach({ approach, mapId, difficulty }: SimSnapshot): void {
+    const plan = approach && getApproachPlan(mapId, difficulty, approach.key);
+    if (plan === this.approach) return;
+    this.approach = plan;
+    this.walls = (plan?.walls ?? [])
+      .flatMap(getWallCircles)
+      .map((c, i) => createArenaToyEntity({ id: 10_000 + i, kind: "WALL", ...c }));
+  }
+
   private stepSingleCreature(body: CreatureEntity, input: ControlInput): void {
     if (!body.alive) return;
     body.wobblePhase += 0.14;
@@ -213,12 +229,12 @@ export class GuestSelfPredictor {
 
     stepPhysicsSubsteps({
       creatures: [body],
-      arenaToys: this.arenaToys,
+      arenaToys: this.approach ? this.walls : this.arenaToys,
       tethers: [],
       arenaRadius: this.arenaRadius,
       currentStartRadius: this.currentStartRadius,
       applySubstepForces: (c) => {
-        applyCoreControlForces(c, input, undefined, true);
+        applyCoreControlForces(c, input, undefined, true, this.approach?.carry);
         if (!c.downed) {
           for (let oi = 0; oi < c.organs.length; oi++) {
             const org = c.organs[oi];
@@ -230,6 +246,7 @@ export class GuestSelfPredictor {
       options: {
         dragEnabled: true,
         arenaContainmentEnabled: true,
+        approach: this.approach ?? undefined,
       },
     });
     syncOrganWorldTransforms(body);
@@ -277,6 +294,7 @@ export class GuestSelfPredictor {
    * strictly after `hostSnapshot.ackGuestInputSeq` and blending any discrepancy smoothly over ~100ms.
    */
   reconcileFromHost(hostSnapshot: SimSnapshot, hostApproxReceiptTimeMs: number, estimatedRttMs = 120): void {
+    this.setApproach(hostSnapshot);
     const auth = hostSnapshot.creatures.find((c) => c.id === this.creatureId);
     if (!auth) return;
 

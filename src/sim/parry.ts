@@ -4,17 +4,25 @@ import { consumeGuard, evaluateGuard, getGuardParams, getParryCounterMult } from
 import { getBreakerMult } from "./organPower.ts";
 import { SKILL_CONFIG } from "./skills.ts";
 import { hasSkill, notePerfectParry, reflectProjectile } from "./skillEffects.ts";
-import { ORGAN_PLUGINS } from "./organs.ts";
+import { findWeaponTarget, ORGAN_PLUGINS } from "./organs.ts";
+import { pushBossBack } from "./bossMovement.ts";
 import { echoParryIntoVent } from "./bossFortress.ts";
 import type { ArenaSimulation } from "./engine.ts";
-import type { BossMoveSpec, CreatureEntity, ProjectileEntity } from "./types.ts";
+import type { BossMoveSpec, CreatureEntity, MountedOrganState, ProjectileEntity } from "./types.ts";
 
 export const PARRY_COLOR = "#F0E442";
 /** What a perfect parry needs to know about the attack. */
 export type ParriedMove = Pick<
   BossMoveSpec,
-  "staggerOnPerfectParry" | "parryOpensGuard" | "parryCracksShellTicks" | "tiedBreakableId"
+  "staggerOnPerfectParry" | "parryOpensGuard" | "parryCracksShellTicks" | "parryKnockbackPx" | "tiedBreakableId" | "nextMoveId"
 >;
+
+/** What a perfect parry earned. Spent by the next weapon strike that lands within the window. */
+export interface PendingRiposte {
+  powerMult: number;
+  partId?: string;
+  partDamageMult: number;
+}
 
 const TICK_MS = 1000 / SIM_CONFIG.tickRate;
 
@@ -33,7 +41,7 @@ export function getPerfectParryTicks(player: CreatureEntity): number {
   return (getGuardParams(player) ?? CORE_BODY_PLANS.BASTION.guard!).perfectTicks;
 }
 
-/** Negates the hit, staggers the attacker and lets the equipped weapon counter. */
+/** Negates the hit, staggers the attacker and opens the riposte window. */
 export function resolvePerfectParry(
   sim: ArenaSimulation,
   target: CreatureEntity,
@@ -66,8 +74,11 @@ export function resolvePerfectParry(
     sim.applyBossStagger(attacker, stagger, target.x, target.y);
     const stats = sim.matchStats.get(target.id);
     if (stats) stats.staggerDealt += stagger;
-    if (move.parryOpensGuard) sim.openBossGuard(attacker, target);
+    if (move.parryOpensGuard) {
+      sim.openBossGuard(attacker, target, sim.getActiveBossSpec().guard?.parryOpenTicks);
+    }
     if (move.parryCracksShellTicks) sim.crackBossShell(attacker, target, move.parryCracksShellTicks);
+    if (move.parryKnockbackPx) pushBossBack(sim, attacker, target, move.parryKnockbackPx);
   }
 
   const stats = sim.matchStats.get(target.id);
@@ -87,28 +98,70 @@ export function resolvePerfectParry(
   );
   sim.tagLastCueParryLead(leadMs);
 
+  earnRiposte(sim, target, attacker, move, 1);
+}
+
+/** Opens the riposte window. Without a weapon a small counter lands at once instead. */
+function earnRiposte(
+  sim: ArenaSimulation,
+  target: CreatureEntity,
+  attacker: CreatureEntity,
+  move: Pick<BossMoveSpec, "tiedBreakableId" | "nextMoveId">,
+  qualityMult: number
+): void {
+  // The attack is a phrase with another beat to come: the riposte is earned by its last one
+  if (move.nextMoveId) return;
+
   const weapon = target.organs.find((o) => ORGAN_SPECS[o.node.organId].slot === "WEAPON");
-  let powerMult = getParryCounterMult(target);
-  if (target.skillState.anchorReady) powerMult *= 1 + SKILL_CONFIG.anchorCounter;
-  target.skillState.anchorReady = false;
-  sim.counterHit = {
-    partId: hasSkill(target, "shatter:A") ? move.tiedBreakableId : undefined,
-    partDamageMult: shatterMult,
-  };
-  const counter = weapon && ORGAN_PLUGINS[weapon.node.organId]?.onPerfectParry;
-  if (weapon && counter) {
-    counter(sim.createOrganHookContext(), target, weapon, attacker, powerMult);
-  } else {
-    sim.applyDamage(
-      attacker,
-      SIM_CONFIG.unarmedCounterDamage * powerMult * (target.damageMult ?? 1),
-      { kind: "CORE", organIndex: null, organId: null },
-      target.x,
-      target.y,
-      target
-    );
+  let powerMult = getParryCounterMult(target) * qualityMult;
+  if (target.skillState.anchorReady && qualityMult === 1) {
+    powerMult *= 1 + SKILL_CONFIG.anchorCounter;
+    target.skillState.anchorReady = false;
   }
+  const riposte: PendingRiposte = {
+    powerMult,
+    partId: hasSkill(target, "shatter:A") ? move.tiedBreakableId : undefined,
+    partDamageMult: hasSkill(target, "shatter") ? 1 + SKILL_CONFIG.shatterBonus : 1,
+  };
+  if (weapon) {
+    const open = target.riposteTicks > 0 ? sim.pendingRipostes.get(target.id) : undefined;
+    // A late parry never makes an unspent riposte weaker
+    if (!open || open.powerMult <= powerMult) sim.pendingRipostes.set(target.id, riposte);
+    target.riposteTicks = SIM_CONFIG.riposteWindowTicks;
+    return;
+  }
+  sim.counterHit = riposte;
+  sim.applyDamage(
+    attacker,
+    SIM_CONFIG.unarmedCounterDamage * powerMult * (target.damageMult ?? 1),
+    { kind: "CORE", organIndex: null, organId: null },
+    target.x,
+    target.y,
+    target
+  );
   sim.counterHit = null;
+}
+
+/** Spends an open riposte window on an enemy in reach. With none in reach the window stays open. */
+export function tryRiposte(sim: ArenaSimulation, body: CreatureEntity, weapon: MountedOrganState): boolean {
+  const riposte = sim.pendingRipostes.get(body.id);
+  const strike = ORGAN_PLUGINS[weapon.node.organId]?.onRiposte;
+  if (!riposte || !strike || body.riposteTicks <= 0) return false;
+  const ctx = sim.createOrganHookContext();
+  const hit = findWeaponTarget(ctx, body, weapon, SIM_CONFIG.riposteReachPx);
+  if (!hit) return false;
+
+  body.riposteTicks = 0;
+  sim.pendingRipostes.delete(body.id);
+  // Closes the gap to the target
+  const gap = Math.hypot(hit.x - weapon.worldX, hit.y - weapon.worldY);
+  const impulse = gap * SIM_CONFIG.directionalSwimBrakeRate * body.totalMass;
+  ctx.applyKnockback(body, Math.cos(weapon.worldAngle) * impulse, Math.sin(weapon.worldAngle) * impulse, body.x, body.y);
+  sim.counterHit = riposte;
+  strike(ctx, body, weapon, hit.target, riposte.powerMult);
+  sim.counterHit = null;
+  ctx.requestHitStop(SIM_CONFIG.riposteHitStopTicks);
+  return true;
 }
 
 /** Popup and stagger for a good parry. The reduced damage and rally are applied with the hit. */
@@ -116,6 +169,8 @@ export function announceGoodParry(
   sim: ArenaSimulation,
   target: CreatureEntity,
   attacker: CreatureEntity,
+  /** The parried melee attack, which earns a smaller riposte. Projectiles earn none. */
+  move: Pick<BossMoveSpec, "tiedBreakableId" | "nextMoveId"> | null,
   stagger: number = SIM_CONFIG.goodParryStagger
 ): void {
   const leadMs = target.guardTicks * TICK_MS;
@@ -138,6 +193,8 @@ export function announceGoodParry(
     attacker.id
   );
   sim.tagLastCueParryLead(leadMs);
+  const weapon = target.organs.some((o) => ORGAN_SPECS[o.node.organId].slot === "WEAPON");
+  if (move && weapon) earnRiposte(sim, target, attacker, move, SIM_CONFIG.goodRiposteMult);
 }
 
 /** Guarding an enemy projectile. A perfect parry destroys it and adds a little stagger; nothing is in reach to counter. */
@@ -162,7 +219,7 @@ export function resolveProjectileGuard(
     return { damageMult: 1 - params.heldDamageReduction, grantsRally: false };
   }
   if (result === "GOOD") {
-    announceGoodParry(sim, target, owner, 0);
+    announceGoodParry(sim, target, owner, null, 0);
     return { damageMult: 1 - params.goodDamageReduction, grantsRally: true };
   }
   const leadMs = target.guardTicks * TICK_MS;

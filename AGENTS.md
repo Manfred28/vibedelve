@@ -29,6 +29,15 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 5. **Design against availability.** A tier may only rely on organs the ledger in [`docs/ORGANS.md`](docs/ORGANS.md) says the player can have.
 6. **Determinism.** Move weights, cooldowns, targeting and loot use `SeededPRNG`. Never `Math.random()` or `Date.now()` in `src/sim/`.
 
+### Levels and waves
+
+[`docs/LEVEL_DESIGN.md`](docs/LEVEL_DESIGN.md) is the contract for the approach to a boss, [`docs/ENEMIES.md`](docs/ENEMIES.md) for escorts. "What the code does today" there lists what is not built yet: mainly the meetings with the boss and wounds. Each level has `docs/levels/<level>.md`; [`carapace-trench.md`](docs/levels/carapace-trench.md) is the reference. Use the `level-design` skill to add or change one.
+
+1. **The layout block in the level file is the source of truth.** Run its checker, then `node scripts/gen-level-layouts.mjs`. Never edit `src/sim/levels/layouts.ts` by hand.
+2. **Where things live.** Plans in `src/sim/levels/approach.ts`, the running ground in `src/sim/approach.ts`, affixes and armor in `src/sim/escortRules.ts`, art in `src/render/approachStage.ts`.
+3. **Prizes** (elites, glimmers) pay at once and stay paid until the boss of that hunt dies. The draw depends only on the kill count, so restarting never rerolls it.
+4. Tests about a boss fight pass `skipApproach: true`. Rules of the approach are checked in `src/verify/approachChecks.ts`; `npx tsx scripts/approach-report.mts` shows how bots do.
+
 ---
 
 ## 3. Player Bodies, Organs, Rank & Item Level Contract
@@ -43,11 +52,11 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
    - Every `OrganId` must document its explicit PvE role in `ORGAN_SPECS[id].description`.
    - New profiles own `BONE_SPIKE`, `JET_FLAGELLA` and `CHITIN_PLATE`. The hub only equips crafted organs. A profile holds at most one of each organ.
 4. **Crafting** (`src/sim/economy.ts`, costs in `ECONOMY_CONFIG`, materials in `src/sim/materials.ts`):
-   - Materials need a kill; a wipe only pays Essence. A kill gives shards, every part break gives that part's material, and three breaks of one part in a fight guarantee its rare. Rewards are rolled per player from shared break counts.
+   - Materials need a kill; a wipe only pays Essence. The one exception is elites and glimmers on the way, which are kept. A kill gives shards, every part break gives that part's material, and three breaks of one part in a fight guarantee its rare. Rewards are rolled per player from shared break counts.
    - **Rank (1–3)** changes how an organ works, not just its numbers. **Item level (1–3)** is the tier its materials came from, `+12%` per level. **Apex** needs Rank 3 and rares, and adds the boss's trait (`APEX_TRAITS`).
    - Essence stats stop at a ceiling set by first clears: 25% at the start, then 50%, 75% and 100% once every boss of Normal, Hard and Nightmare is beaten.
    - Bot gear comes from `src/verify/gearProfiles.ts`, which replays hunts through these rules. Never type gear in by hand.
-5. **Parry:** every damaging boss and minor-enemy move declares `parryable`, and its telegraph style is derived from it (`src/sim/telegraphStyle.ts`). Yellow `#F0E442` means parryable and is used for nothing else. Timing lives in `CORE_BODY_PLANS.BASTION.guard`; read it through `getGuardParams`.
+5. **Parry:** every damaging boss and minor-enemy move declares `parryable`, and its telegraph style is derived from it (`src/sim/telegraphStyle.ts`). Yellow `#F0E442` means parryable and is used for nothing else. Timing lives in `CORE_BODY_PLANS.BASTION.guard`; read it through `getGuardParams`. A parry opens a riposte window (`riposteTicks`), spent by the next weapon strike in reach through the weapon's `onRiposte`; a good parry earns `goodRiposteMult` of it.
 6. **Persistence, Skills & Migrations:** Player profile lives in `localStorage` under a versioned schema with pure migration functions tested for every historical version. When an organ or body is cut, migration refunds it instead of silently dropping it.
 7. **Skills:** one row per boss and class, opened by that class's own Normal clear (`clearsByBody`), holding one of two nodes. Hard and Nightmare clears each allow one of the node's two modifiers. Data and text in `src/sim/skills.ts`, behavior in `src/sim/skillEffects.ts`, one check per node in `src/verify/skillChecks.ts`.
 

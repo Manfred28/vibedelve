@@ -83,6 +83,8 @@ export interface OrganHookContext {
 export interface SlotTrigger {
   held: boolean;
   pressed: boolean;
+  /** The button was let go this tick. */
+  released: boolean;
 }
 
 export interface OrganPlugin {
@@ -107,8 +109,8 @@ export interface OrganPlugin {
     otherPart: ContactPartRef,
     event: ContactEvent
   ) => void;
-  /** Weapons only: the counter-attack after a perfect parry. powerMult includes parry bonuses. */
-  onPerfectParry?: (
+  /** Weapons only: the strike a perfect parry earns. powerMult includes parry bonuses. */
+  onRiposte?: (
     ctx: OrganHookContext,
     self: CreatureEntity,
     organ: MountedOrganState,
@@ -223,7 +225,7 @@ export function findFacingPart(
 }
 
 /** First enemy surface within reach of a weapon, along the way it faces. Boss parts come first. */
-function findWeaponTarget(
+export function findWeaponTarget(
   ctx: OrganHookContext,
   creature: CreatureEntity,
   organ: MountedOrganState,
@@ -325,7 +327,7 @@ function strikeWithSpike(
   otherPart: ContactPartRef,
   wx: number,
   wy: number,
-  tipSpeed: number
+  strikeSpeed: number
 ): void {
   const spec = ORGAN_SPECS.BONE_SPIKE;
   const omega = Math.abs(self.angularVelocity);
@@ -338,7 +340,7 @@ function strikeWithSpike(
       : 0;
   const rawDamage = Math.min(
     SIM_CONFIG.spikeBaseRawDamageCap,
-    (spec.spikeBaseDamage! + tipSpeed * spec.spikeSpeedScale!) *
+    (spec.spikeBaseDamage! + strikeSpeed * spec.spikeSpeedScale!) *
       (1 + spinBonus) *
       CORE_BODY_PLANS[self.coreBodyPlan].meleeDamageMult
   );
@@ -359,7 +361,7 @@ function strikeWithSpike(
     stagger * organStaggerMult(self, organ)
   );
 
-  if (dashStrike > 0 || tipSpeed >= SIM_CONFIG.whipTrailSpeedThreshold) {
+  if (dashStrike > 0 || strikeSpeed >= SIM_CONFIG.whipTrailSpeedThreshold) {
     ctx.requestHitStop(SIM_CONFIG.spikeHitStopTicks);
     ctx.emitCue(
       "MELEE_CRIT",
@@ -378,7 +380,7 @@ function strikeWithSpike(
   }
 }
 
-/** Damages the parried attacker from the weapon's tip. */
+/** Lands a riposte from the weapon's tip. */
 function counterHit(
   ctx: OrganHookContext,
   self: CreatureEntity,
@@ -388,6 +390,7 @@ function counterHit(
 ): void {
   organ.flashTicks = 16;
   organ.actionTicks = SIM_CONFIG.spikeThrustCooldownTicks;
+  organ.charge = 0;
   ctx.applyDamage(
     attacker,
     hit.damage * organDamageMult(self, organ),
@@ -570,10 +573,38 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
   BONE_SPIKE: {
     id: "BONE_SPIKE",
     onTickActive(ctx, creature, organ, trigger) {
-      // The thrust recharges on its own (actionTicks), so holding the button never slows ramming hits
-      if (!trigger.held || organ.actionTicks > 0 || organ.cooldownTicks > 0) return;
+      // Raising the guard keeps the charge, but letting go behind it drops it
+      if (creature.guardTicks > 0) {
+        if (trigger.released) organ.charge = 0;
+        return;
+      }
+      if (trigger.held) {
+        if (organ.actionTicks > 0) return;
+        organ.charge = Math.min(100, (organ.charge ?? 0) + 100 / SIM_CONFIG.spikeChargeTicks);
+        return;
+      }
+      if (!organ.charge) return;
+      // The thrust makes its own speed: a jab when tapped, a full charge hits like a dash
+      const power = organ.charge / 100;
+      organ.charge = 0;
       organ.actionTicks = scaleOrganCooldown(creature, organ, SIM_CONFIG.spikeThrustCooldownTicks);
-      const hit = findWeaponTarget(ctx, creature, organ, SIM_CONFIG.spikeThrustReachPx);
+      const thrustSpeed =
+        SIM_CONFIG.spikeThrustMinSpeed +
+        (SIM_CONFIG.spikeThrustMaxSpeed - SIM_CONFIG.spikeThrustMinSpeed) * power;
+      const surge = creature.totalMass * SIM_CONFIG.spikeThrustSurgeSpeed * power;
+      ctx.applyKnockback(
+        creature,
+        Math.cos(organ.worldAngle) * surge,
+        Math.sin(organ.worldAngle) * surge,
+        creature.x,
+        creature.y
+      );
+      const hit = findWeaponTarget(
+        ctx,
+        creature,
+        organ,
+        SIM_CONFIG.spikeThrustReachPx + SIM_CONFIG.spikeThrustChargeReachPx * power
+      );
       if (!hit) return;
       strikeWithSpike(
         ctx,
@@ -583,23 +614,17 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         findFacingPart(hit.target, hit.x, hit.y),
         hit.x,
         hit.y,
-        Math.max(SIM_CONFIG.spikeThrustMinSpeed, organ.tipSpeed)
+        Math.max(thrustSpeed, organ.tipSpeed)
       );
     },
     onContact(ctx, self, organ, other, otherPart, event) {
       if (other.isPlayer || organ.cooldownTicks > 0) return;
-      strikeWithSpike(
-        ctx,
-        self,
-        organ,
-        other,
-        otherPart,
-        event.worldX,
-        event.worldY,
-        Math.max(event.closingSpeed, organ.tipSpeed)
-      );
+      // Leaning on an enemy does nothing: a ram needs speed
+      const ramSpeed = Math.max(event.closingSpeed, organ.tipSpeed);
+      if (ramSpeed < SIM_CONFIG.spikeRamMinSpeed) return;
+      strikeWithSpike(ctx, self, organ, other, otherPart, event.worldX, event.worldY, ramSpeed);
     },
-    onPerfectParry(ctx, self, organ, attacker, powerMult) {
+    onRiposte(ctx, self, organ, attacker, powerMult) {
       counterHit(ctx, self, organ, attacker, {
         damage: SIM_CONFIG.counterSpikeDamage * powerMult,
         stagger: 0,
@@ -658,7 +683,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         "GRINDER_MAW"
       );
     },
-    onPerfectParry(ctx, self, organ, attacker, powerMult) {
+    onRiposte(ctx, self, organ, attacker, powerMult) {
       counterHit(ctx, self, organ, attacker, {
         damage: SIM_CONFIG.counterGrinderDamage * powerMult,
         stagger: 6,
@@ -734,7 +759,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         );
       }
     },
-    onPerfectParry(ctx, self, organ, attacker, powerMult) {
+    onRiposte(ctx, self, organ, attacker, powerMult) {
       organ.flashTicks = 16;
       organ.charge = 0;
       ctx.emitCue(
@@ -809,9 +834,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         "RECOIL_SPITTER"
       );
     },
-    onPerfectParry(ctx, self, organ, attacker, powerMult) {
-      const gap = Math.hypot(attacker.x - self.x, attacker.y - self.y) - attacker.coreRadius;
-      if (gap > SIM_CONFIG.counterSpitterReachPx) return;
+    onRiposte(ctx, self, organ, attacker, powerMult) {
       counterHit(ctx, self, organ, attacker, {
         damage: SIM_CONFIG.counterSpitterDamage * powerMult,
         stagger: 10,

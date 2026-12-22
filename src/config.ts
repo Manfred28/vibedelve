@@ -149,7 +149,7 @@ export interface OrganSpec {
   guardGoodTicksBonus?: number;
   guardReductionBonus?: number;
   guardPerfectTicksBonus?: number;
-  /** Damage multiplier on the weapon's counter after a perfect parry. */
+  /** Damage multiplier on the weapon's riposte after a parry. */
   parryCounterMult?: number;
   voltaicZapRange?: number;
   voltaicZapDamage?: number;
@@ -255,7 +255,7 @@ export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
     hasArticulatedTail: true,
     tailRadius: 16,
     tailOffset: 42,
-    meleeDamageMult: 0.85,
+    meleeDamageMult: 0.9,
     bossKnockbackTakenMult: 1.0,
     momentumDamageBonus: 0.08,
     dashMaxCharges: 2,
@@ -295,7 +295,7 @@ export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
     hasArticulatedTail: false,
     tailRadius: 0,
     tailOffset: 0,
-    meleeDamageMult: 1.00,
+    meleeDamageMult: 0.8,
     bossKnockbackTakenMult: 0.45,
     momentumDamageBonus: 0,
     dashMaxCharges: 1,
@@ -377,7 +377,11 @@ export const SIM_CONFIG = {
   perfectParryDiminishMults: [1.0, 0.50, 0.25, 0.12] as readonly number[],
   perfectParryPerMoveCapMult: 1.15,       // Max stagger per boss move from perfect parries (two Bastions)
   goodParryStagger: 12,
-  unarmedCounterDamage: 20,
+  unarmedCounterDamage: 60,
+  goodRiposteMult: 0.45,                  // Riposte strength after a good parry instead of a perfect one
+  riposteWindowTicks: 75,                 // 1.25s to land the strike a parry earned
+  riposteReachPx: 110,                    // How far a riposte lunges for its target
+  riposteHitStopTicks: 6,
   rallyWindowTicks: 180,                  // 3s to win back HP lost through a good parry
   rallyHealPerDamage: 0.60,               // HP won back per point of damage dealt
   parryPopupMissTicks: 60,                // Training: presses this early or late are reported as a miss
@@ -388,16 +392,15 @@ export const SIM_CONFIG = {
   lungeExitMarginPx: 26,                  // Clearance behind an enemy the lunge passes through
   lungeArmorPierceFrac: 0.65,
 
-  // Weapon counters after a perfect parry
-  counterSpikeDamage: 51,
+  // Weapon ripostes
+  counterSpikeDamage: 160,
   counterSpikeArmorPierceFrac: 0.65,
-  counterGrinderDamage: 35,
+  counterGrinderDamage: 110,
   counterGrinderGuardFill: 80,            // Added straight to a guard meter
-  counterMaulDamage: 39,
+  counterMaulDamage: 125,
   counterMaulStagger: 26,
   counterMaulRadius: 150,
-  counterSpitterDamage: 41,
-  counterSpitterReachPx: 190,
+  counterSpitterDamage: 130,
   boltParryStagger: 9,                    // A perfectly parried bolt, whatever the weapon
 
   // Positional slop correction (Baumgarte-style)
@@ -443,12 +446,17 @@ export const SIM_CONFIG = {
   spikeSpinBonusMinOmega: 1.2,
   spikeSpinBonusSlope: 0.1,
   spikeSpinBonusMax: 0.42,
-  spikeBaseRawDamageCap: 40,
-  spikeTotalRawDamageCap: 48,
+  spikeBaseRawDamageCap: 60,
   spikeContactCooldownTicks: 16,
   spikeThrustReachPx: 30,
-  spikeThrustMinSpeed: 260,       // A thrust hits at least as hard as a strike at this speed
-  spikeThrustCooldownTicks: 36,
+  // A thrust makes its own speed, so its damage does not depend on the class
+  spikeThrustMinSpeed: 120,       // Tapped
+  spikeThrustMaxSpeed: 700,       // Fully charged: about as fast as a dash
+  spikeChargeTicks: 40,
+  spikeThrustChargeReachPx: 60,   // Extra reach at full charge
+  spikeThrustSurgeSpeed: 900,     // Carries the body about 65px forward at full charge
+  spikeThrustCooldownTicks: 30,
+  spikeRamMinSpeed: 200,          // Slower contact is leaning, not ramming
   spikeThrustAnimTicks: 9,        // The visible part of the thrust, at the start of its recharge
   grinderClampReachPx: 26,
 
@@ -494,6 +502,69 @@ export const SIM_CONFIG = {
   grappleAllyPullImpulse: 5200,
 } as const;
 
+/** Escorts and what they do together. */
+export const ESCORT_CONFIG = {
+  hpMult: { NORMAL: 1.0, HARD: 1.4, NIGHTMARE: 1.85 },
+  coopHpMult: 1.25,
+  /** How many may wind up or attack at once, and how many of those with a zone or a ring. */
+  attackTokens: { NORMAL: 2, HARD: 3, NIGHTMARE: 4 },
+  zoneTokens: { NORMAL: 1, HARD: 2, NIGHTMARE: 2 },
+  coopExtraTokens: 1,
+  minTicksBetweenRings: 96,
+  /** Hot trails that may lie at once. */
+  maxTrails: { NORMAL: 2, HARD: 3, NIGHTMARE: 3 },
+  wakeRadius: 260,
+  seeRadius: 600,
+  wakeAfterSeenTicks: 360,
+  restTicks: 55,
+  burrowWarnTicks: 42,
+  /** A burrow stays shut while a hunter is this close. */
+  burrowClearRadius: 260,
+  trailDamageFrac: 0.04,
+  trailCooldownTicks: 30,
+  /** What trails, barrages, lures and bursts do to escorts. */
+  trailDamageToEscorts: 40,
+  hazardDamageToEscorts: 60,
+} as const;
+
+export const ELITE_CONFIG = {
+  /** Share of hunts with an elite, or with a large glimmer where there are no waves. */
+  chance: { NORMAL: 0.4, HARD: 0.5, NIGHTMARE: 0.6 },
+  hpMult: 2,
+  sizeMult: 1.15,
+  platedOpenTicks: 180,
+  platedRearArcRad: (150 * Math.PI) / 180,
+  volatileDelayTicks: 60,
+  volatileRadius: 140,
+  volatileDamageFrac: 0.15,
+  splitCount: 2,
+  splitHpFrac: 0.35,
+  splitDamageMult: 0.5,
+  splitSizeMult: 0.72,
+  relentlessGapTicks: 18,
+  relentlessRestMult: 2,
+  linkedCount: 4,
+  linkedSpreadPx: 120,
+} as const;
+
+/** The way to a boss: healing, the current of the Rift, and what it carries. */
+export const APPROACH_CONFIG = {
+  healTicks: 240,
+  healTicksOnKnownGround: 60,
+  /** Boss kills on a tier after which its approach starts further in. */
+  killsForKnownGround: 2,
+  carryVerticalSpeed: 150,
+  currentEndsBeforePx: 320,
+  wreckDamageFrac: 0.08,
+  cableDamageFrac: 0.055,
+  glimmerRadius: 26,
+  pursuerAbovePx: 300,
+  pursuerActEveryTicks: 210,
+  pursuerFollowSpeed: 420,
+  /** It stays away until the hunters have sunk this far. */
+  pursuerArrivesAfterPx: 1000,
+} as const;
+
 export function getOrganRankRadiusMult(organId: OrganId, rank: 1 | 2 | 3 = 1): number {
   if (rank <= 1) return 1.0;
   const step = rank === 3 ? 2 : 1;
@@ -518,9 +589,9 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     recipeParts: ["PINCER_BLADE"],
     slot: "WEAPON",
     role: "Burst Melee",
-    keybindHint: "Hits on contact · hold LMB to thrust",
+    keybindHint: "Tap LMB to jab · hold and release to thrust",
     description:
-      "Calcified horn that hits by itself on contact, harder the faster you move. Holding the weapon button adds thrusts with extra reach. Perfect parry: a riposte thrust that pierces armor.",
+      "Calcified horn. Tap to jab, or hold and release for a lunging thrust that hits just as hard for a slow hunter. Ramming at speed also hurts. Riposte: a thrust that pierces armor.",
     rankPhysicalDesc: [
       "R2: +18% longer spike",
       "R3: +36% longer spike & faster strikes",
@@ -593,7 +664,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     role: "Guard Breaker",
     keybindHint: "Hold LMB, release to slam",
     description:
-      "A crab claw on a haft. Hold to raise it, which slows you down, and release to slam the marked circle: huge stagger. Fills guard meters fastest. Perfect parry: a ground-slam shockwave.",
+      "A crab claw on a haft. Hold to raise it, which slows you down, and release to slam the marked circle: huge stagger. Fills guard meters fastest. Riposte: a ground-slam shockwave.",
     rankPhysicalDesc: ["R2: +14% wider slam", "R3: +28% wider slam & 15% faster wind-up"],
     accentColor: "#d97706",
     mass: 6.5,
@@ -622,8 +693,8 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     role: "Riposte Guard",
     keybindHint: "RMB or R: guard and parry",
     description:
-      "A small barbed guard for exact timing: the perfect-parry window is shorter, but the counter it earns hits twice as hard.",
-    rankPhysicalDesc: ["R2: counters deal 2.35x damage", "R3: counters deal 2.7x damage"],
+      "A small barbed guard for exact timing: the perfect-parry window is shorter, but the ripostes it earns hit twice as hard.",
+    rankPhysicalDesc: ["R2: ripostes deal 2.35x damage", "R3: ripostes deal 2.7x damage"],
     accentColor: "#c084fc",
     mass: 3.4,
     radius: 14,
@@ -694,7 +765,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     role: "Ranged Part-Breaker",
     keybindHint: "LMB, aims at cursor",
     description:
-      "Fires acid globs at the cursor with real recoil. Less damage than melee, but +50% to breakable parts, from any distance. Perfect parry: a point-blank blast.",
+      "Fires acid globs at the cursor with real recoil. Less damage than melee, but +50% to breakable parts, from any distance. Riposte: a point-blank blast.",
     rankPhysicalDesc: [
       "R2: +20% larger glob & pierces +1 target",
       "R3: Twin shot (2 angled piercing globs)",
@@ -753,7 +824,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     role: "Sustained Shredder",
     keybindHint: "Contact · Hold LMB to clamp",
     description:
-      "Heavy mandibles that chew for as long as they stay in contact and wear armor down. Hold the weapon button to clamp on. Perfect parry: a bite that cracks armor.",
+      "Heavy mandibles that chew for as long as they stay in contact and wear armor down. Hold the weapon button to clamp on. Riposte: a bite that cracks armor.",
     rankPhysicalDesc: [
       "R2: +14% wider jaws & faster chew",
       "R3: +28% wider jaws & rapid shred",

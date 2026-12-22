@@ -6,12 +6,16 @@ import { canAfford, getCraftRecipe } from "../sim/economy.ts";
 import { MATERIAL_SPECS } from "../sim/materials.ts";
 import { getNextHunt } from "../sim/progression.ts";
 import { SKILL_ROWS } from "../sim/skills.ts";
-import type { HuntResult, PlayerProfile } from "../sim/types.ts";
+import type { HuntResult, MaterialGain, PlayerProfile } from "../sim/types.ts";
 import { MaterialIcon } from "./MaterialIcon.tsx";
 import { TIER_LABELS } from "./slotLabels.ts";
 
 interface RunSummaryModalProps {
   result: HuntResult;
+  /** What elites and glimmers paid on the way. */
+  prizes: readonly MaterialGain[];
+  /** The next try starts at the still water before the den. */
+  startsAtDen: boolean;
   /** After the rewards were added. */
   profile: PlayerProfile;
   onHuntAgain: () => void;
@@ -20,6 +24,8 @@ interface RunSummaryModalProps {
 
 export const RunSummaryModal: React.FC<RunSummaryModalProps> = ({
   result,
+  prizes,
+  startsAtDen,
   profile,
   onHuntAgain,
   onReturnToHub,
@@ -40,6 +46,21 @@ export const RunSummaryModal: React.FC<RunSummaryModalProps> = ({
       return recipe && canAfford(profile.materials, recipe);
     });
   });
+
+  const renderGain = (m: MaterialGain, i: number): React.ReactNode => (
+    <div key={i} className="flex items-center gap-3 text-sm">
+      <MaterialIcon id={m.id} className="w-6 h-6 shrink-0" />
+      <span className="flex-1 min-w-0 text-slate-100">
+        {MATERIAL_SPECS[m.id].name}
+        <span className="text-xs text-slate-400">
+          {" "}
+          {TIER_LABELS[m.tier]}
+          {m.note ? `, ${m.note.toLowerCase()}` : ""}
+        </span>
+      </span>
+      <span className="font-mono tabular-nums text-cyan-200">+{m.count}</span>
+    </div>
+  );
 
   return (
     <div className="fixed inset-0 z-50 bg-[#02070d]/82 backdrop-blur-sm flex items-center justify-center p-4">
@@ -110,20 +131,7 @@ export const RunSummaryModal: React.FC<RunSummaryModalProps> = ({
           {result.victory ? (
             <div className="flex flex-col gap-2">
               <span className="text-xs font-semibold text-slate-400">Materials</span>
-              {result.materials.map((m) => (
-                <div key={m.id} className="flex items-center gap-3 text-sm">
-                  <MaterialIcon id={m.id} className="w-6 h-6 shrink-0" />
-                  <span className="flex-1 min-w-0 text-slate-100">
-                    {MATERIAL_SPECS[m.id].name}
-                    <span className="text-xs text-slate-400">
-                      {" "}
-                      {TIER_LABELS[m.tier]}
-                      {m.note ? `, ${m.note.toLowerCase()}` : ""}
-                    </span>
-                  </span>
-                  <span className="font-mono tabular-nums text-cyan-200">+{m.count}</span>
-                </div>
-              ))}
+              {result.materials.map(renderGain)}
               {craftable.length > 0 && (
                 <p className="text-xs text-emerald-200 pt-1">
                   Ready to craft or upgrade: {craftable.map((id) => ORGAN_SPECS[id].name).join(", ")}
@@ -131,7 +139,14 @@ export const RunSummaryModal: React.FC<RunSummaryModalProps> = ({
               )}
             </div>
           ) : (
-            <p className="text-xs text-slate-300">Beat the boss to earn materials.</p>
+            <p className="text-xs text-slate-300">Beat the boss to earn its materials.</p>
+          )}
+
+          {prizes.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-semibold text-slate-400">Found on the way, yours either way</span>
+              {prizes.map(renderGain)}
+            </div>
           )}
 
           {/* Actions */}
@@ -148,7 +163,7 @@ export const RunSummaryModal: React.FC<RunSummaryModalProps> = ({
               className="h-11 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-display font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
-              Hunt Again
+              {startsAtDen ? "Back to the Den" : "Hunt Again"}
             </button>
           </div>
         </div>

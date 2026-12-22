@@ -62,7 +62,7 @@ function escapes(bossId: BossId, difficulty: BossDifficulty, move: BossMoveSpec,
     playerBlueprint: createStarterBlueprint("BASTION"),
     bossId,
     difficulty,
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves: false,
   });
   const boss = sim.getBoss()!;
@@ -178,7 +178,7 @@ function checkSoloCoopMoves(): void {
           ...(isDuo ? { allyBlueprint: createStarterBlueprint("LANCER") } : {}),
           bossId,
           difficulty,
-          skipWaves: true,
+          skipApproach: true,
           autoCycleBossMoves: false,
         });
         sim.step(makeInput());

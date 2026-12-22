@@ -42,7 +42,7 @@ function fight(
     playerModifiers: { ...NO_MODS, hpMult: opts.hpMult ?? 1 },
     bossId: opts.bossId ?? "CARAPACE_TYRANT",
     difficulty,
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves: false,
   });
   if (opts.phase === 2) {
@@ -263,7 +263,7 @@ function checkFortress(): void {
     playerModifiers: { ...NO_MODS, hpMult: 1000 },
     bossId: "CARAPACE_TYRANT",
     difficulty: "NIGHTMARE",
-    skipWaves: true,
+    skipApproach: true,
   });
   const boss = auto.getBoss()!;
   boss.hp = boss.maxHp * 0.4;
@@ -286,7 +286,7 @@ function checkReinforcements(): void {
       playerModifiers: { ...NO_MODS, hpMult: 1000 },
       bossId: "CARAPACE_TYRANT",
       difficulty,
-      skipWaves: true,
+      skipApproach: true,
     });
     const plan = getBossSpec("CARAPACE_TYRANT", "HARD").reinforcements!;
     let most = 0;

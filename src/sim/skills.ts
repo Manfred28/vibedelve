@@ -186,9 +186,9 @@ export const SKILL_NODES: readonly SkillNode[] = [
     body: "BASTION",
     bossId: "CARAPACE_TYRANT",
     name: "Shatter",
-    description: `Perfect parries deal +${pct(C.shatterBonus)} stagger, and their counters +${pct(C.shatterBonus)} part damage.`,
+    description: `Perfect parries deal +${pct(C.shatterBonus)} stagger, and ripostes +${pct(C.shatterBonus)} part damage.`,
     mods: {
-      A: "Perfectly parrying a part's attack lands your counter on that part.",
+      A: "Perfectly parrying a part's attack lands your riposte on that part.",
       B: `A stagger break within ${sec(C.shatterWindowTicks)} of a perfect parry lasts ${sec(C.shatterExtendTicks)} longer.`,
     },
   },
@@ -210,7 +210,7 @@ export const SKILL_NODES: readonly SkillNode[] = [
     name: "Anchor",
     description: "While guarding, nothing can push or pull you.",
     mods: {
-      A: `Holding your guard for ${sec(C.anchorHoldTicks)} gives your next counter +${pct(C.anchorCounter)} damage.`,
+      A: `Holding your guard for ${sec(C.anchorHoldTicks)} gives your next perfect parry's riposte +${pct(C.anchorCounter)} damage.`,
       B: `Your rally window lasts ${sec(C.anchorRallyTicks)} for as long as you stand still.`,
     },
   },

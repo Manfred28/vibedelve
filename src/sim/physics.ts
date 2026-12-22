@@ -1,10 +1,13 @@
 import {
   CORE_BODY_PLANS,
   ORGAN_SPECS,
+  APPROACH_CONFIG,
   SIM_CONFIG,
   getOrganRankRadiusMult,
 } from "../config.ts";
 import { wrapAngleRad } from "./angles.ts";
+import { pullIntoWater } from "./levels/geometry.ts";
+import type { Capsule, PlannedCarry } from "./levels/types.ts";
 import { getGuardParams } from "./guard.ts";
 import { SKILL_CONFIG } from "./skills.ts";
 import { createSkillState, isAnchored } from "./skillEffects.ts";
@@ -233,6 +236,7 @@ export function createCreatureEntity(params: {
     guardWasPressed: false,
     rallyHp: 0,
     rallyTicks: 0,
+    riposteTicks: 0,
     cloakTicks: 0,
     lungeChargeTicks: 0,
     lungeActive: false,
@@ -682,24 +686,47 @@ export function stepBossKinematicTranslate(
 }
 
 /**
- * Force-based steering for mobile minor wave enemies (non-immovable so players can knock them around).
+ * Force-based steering for escorts toward a velocity (non-immovable so players can knock them around).
+ * During a charge they hold its speed instead, on top of the `drift` of a current.
  */
-export function applyMinorEnemySteeringForces(
-  enemy: CreatureEntity,
-  dirX: number,
-  dirY: number,
-  targetSpeed: number
-): void {
+export function applyMinorEnemySteeringForces(enemy: CreatureEntity, vx: number, vy: number, drift = 0): void {
   if (enemy.immovable) return;
-  const desiredVx = dirX * targetSpeed;
-  const desiredVy = dirY * targetSpeed;
-  const gain = enemy.totalMass * 8.5;
+  if (enemy.dashActiveTicks > 0) {
+    applyVelocityServo(
+      enemy,
+      enemy.dashDirX * enemy.dashTargetSpeed,
+      enemy.dashDirY * enemy.dashTargetSpeed + drift,
+      26
+    );
+    return;
+  }
+  applyVelocityServo(enemy, vx, vy + drift, 7);
+}
+
+/** An escort's own burst: a hop, a skim or a lunge. */
+export function launchCharge(body: CreatureEntity, angle: number, distancePx: number, durationTicks: number): void {
+  launchBurst(body, { x: Math.cos(angle), y: Math.sin(angle) }, distancePx, durationTicks);
+}
+
+/** Whether a current has hold of a body. */
+export function isCarried(carry: PlannedCarry | undefined, body: { x: number; y: number }): carry is PlannedCarry {
+  return (
+    carry !== undefined &&
+    body.y >= carry.top &&
+    body.y <= carry.bottom &&
+    Math.abs(body.x - carry.x) <= carry.halfWidth
+  );
+}
+
+/** Pushes a body toward a velocity, and holds it there against the drag of the water. */
+function applyVelocityServo(body: CreatureEntity, vx: number, vy: number, gain: number): void {
+  const drag = SIM_CONFIG.linearDampingRate;
   applyForceAtWorldPoint(
-    enemy,
-    (desiredVx - enemy.vx) * gain,
-    (desiredVy - enemy.vy) * gain,
-    enemy.x,
-    enemy.y
+    body,
+    body.totalMass * ((vx - body.vx) * gain + vx * drag),
+    body.totalMass * ((vy - body.vy) * gain + vy * drag),
+    body.x,
+    body.y
   );
 }
 
@@ -710,14 +737,16 @@ export function applyCoreControlForces(
   body: CreatureEntity,
   input: ControlInput,
   autoAimAngle?: number,
-  dragEnabled = true
+  dragEnabled = true,
+  current?: PlannedCarry
 ): void {
   if (body.immovable) return;
+  const carry = isCarried(current, body) ? current : undefined;
 
   // During active Dash: sustain dash velocity against hydrodynamic drag cleanly
   if (body.dashActiveTicks > 0) {
     const desiredVx = body.dashDirX * body.dashTargetSpeed;
-    const desiredVy = body.dashDirY * body.dashTargetSpeed;
+    const desiredVy = body.dashDirY * body.dashTargetSpeed + (carry?.speed ?? 0);
     const gain = body.totalMass * 26;
     applyForceAtWorldPoint(
       body,
@@ -741,6 +770,16 @@ export function applyCoreControlForces(
       (wn * wn * angleErr - 2 * SIM_CONFIG.mouseAimDampingRatio * wn * body.angularVelocity);
     const maxTau = SIM_CONFIG.maxMouseTurnTorque * body.turnTorqueMult;
     applyTorque(body, Math.max(-maxTau, Math.min(maxTau, tau)));
+    return;
+  }
+
+  if (carry) {
+    // The current takes everyone down at one speed; swimming only leans, the same for both classes
+    const len = Math.max(1, Math.hypot(input.moveX, input.moveY));
+    const side = input.scheme === "TANK" ? Math.max(-1, Math.min(1, input.turn)) : input.moveX / len;
+    const up = input.scheme === "TANK" ? -Math.max(-1, Math.min(1, input.throttle)) : input.moveY / len;
+    applyVelocityServo(body, side * carry.steer, carry.speed + up * APPROACH_CONFIG.carryVerticalSpeed, 14);
+    applyAimTorque(body, input, autoAimAngle, 0, 0);
     return;
   }
 
@@ -874,9 +913,19 @@ export function applyCoreControlForces(
     );
   }
 
-  // Facing: cursor in MOUSE_AIM, otherwise auto-face
+  applyAimTorque(body, input, autoAimAngle, rawMx, rawMy);
+}
+
+/** Facing: the cursor in MOUSE_AIM, otherwise the boss or the way the body swims. */
+function applyAimTorque(
+  body: CreatureEntity,
+  input: ControlInput,
+  autoAimAngle: number | undefined,
+  rawMx: number,
+  rawMy: number
+): void {
   if (
-    scheme === "MOUSE_AIM" &&
+    (input.scheme ?? "MOUSE_AIM") === "MOUSE_AIM" &&
     input.hasAimTarget &&
     input.aimWorldX !== undefined &&
     input.aimWorldY !== undefined
@@ -896,8 +945,9 @@ export function applyCoreControlForces(
     return;
   }
 
+  const inertiaScale = Math.max(0.75, Math.min(2.2, Math.sqrt(body.momentOfInertia / 14000)));
   // KEYBOARD fallback: auto-face boss or movement direction
-  const hasDesiredAngle = autoAimAngle !== undefined || moveLen > 0.05;
+  const hasDesiredAngle = autoAimAngle !== undefined || Math.hypot(rawMx, rawMy) > 0.05;
   if (hasDesiredAngle) {
     const absOmega = Math.abs(body.angularVelocity);
     const fadeStart = SIM_CONFIG.directionalAutoFaceSpinFadeStart;
@@ -1071,6 +1121,24 @@ function enforceHardContainment(body: CreatureEntity, arenaRadius: number): void
   }
 }
 
+/** The same for a place made of shapes. */
+function enforceWaterContainment(body: CreatureEntity, water: readonly Capsule[]): void {
+  if (body.immovable) return;
+  const to = pullIntoWater(water, body.x, body.y, body.coreRadius);
+  if (!to) return;
+  const dx = body.x - to.x;
+  const dy = body.y - to.y;
+  const d = Math.hypot(dx, dy);
+  body.x = to.x;
+  body.y = to.y;
+  if (d < 1e-6) return;
+  const outVel = (body.vx * dx + body.vy * dy) / d;
+  if (outVel > 0) {
+    body.vx -= (outVel * 1.15 * dx) / d;
+    body.vy -= (outVel * 1.15 * dy) / d;
+  }
+}
+
 function collectColliders(body: CreatureEntity): CircleCollider[] {
   const list: CircleCollider[] = [
     {
@@ -1132,6 +1200,7 @@ export function stepPhysicsSubsteps(params: {
   const dragEnabled = options?.dragEnabled ?? true;
   const arenaContainmentEnabled = options?.arenaContainmentEnabled ?? true;
   const testDriveRadius = options?.testDriveContainmentRadius;
+  const approach = options?.approach;
   const substeps = SIM_CONFIG.substeps;
   const subDt = SIM_CONFIG.subDt;
   const contacts: ContactEvent[] = [];
@@ -1148,7 +1217,9 @@ export function stepPhysicsSubsteps(params: {
       c.torque = 0;
       applySubstepForces(c, subDt);
 
-      if (arenaContainmentEnabled && testDriveRadius === undefined) {
+      if (approach) {
+        c.inAbyssalCurrent = false;
+      } else if (arenaContainmentEnabled && testDriveRadius === undefined) {
         applySoftAbyssalCurrent(c, arenaRadius, currentStartRadius);
       }
 
@@ -1247,6 +1318,8 @@ export function stepPhysicsSubsteps(params: {
             c.vy -= (1 + SIM_CONFIG.testDriveWallRestitution) * vn * ny;
           }
         }
+      } else if (approach) {
+        enforceWaterContainment(c, approach.water);
       } else if (arenaContainmentEnabled) {
         enforceHardContainment(c, arenaRadius);
       }
@@ -1376,7 +1449,7 @@ export function stepPhysicsSubsteps(params: {
       // 4. Creature vs Static Arena Toys (Reef Rocks / Anchor Pylons)
       for (let i = 0; i < creatures.length; i++) {
         const c = creatures[i];
-        if (!c.alive || c.immovable) continue;
+        if (!c.alive || c.immovable || c.ignoresWalls) continue;
         const colliders = collectColliders(c);
         for (let t = 0; t < arenaToys.length; t++) {
           const toy = arenaToys[t];
