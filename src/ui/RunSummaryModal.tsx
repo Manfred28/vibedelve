@@ -65,7 +65,8 @@ export const RunSummaryModal: React.FC<RunSummaryModalProps> = ({
                 {bossSpec.name}
               </h2>
               <div className="text-xs text-slate-400 mt-0.5 font-mono tabular-nums">
-                {result.difficulty} · {timeStr} · {result.breaksAchieved} part{result.breaksAchieved === 1 ? "" : "s"} broken
+                {result.difficulty} · {timeStr}
+                {result.victory && ` · ${result.breaksAchieved} part${result.breaksAchieved === 1 ? "" : "s"} broken`}
               </div>
             </div>
             {result.victory && (
@@ -106,33 +107,32 @@ export const RunSummaryModal: React.FC<RunSummaryModalProps> = ({
             </div>
           )}
 
-          <div className="flex flex-col gap-2">
-            <span className="text-xs font-semibold text-slate-400">Materials</span>
-            {result.materials.length === 0 && (
-              <p className="text-xs text-slate-300">
-                None. Materials need a kill; a failed hunt only gives Essence.
-              </p>
-            )}
-            {result.materials.map((m) => (
-              <div key={m.id} className="flex items-center gap-3 text-sm">
-                <MaterialIcon id={m.id} className="w-6 h-6 shrink-0" />
-                <span className="flex-1 min-w-0 text-slate-100">
-                  {MATERIAL_SPECS[m.id].name}
-                  <span className="text-xs text-slate-400">
-                    {" "}
-                    {TIER_LABELS[m.tier]}
-                    {m.note ? `, ${m.note.toLowerCase()}` : ""}
+          {result.victory ? (
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-semibold text-slate-400">Materials</span>
+              {result.materials.map((m) => (
+                <div key={m.id} className="flex items-center gap-3 text-sm">
+                  <MaterialIcon id={m.id} className="w-6 h-6 shrink-0" />
+                  <span className="flex-1 min-w-0 text-slate-100">
+                    {MATERIAL_SPECS[m.id].name}
+                    <span className="text-xs text-slate-400">
+                      {" "}
+                      {TIER_LABELS[m.tier]}
+                      {m.note ? `, ${m.note.toLowerCase()}` : ""}
+                    </span>
                   </span>
-                </span>
-                <span className="font-mono tabular-nums text-cyan-200">+{m.count}</span>
-              </div>
-            ))}
-            {craftable.length > 0 && (
-              <p className="text-xs text-emerald-200 pt-1">
-                Ready to craft or upgrade: {craftable.map((id) => ORGAN_SPECS[id].name).join(", ")}
-              </p>
-            )}
-          </div>
+                  <span className="font-mono tabular-nums text-cyan-200">+{m.count}</span>
+                </div>
+              ))}
+              {craftable.length > 0 && (
+                <p className="text-xs text-emerald-200 pt-1">
+                  Ready to craft or upgrade: {craftable.map((id) => ORGAN_SPECS[id].name).join(", ")}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-slate-300">Beat the boss to earn materials.</p>
+          )}
 
           {/* Actions */}
           <div className="grid grid-cols-2 gap-2.5 pt-2">
