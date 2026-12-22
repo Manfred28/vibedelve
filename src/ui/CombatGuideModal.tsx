@@ -167,7 +167,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     category: "ARENA",
     icon: Anchor,
     summary: `Urchins, hot pools and live wires each cost ${pct(SIM_CONFIG.rimHazardDamageFrac)} of your health per touch. Lancer's ${ORGAN_SPECS.GRAPPLE.name} pulls you to whatever the hook hits, or pulls an ally to you.`,
-    lookFor: "Hexagonal pylons and rocks. Both stop you, and both can be hooked.",
+    lookFor: "Hexagonal pylons and rocks. Both stop you, and both can be hooked. Rocks stop a boss as well: it has to walk around them.",
     howToUse: `Hook a pylon to leave a danger zone, or the boss to close in. Stay next to a downed ally for ${sec(SIM_CONFIG.allyReviveTicks, 1)}s to revive them. Alone, you get back up once per fight.`,
     stats: "Grapple goes in a Lancer mobility slot",
   },

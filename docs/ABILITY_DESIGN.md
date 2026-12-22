@@ -1,0 +1,237 @@
+# Ability design: the framework
+
+**Status: draft, being workshopped. Nothing here is built yet.** Numbers marked *(proposed)* have not been tested.
+
+This covers organs in the Ability slot: Lancer has one, Bastion two. The catalogue is [`ORGANS.md`](ORGANS.md). Boss rules in [`BOSS_DESIGN.md`](BOSS_DESIGN.md) win where the two disagree.
+
+## What the slot is for
+
+**An ability is a button you save for the right moment, and it visibly changes the fight when you press it.**
+
+Weapons are what you do all the time. Mobility and guard are how you survive. An ability is a decision: now, or in five seconds?
+
+## Rules
+
+1. **One job.** Say it as one verb with the boss as its object: "knock it out of its attack", "plant a bomb in it". If it needs "and", cut half.
+2. **A right moment.** Every ability names the moment it is best, and the player can see that moment coming. Used well it is worth at least 1.5 times as much as when pressed on cooldown *(proposed)*.
+3. **The boss shows it.** The effect is visible on the boss or in the fight, not only on a bar. An ability that only adds a number is not finished.
+4. **Both classes.** Every ability works for Lancer and Bastion. They may use it differently, but it is not clearly worse for one of them. A charge counts time or actions, never speed: speed is Lancer's strength.
+5. **Never a replacement.** An ability does not do a weapon's, dash's or guard's job better than they do. Pressing it on cooldown is never the main source of damage.
+6. **It never solves the boss.** Moves must still be answered. What an ability can cancel follows [the warning colors](#what-can-be-cancelled).
+7. **Ranks change use, not only size.** At least one rank adds or changes something the player does. "+20% radius" alone is not a rank.
+8. **Wasted presses are clear.** Hitting nothing looks and sounds different from landing.
+
+## What can be cancelled
+
+The warning color tells the player, so there is nothing to memorize.
+
+| Warning | Cancellable during the wind-up |
+|---|---|
+| Yellow, parryable | Yes |
+| Orange (vermilion), unparryable | Yes *(proposed)*. It is what makes a cancel worth taking on Bastion, who already parries yellow |
+| Blue wave, stack, spread | Yes *(proposed)*. Same rule: only black refuses |
+| **Black, new: unstoppable** | **No.** The boss is committed: do what the move asks |
+
+- **Unstoppable moves are the named checks,** the long set pieces that come at fixed boss HP: Shell Fortress (6s), Caldera Eruption and Abyssal Maw (3.5s each). The rule comes from data (`atHpFracs`), never from a boss or move id.
+- **Look *(proposed)*:** a pale ash area that fills with black, a bone-colored spiked rim, and crimson cracks that spread with the black until they reach the rim. It starts with no red at all, so it never opens looking like the orange warning. Black alone disappears on our floors, which are nearly black, so the ash and the rim carry the contrast. The spikes keep it apart from the calm white ring of a safe place.
+- **The boss shows it too:** its body darkens and the same crimson cracks run over it for the whole wind-up. That says "cannot be stopped" better than any floor symbol.
+- **Unstoppable does not mean unanswerable.** Abyssal Maw can still be parried: the warning is black during the pull, and the jaws flash yellow when the parry window opens. Breaking the Lure still ends it.
+- An ability used on an unstoppable move still deals its damage, and its shockwave visibly breaks against the boss.
+- A cancel only works before the hit. Once a move is active, it is answered the normal way.
+- A cancelled string ends. The cancel itself is the opening.
+
+## Cooldown and impact
+
+Cooldown is a guideline. What matters is that rarer buttons do more. A fight lasts 120–150s.
+
+| Band | Cooldown | Uses per fight | What one use should feel like |
+|---|---|---|---|
+| Quick | 6–12s | 10–20 | A useful trick with a skill condition: a charge, an aim, a position |
+| **Standard** | **15–25s** | **5–9** | Changes the next few seconds. The default |
+| Heavy | 40–60s | 2–3 | A highlight of the fight |
+
+Nothing Heavy is planned yet. Quick and Heavy abilities state in their sheet why they leave the default. A Quick ability needs a condition besides its cooldown, or it is just pressed on repeat.
+
+Bastion's two abilities share no lockout. Chaining them is part of its fun, so budgets are also checked for the pair.
+
+**Budget *(proposed)*, per ability:**
+
+- At most 15% of the player's damage in a fight, or 20% for one whose only job is damage.
+- At most one extra topple per fight.
+- **Stagger is a share of the boss's current bar, not a flat number.** The bar runs from 220 on the Angler to 380 on the crab, is 1.85 times larger on Hard and 2.95 times on Nightmare, and grows after every topple. A flat number that feels good on Normal is lost on Nightmare.
+
+## Feedback
+
+Every ability has all five. Numbers come from config.
+
+| Beat | Requirement |
+|---|---|
+| Ready | A sound and a glow on the organ itself, noticeable without looking at the HUD |
+| Press | The organ moves or swells at once, on the same tick |
+| Impact | Hit-stop and screen shake scaled to the band, and its own sound |
+| Boss reaction | A pose or movement: it reels, flinches, or carries something on its body |
+| Consequence | The bar that changed shows the chunk: it flashes, then drains or fills |
+
+- Effects draw below telegraphs and never hide one.
+- Nothing yellow. Yellow means parryable.
+- Effects on the boss do not hide its parts or its weak point.
+
+## Current abilities against these rules
+
+Measured with the realistic bot on Crab Hard at Expected gear, 10 fights each, Bone Spike equipped. The bot presses abilities whenever it is close, so this shows their value on cooldown, not with good timing.
+
+| Ability | Uses per fight, Lancer / Bastion | Share of damage | Fight length | Main problem |
+|---|---|---|---|---|
+| None | — | — | 136s / 148s | |
+| Bumper Sac | 29 / 22 | 6% / 5% | 176s / 130s | No moment, no boss reaction, flat stagger |
+| Volatile Blister | 16 / 18 | 9% / 13% | 126s / 120s | Same button as the Bumper, with more damage |
+| Voltaic Node | 46 / 23 | 27% / 9% | 88s / 124s | A second weapon on Lancer |
+| Ink Cloak | 8 / 8 | — | 142s / 137s | Clear job; nothing happens beyond the saved HP |
+
+Bots replay hunts to get their gear, so different abilities can also mean different weapon ranks. The Bumper and Bone Spike share a material, which may explain Lancer's slow fights with it.
+
+## Proposed redesigns
+
+### Bumper Sac: knock the boss out of its attack
+
+All numbers *(proposed)*.
+
+1. **Verb:** interrupt.
+2. **Moment:** any wind-up that is not black. The pose is the cue, so no extra marker is needed.
+3. **Effect,** a shockwave around you, as today:
+
+   | Pressed | Result |
+   |---|---|
+   | During a wind-up | The attack and its string end. The boss reels for 1s. Stagger bar +15% |
+   | In the last 0.3s of a wind-up | **Clutch:** the same, but it reels for 1.8s and the bar gains 25% |
+   | Any other time | Stagger bar +5%, no reel |
+   | On an unstoppable move | Damage only |
+   | Nothing in reach | A dull puff, and half the cooldown back |
+
+   Minor enemies are thrown back, and an ally is bumped clear, as today.
+4. **Cooldown:** 20s, Standard.
+5. **Lancer / Bastion:** Lancer interrupts to stay on the boss instead of dodging away. Bastion uses it on orange attacks, or to follow a parry with a second opening.
+6. **Ranks:** R2: the reel lasts 0.5s longer. R3: a clutch interrupt gives back 5s of the cooldown. Today's ranks only widen the wave.
+7. **Feedback:**
+   - Ready: the sac swells and pulses, with a low gulp.
+   - Press: it squeezes flat on the same tick.
+   - Impact: a hard ring, hit-stop of 5 ticks (8 on a clutch), screen shake, a deep thump.
+   - Boss: thrown out of its pose and shoved back a little, limbs loose. The floor marker shatters.
+   - Bar: the gained chunk flashes white, then settles.
+8. **Overlap:** a parry also answers an attack, but only yellow ones, only for Bastion, and with no cooldown. The Bumper costs 20s and works on orange. The Maul remains the best steady stagger.
+9. **Source:** crab, first ability most players craft. It must therefore be the clearest one.
+
+**Watch for:** a reel is not a topple, so it deals no bonus damage by itself. In co-op, two Bumpers must not chain-lock a boss: after an interrupt, the boss cannot be interrupted again for 6s.
+
+### Volatile Blister: plant a bomb in it
+
+All numbers *(proposed)*. Damage is before gear and weak-point multipliers.
+
+1. **Verb:** plant.
+2. **Moment:** the start of an opening you know is coming: a long recovery, a topple, your own interrupt.
+3. **Effect:** sticks to the boss or part you touch, for 4s. Damage you or an ally deal to the boss swells it through three visible sizes, then it bursts where it sits.
+
+   | Size at the burst | Damage |
+   |---|---|
+   | Small, not fed | 50 |
+   | Swollen | 100 |
+   | Full | 160, and it bursts at once |
+
+   On a part, the burst hits that part. If it cannot stick, nothing is spent.
+4. **Cooldown:** 18s from planting, Standard. Today's Blister does 60 about every 8s, so a fully fed one gives slightly more over a fight, and an unfed one much less.
+5. **Lancer / Bastion:** it swells by damage, not by number of hits, so a riposte or a full Maul slam feeds it as well as a Lancer flurry.
+6. **Ranks:** R2: press again to burst it early. R3: its fuse pauses while the boss reels or is toppled.
+7. **Feedback:**
+   - Ready: it glows and throbs on your body.
+   - Press: it tears off with a wet snap and leaves an empty socket until it regrows.
+   - Impact: each size step swells and beeps higher. The full burst has hit-stop of 7 ticks, shake and a deep boom.
+   - Boss: carries it visibly, then flinches away from the burst.
+   - Bar: the HP chunk flashes.
+8. **Overlap:** the only ability whose job is damage, so it has the 20% budget. The Bumper makes openings; this one cashes them in.
+9. **Source:** Siphon.
+
+**Watch for:** it must never cover a weak point or a part's HP bar.
+
+### Voltaic Node: keep moving, then strike everywhere at once
+
+1. **Verb:** arc.
+2. **Moment:** once charged, when several parts are up, or when a part is nearly broken.
+3. **Effect:** lightning hits the boss for 45 and jumps to every unbroken part for 45 each, from any side and through a raised guard. It fires at full charge only. With no boss in range it hits up to three minor enemies.
+4. **Cooldown:** Quick. A full charge takes 8s spent moving (faster than 60 px/s), however fast you go. Dashes give no bonus. Standing still pauses it and never drains it.
+5. **Lancer / Bastion:** in bot fights on Hard, Lancer moves 74–81% of the time and Bastion 46–63%. That is a charge about every 10–11s for Lancer and 13–17s for Bastion.
+6. **Ranks:** R2: holds a second charge, so you can save up for a moment. R3: a part broken by the arc refunds half a charge.
+7. **Feedback:**
+   - Ready: sparks run over the body and a crackle locks into a steady hum.
+   - Press: the body flashes white.
+   - Impact: a jagged bolt per target, landing one after another within 0.2s, with hit-stop of 4 ticks.
+   - Boss: the struck parts twitch and smoke for a moment.
+   - Bar: every part bar hit flashes together.
+8. **Overlap:** the Spitter wears down one part from range, all the time. This hits all of them, rarely.
+9. **Source:** Angler.
+
+**Watch for:** 27% of Lancer's damage today. The 15% budget counts body and part damage together.
+
+### Ink Cloak: make it hit a ghost
+
+1. **Verb:** trick.
+2. **Moment:** just before a hit you cannot, or do not want to, avoid.
+3. **Effect:** for 1.5s the next hit is negated, as today. **New:** the negated hit leaves an ink double where you were. For 2.5s the boss attacks the double: the rest of its string, or its next attack, goes there. Your next weapon hit breaks the trick unless it lands on the weak point.
+
+   | Pressed | Result |
+   |---|---|
+   | A hit lands in time | Negated, and the double appears |
+   | No hit comes | Nothing, and 40% of the cooldown back |
+   | On a black move | Negates it only if a dash could dodge it. No double |
+4. **Cooldown:** 20s, Standard.
+5. **Lancer / Bastion:** Lancer uses the double to reach the rear. Bastion gets an answer to orange hits and time for a charged weapon.
+6. **Ranks:** R2: the double lasts for one more attack. R3: the first hit after the trick deals +40%.
+7. **Feedback:**
+   - Ready: ink drips off the body.
+   - Press: the body turns to a dark outline, with a muffled sound.
+   - Impact: the hit bursts the outline into ink. Short slow-down, no shake: this one is quiet.
+   - Boss: visibly turns to the double, and its floor marker aims there.
+   - Bar: your HP bar outlines the damage you did not take.
+8. **Overlap:** a parry is free but only for yellow. A dash avoids the hit but leaves the boss on you.
+9. **Source:** Angler.
+
+**Watch for:** in co-op the double also pulls the boss off an ally, which is good, but two cloaks must not keep it busy for good: one double at a time.
+
+### How they fit together
+
+| | Bumper | Blister | Voltaic | Ink Cloak |
+|---|---|---|---|---|
+| You press it | Late in a wind-up | At the start of an opening | When parts are up | Just before a hit |
+| You get | An opening | Damage in one | Progress on breaks | Safety, then position |
+
+Bastion's six pairs should each suggest a plan. Bumper and Blister: make an opening, then fill it. Cloak and Blister: plant it while the boss fights a ghost. Voltaic and Blister: soften the parts, then finish one. A pair with no plan is a sign that one of the two is too narrow.
+
+## Still open
+
+- **Bastion's feel** beyond its abilities is a separate workshop.
+- **Class weapons** come after the abilities.
+
+## Ability sheet
+
+Written before the code, one per ability, in this file.
+
+1. **Verb:** the job in one line.
+2. **Moment:** when it is best, and how the player sees it coming.
+3. **Effect:** when timed well, and when not.
+4. **Band and cooldown,** with a reason if not Standard.
+5. **Lancer / Bastion:** how each uses it.
+6. **Ranks:** what each one changes in use.
+7. **Feedback:** the five beats.
+8. **Overlap:** the closest existing organ, and why this is different.
+9. **Availability and source boss.**
+
+## Review
+
+| Question | Checked by |
+|---|---|
+| Is good timing worth 1.5 times pressing on cooldown? | Two bots: one on cooldown, one timed (not built) |
+| Is it within the damage and topple budget, on every boss and tier? | `sim:balance` (not built) |
+| Is it close in value for both classes? | `sim:balance` (not built) |
+| Can it cancel an unstoppable move? | `sim:contract` (not built) |
+| With the HUD hidden, can you tell that it landed and what it did? | Your eyes |
+| Can you still read a telegraph under it? | Your eyes |
+| Did you ever hold it for a better moment? | Playtest. If never, it fails rule 2 |

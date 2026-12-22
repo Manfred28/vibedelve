@@ -416,3 +416,13 @@ Decision by the designer: some gearing, but not a big deal. No values changed.
 - **Crusher Grab** and its string start on Hard. The realistic bots saw it 3–4 times per fight on Normal and were never caught, so it was one more lane to leave. On Normal the crab now has two strings, and nothing in front of it that a parry does not answer. A parked Bastion still wins 0 of 10 there.
 - **Result:** both-class averages, tuning seeds, Normal / Hard / Nightmare: crab `139 / 138 / 134s`, Siphon `110 / 128 / 131s`, Angler `134 / 129 / 131s`. Realistic bots win 9–10 of 10 everywhere. Full gate passes.
 - **Watch:** a parked Bastion now wins 3 of 10 on Angler Normal (was 1) and 6 of 10 on Nightmare (was 5). Those cells are report-only until the Angler is redesigned.
+
+### After V2 — The crab's arena takes part
+The arena is now a choice in `BOSS_DESIGN.md`, from Backdrop to Central. The crab's is Active.
+
+- **Rocks stop bosses.** Before, the crab stood inside a rock for 5–13% of the fight. Now never, except up to 6px as it crashes. It walks around them, and never stood still beside one for longer than half a second.
+- **Rock radius:** `48 / 48 / 48` → `48 / 60 / 78`, and the southern one moved from `(10, 340)` to `(10, 350)`.
+- **Result, realistic bots:** 10 of 10 on every tier, tuning and holdout, at 111–169s. Rock crashes per fight changed from 2.6 / 1.8 / 2.4 to 2.0 / 1.0 / 1.7 (Lancer, by tier) and from 0.8 / 0.6 / 0.4 to 1.4 / 0.7 / 0.5 (Bastion). The bots do not bait into rocks on purpose.
+- **Watch:** Entry gear on Nightmare over 45 seeds: Lancer 36 → 29 wins, Bastion 28 → 25. Both stay above the goal of half.
+- **Checks:** the wave check for a Bastion that swims straight away now runs without rocks, because it measures the wave. With them, a Bastion that flees into the 60px shell is pinned: the step window on Nightmare falls to 1 tick. The check that some direction gets away still runs with the rocks in place. The skitter check also moved to open water.
+- Bug found by the new rock check: circling led the crab back the way it came, so it stayed on one side of a rock for good.

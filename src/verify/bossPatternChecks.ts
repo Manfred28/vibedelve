@@ -4,6 +4,7 @@ import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
 import { createStarterBlueprint } from "../sim/loadout.ts";
+import { ARENA_MAPS } from "../sim/maps.ts";
 import { resolvePerfectParry } from "../sim/parry.ts";
 import { getBaseMaxHp, wrapAngleRad } from "../sim/physics.ts";
 import type { BossDifficulty, BossId, CreatureEntity } from "../sim/types.ts";
@@ -344,7 +345,46 @@ function checkDashBoost(): void {
   assert(boosted.px > plain.px * 1.15, `A step must leave Bastion faster (${plain.px.toFixed(0)} vs ${boosted.px.toFixed(0)}px in 1s)`);
 }
 
+/** Terrain has the same rules for both sides: rocks stop a boss too, but it finds its way around them. */
+function checkRocksStopBosses(): void {
+  const { rocks } = ARENA_MAPS.CARAPACE_TRENCH;
+  rocks.forEach((rock, i) => {
+    const sim = fight("CARAPACE_TYRANT", "NORMAL");
+    const [boss, p] = [sim.getBoss()!, sim.getPlayer()];
+    const gap = (): number => Math.min(...rocks.map((r) => Math.hypot(boss.x - r.x, boss.y - r.y) - r.radius)) - boss.coreRadius;
+    const place = (c: CreatureEntity, offset: number): void => {
+      const d = Math.hypot(rock.x, rock.y);
+      c.x = rock.x + (rock.x / d) * offset;
+      c.y = rock.y + (rock.y / d) * offset;
+    };
+    // A hunter exactly behind the rock: the worst case for getting stuck
+    place(boss, -260);
+    let least = Infinity;
+    let reachedAt = -1;
+    for (let t = 0; t < 600 && reachedAt < 0; t++) {
+      place(p, 230);
+      p.vx = 0;
+      p.vy = 0;
+      sim.step(makeInput());
+      least = Math.min(least, gap());
+      if (Math.hypot(boss.x - p.x, boss.y - p.y) < 230) reachedAt = t;
+    }
+    assert(least > -0.5, `rock ${i}: the boss went ${(-least).toFixed(1)}px into it`);
+    assert(reachedAt >= 0, `rock ${i}: the boss never got around it`);
+
+    // A hunter caught between the two slips out and is not shot across the arena
+    place(boss, -(rock.radius + boss.coreRadius + p.coreRadius * 1.2));
+    place(p, -(rock.radius + p.coreRadius * 0.6));
+    const from = { x: p.x, y: p.y };
+    for (let t = 0; t < 40; t++) sim.step(makeInput());
+    const moved = Math.hypot(p.x - from.x, p.y - from.y);
+    assert(Number.isFinite(moved) && moved < 260, `rock ${i}: a pinched hunter moved ${moved.toFixed(0)}px`);
+    assert(Math.hypot(p.x - rock.x, p.y - rock.y) > rock.radius, `rock ${i}: a pinched hunter ended inside it`);
+  });
+}
+
 export function runBossPatternChecks(): void {
+  runCheck("Rocks stop bosses, and they find a way around", checkRocksStopBosses);
   runCheck("Charges hit whoever stands in their lane", checkChargesHit);
   runCheck("Volley: hits rushers, loses circlers, and stops with the battery", checkVolley);
   runCheck("A perfect parry of Blister Pop cracks the Siphon's shell for a while", checkShellCrack);

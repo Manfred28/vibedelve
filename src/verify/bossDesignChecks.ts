@@ -70,7 +70,7 @@ function getReactionTick(bossId: BossId, difficulty: BossDifficulty, move: BossM
 }
 
 /** Whether a Bastion next to the boss gets away by swimming along `heading` and stepping at `stepTick`. */
-function escapes(bossId: BossId, difficulty: BossDifficulty, move: BossMoveSpec, heading: number, stepTick: number): boolean {
+function escapes(bossId: BossId, difficulty: BossDifficulty, move: BossMoveSpec, heading: number, stepTick: number, isOpenWater: boolean): boolean {
   const sim = new ArenaSimulation({
     seed: 61,
     playerBlueprint: createStarterBlueprint("BASTION"),
@@ -79,6 +79,7 @@ function escapes(bossId: BossId, difficulty: BossDifficulty, move: BossMoveSpec,
     skipApproach: true,
     autoCycleBossMoves: false,
   });
+  if (isOpenWater) for (const toy of sim.arenaToys) toy.y += 3000;
   const boss = sim.getBoss()!;
   const p = sim.getPlayer();
   sim.step(makeInput());
@@ -114,14 +115,15 @@ function getStepWindow(
   difficulty: BossDifficulty,
   move: BossMoveSpec,
   enough: number,
-  headings: readonly number[] = [0, 0.9, -0.9, Math.PI / 2, -Math.PI / 2]
+  headings: readonly number[] = [0, 0.9, -0.9, Math.PI / 2, -Math.PI / 2],
+  isOpenWater = false
 ): number {
   const last = getTellTicks(move, difficulty) + move.activeTicks;
   let best = 0;
   for (const heading of headings) {
     let run = 0;
     for (let t = getReactionTick(bossId, difficulty, move); t <= last && best < enough; t++) {
-      run = escapes(bossId, difficulty, move, heading, t) ? run + 1 : 0;
+      run = escapes(bossId, difficulty, move, heading, t, isOpenWater) ? run + 1 : 0;
       best = Math.max(best, run);
     }
   }
@@ -137,8 +139,9 @@ function checkBastionEscapes(): void {
       const window = getStepWindow(bossId, difficulty, move, needed);
       assert(window >= needed, `${label}: ${move.id} leaves Bastion a step window of ${window} ticks, needs ${needed}`);
       if (move.answer !== "DASH_THROUGH") continue;
-      // Swimming straight away is what most players do first, and it keeps them inside the wave for longest
-      const fleeing = getStepWindow(bossId, difficulty, move, needed, [0]);
+      // Swimming straight away is what most players do first, and it keeps them inside the wave for longest.
+      // This is about the wave, so without rocks: whoever flees into one is stopped by it.
+      const fleeing = getStepWindow(bossId, difficulty, move, needed, [0], true);
       assert(fleeing >= needed, `${label}: ${move.id} leaves a fleeing Bastion a step window of ${fleeing} ticks, needs ${needed}`);
     }
   });

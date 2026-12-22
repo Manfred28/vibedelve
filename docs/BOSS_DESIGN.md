@@ -76,6 +76,30 @@ No boss or move ids in shared code. Express boss-specific behavior as fields on 
 - **Planted time:** recovery is about a quarter of the fight, not a third. Long recoveries only where the punish window is the point.
 - **Anti-kite:** no boss may be farmed from range without threat. Every boss closes distance and has at least one long-range pressure move.
 
+## The arena
+
+Decide for each boss how much the arena takes part in the fight. **It is an option, not a duty:** a bare floor is a valid choice, and a boss with involved moves is often better on one. What counts is that the choice was made and written in the boss file.
+
+| Level | What the terrain does | Example |
+|---|---|---|
+| **Backdrop** | Looks like somewhere. Nothing in it changes how you play | A training basin |
+| **Minor** | Gives a small edge to whoever notices it | Edges to avoid, a pylon to grapple to |
+| **Active** | Both sides use it, and using it well clearly helps | The crab: it has to walk around old shells, and crashes into them |
+| **Central** | It is part of the question. The fight does not work on another floor | A boss that floods, breaks or rebuilds its arena |
+
+From Minor upwards:
+
+1. **Serve the question.** Terrain makes the boss's main question richer or gives it another answer. It does not ask a second one.
+2. **Same rules for both sides.** What stops a hunter stops the boss, unless the boss visibly breaks, climbs or burrows through it.
+3. **Something for each class,** or a reason in the boss file why not.
+4. **Never the only answer on Normal,** unless the level is Central. Then the terrain must not run out, or must come back.
+5. **Readable.** What blocks, what hurts and what breaks look different from each other and from the floor. Scenery that does nothing stays flat and dim. Warnings draw above all of it.
+6. **No safe spot.** Behind any piece of terrain, at least one attack still reaches or flushes out a hunter.
+7. **Room to fight.** Leave the boss enough open water for its idle movement. Gaps between solids are wider than the boss, or clearly closed.
+8. **It costs complexity.** Count terrain a player has to work with in the budget, 1 point or 2, and 3 or more when it is Central. Cut a move for it if needed.
+
+Harder tiers may raise the level: Hard is a good place for terrain that changes during the fight.
+
 ## Telegraph and parry color language
 
 Colors are Okabe-Ito. Every cue also has a distinct shape or pattern, so color is never the only signal.
@@ -135,6 +159,7 @@ Every boss gets `docs/bosses/<boss>.md`, written before its code and kept curren
 3. **Availability:** which organs, ranks and skill rows the player can plausibly have at each tier, from the ledger in `ORGANS.md`.
 4. **Anatomy:** shell, weak point, breakable parts, what each break disables, and the material each part yields.
 5. **Locomotion identity:** idle movement, locomotion moves, planted time.
+   **Arena:** its level (Backdrop, Minor, Active or Central), what each side gets from it, and what changes per tier. One line is enough for a Backdrop.
 6. **Moves:** canonical answer, Lancer answer, Bastion answer, parryable, tell and recovery per tier, damage, and the tier that introduces it.
 7. **Tier remix:** what Hard and Nightmare change, and why.
 8. **Intended counter-organs,** and whether any may be near-mandatory below a stated gear level.
@@ -175,6 +200,7 @@ Only your eyes can check these. Look at the frames without the telegraphs in min
 - With pools, trenches and a warning on screen together, is it clear at once which one is about to hit?
 - Is anything yellow that cannot be parried?
 - Does anything the boss draws hide its parts, its weak point or a warning?
+- Can you tell at a glance what in the arena is solid, what hurts and what is only scenery?
 
 ## What the code does today
 
@@ -184,6 +210,7 @@ Only your eyes can check these. Look at the frames without the telegraphs in min
 | Nightmare at Entry gear, 50% wins or more | Met, except Lancer against the Angler (4 of 10) | Tuning after the playtest |
 | Starting gear loses on Nightmare | A realistic Bastion beats the Angler in it, in about 5 minutes. The crab holds. Not measured on the Siphon | Tuning after the playtest |
 | A second phase changes the moves or the answer | All three bosses only add a ring wave and speed. The crab's molt on Hard is the exception | Proposed: drop phase 2 |
+| Every boss file names its arena level | Only the crab's (Active). The Siphon and the Angler only have pylons on a bare floor | With their redesign |
 | Strings to learn on every boss | Only the crab has them | Next, once the crab is playtested |
 
 Tests enforce the [design review](#design-review) limits, the timing minimums, the single answer, break and regrow behavior, determinism, and zero NaN or out-of-bounds (`npm run sim:contract`).

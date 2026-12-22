@@ -61,6 +61,20 @@ Three breaks of one claw in a fight guarantee its rare material: Pristine Crushe
 - **Walk:** it eases into a circle over 18 ticks. Each foot stays planted while the shell passes over it, then lifts and reaches ahead, with a puff of silt where it lands. The shell leans the way it goes. The art reads `bossState.gait`, so any boss can walk this way.
 - **Planted time:** recovery at about 25% of the fight. The long recovery after a rock crash is a punish window by design.
 
+### Arena: Active
+
+The Molting Den, the inside of one enormous shell. Three shells the crab has outgrown lie in it, each larger than the last (radius 48, 60 and 78 px).
+
+- **For Lancer:** the crab has to walk around a shell. Keep one between you and it, and it comes to you side first.
+- **For Bastion:** a shell buys time, and it is what you bait Burrow Charge into.
+- **For the crab:** the shells only stop walking, being thrown and its carry. Its attacks reach over them, and Burrow Charge crashes into them, so no shell is a safe spot.
+- **Danger:** whoever flees Shell Quake straight into a shell is pinned there. Look where you swim.
+- **Way around:** while a shell stands between it and its target, the crab does not circle. It takes the way around first.
+- **Tiers:** Hard adds urchin trenches, Nightmare lets the rim creep inward (section 7).
+- **What it looks like:** solid things are pale, raised and cast a shadow. The ribs, drag marks and shell scraps on the floor are flat and dim. Art in `src/render/arenaStage.ts`.
+
+Not built: shells that break in a crash and open the guard. Decide after a playtest of the solid ones.
+
 ## 6. Moves
 
 ### Normal
@@ -164,15 +178,15 @@ Realistic bot, solo, wins and average boss phase on tuning / holdout seeds:
 
 | | Lancer | Bastion | Duo (Lancer / Bastion host) |
 |---|---|---|---|
-| Normal, starting gear | 10 / 10, 133s / 138s | 10 / 10, 145s / 131s | 10, 149s / 140s |
-| Hard, Expected gear | 10 / 10, 164s / 154s | 10 / 10, 112s / 111s | 10, 159s / 138s |
-| Nightmare, Expected gear | 10 / 10, 132s / 136s | 9 / 10, 135s / 132s | 10, 158s / 149s |
+| Normal, starting gear | 10 / 10, 143s / 137s | 10 / 10, 141s / 133s | 10, 149s / 137s |
+| Hard, Expected gear | 10 / 10, 166s / 169s | 10 / 10, 111s / 113s | 10, 157s / 133s |
+| Nightmare, Expected gear | 10 / 10, 140s / 140s | 10 / 10, 135s / 131s | 10, 158s / 138s |
 
-- **Other gear.** Entry gear wins 10 of 10 on Hard with both classes, and 8 (Lancer) and 9 (Bastion) on Nightmare. Overgeared fights last 78–87s.
-- **Shell Fortress.** All six gated loadouts win Nightmare 10 of 10.
-- **Standing still.** The crab is motionless for 70–78% of the fight, mostly wind-ups and recoveries. The aim was 60%.
+- **Other gear.** Entry gear wins 9 (Lancer) and 10 (Bastion) of 10 on Hard. On Nightmare, over 45 seeds, it wins 29 (Lancer) and 25 (Bastion). Overgeared fights last 83–89s.
+- **Shell Fortress.** All six gated loadouts win Nightmare 9 or 10 of 10.
+- **Standing still.** The crab is motionless for 70–79% of the fight, mostly wind-ups and recoveries. The aim was 60%.
 - **Parked Bastion.** Perfect parries from one spot win at most 2 of 10.
-- **Class gap.** On Hard, Lancer takes 1.4–1.5 times as long as Bastion, at the edge of the limit.
+- **Class gap.** On Hard, Lancer takes 1.5 times as long as Bastion, at the edge of the limit.
 
 ## 11. Risks and tuning history
 

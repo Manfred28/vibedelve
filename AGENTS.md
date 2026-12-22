@@ -6,7 +6,7 @@ description: Binding architecture, boss design, organ/loot, physics safety, read
 
 **Design source of truth:** the "Abyssal Hunter — Design V2" doc, mirrored in `docs/BOSS_DESIGN.md`, `docs/bosses/*.md` and `docs/ORGANS.md`. Rules marked "not built" there are agreed direction that the code has not reached yet. The roadmap runs in seven phases; reports are in `docs/phase-reports/v2-phase-N.md`.
 
-Follow these guidelines whenever adding or modifying **bosses**, **minor enemies**, **player bodies**, **organs**, **progression/loot**, **netcode**, or **combat visuals** in Abyssal Hunter.
+Follow these guidelines whenever adding or modifying **bosses**, **minor enemies**, **player bodies**, **organs**, **progression/loot**, **netcode**, **UI**, or **combat visuals** in Abyssal Hunter.
 
 ---
 
@@ -28,7 +28,8 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
    Fixed attack phrases go in `BossSpec.strings` (`src/sim/bossStrings.ts`); `markerTicks` delays the floor marker so the pose warns first. A new pose must therefore be complete by 45% of the wind-up.
 4. **Pass the design review.** `src/verify/bossDesignChecks.ts` measures rhythm, escapes, contrast, solo warnings and poses for every registered boss. If a check fails, change the boss, not the limit.
 5. **Design against availability.** A tier may only rely on organs the ledger in [`docs/ORGANS.md`](docs/ORGANS.md) says the player can have.
-6. **Determinism.** Move weights, cooldowns, targeting and loot use `SeededPRNG`. Never `Math.random()` or `Date.now()` in `src/sim/`.
+6. **Arena level.** The boss file says how much the arena takes part: Backdrop, Minor, Active or Central. Terrain is optional. Rocks stop bosses as well as hunters (`stepBossKinematicTranslate`).
+7. **Determinism.** Move weights, cooldowns, targeting and loot use `SeededPRNG`. Never `Math.random()` or `Date.now()` in `src/sim/`.
 
 ### Levels and waves
 
@@ -78,6 +79,7 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 2. **Keep the Illustrated Combat Guide Updated:** Whenever changing core combat mechanics, boss telegraphs, dash variants, or arenas:
    - Update `src/ui/CombatGuideModal.tsx` so rules and numbers derive from `SIM_CONFIG` / boss configs.
    - Update the scenes in `src/ui/TutorialShotStage.tsx`, which the guide draws live, and look at them: `?tutorialShot=<scene>`, or all at once with `python3 scripts/capture-tutorial-shots.py`.
+3. **UI outside a boss's attacks follows [`docs/UI_DESIGN.md`](docs/UI_DESIGN.md)** (agreed direction, not built). No menus you walk to: objects never open panels. A new feature gets a feature card and a score there before code, and never a new hub tab.
 
 ---
 

@@ -1,7 +1,7 @@
 import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { getGuardParams } from "../sim/guard.ts";
 import { getRimHazards } from "../sim/arenaHazards.ts";
-import { ARENA_MAPS } from "../sim/maps.ts";
+import { ARENA_MAPS, type ArenaMapSpec } from "../sim/maps.ts";
 import { getMaulSlamArea } from "../sim/organs.ts";
 import { createSkillState } from "../sim/skillEffects.ts";
 import type {
@@ -28,6 +28,7 @@ import {
   getCableHazards,
   getNextGoal,
 } from "./approachStage.ts";
+import { drawDenFloor, drawDenWall, drawOldShell } from "./arenaStage.ts";
 import { drawEscortStrands, drawMinorEnemy, drawPackBars } from "./bosses/minorEnemies.ts";
 import { drawSiegeSiphonBoss } from "./bosses/siegeSiphon.ts";
 import { drawTrainingDummyBoss } from "./bosses/trainingDummy.ts";
@@ -222,6 +223,14 @@ export function renderArenaSnapshot(
     const halfH = height / scale / 2 + 80;
     const view = { left: camera.x - halfW, right: camera.x + halfW, top: camera.y - halfH, bottom: camera.y + halfH };
     drawApproachWater(ctx, plan, snapshot.mapId, view, timeSec);
+    if (mapSpec?.scenery === "MOLTING_DEN" && view.right > -snapshot.arenaRadius) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, snapshot.arenaRadius - 40, 0, Math.PI * 2);
+      ctx.clip();
+      drawDenFloor(ctx, snapshot.arenaRadius, timeSec);
+      ctx.restore();
+    }
     drawCurrent(ctx, plan, view, timeSec);
     drawApproachWalls(ctx, plan, snapshot.mapId);
     drawSeabedHazards(ctx, [...getCableHazards(plan), ...approach.hazards], timeSec);
@@ -232,7 +241,7 @@ export function renderArenaSnapshot(
   }
 
   // 2. Physical Arena Geometry (Reef Rocks & Anchor Pylons)
-  drawArenaToys(ctx, snapshot.arenaToys, timeSec);
+  drawArenaToys(ctx, snapshot.arenaToys, timeSec, mapSpec?.scenery === "MOLTING_DEN");
 
   // 3. Trenches, pools and live wires on the seabed
   if (snapshot.boss) drawSeabedHazards(ctx, snapshot.boss.seabedHazards, timeSec);
@@ -392,6 +401,64 @@ function drawParallaxAbyssalMotes(
   ctx.globalAlpha = 1;
 }
 
+/** Grid and rings of open water, so that movement and distances read crisply. */
+function drawOpenFloor(
+  ctx: CanvasRenderingContext2D,
+  arenaR: number,
+  currentR: number,
+  mapSpec: ArenaMapSpec,
+  timeSec: number,
+  isTestDrive: boolean
+): void {
+  const pal = mapSpec.palette;
+  // Subtle pelagic coordinate grid so movement, stopping distance, and dash distance read crisply
+  const gridStep = isTestDrive ? 100 : 120;
+  ctx.strokeStyle = pal.gridColor;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  for (let g = -arenaR; g <= arenaR; g += gridStep) {
+    ctx.moveTo(g, -arenaR);
+    ctx.lineTo(g, arenaR);
+    ctx.moveTo(-arenaR, g);
+    ctx.lineTo(arenaR, g);
+  }
+  ctx.stroke();
+
+  // Subtle glowing depth nodes at major grid intersections
+  if (!isTestDrive) {
+    ctx.fillStyle = hexToRgba(mapSpec.accentColor, 0.14);
+    for (let gx = -arenaR + gridStep; gx < arenaR; gx += gridStep * 2) {
+      for (let gy = -arenaR + gridStep; gy < arenaR; gy += gridStep * 2) {
+        if (gx * gx + gy * gy > currentR * currentR) continue;
+        ctx.fillRect(gx - 1.5, gy - 1.5, 3, 3);
+      }
+    }
+  }
+
+  // Concentric depth sonar calibration rings
+  const ringCount = isTestDrive ? 3 : 5;
+  for (let i = 1; i <= ringCount; i++) {
+    const ringR = (currentR * i) / (ringCount + 0.3);
+    ctx.strokeStyle = hexToRgba(mapSpec.accentColor, Math.max(0.03, 0.09 - i * 0.01));
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([16, 24]);
+    ctx.lineDashOffset = (i % 2 === 0 ? 1 : -1) * timeSec * 10;
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(16, ringR), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Center arena calibration compass ring at (0, 0)
+  if (!isTestDrive) {
+    ctx.strokeStyle = hexToRgba(mapSpec.accentColor, 0.16);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 128, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
 function drawAbyssalStage(
   ctx: CanvasRenderingContext2D,
   snapshot: SimSnapshot,
@@ -441,52 +508,9 @@ function drawAbyssalStage(
     ctx.restore();
   }
 
-  // Subtle pelagic coordinate grid so movement, stopping distance, and dash distance read crisply
-  const gridStep = isTestDrive ? 100 : 120;
-  ctx.strokeStyle = pal.gridColor;
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  for (let g = -arenaR; g <= arenaR; g += gridStep) {
-    ctx.moveTo(g, -arenaR);
-    ctx.lineTo(g, arenaR);
-    ctx.moveTo(-arenaR, g);
-    ctx.lineTo(arenaR, g);
-  }
-  ctx.stroke();
-
-  // Subtle glowing depth nodes at major grid intersections
-  if (!isTestDrive) {
-    ctx.fillStyle = hexToRgba(mapSpec.accentColor, 0.14);
-    for (let gx = -arenaR + gridStep; gx < arenaR; gx += gridStep * 2) {
-      for (let gy = -arenaR + gridStep; gy < arenaR; gy += gridStep * 2) {
-        if (gx * gx + gy * gy > currentR * currentR) continue;
-        ctx.fillRect(gx - 1.5, gy - 1.5, 3, 3);
-      }
-    }
-  }
-
-  // Concentric depth sonar calibration rings
-  const ringCount = isTestDrive ? 3 : 5;
-  for (let i = 1; i <= ringCount; i++) {
-    const ringR = (currentR * i) / (ringCount + 0.3);
-    ctx.strokeStyle = hexToRgba(mapSpec.accentColor, Math.max(0.03, 0.09 - i * 0.01));
-    ctx.lineWidth = 1.4;
-    ctx.setLineDash([16, 24]);
-    ctx.lineDashOffset = (i % 2 === 0 ? 1 : -1) * timeSec * 10;
-    ctx.beginPath();
-    ctx.arc(0, 0, Math.max(16, ringR), 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.setLineDash([]);
-
-  // Center arena calibration compass ring at (0, 0)
-  if (!isTestDrive) {
-    ctx.strokeStyle = hexToRgba(mapSpec.accentColor, 0.16);
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, 128, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  const isDen = mapSpec.scenery === "MOLTING_DEN" && !isTestDrive;
+  if (isDen) drawDenFloor(ctx, arenaR, timeSec);
+  else drawOpenFloor(ctx, arenaR, currentR, mapSpec, timeSec, isTestDrive);
   ctx.restore();
 
   if (isTestDrive) {
@@ -580,6 +604,8 @@ function drawAbyssalStage(
     ctx.stroke();
     ctx.restore();
   }
+  if (isDen) drawDenWall(ctx, arenaR);
+
   // Arena Rim Hazards (e.g. Carapace Trench Abyssal Urchin Beds — punishing edge/throw zones)
   const rimHazards = getRimHazards(snapshot.mapId, snapshot.boss);
   if (rimHazards.length > 0) {
@@ -853,7 +879,8 @@ function drawBossTargetReticle(
 function drawArenaToys(
   ctx: CanvasRenderingContext2D,
   toys: readonly ArenaToyEntity[],
-  timeSec: number
+  timeSec: number,
+  areShells: boolean
 ): void {
   for (let i = 0; i < toys.length; i++) {
     const toy = toys[i];
@@ -861,7 +888,9 @@ function drawArenaToys(
     ctx.save();
     ctx.translate(toy.x, toy.y);
 
-    if (toy.kind === "REEF_ROCK") {
+    if (toy.kind === "REEF_ROCK" && areShells) {
+      drawOldShell(ctx, toy);
+    } else if (toy.kind === "REEF_ROCK") {
       // Layered Abyssal Volcanic Reef Rock + swaying bioluminescent coral fronds
       const flash = toy.flashTicks > 0;
       const r = toy.radius;

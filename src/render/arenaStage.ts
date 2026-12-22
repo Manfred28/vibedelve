@@ -1,0 +1,266 @@
+/**
+ * Scenery of arenas that have their own (`ArenaMapSpec.scenery`).
+ *
+ * The Molting Den lies inside one enormous shell: ribs fan out from its hinge, growth rings cross them, and
+ * light falls in from the upper left. What lies on the floor and does nothing is flat and dim. What is solid is
+ * pale, raised and casts a shadow.
+ */
+import type { ArenaToyEntity } from "../sim/types.ts";
+
+const TAU = Math.PI * 2;
+/** Direction from the middle to the shell's hinge: away from the light. */
+const HINGE_ANGLE = 0.72;
+const FAN_RIBS = 13;
+const FAN_HALF_ARC = 1.12;
+const WALL_LOBES = 34;
+const WALL_DEPTH = 190;
+
+function hash(n: number): number {
+  const s = Math.sin(n * 127.1 + 11.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+interface DenPaths {
+  ribs: Path2D;
+  rings: Path2D;
+  drags: Path2D;
+  scraps: Path2D;
+  specks: Path2D;
+  wall: Path2D;
+  lip: Path2D;
+  wallRidges: Path2D;
+}
+
+const pathsByRadius = new Map<number, DenPaths>();
+
+/** The den never changes, so its shapes are built once per arena size. */
+function getDenPaths(arenaR: number): DenPaths {
+  const cached = pathsByRadius.get(arenaR);
+  if (cached) return cached;
+  const p: DenPaths = {
+    ribs: new Path2D(),
+    rings: new Path2D(),
+    drags: new Path2D(),
+    scraps: new Path2D(),
+    specks: new Path2D(),
+    wall: new Path2D(),
+    lip: new Path2D(),
+    wallRidges: new Path2D(),
+  };
+  const hx = Math.cos(HINGE_ANGLE) * arenaR * 1.04;
+  const hy = Math.sin(HINGE_ANGLE) * arenaR * 1.04;
+
+  for (let i = 0; i < FAN_RIBS; i++) {
+    const a = HINGE_ANGLE + Math.PI + ((i / (FAN_RIBS - 1)) * 2 - 1) * FAN_HALF_ARC;
+    const bend = (i / (FAN_RIBS - 1) - 0.5) * 0.24;
+    p.ribs.moveTo(hx + Math.cos(a) * 130, hy + Math.sin(a) * 130);
+    p.ribs.quadraticCurveTo(
+      hx + Math.cos(a - bend) * arenaR,
+      hy + Math.sin(a - bend) * arenaR,
+      hx + Math.cos(a) * arenaR * 2.1,
+      hy + Math.sin(a) * arenaR * 2.1
+    );
+  }
+  // Growth rings lie closer together toward the lip, as on a real shell
+  for (let i = 0; i < 11; i++) {
+    const r = arenaR * (0.26 + 1.76 * Math.pow((i + 1) / 11, 0.82));
+    const from = HINGE_ANGLE + Math.PI - FAN_HALF_ARC * 1.25;
+    p.rings.moveTo(hx + Math.cos(from) * r, hy + Math.sin(from) * r);
+    p.rings.arc(hx, hy, r, from, from + FAN_HALF_ARC * 2.5);
+  }
+
+  // Where the crab has dragged itself around: three claws to a track
+  for (const [cx, cy, r, from, len] of [
+    [-40, 30, 560, 2.5, 1.5],
+    [90, -40, 610, -0.95, 1.25],
+    [-120, -60, 250, 0.35, 1.7],
+    [180, 160, 300, 1.2, 1.3],
+  ]) {
+    for (const lane of [-17, 0, 15]) {
+      const start = from + hash(r + lane) * 0.12;
+      p.drags.moveTo(cx + Math.cos(start) * (r + lane), cy + Math.sin(start) * (r + lane));
+      p.drags.arc(cx, cy, r + lane, start, start + len - hash(lane + 3) * 0.3);
+    }
+  }
+
+  for (let i = 0; i < 30; i++) {
+    const a = hash(i) * TAU;
+    const d = arenaR * (0.18 + 0.68 * Math.sqrt(hash(i + 50)));
+    const x = Math.cos(a) * d;
+    const y = Math.sin(a) * d;
+    const size = 7 + hash(i + 90) * 13;
+    const turn = hash(i + 130) * TAU;
+    p.scraps.moveTo(x + Math.cos(turn) * size, y + Math.sin(turn) * size);
+    p.scraps.arc(x, y, size, turn, turn + 1.9);
+    p.scraps.closePath();
+  }
+  for (let i = 0; i < 260; i++) {
+    const a = hash(i + 300) * TAU;
+    const d = arenaR * 0.95 * Math.sqrt(hash(i + 700));
+    const x = Math.cos(a) * d;
+    const y = Math.sin(a) * d;
+    p.specks.rect(x, y, 2 + hash(i) * 1.6, 2);
+  }
+
+  // The wall: lobes that meet in points at the arena's edge
+  const steps = WALL_LOBES * 8;
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * TAU;
+    const r = arenaR + 3 + Math.abs(Math.sin((a * WALL_LOBES) / 2)) * 26;
+    for (const path of [p.wall, p.lip]) {
+      if (i === 0) path.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else path.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+  }
+  p.wall.closePath();
+  p.wall.moveTo(arenaR + WALL_DEPTH, 0);
+  p.wall.arc(0, 0, arenaR + WALL_DEPTH, 0, TAU, true);
+  for (let i = 0; i < WALL_LOBES; i++) {
+    const a = (i / WALL_LOBES) * TAU;
+    p.wallRidges.moveTo(Math.cos(a) * (arenaR + 6), Math.sin(a) * (arenaR + 6));
+    p.wallRidges.lineTo(Math.cos(a) * (arenaR + WALL_DEPTH), Math.sin(a) * (arenaR + WALL_DEPTH));
+  }
+  pathsByRadius.set(arenaR, p);
+  return p;
+}
+
+/** The den's floor. The caller clips to the arena. */
+export function drawDenFloor(ctx: CanvasRenderingContext2D, arenaR: number, timeSec: number): void {
+  const p = getDenPaths(arenaR);
+  ctx.save();
+  ctx.lineCap = "round";
+
+  // Each rib is a groove: dark, with a lit edge on the side away from the light
+  ctx.strokeStyle = "rgba(1, 7, 13, 0.42)";
+  ctx.lineWidth = 17;
+  ctx.stroke(p.ribs);
+  ctx.lineWidth = 5;
+  ctx.stroke(p.rings);
+  ctx.save();
+  ctx.translate(5, 6);
+  ctx.strokeStyle = "rgba(148, 180, 200, 0.1)";
+  ctx.lineWidth = 3;
+  ctx.stroke(p.ribs);
+  ctx.strokeStyle = "rgba(148, 180, 200, 0.07)";
+  ctx.lineWidth = 2;
+  ctx.stroke(p.rings);
+  ctx.restore();
+
+  ctx.strokeStyle = "rgba(1, 6, 11, 0.5)";
+  ctx.lineWidth = 6;
+  ctx.stroke(p.drags);
+  ctx.fillStyle = "rgba(148, 170, 184, 0.13)";
+  ctx.fill(p.scraps);
+  ctx.fillStyle = "rgba(170, 196, 210, 0.16)";
+  ctx.fill(p.specks);
+
+  // Light through the open mouth, upper left
+  const sway = Math.sin(timeSec * 0.35) * 0.03;
+  const lx = -Math.cos(HINGE_ANGLE + sway) * arenaR;
+  const ly = -Math.sin(HINGE_ANGLE + sway) * arenaR;
+  const light = ctx.createRadialGradient(lx, ly, 40, lx, ly, arenaR * 1.45);
+  light.addColorStop(0, "rgba(150, 200, 225, 0.15)");
+  light.addColorStop(0.5, "rgba(120, 175, 205, 0.05)");
+  light.addColorStop(1, "rgba(120, 175, 205, 0)");
+  ctx.fillStyle = light;
+  ctx.fillRect(-arenaR, -arenaR, arenaR * 2, arenaR * 2);
+  ctx.restore();
+}
+
+/** The shell's wall around the arena. */
+export function drawDenWall(ctx: CanvasRenderingContext2D, arenaR: number): void {
+  const p = getDenPaths(arenaR);
+  const lightX = -Math.cos(HINGE_ANGLE);
+  const lightY = -Math.sin(HINGE_ANGLE);
+  ctx.save();
+  const body = ctx.createRadialGradient(0, 0, arenaR, 0, 0, arenaR + WALL_DEPTH);
+  body.addColorStop(0, "#3a4f5c");
+  body.addColorStop(0.3, "#22333f");
+  body.addColorStop(1, "#02070c");
+  ctx.fillStyle = body;
+  ctx.fill(p.wall);
+  ctx.strokeStyle = "rgba(2, 8, 14, 0.6)";
+  ctx.lineWidth = 7;
+  ctx.stroke(p.wallRidges);
+  // The far wall catches the light, the near one stays dark
+  const edge = ctx.createLinearGradient(lightX * arenaR, lightY * arenaR, -lightX * arenaR, -lightY * arenaR);
+  edge.addColorStop(0, "rgba(120, 146, 160, 0.35)");
+  edge.addColorStop(1, "rgba(176, 204, 216, 0.8)");
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = 4;
+  ctx.lineJoin = "round";
+  ctx.stroke(p.lip);
+  ctx.restore();
+}
+
+/** A shell the crab has outgrown. Solid: its outline is the circle that stops hunters and the crab. */
+export function drawOldShell(ctx: CanvasRenderingContext2D, toy: ArenaToyEntity): void {
+  const r = toy.radius;
+  const isHit = toy.flashTicks > 0;
+  const shadow = ctx.createRadialGradient(9, 11, r * 0.7, 9, 11, r * 1.4);
+  shadow.addColorStop(0, "rgba(1, 5, 10, 0.8)");
+  shadow.addColorStop(1, "rgba(1, 5, 10, 0)");
+  ctx.fillStyle = shadow;
+  ctx.beginPath();
+  ctx.arc(9, 11, r * 1.4, 0, TAU);
+  ctx.fill();
+
+  // Lit from the upper left whichever way the shell faces
+  const body = ctx.createRadialGradient(-r * 0.4, -r * 0.42, r * 0.08, 0, 0, r * 1.05);
+  body.addColorStop(0, isHit ? "#e2e8f0" : "#8fa5af");
+  body.addColorStop(0.55, isHit ? "#94a3b8" : "#536873");
+  body.addColorStop(1, "#24333d");
+
+  ctx.save();
+  ctx.rotate(hash(toy.homeX) * TAU);
+  ctx.beginPath();
+  for (let i = 0; i <= 72; i++) {
+    const a = (i / 72) * TAU - Math.PI;
+    // Teeth along the front edge, smooth at the back
+    const tooth = Math.abs(a) < 1.9 ? Math.abs(Math.sin(a * 6)) * 0.06 : 0.03;
+    const d = r * (0.96 + tooth);
+    if (i === 0) ctx.moveTo(Math.cos(a) * d, Math.sin(a) * d);
+    else ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+  }
+  ctx.closePath();
+  ctx.fillStyle = body;
+  ctx.fill();
+  ctx.strokeStyle = isHit ? "#f8fafc" : "#a9bec8";
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+
+  ctx.lineCap = "round";
+  // Plates across the back
+  for (const [x, half] of [[0.42, 0.62], [0.08, 0.8], [-0.24, 0.76]]) {
+    for (const [dx, color, width] of [[0, "rgba(12, 22, 30, 0.7)", 4], [3.5, "rgba(196, 214, 222, 0.3)", 1.6]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(r * (x - 0.16) + dx, -r * half);
+      ctx.quadraticCurveTo(r * (x + 0.2) + dx, 0, r * (x - 0.16) + dx, r * half);
+      ctx.stroke();
+    }
+  }
+  // The split at the back it climbed out through, and the empty eye sockets
+  ctx.fillStyle = "#050d14";
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.66, 0, r * 0.15, r * 0.42, 0, 0, TAU);
+  ctx.fill();
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(r * 0.74, side * r * 0.24, r * 0.09, r * 0.07, 0, 0, TAU);
+    ctx.fill();
+  }
+  // Old and cracked
+  ctx.strokeStyle = "rgba(5, 13, 20, 0.85)";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.5, -r * 0.2);
+  ctx.lineTo(-r * 0.24, -r * 0.34);
+  ctx.lineTo(-r * 0.1, -r * 0.24);
+  ctx.lineTo(r * 0.2, -r * 0.46);
+  ctx.moveTo(-r * 0.24, -r * 0.34);
+  ctx.lineTo(-r * 0.2, -r * 0.6);
+  ctx.stroke();
+  ctx.restore();
+}

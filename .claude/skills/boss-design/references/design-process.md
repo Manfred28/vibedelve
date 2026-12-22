@@ -77,12 +77,13 @@ A way to compare, **not a target**. Some bosses are just simpler, and that is fi
 | Always-on system: a guard, circling, a crowd timer | 1, or 2 if the player has to work on it |
 | String made of moves already counted | 1 |
 | Move seen only on a named check | as above |
+| Terrain | 0 as Backdrop, 1 or 2 when the player has to work with it, 3 or more when it is Central. Not again for what a move already scored, like a charge that can be baited |
 
 Our bosses on Normal, scored by hand:
 
 | Boss | Moves | Systems | Strings | Total |
 |---|---|---|---|---|
-| Crab | Sweep 2, Jab 1, Hammer 1, Tail Slam 1, Burrow 3, Shell Quake 2 | Guard 2, circling 1 | 2 | **15** |
+| Crab | Sweep 2, Jab 1, Hammer 1, Tail Slam 1, Burrow 3, Shell Quake 2 | Guard 2, circling 1, solid shells 1 | 2 | **16** |
 | Siphon | Barrage 1, Blister Pop 2, Relocate 2, Volley 3, Creeping Barrage 2 | Crowd timer 1 | 0 | **11** |
 | Angler | Harpoon 3, Lure Flash 1, Maw Lunge 2, Arc Wave 2 | Circling 1 | 0 | **9** |
 
@@ -93,7 +94,22 @@ The crab scored 19 before the grab moved to Hard. The points are one person's sc
 
 ## 7. Movement and arena
 
-How it moves between attacks, and what the arena gives to each side: cover, rocks to bait into, edges to fear. A moving boss with involved moves already asks for a lot. Give a planted boss an arena that changes.
+How it moves between attacks. Then pick the arena's level: **Backdrop, Minor, Active or Central** (rules in `BOSS_DESIGN.md`, "The arena"). Terrain is optional, and Backdrop is a real answer. A moving boss with involved moves already asks for a lot. A planted or simple boss gains the most from an arena that takes part.
+
+Ways terrain can take part, roughly from small to large:
+
+| Terrain | What it gives the fight |
+|---|---|
+| Edges that hurt | A reason to hold the middle |
+| Something to hook or push off | A way out for whoever plans it |
+| Solids the boss walks around | Time, and its side as it turns |
+| Solids it can be baited into | An opening the player earns |
+| Solids that break or run out | A resource: when do you spend it? |
+| Cover from one attack | A second answer, best for the slower class |
+| Ground the boss takes away | Pressure without more damage |
+| An arena that changes shape | A second phase that really is one |
+
+*Tests:* play it in your head on a bare floor. If nothing is missed, call it Backdrop and spend the points on moves. If the terrain is missed, does each class miss it?
 
 ## 8. Warnings and animation
 

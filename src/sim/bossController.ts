@@ -17,7 +17,7 @@ import { leavePools, leaveTrench } from "./arenaHazards.ts";
 import { getMuzzle, stepVolley } from "./bossFire.ts";
 import { getMarkerTicks, getTellTicks } from "./moveTiming.ts";
 import { getBeatSpec, getNextBeat, isInTier, isMoveDisabledByBreakable, pickString, type BossBeat } from "./bossStrings.ts";
-import { prowlAroundTarget, skitterToTarget, startBossCarry, stepBossSlide } from "./bossMovement.ts";
+import { CLOSE_IN_GAP_PX, prowlAroundTarget, skitterToTarget, slideBoss, startBossCarry, stepBossSlide, walkBoss } from "./bossMovement.ts";
 import { closeFortressVents, startFortress } from "./bossFortress.ts";
 import { getGuardBrokenFrac } from "./bossGuard.ts";
 import type { ArenaSimulation } from "./engine.ts";
@@ -869,14 +869,13 @@ export function stepBossAI(sim: ArenaSimulation): void {
     }
 
     // Close in on a distant target
-    if (spec.moveSpeed > 0 && dist > boss.coreRadius + 110) {
+    if (spec.moveSpeed > 0 && dist > boss.coreRadius + CLOSE_IN_GAP_PX) {
       const speed = spec.moveSpeed * (bs.phase === 2 ? 1.15 : 1.0) * (bs.enraged ? 1.2 : 1.0);
-      stepBossKinematicTranslate(
+      walkBoss(
+        sim,
         boss,
         (dx / dist) * speed,
-        (dy / dist) * speed,
-        SIM_CONFIG.dt,
-        sim.arenaRadius
+        (dy / dist) * speed
       );
     }
 
@@ -974,7 +973,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
         sim.bossLockedAngle = activeMove.isRearAttack ? wrapAngleRad(ang + Math.PI) : ang;
         const { stalkSpeed } = activeMove;
         if (stalkSpeed && Math.hypot(trackTarget.x - boss.x, trackTarget.y - boss.y) > boss.coreRadius + 70) {
-          stepBossKinematicTranslate(boss, Math.cos(ang) * stalkSpeed, Math.sin(ang) * stalkSpeed, SIM_CONFIG.dt, sim.arenaRadius);
+          walkBoss(sim, boss, Math.cos(ang) * stalkSpeed, Math.sin(ang) * stalkSpeed);
         }
       }
     }
@@ -1037,12 +1036,11 @@ export function stepBossAI(sim: ArenaSimulation): void {
     if (activeMove.isRearCounterPivot) {
       // Brisk lateral skitter (~104px over 12 ticks) while snapping 180° to reset rear camping!
       const sideAng = sim.bossLockedAngle + sim.bossCounterPivotSideSign * (Math.PI * 0.5);
-      stepBossKinematicTranslate(
+      slideBoss(
+        sim,
         boss,
         Math.cos(sideAng) * 520,
-        Math.sin(sideAng) * 520,
-        SIM_CONFIG.dt,
-        sim.arenaRadius
+        Math.sin(sideAng) * 520
       );
     } else if (activeMove.isChargeDash) {
       sim.bossChargePrevX = boss.x;
@@ -1066,6 +1064,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
             burrowCrashed = true;
             crashLabel = "ROCK CRASH! STUNNED!";
             crashRecoveryTicks = 132;
+            slideBoss(sim, boss, 0, 0); // Out of the rock, up against it
             break;
           }
         }
@@ -1086,12 +1085,11 @@ export function stepBossAI(sim: ArenaSimulation): void {
       if (rdist > 10) {
         // Paced to land on the pylon at the end of the move, wherever it started
         const stepSpd = rdist / Math.max(SIM_CONFIG.dt, (bs.stageTicksRemaining + 1) * SIM_CONFIG.dt);
-        stepBossKinematicTranslate(
+        slideBoss(
+          sim,
           boss,
           (rdx / rdist) * stepSpd,
-          (rdy / rdist) * stepSpd,
-          SIM_CONFIG.dt,
-          sim.arenaRadius
+          (rdy / rdist) * stepSpd
         );
       }
     }

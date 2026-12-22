@@ -25,6 +25,8 @@ export interface ArenaMapSpec {
   pylons: ReadonlyArray<{ x: number; y: number; radius: number }>;
   currents: ReadonlyArray<ArenaCurrentLane>;
   rimHazards?: ReadonlyArray<ArenaRimHazardSpec>;
+  /** Its own floor, rim and rocks in `src/render/arenaStage.ts`. Without one it is open water. */
+  scenery?: "MOLTING_DEN";
 }
 
 export const ARENA_MAPS: Record<ArenaMapId, ArenaMapSpec> = {
@@ -59,7 +61,8 @@ export const ARENA_MAPS: Record<ArenaMapId, ArenaMapSpec> = {
     id: "CARAPACE_TRENCH",
     bossId: "CARAPACE_TYRANT",
     name: "Carapace Trench",
-    tagline: "Cold abyssal limestone trench with flanking lanes around the Carapace Tyrant.",
+    tagline: "Inside a shell the size of a cathedral, among the smaller ones the Carapace Tyrant has outgrown.",
+    scenery: "MOLTING_DEN",
     accentColor: "#38bdf8",
     arenaRadius: 920,
     currentStartRadius: 820,
@@ -74,10 +77,11 @@ export const ARENA_MAPS: Record<ArenaMapId, ArenaMapSpec> = {
       rockStroke: "#475569",
     },
     rocks: [
-      // Three deliberately positioned limestone pillars around mid-ring for Burrow Charge rock-crash baiting
-      { x: -330, y: -230, radius: SIM_CONFIG.reefRockRadius },
-      { x: 350, y: -190, radius: SIM_CONFIG.reefRockRadius },
-      { x: 10, y: 340, radius: SIM_CONFIG.reefRockRadius },
+      // Shells the crab has outgrown, each larger than the last. It walks around them and crashes into them.
+      // Keep in step with `solid` in docs/levels/carapace-trench.md.
+      { x: 350, y: -190, radius: 48 },
+      { x: -330, y: -230, radius: 60 },
+      { x: 10, y: 350, radius: 78 },
     ],
     pylons: [],
     currents: [],

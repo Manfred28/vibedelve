@@ -10,6 +10,8 @@ The crab's molting ground. Cold blue limestone, drag marks in the silt, and shel
 
 **The moment:** you swim into the mouth of a shell the size of a cathedral. The camera moves ahead of you to the far end, and there, filling the way out, sits the thing that used to live in it. When you have beaten it off, the shell folds shut behind you.
 
+**The den** is the far end of that shell: ribs fan out over its floor, and three smaller shells lie in it, which stop the crab as well as you.
+
 **Signs of the boss:** drag marks lead right from the first second. A slow thump every 6s shakes the wall: the crab is knocking on its own shell. When the second beat starts, it stops: it has heard you.
 
 ## 2. The ground: the Broken Wall
@@ -129,9 +131,9 @@ Until the crab's first stage change:
   {"id": "arch_3", "circle": [-1690, -330, 60]},
   {"id": "rib_n", "circle": [-1590, -890, 55]},
   {"id": "rib_s", "circle": [-1530, -560, 55]},
-  {"id": "rock1", "circle": [-330, -230, 48]},
+  {"id": "rock1", "circle": [-330, -230, 60]},
   {"id": "rock2", "circle": [350, -190, 48]},
-  {"id": "rock3", "circle": [10, 340, 48]}
+  {"id": "rock3", "circle": [10, 350, 78]}
  ],
  "paths": {"door": [[-5350, -700], [-4300, -700], [-4060, -775], [-3860, -775], [-3500, -700], [-1300, -715], [-760, -820], [-600, -560]], "gill": [[-5350, -700], [-4300, -700], [-4060, -775], [-3860, -775], [-3500, -700], [-2080, -760], [-2000, -1250], [-1280, -1250], [-980, -800], [-760, -820], [-600, -560]]},
  "ways": [

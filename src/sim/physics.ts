@@ -665,17 +665,35 @@ export function applyBossTurnTowards(
 /**
  * Encapsulated boss locomotion (keeps boss.immovable = true vs player collisions while permitting
  * deliberate AI pursuit, Burrow Charge / Maw Lunge dashes, and Pylon Relocation inside physics.ts).
+ * Given rocks, it stays out of them: with `walksAround` it follows their edge at full pace, otherwise it only
+ * slides as far as its direction allows. Returns whether a rock is in its way.
  */
 export function stepBossKinematicTranslate(
   boss: CreatureEntity,
   vx: number,
   vy: number,
   dt: number,
-  arenaRadius: number
-): void {
-  if (!Number.isFinite(vx) || !Number.isFinite(vy)) return;
+  arenaRadius: number,
+  rocks: ReadonlyArray<{ x: number; y: number; radius: number }> = [],
+  walksAround = false
+): boolean {
+  if (!Number.isFinite(vx) || !Number.isFinite(vy)) return false;
+  const stepPx = Math.hypot(vx, vy) * dt;
+  let isBlocked = false;
   boss.x += vx * dt;
   boss.y += vy * dt;
+  for (const rock of rocks) {
+    const minDist = boss.coreRadius + rock.radius;
+    const dist = Math.hypot(boss.x - rock.x, boss.y - rock.y);
+    if (dist >= minDist) continue;
+    let at = Math.atan2(boss.y - rock.y, boss.x - rock.x);
+    const along = (-vx * Math.sin(at) + vy * Math.cos(at)) * dt;
+    if (Math.abs(along) < stepPx * 0.5) isBlocked = true;
+    // Straight into the rock there is no way along it to follow, so a walking boss picks one
+    if (walksAround) at += ((along < 0 ? -1 : 1) * (stepPx - Math.abs(along))) / minDist;
+    boss.x = rock.x + Math.cos(at) * minDist;
+    boss.y = rock.y + Math.sin(at) * minDist;
+  }
   const maxDist = Math.max(40, arenaRadius - boss.coreRadius - 22);
   const d = Math.hypot(boss.x, boss.y);
   if (d > maxDist) {
@@ -683,6 +701,7 @@ export function stepBossKinematicTranslate(
     boss.y = (boss.y / d) * maxDist;
   }
   syncOrganWorldTransforms(boss);
+  return isBlocked;
 }
 
 /**

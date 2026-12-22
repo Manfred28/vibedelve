@@ -23,13 +23,14 @@ In this order. A later point does not make up for an earlier one. A second phase
 6. **A payoff.** Every answered phrase gives a moment to hit back, larger after a harder answer.
 7. **No more than it needs.** A few involved moves beat many small ones. Combine before adding. Some bosses are just simple.
 8. **The right length.** 120–150s on every tier is the working value and may still change. Harder means more is asked in the same time.
-9. **Light gear needs.** Skill decides. Nightmare wants some crafting, but no farming wall.
+9. **An arena chosen on purpose.** From a plain backdrop to the heart of the fight. Taking part is optional, deciding is not.
+10. **Light gear needs.** Skill decides. Nightmare wants some crafting, but no farming wall.
 
 ## Order of work
 
 1. **Boss file first:** `docs/bosses/<boss>.md`, from the template in the doc. Fill in the move table before any code: answer per class, parryable, tell per tier, cooldown, pose, sound. Then write the strings as a table: opening pose, beats, what to learn.
 2. **Check the table on paper** against the traps below.
-3. **Data** in `src/sim/bosses/<boss>.ts`, **art** in `src/render/bosses/<boss>.ts` with a pose per move, then the arena.
+3. **Data** in `src/sim/bosses/<boss>.ts`, **art** in `src/render/bosses/<boss>.ts` with a pose per move, then the arena, at the level the boss file gives it.
 4. `npm run sim:contract`. The boss design checks pick up every registered boss.
 5. `npm run sim:balance -- --only=<BOSS_ID>` while tuning on the tuning seeds, then the full `npm run sim:balance`.
 6. **Render and look:** every move at 25%, at 85% and on impact, over its own arena, alone and in the middle of a real fight with hazards on the floor. Go through the design review in the doc.
@@ -62,6 +63,7 @@ In this order. A later point does not make up for an earlier one. A second phase
 | Co-op warning for one player | Thermal Vent told a lone hunter to stand in it | Use `coopMechanic`. Shared code then shows `MOVE_OUT` to a lone hunter |
 | Hazard looks like a warning | Lava pools shared the orange dashes of an attack about to land | Hazard edge: purple, solid, toothed |
 | Fill that lies | A wave filled its whole reach, like one huge blast | Fill only the area that is hit when the fill completes |
+| Terrain for one side only | Rocks stopped hunters, but the crab walked through them | What stops a hunter stops the boss, unless it visibly breaks through |
 | Body says nothing | Two bosses used one shake for every move | One silhouette per move, readable by 40% of the wind-up |
 | Warning sinks into the floor | Orange tint at 1.3:1 on a warm floor | Check contrast before drawing the arena |
 | Every wind-up sounds alike | One tone for all attacks | The sound follows from the answer in shared code. Keep new sounds apart from the parry tone |

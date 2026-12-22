@@ -1262,6 +1262,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
     skipApproach: true,
     autoCycleBossMoves: false,
   });
+  for (const toy of turnSim.arenaToys) toy.y += 3000; // Open water: this is about turning, not about rocks
   // A hunter circling at mid range makes the crab slide sideways and turn, not turn on the spot
   let slid = 0;
   for (let t = 0; t < 110; t++) {

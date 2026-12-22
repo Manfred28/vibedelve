@@ -1,0 +1,282 @@
+# UI design: the framework
+
+**Status:** agreed direction, nothing built yet. See [What the code does today](#what-the-code-does-today). This is the contract for everything the player sees or does outside a boss's own attacks: the den, choosing a hunt, builds, crafting, Essence, skills, rewards, co-op and the fight HUD. `BOSS_DESIGN.md` owns telegraphs and wins where the two disagree.
+
+## The idea: one water
+
+**The player is always the creature, in one continuous sea.** There are no screens to visit. A feature is something that happens to your body, to a boss, or to the water around you.
+
+| Part | What it is | What belongs there |
+|---|---|---|
+| **The den** | A small cave you swim in between hunts | Trophies, the dummy, a visiting friend, the way down |
+| **The descent** | The water below the den. Deeper is harder | Choosing a boss and a difficulty |
+| **The body** | The camera dives into your own creature | Organs, crafting, Essence, skills |
+| **The carcass** | What is left of a boss after the kill | Rewards |
+
+The den is a place, not a creature. We do not live inside a host.
+
+A [playable sketch](https://claude.ai/artifact/AcSQCXs5PEofETKrKJvmRt) (private to its owner) shows the den, the crab's gate, the carcass and the body view.
+
+## The trap: menus you walk to
+
+The easy mistake is to take a menu, put it on an object and make the player swim there. That is worse than the menu: same list, plus a walk.
+
+**The test: replace the object with a button. If the player loses nothing but the walk, it is a walked menu. Redesign it.**
+
+| Walked menu | Same feature, done right |
+|---|---|
+| An anvil in the den opens the crafting list | In the body view, a missing organ is a ghost beside its socket. Hold on it and your materials flow in and build it |
+| A mission board lists the bosses | Each boss has a gate. You hear it, see its shadow move, and dash through |
+| A statue opens the skill tree | Each beaten boss leaves a scar on your body. It can heal in one of two ways, and you see both |
+| A chest opens the reward window | You tear materials out of the carcass, from the parts you broke |
+| A shopkeeper sells stat upgrades | Hold to feed a gland. It swells, and slows down as it fills |
+
+What the right column has in common: the thing **is** the choice, it does not contain the choice.
+
+## Where a feature goes
+
+Take the first step that works. Going further down needs a reason, written in the feature card.
+
+1. **Nowhere.** Can the game do it by itself, or can we drop the choice? Collecting, sorting and confirming are not decisions. (Loot from a boss is the exception, see [The carcass](#the-carcass).)
+2. **In the moment.** Put it where the player already is when it matters: at the carcass, at the gate, in the still water after a death. No trip, no menu.
+3. **On the body.** It changes what you are or can do. The body view opens anywhere safe, so it never costs a walk.
+4. **In the den.** It is about the world, a friend or a memory, and it is fun to touch even with nothing to gain.
+5. **A plain panel.** Only for the [exceptions](#what-stays-a-plain-panel).
+
+A new feature joins an existing thing before it gets its own. The den holds **at most six things you can use**. A seventh replaces one or goes on the body.
+
+## Rules
+
+### Doing
+
+1. **Objects never open panels.** No list, card, tab or window comes out of something in the water.
+2. **Use the verbs the player already has.** There is no "interact" button: `Q` and `E` are organs, and "press to use" is a button with a costume.
+
+| Verb | Means | Example |
+|---|---|---|
+| Swim close | Look, wake it up | A gate's boss stirs |
+| Dash through | Go, commit to a place | Enter a hunt |
+| Strike | Try, break, take | Hit the dummy, tear a carcass |
+| Hold | Give or spend, release to stop | Feed a gland, build or upgrade an organ |
+| Drag | Attach, swap | Put an organ in its socket |
+
+3. **One verb, one meaning, everywhere.** If dash means "go" at a gate, it never means "buy" somewhere else.
+4. **Holding replaces "Are you sure?".** What cannot be undone takes a hold of 0.6s or more that visibly fills. What can be undone happens at once.
+5. **Show the choices side by side in the world.** If there are more than five, group them by body part or by boss. Never make the player page or scroll.
+6. **Let them try it.** After any change to your body, the dummy or open water is in reach within 2s.
+
+### Showing
+
+7. **The thing shows its own state.** Full, empty, locked, ready and new are told by shape, movement or damage, not by a label. A locked gate is overgrown, not grey with a padlock.
+8. **Two signals for each state, and never color alone.** Pick two of shape, movement, sound and light.
+9. **Three layers of information.** Each shows only what the layer above cannot.
+
+| Layer | When | What | Limit |
+|---|---|---|---|
+| **Glance** | Always | State, by looks | No words |
+| **Near** | You are within reach | A name, and what changes | 8 words |
+| **Inspect** | You hold `F` | Exact numbers and rules | 40 words for each thing |
+
+10. **At most 25 words on screen** with inspect released. Text is at least 14px at 1440 × 900.
+11. **Show the change, not the total.** "Reaches this far now", drawn on the water, beats "+18% longer spike". The number is in inspect.
+12. **One thing calls for attention at a time.** It moves or makes a sound. No badges, counters or red dots.
+13. **Progress leaves a mark.** Anything earned can be seen on the body or in the den, also by a friend.
+
+### Speed
+
+14. **The fiftieth time counts more than the first.** Everything is quick by default and theatrical once. The first time may take 4s, after that 1s, and any input skips it.
+15. **No trip without a shortcut.** Everything in the den is within 2s of swimming, and the whole den fits on one screen. What you need after every hunt also works from where you are.
+16. **Never take the controls away** for more than 1s, except the first time.
+
+| Action | Time limit |
+|---|---|
+| Body view opens or closes | 0.3s |
+| Any input gets a visible answer | 0.1s |
+| Empty a carcass | 3 strikes and 3s |
+| Death to swimming again | 3s and one input |
+| Kill to a fitted upgrade to swimming again | 20s |
+| Den to inside a known hunt | 5s |
+
+### In a fight
+
+17. **Your state is on your body, the boss's state is on the boss.** The eye stays where the danger is.
+18. **Anything the player acts on in under a second is readable without looking away:** health, dashes, ready organs, guard.
+19. **Nothing covers a telegraph,** and no interface element looks like one.
+20. If the body cannot say it clearly in a 1-second glance, use a thin plain bar. **Clear beats thematic in a fight, every time.**
+
+### Always
+
+21. **Every action works on keyboard and mouse, on keyboard alone and on a gamepad.** Anything held can be switched to a toggle.
+22. **Every action works with two players.** Say what the friend sees, and what happens if they are busy. One player never freezes the other.
+23. **The interface never decides an outcome.** Rewards are rolled before the carcass appears. Movement in the den goes through `src/sim/physics.ts` like everywhere else.
+24. **Numbers and names come from config,** never typed into a scene.
+
+## The carcass
+
+**You cannot leave the boss's den before the loot is collected.** Tearing it out is the reward, so it is the one thing we do not automate.
+
+- One strike empties one part. A crab takes three: both claws and the shell. No weapon and no luck makes it longer.
+- Stone teeth close the way out. They draw back when the last piece reaches you, and the current home starts.
+- Swimming into the teeth too early makes the pieces that are left swell. That is the whole explanation: no text.
+- The body view opens before everything is collected, with what you have so far.
+- In co-op the way out opens for each hunter on their own, once their own loot is collected. Nobody waits for the other: the teeth you see are yours, and whoever is done can swim home first.
+- What you earn is decided and saved at the kill. Quitting or losing the connection at the carcass costs nothing.
+
+## The body view
+
+The one place for everything you own and everything you can become. `Tab` opens and closes it.
+
+**It opens wherever nothing can hurt you,** so it never needs to pause the game. In a fight it does not open.
+
+**Distance is ownership.** The close view shows what matters to the body you are in.
+
+| Where | What |
+|---|---|
+| On the body | What you wear |
+| Drifting close | What you own and do not wear |
+| Far out, as a shadow | What you have not built yet |
+| Heaps behind you, one group per boss | What you carry |
+
+- Every organ keeps its own direction, next to the socket it fits, so it is always found in the same place. Building it pulls it in along that line.
+- Only organs the current class can wear are shown. The pulled-back view has the rest.
+- **The cost is drawn around the shadow:** full pieces you have, hollow pieces you lack. Something you can afford glows and breathes.
+- Pointing at anything with a cost keeps the heaps it uses lit and dims the rest.
+
+**Pull back to see everything.** `Space`, the mouse wheel or the dash button moves the camera out to both classes and all organs, and back in again. This is the inventory; there is no list.
+
+- Weapons and abilities, which both classes can use, sit between the two bodies. Mobility sits with Lancer, guard with Bastion. Threads lead from each body to what it wears.
+- Strike a body to become it. Strike an organ you own to dive to it. Hold on a glowing shadow to build it, also for the other class.
+- An organ the current class cannot wear shudders when struck. It never changes your class for you.
+- A new organ gets a fixed place here. If the view gets full, regroup it; never page or scroll.
+
+**Upgrades are the same gesture as building.** Point at an organ you own and its next forms bud off it. Hold on a bud to grow into it. An organ has at most two buds, so they are always side by side.
+
+| Step | The bud shows | Mark it leaves |
+|---|---|---|
+| Rank | The organ, larger, and the new reach on the water next to the old one | One more ridge under the organ |
+| Level | The organ, with cracked pieces that only harder bosses give | One more dot |
+| Apex, instead of Rank at Rank 3 | The organ with its halo and the boss's trait | The halo |
+
+**Keyboard and gamepad:** directions jump to the nearest thing that way, and an opened organ's buds come first. The strike button attaches or takes off an organ, and holding it builds or upgrades.
+
+## Look, sound and words
+
+**Look.** Things are grown, broken, worn or drifting. Nothing in the water has rounded cards, borders, tabs, drop shadows, icon buttons or a frosted background. If a shape would look normal on a website, it does not belong in the water.
+
+**Color.** The telegraph colors in `BOSS_DESIGN.md` keep their meaning outside fights too:
+
+- Yellow `#F0E442` is parry only. Never use it for "ready", "new" or "rare".
+- Reddish purple `#CC79A7` is a lingering hazard, vermilion `#D55E00` an attack. Neither marks an error or a locked thing.
+- Usable things wake up with movement and light. They do not get a signal color.
+
+**Motion.** Things breathe when idle, turn to you when you come close, and recoil when touched. What cannot be used does not react.
+
+**Sound.** Each verb has its own sound, and each outcome (done, not enough, locked) too. A player with closed eyes can tell them apart. None may resemble a boss warning.
+
+**Words.** Name what the player sees: gate, gland, scar. Never hub, lobby, inventory, menu or loadout. Short and plain: the theme is in the pictures, not in poetic text. Never make a joke or a metaphor of something the player must understand.
+
+## What stays a plain panel
+
+Some things are used rarely, need exact input, or are needed when something is wrong. Dressing them up only hurts. They get a clean, fast panel:
+
+- Audio, controls and accessibility settings
+- Typing a room code or a name, and connection problems
+- The pause choices
+- The full combat guide
+
+Adding to this list is a design decision. "It was quicker to build" is not a reason. A plain panel is still limited: one level deep, no tabs, closes with the key that opened it.
+
+## Process for a new feature
+
+1. **Write the player's sentence:** "I want to ___, because ___." No nouns such as list, screen or menu.
+2. **Find its step** in [Where a feature goes](#where-a-feature-goes).
+3. **Make three versions,** at least one with no text. Throw away the first if it is a list on an object.
+4. **Run the test:** replace it with a button. What is lost besides the walk?
+5. **Play it for the fiftieth time** in your head. What annoys you? Fix that before the art.
+6. **Fill in the card** and score it. Then build.
+
+### Feature card
+
+```markdown
+## <Feature>
+- Player's sentence:
+- Where it goes (step 1–5), and why not one step earlier:
+- Verb:
+- Glance / Near / Inspect:
+- States (idle, near, ready, not enough, locked, done), two signals each:
+- First time / fiftieth time, in seconds:
+- Undo, or hold time:
+- Keyboard alone / gamepad:
+- What a friend sees:
+- If it were a button, the player would lose:
+- Score:
+```
+
+### Example: loadout presets
+
+A made-up feature, to show the process.
+
+- **Sentence:** "I want my crab build back, because I am hunting the crab again."
+- **The obvious version:** a rack in the den with three saved builds. Replace it with three buttons and nothing is lost but the walk. Rejected.
+- **Step 1, nowhere:** remember the build last used against each boss, and offer it at that boss's gate.
+- **Result:** as you come close to the gate, your last organs for this boss drift out as ghosts beside you. Drag one onto yourself and the whole set follows, or ignore them and dash through the gate as you are. (An earlier draft let you dash through the ghosts to wear them. That broke rule 3: dash means go.)
+- **Fiftieth time:** 1s, it is on the way. **Undo:** your old organs are now the ghosts, drag them back. **Keyboard and gamepad:** the same as swapping one organ. **Friend:** sees your organs change.
+- **As a button it would lose:** the reminder at the right moment, and choosing without stopping.
+
+## Scoring a feature
+
+0 = no, 1 = partly, 2 = yes.
+
+| # | Question |
+|---|---|
+| 1 | Replaced by a button, does it lose more than the walk? |
+| 2 | Is it at the earliest step that works? |
+| 3 | Is the fiftieth time as quick as a good menu? |
+| 4 | Does a new player know what to do without reading? |
+| 5 | Can you see its state from a still picture, without words? |
+| 6 | Does it use an existing verb with its usual meaning? |
+| 7 | Can you see the result on the body, the boss or the den afterwards? |
+| 8 | Would it look out of place in another game? |
+
+**Pass: 12 of 16, and no 0 in questions 1 to 3.** Before building, score it from the card. After building, someone other than the author scores it again by playing. Questions 3 and 4 then need a stopwatch and a new player, not an opinion.
+
+## Scoring the whole game
+
+**Gates, all required:** telegraphs stay uncovered and parry yellow stays exclusive (rule 19) · every feature and number stays reachable, numbers with one held key · every flow works for one and two players · every animation can be skipped · text of 14px or more, nothing by color alone · 60 fps in the den.
+
+Half points for the middle column, full points for the right one.
+
+| # | Criterion | Half | Full | Points |
+|---|---|---|---|---|
+| 1 | Share of the time between fights spent controlling your creature | 50% | 80% | 15 |
+| 2 | Most words on screen, inspect released | 60 | 25 | 10 |
+| 3 | New players who start a hunt, swap an organ and spend Essence unaided, within 60s each | 3 of 5 | 4 of 5 | 15 |
+| 4 | Kill to a fitted upgrade to swimming again | 35s | 20s | 15 |
+| 5 | Death to in control again | 5s | 3s, one input | 10 |
+| 6 | Strangers who say "game" after a 1-second screenshot | 70% | 90% | 10 |
+| 7 | Players who read health, dashes and ready organs correctly from a 1-second fight clip | 75% | 90% | 10 |
+| 8 | The whole loop without a mouse | Keyboard or gamepad | Both | 10 |
+| 9 | Testers who pick the stronger of two creatures by looks alone | 70% | 90% | 5 |
+
+**Ship at 75 or more, with every gate passed and no criterion at zero.** Criteria 4 and 5 must also beat the current build.
+
+## Open questions
+
+Settle these in the sketches, then move the answer into the rules.
+
+- Gamepad buttons. The sketch uses A dash, X strike and hold, Y body view, LB inspect. Nobody has tried them.
+- A new player has to find out that the body view can pull back. The sketch shows the key until it is used once.
+- Turning spare materials into Essence, and where Essence and skills sit in the body view.
+- How health, dashes and ready organs are shown in a fight.
+
+## What the code does today
+
+None of this is built. The hub (`src/ui/CreatureLab.tsx`) is five tabs of lists and cards. On a new profile at 1440 × 900 they show 177 to 305 words and 24 to 31 buttons each, with text down to 9px. There is no gamepad support.
+
+What can be reused:
+
+- The hub's test tank is already a small place to swim in.
+- Every organ already dims while it recharges (`src/render/canvasRenderer.ts`).
+- The way to the boss is already one piece with the fight.
+
+Until a feature is rebuilt, fixes to the old screens are fine. **New features do not get a new tab.**
