@@ -50,10 +50,10 @@ What justifies standing still: **planted does not mean idle.** The volley turns 
 |---|---|---|---|---|---|
 | Suppressing Volley | Normal | `GET_BEHIND` | Circle ahead of the aim | Circle, and parry what catches up | Yes, each bolt |
 | Siege Barrage | Normal | `MOVE_OUT` | Swim through the gap between zones | Same, starting on the tell | No |
-| Blister Pop | Normal | `MOVE_OUT` | Dash out, then back in | Parry | Yes |
+| Blister Pop | Normal | `MOVE_OUT` | Dash out, then back in | Parry; a perfect parry cracks the shell for 5s | Yes |
 | Pylon Relocate | Normal | `GET_CLOSE` | Step off the lane, then chase | Same | No |
 | Creeping Barrage (phase 2) | Normal | `DASH_THROUGH` | Dash through the ring | Step through | No |
-| Thermal Vent | Hard | `STACK` | Leave it when alone, share it in co-op | Same | No |
+| Thermal Vent | Hard | `STACK`, alone `MOVE_OUT` | Leave it when alone, share it in co-op | Same | No |
 | Caldera Eruption | Nightmare | `GET_CLOSE` | Reach the Siphon | Reach the Siphon | No |
 
 Damage is a share of the class's health before Essence. Normal tells run 10% longer than listed.
@@ -63,10 +63,10 @@ Damage is a share of the class's health before Essence. Normal tells run 10% lon
 | Siege Barrage | 52 / 52 / 48 | 12 | 48 | 22%, each zone |
 | Blister Pop | 44 / 38 / 30 | 10 | 56 | 18%, at most every 7s |
 | Pylon Relocate | 54 / 46 / 35 | 26 | 48 | 22% |
-| Creeping Barrage | 50 / 44 / 35 | 34 | 48 | 29% |
-| Thermal Vent | 51 / 46 (H / NM) | 12 | 48 | 20%, shared |
+| Creeping Barrage | 62 / 54 / 46 | 34 | 48 | 29% |
+| Thermal Vent | 66 / 56 (H / NM) | 12 | 48 | 20%, shared |
 | Caldera Eruption | 210 (NM) | 14 | 60 | 55% |
-| Suppressing Volley | 40 / 40 / 32 | 250 | 84 | 8% / 7% / 2 × 4.5% per bolt, every 0.2s |
+| Suppressing Volley | 60 / 54 / 46 | 250 | 84 | 8% / 7% / 2 × 4.5% per bolt, every 0.2s |
 
 ## 7. Tier remix
 
@@ -100,18 +100,19 @@ None may be mandatory. On Normal only the starting organs, Bumper Sac and Crushe
 
 The tier targets in `BOSS_DESIGN.md` apply unchanged.
 
-Measured with bots after the volley rework, ten fights each, solo at Expected gear. Wins and boss-phase seconds, tuning then holdout:
+Measured with bots after the Bastion speed change, ten fights each, solo at Expected gear. Wins and boss-phase seconds, tuning then holdout:
 
 | | Lancer | Bastion |
 |---|---|---|
-| Normal | 10 and 10 wins, 117s and 118s | 10 and 10 wins, 118s and 116s |
-| Hard | 10 and 10 wins, 150s and 156s | 10 and 10 wins, 248s and 249s |
-| Nightmare | 10 and 10 wins, 175s and 175s | 8 and 9 wins, 321s and 315s |
+| Normal | 10 and 10 wins, 113s and 111s | 10 and 10 wins, 111s and 106s |
+| Hard | 10 and 10 wins, 153s and 152s | 10 and 10 wins, 194s and 203s |
+| Nightmare | 10 and 10 wins, 178s and 172s | 10 and 10 wins, 229s and 233s |
 
-Open: Lancer is faster than Bastion by 100s or more on Hard and Nightmare. Bastion never wins Hard or Nightmare at Entry gear. Overgeared Lancer finishes Nightmare in about 82s, under half the target.
+Open: Bastion wins 0 of 10 on Hard and 1 of 10 on Nightmare at Entry gear. Overgeared Lancer finishes Nightmare in about 80s, under half the target.
 
 ## 11. Risks and tuning history
 
 - The first version fired single shots at range and popped Blister Pop often. Playtest: the close blasts were the annoying part and the guns hardly mattered. Hence fewer blasts and one long volley.
+- The Siphon gives Bastion little to parry up close, so Bastion dealt half of Lancer's damage per second there. The cracked shell pays for the parry it does get: hits from every side count as weak-point hits.
 - A volley must stay outrunnable. `checkVolley` in `src/verify/bossPatternChecks.ts` fails if circling no longer beats the aim.
 - History: `docs/TUNING_LOG.md`.

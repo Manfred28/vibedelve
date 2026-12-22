@@ -68,7 +68,8 @@ Three breaks of one claw in a fight guarantee its rare material: Pristine Crushe
 | Burrow Charge | Body, locomotion | `MOVE_OUT` | Sidestep the trench line; bait it into rocks | Step aside; bait it into rocks | No |
 | Shell Quake (phase 2) | Body | `DASH_THROUGH` | Dash through the ring | Step through the ring | No |
 
-- Tail Slam fires only after a player stays behind for about 0.8s, so flanking is a rhythm and not a camp.
+- Tail Slam fires only after a player stays behind for about 0.8s, so flanking is a rhythm and not a camp. It has a 6s cooldown: in between, the crab turns and skitters to face the flanker again.
+- The Pincer Jab is a snap and the Crusher Grab a heavy reach. Their wind-ups differ by more than the perfect-parry window on every tier.
 - Burrow Charge crashing into a rock or the rim stuns the crab: long recovery and bonus stagger.
 - The rim carries urchin beds; Crusher Grab throws toward them.
 
@@ -80,12 +81,12 @@ Damage is a share of the class's health before Essence, so Core Vitality always 
 
 | Move | Tell N / H / NM | Active | Recovery | Damage |
 |---|---|---|---|---|
-| Claw Sweep | 42 / 38 / 29 | 10 | 50 | 20% |
-| Crusher Grab | 46 / 40 / 30 | 14 | 54 | 16%, then crush ticks and a 10% throw |
-| Tail Slam | 44 / 38 / 30 | 10 | 52 | 20% |
-| Burrow Charge | 48 / 42 / 32 | 24 | 58, or 132 after a crash | 24% |
-| Shell Quake | 48 / 42 / 34 | 32 | 54 | 24% |
-| Shell-Snap (Hard) | 36 / 28 (H / NM) | 12 | 50 | 20% |
+| Claw Sweep | 44 / 41 / 32 | 10 | 50 | 20% |
+| Crusher Grab | 58 / 50 / 40 | 14 | 54 | 16%, then crush ticks and a 10% throw |
+| Tail Slam | 48 / 40 / 32 | 10 | 52 | 20% |
+| Burrow Charge | 60 / 52 / 42 | 24 | 58, or 132 after a crash | 24% |
+| Shell Quake | 62 / 54 / 44 | 32 | 54 | 24% |
+| Shell-Snap (Hard) | 36 / 32 (H / NM) | 12 | 50 | 20% |
 | Rubble Spit (Hard) | 44 / 36 (H / NM) | 10 | 54 | 17% |
 | Pincer Jab | 36 / 36 / 27 | 8 | 48 | 12% |
 | Shell Fortress (Nightmare) | 360 | 12 | 60 | 60% |

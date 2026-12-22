@@ -1,8 +1,10 @@
 /** Contract checks for the mechanics of the Siege Siphon and the Abyssal Angler. */
+import { CORE_BODY_PLANS } from "../config.ts";
 import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
 import { createStarterBlueprint } from "../sim/loadout.ts";
+import { resolvePerfectParry } from "../sim/parry.ts";
 import { getBaseMaxHp, wrapAngleRad } from "../sim/physics.ts";
 import type { BossDifficulty, BossId, CreatureEntity } from "../sim/types.ts";
 import { assert, makeInput, runCheck } from "./harness.ts";
@@ -109,7 +111,8 @@ function checkBreakaway(): void {
     const sim = fight("SIEGE_SIPHON", "NORMAL", true);
     const p = sim.getPlayer();
     let left = -1;
-    for (let t = 0; t < ticks + 300 && left < 0; t++) {
+    // It finishes the attack it is in first, and a volley is the longest
+    for (let t = 0; t < ticks + 520 && left < 0; t++) {
       run(sim, 1, dist);
       p.hp = p.maxHp;
       const clamp = sim.getBossState()!.breakables.find((b) => b.id === move.tiedBreakableId)!;
@@ -293,9 +296,59 @@ function checkGrabsPull(): void {
   assert(drag("CARAPACE_TYRANT", "carapace_crusher_grab", 190) > 30, "The claw grab must hold a hunter at the claw");
 }
 
+/** Damage one fixed frontal hit does to the boss. */
+function frontalHit(sim: ArenaSimulation): number {
+  const boss = sim.getBoss()!;
+  const x = boss.x + Math.cos(boss.angle) * 90;
+  const y = boss.y + Math.sin(boss.angle) * 90;
+  const before = boss.hp;
+  sim.applyDamage(boss, 20, CORE, x, y, sim.getPlayer());
+  return before - boss.hp;
+}
+
+function checkShellCrack(): void {
+  const sim = fight("SIEGE_SIPHON", "NORMAL");
+  const spec = getBossSpec("SIEGE_SIPHON", "NORMAL");
+  const move = spec.moves.find((m) => m.parryCracksShellTicks)!;
+  sim.step(makeInput());
+  const closed = frontalHit(sim);
+  resolvePerfectParry(sim, sim.getPlayer(), sim.getBoss()!, move);
+  const cracked = frontalHit(sim);
+  const expected = spec.weakPointDamageMult / spec.shellDamageMult;
+  assert(Math.abs(cracked / closed - expected) < 0.05, `A cracked shell must be as soft as the rear (${(cracked / closed).toFixed(2)}x, expected ${expected.toFixed(2)}x)`);
+  run(sim, move.parryCracksShellTicks! + 10, 400);
+  assert(Math.abs(frontalHit(sim) - closed) < 0.01, "The shell must close again");
+}
+
+function checkDashBoost(): void {
+  const { dashBoost, dashDurationTicks } = CORE_BODY_PLANS.BASTION;
+  /** Distance swum in the second after a step, or without one. */
+  const swim = (dash: boolean): { px: number; boosted: number } => {
+    const sim = fight("SIEGE_SIPHON", "NORMAL");
+    const p = sim.getPlayer();
+    p.x = -300;
+    p.y = 400;
+    const input = { moveX: 1, moveY: 0 };
+    for (let t = 0; t < 40; t++) sim.step(makeInput(input));
+    if (dash) for (let t = 0; t <= dashDurationTicks; t++) sim.step(makeInput({ ...input, dash: t === 0 }));
+    const x = p.x;
+    let boosted = 0;
+    for (let t = 0; t < 60; t++) {
+      if (p.dashBoostTicks > 0) boosted++;
+      sim.step(makeInput(input));
+    }
+    return { px: p.x - x, boosted };
+  };
+  const [plain, boosted] = [swim(false), swim(true)];
+  assert(plain.boosted === 0 && Math.abs(boosted.boosted - dashBoost!.ticks) <= 2, `The burst must last ${dashBoost!.ticks} ticks, lasted ${boosted.boosted}`);
+  assert(boosted.px > plain.px * 1.15, `A step must leave Bastion faster (${plain.px.toFixed(0)} vs ${boosted.px.toFixed(0)}px in 1s)`);
+}
+
 export function runBossPatternChecks(): void {
   runCheck("Charges hit whoever stands in their lane", checkChargesHit);
   runCheck("Volley: hits rushers, loses circlers, and stops with the battery", checkVolley);
+  runCheck("A perfect parry of Blister Pop cracks the Siphon's shell for a while", checkShellCrack);
+  runCheck("Bastion swims faster for a moment after a step", checkDashBoost);
   runCheck("Siphon breaks away from a crowd, covers its arrival, and a broken clamp stops it", checkBreakaway);
   runCheck("Thermal pools: only from Hard, they hurt, and they cool down", checkPools);
   runCheck("Caldera Eruption: the cool ring is safe, thresholds fire once", checkEruption);

@@ -28,7 +28,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   color: "#ef4444",
   mapId: "SIPHON_CALDERA",
   maxHp: 2850,
-  difficultyHpMultOverride: { HARD: 2.2, NIGHTMARE: 3.3 },
+  difficultyHpMultOverride: { HARD: 2.3, NIGHTMARE: 3.35 },
   coreRadius: 70,
   moveSpeed: 0, // Planted by design; Pylon Relocate is its only movement
   turnSpeed: 3.4,
@@ -121,6 +121,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       damageFrac: 0.18,
       knockbackSpeed: 420,
       staggerOnPerfectParry: 40,
+      parryCracksShellTicks: 300, // 5s
       comboFollowUpMoveId: "siphon_thermal_stack", // Nightmare: Blister Pop chains into Thermal Vent!
       comboMinDifficulty: "NIGHTMARE",
     },
@@ -157,9 +158,9 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       rangeBand: "FAR",
       weight: 2.6,
       cooldownTicks: 720,
-      tellTicks: 40,          // 667ms
-      hardTellTicks: 40,
-      nightmareTellTicks: 32, // 533ms
+      tellTicks: 60,          // 1000ms
+      hardTellTicks: 54,      // 900ms
+      nightmareTellTicks: 46, // 767ms
       activeTicks: 250,
       recoveryTicks: 84,
       shape: "LINE",
@@ -179,8 +180,9 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       rangeBand: "ANY",
       weight: 2.4,
       cooldownTicks: 420,
-      tellTicks: 50,          // 833ms
-      nightmareTellTicks: 35, // 583ms
+      tellTicks: 62,          // 1033ms
+      hardTellTicks: 54,      // 900ms
+      nightmareTellTicks: 46, // 767ms
       activeTicks: 34,
       recoveryTicks: 48,
       shape: "RING",
@@ -201,8 +203,9 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       rangeBand: "ANY",
       weight: 2.0,
       cooldownTicks: 215,
-      tellTicks: 58,          // 967ms
-      nightmareTellTicks: 46, // 767ms
+      tellTicks: 66,          // 1100ms
+      hardTellTicks: 66,      // 1100ms
+      nightmareTellTicks: 56, // 933ms
       activeTicks: 12,
       recoveryTicks: 48,
       shape: "TARGET_ZONE",

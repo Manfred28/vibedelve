@@ -356,6 +356,8 @@ export interface BossMoveSpec {
   staggerOnPerfectParry: number;
   /** A perfect parry of this move drops the boss's guard. */
   parryOpensGuard?: boolean;
+  /** A perfect parry of this move cracks the shell: for this long, hits from every side count as weak-point hits. */
+  parryCracksShellTicks?: number;
   tiedBreakableId?: string;
   /** Counts toward the boss's guaranteed signature slot (BossSpec.signatureMoveInterval). */
   isSignature?: boolean;
@@ -549,6 +551,7 @@ export interface BossRuntimeState {
   guardMeter: number;
   guardMeterMax: number;
   guardOpenTicks: number;
+  shellCrackedTicks: number;
   ticksSinceGuardHit: number;
   enraged: boolean;
   /** Flanker's Edge: the rear weak arc is wider while this runs. */
@@ -615,6 +618,7 @@ export interface CreatureEntity {
   dashTargetSpeed: number;
   dashWasPressed: boolean;      // Edge-trigger latch for Space / Shift
   iframeTicks: number;          // Active invulnerability frames during dash
+  dashBoostTicks: number;       // Faster swimming right after a dash (CoreBodyPlan.dashBoost)
   dashStrikeTicks: number;      // Lancer bonus stagger window during/right after dash
   // Bastion guard, parry and rally
   guardTicks: number;           // Ticks since the guard was raised (0 = guard down)

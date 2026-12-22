@@ -20,13 +20,14 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 
 ## 2. Boss & Enemy Design Contract
 
-[`docs/BOSS_DESIGN.md`](docs/BOSS_DESIGN.md) is binding: ten foundational rules, the boss framework, the telegraph color language, the boss file template and the process for a new boss. Read it before touching a boss.
+[`docs/BOSS_DESIGN.md`](docs/BOSS_DESIGN.md) is binding: ten foundational rules, the boss framework, the telegraph color language, the boss file template and the process for a new boss. Read it before touching a boss. The `boss-design` skill in `.claude/skills/` walks through it.
 
 1. **Boss file first.** Each boss has `docs/bosses/<boss>.md`, written before its code and updated with it. [`carapace-tyrant.md`](docs/bosses/carapace-tyrant.md) is the reference example.
 2. **Where things live.** Data in `src/sim/bosses/<boss>.ts`, art in `src/render/bosses/<boss>.ts`. Shared logic in `src/sim/bossController.ts` (targeting, move selection, stage machine) and `src/sim/bossHits.ts` (hit shapes, defense, grabs). Escorts in `src/sim/minorEnemyController.ts`.
 3. **No boss or move ids in shared code.** Express boss-specific behavior as fields on `BossSpec` / `BossMoveSpec` (e.g. `guard`, `skitter`, `isSignature`, `comboFollowUpMoveIdIfBehind`) so any boss can use it. What Hard and Nightmare change goes in `BossSpec.tiers`; read a boss through `getBossSpec(id, difficulty, phase)`, and a wind-up through `getTellTicks(move, difficulty)`: Normal is 1.1× the written `tellTicks`. `TRAINING_DUMMY` is the only exception.
-4. **Design against availability.** A tier may only rely on organs the ledger in [`docs/ORGANS.md`](docs/ORGANS.md) says the player can have.
-5. **Determinism.** Move weights, cooldowns, targeting and loot use `SeededPRNG`. Never `Math.random()` or `Date.now()` in `src/sim/`.
+4. **Pass the design review.** `src/verify/bossDesignChecks.ts` measures rhythm, escapes, contrast, solo warnings and poses for every registered boss. If a check fails, change the boss, not the limit.
+5. **Design against availability.** A tier may only rely on organs the ledger in [`docs/ORGANS.md`](docs/ORGANS.md) says the player can have.
+6. **Determinism.** Move weights, cooldowns, targeting and loot use `SeededPRNG`. Never `Math.random()` or `Date.now()` in `src/sim/`.
 
 ---
 
@@ -63,7 +64,7 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 
 ## 5. Telegraph Legibility & Combat Guide Rule
 
-1. **Unobscured, Colorblind-Safe Telegraphs:** Floor telegraphs must always render above water, ink clouds, and ambient particles, using both Okabe-Ito-safe colors and distinct shape/pattern cues (border dash, fill progress, directional chevrons).
+1. **Unobscured, Colorblind-Safe Telegraphs:** Floor telegraphs must always render above water, ink clouds, and ambient particles, using both Okabe-Ito-safe colors and distinct shape/pattern cues (border dash, fill progress, directional chevrons). What stays on the floor and hurts uses `HAZARD_EDGE_COLOR` and teeth, never the look of a warning.
 2. **Keep the Illustrated Combat Guide Updated:** Whenever changing core combat mechanics, boss telegraphs, dash variants, or arenas:
    - Update `src/ui/CombatGuideModal.tsx` so rules and numbers derive from `SIM_CONFIG` / boss configs.
    - Update the scenes in `src/ui/TutorialShotStage.tsx`, which the guide draws live, and look at them: `?tutorialShot=<scene>`, or all at once with `python3 scripts/capture-tutorial-shots.py`.

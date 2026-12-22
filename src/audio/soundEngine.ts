@@ -1,4 +1,30 @@
+import { TELEGRAPH_STYLES, type TelegraphMeaning } from "../sim/telegraphStyle.ts";
 import type { SimEventCue, SimSnapshot } from "../sim/types.ts";
+
+interface TellVoice {
+  wave: OscillatorType;
+  gain: number;
+  /** Each note glides from one pitch to the other. */
+  notes: ReadonlyArray<{ from: number; to: number; at: number; dur: number }>;
+}
+
+/** One wind-up sound per answer, so an attack can be answered by ear. None may resemble the parry-window chirp. */
+const TELL_VOICES: Record<TelegraphMeaning, TellVoice> = {
+  // Two metallic knocks: get the guard ready
+  PARRYABLE: { wave: "triangle", gain: 0.2, notes: [{ from: 392, to: 380, at: 0, dur: 0.13 }, { from: 523, to: 505, at: 0.15, dur: 0.2 }] },
+  // A falling growl: get out
+  UNPARRYABLE: { wave: "sawtooth", gain: 0.1, notes: [{ from: 210, to: 72, at: 0, dur: 0.42 }] },
+  // A long swell: something is rolling your way
+  DASH_THROUGH: { wave: "sine", gain: 0.24, notes: [{ from: 120, to: 420, at: 0, dur: 0.5 }] },
+  // Two voices closing in on each other, or drifting apart
+  STACK: { wave: "sine", gain: 0.15, notes: [{ from: 200, to: 300, at: 0, dur: 0.42 }, { from: 440, to: 300, at: 0, dur: 0.42 }] },
+  SPREAD: { wave: "sine", gain: 0.15, notes: [{ from: 300, to: 200, at: 0, dur: 0.42 }, { from: 300, to: 440, at: 0, dur: 0.42 }] },
+};
+
+/** Cues carry the telegraph color, and every meaning has its own. */
+function getTellMeaning(color: string | undefined): TelegraphMeaning {
+  return Object.values(TELEGRAPH_STYLES).find((s) => s.color === color)?.meaning ?? "UNPARRYABLE";
+}
 
 const STORAGE_MUTE_KEY = "abyssal_hunter_muted";
 const STORAGE_VOL_KEY = "abyssal_hunter_volume";
@@ -185,7 +211,7 @@ export class SoundEngine {
         if (this.canTrigger(cue.kind, 0.1)) this.synthParryGong(gainScale * 1.25);
         break;
       case "BOSS_TELL":
-        if (this.canTrigger(cue.kind, 0.18)) this.synthBossTell(gainScale * 0.9);
+        if (this.canTrigger(cue.kind, 0.18)) this.synthBossTell(gainScale * 0.9, TELL_VOICES[getTellMeaning(cue.color)]);
         break;
       case "BOSS_MOVE_HIT":
         if (this.canTrigger(cue.kind, 0.08)) this.synthBlisterDrop(gainScale * 1.05);
@@ -383,21 +409,23 @@ export class SoundEngine {
     }
   }
 
-  private synthBossTell(vol: number): void {
+  private synthBossTell(vol: number, voice: TellVoice): void {
     const ctx = this.ctx!;
     const out = this.getOutput();
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(145, now);
-    osc.frequency.exponentialRampToValueAtTime(290, now + 0.32);
-    gain.gain.setValueAtTime(0.01, now);
-    gain.gain.linearRampToValueAtTime(0.18 * vol, now + 0.24);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
-    osc.connect(gain).connect(out);
-    osc.start(now);
-    osc.stop(now + 0.38);
+    for (const { from, to, at, dur } of voice.notes) {
+      const start = ctx.currentTime + at;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = voice.wave;
+      osc.frequency.setValueAtTime(from, start);
+      osc.frequency.exponentialRampToValueAtTime(to, start + dur);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(voice.gain * vol, start + dur * 0.3);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+      osc.connect(gain).connect(out);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    }
   }
 
   private synthThud(vol: number): void {

@@ -6,7 +6,7 @@
  * - Dash through: double ring
  * - Stack: inward arrows, Spread: outward arrows
  */
-import { TELEGRAPH_STYLES, getTelegraphStyle, type TelegraphStyle } from "../sim/telegraphStyle.ts";
+import { TELEGRAPH_FILL_ALPHA, TELEGRAPH_STYLES, getTelegraphStyle, type TelegraphStyle } from "../sim/telegraphStyle.ts";
 import type { BossTelegraph, CreatureEntity } from "../sim/types.ts";
 
 function rgba(hex: string, alpha: number): string {
@@ -79,13 +79,13 @@ function drawAreaTelegraph(
   if (isLine || isCone) ctx.rotate(t.angle);
 
   traceShape(ctx, t, 1);
-  ctx.fillStyle = rgba(style.color, active ? 0.58 : 0.16);
+  ctx.fillStyle = rgba(style.color, active ? 0.58 : TELEGRAPH_FILL_ALPHA.area);
   ctx.fill();
 
   // The fill reaches the border exactly when the hit lands
   if (!active && progress > 0.01) {
     traceShape(ctx, t, progress);
-    ctx.fillStyle = rgba(style.color, 0.3);
+    ctx.fillStyle = rgba(style.color, TELEGRAPH_FILL_ALPHA.progress);
     ctx.fill();
     ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
     ctx.lineWidth = 2.4;
@@ -191,12 +191,12 @@ function drawRingTelegraph(
   ctx.stroke();
 
   if (t.stage !== "ACTIVE") {
-    ctx.fillStyle = rgba(style.color, 0.1);
-    circle(reach);
+    // Only the launch ring fills up. A fill out to the full reach would read as one big blast.
+    ctx.fillStyle = rgba(style.color, TELEGRAPH_FILL_ALPHA.area);
+    circle(launchRadius);
     ctx.fill();
-    // The fill reaches the outer border exactly when the wave launches
-    ctx.fillStyle = rgba(style.color, 0.2);
-    circle(reach * progress);
+    ctx.fillStyle = rgba(style.color, TELEGRAPH_FILL_ALPHA.progress);
+    circle(launchRadius * progress);
     ctx.fill();
     ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
     ctx.lineWidth = 2.4;
@@ -211,8 +211,11 @@ function drawRingTelegraph(
     ctx.lineCap = "round";
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2;
-      const r = launchRadius + 24 + ((timeSec * 110) % 90);
-      drawChevron(ctx, Math.cos(a) * r, Math.sin(a) * r, a, 9);
+      const span = Math.max(90, reach - launchRadius - 60);
+      for (let i = 0; i < span / 90; i++) {
+        const r = launchRadius + 24 + i * 90 + ((timeSec * 110) % 90);
+        if (r < reach - 20) drawChevron(ctx, Math.cos(a) * r, Math.sin(a) * r, a, 9);
+      }
     }
   } else {
     const radius = t.currentRadius ?? t.radius * progress;
@@ -404,11 +407,10 @@ function drawSafeRingBlast(ctx: CanvasRenderingContext2D, t: BossTelegraph, styl
   ctx.beginPath();
   ctx.arc(0, 0, safe, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.setLineDash([16, 10]);
-  ctx.strokeStyle = style.color;
+  // Solid and pale: a dashed border would say "get out" about the one safe place
+  ctx.strokeStyle = active ? "#ffffff" : "rgba(226, 240, 250, 0.45)";
   ctx.lineWidth = 5;
   ctx.stroke();
-  ctx.setLineDash([]);
   if (active) return;
   // Countdown on the ring, and arrows leading in
   ctx.strokeStyle = "#ffffff";
