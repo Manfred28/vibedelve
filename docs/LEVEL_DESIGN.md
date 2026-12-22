@@ -33,22 +33,34 @@ At the meeting the boss takes no HP damage. There are three ways to get the bett
 
 | | A part | The shell |
 |---|---|---|
-| **Crack** (one blow) | Its first break gives 1 extra material, and the kill 1 extra shard | 2 extra shards on the kill |
-| **Wound** (two blows, replaces the crack) | Its first break needs 40% less damage and gives 2 extra materials. The fight's guaranteed rare moves to this part and comes at its second break. The first use of that part's big move fails, and the boss is open for 2s | 3 extra shards. The terrain you used stands in the den |
+| **Crack** (one blow) | Its first break gives 1 extra material, the kill 1 extra shard | 2 extra shards on the kill |
+| **Wound** (two blows) | Its first break needs 40% less damage and gives 2 extra materials. The fight's one guaranteed rare moves to this part and comes at its second break | 3 extra shards |
+| **In the fight, until the boss's first stage change** | A wounded part does its job badly. Each level says how | The terrain you used stands in the den |
+
+How they add up:
+
+| Situation | Result |
+|---|---|
+| Blows of two different ways | Two cracks, both pay |
+| A blow of the third way | Replaces the older crack |
+| A wound lands | Only the wound counts, cracks are gone. The meeting is over |
+| A shell wound | The guaranteed rare stays with the usual rule: third break of one part |
+| Going down | Takes back the newest blow |
+| Two hunters | One shared set of cracks and one shared wound. Rewards are rolled for each, as always |
 
 **The blow contract**, the same for every boss:
 
-1. One opening pays one way, once. After a blow the boss answers with an attack, and nothing counts until that attack is over.
-2. Blows by hitting it must come from within 160px of the spot. Blows by parrying need a perfect parry.
-3. **No blow counts while its pack is with it.** Escorts that can swim follow you out of the ground, 2s behind. Beat them there or here. Planted ones stay behind.
-4. The boss only uses moves it already has, with their normal tells and damage.
+1. One opening pays one way, once.
+2. After a blow the boss **answers** with an attack. Each blow in a level file states the answer and when blows count again.
+3. Blows by hitting it must come from within 160px of the spot. Blows by parrying need a perfect parry.
+4. **No blow counts while its pack is with it.** Escorts that can swim follow you: they burrow, and come up at the meeting's entrance 2s after you cross the line. Beat them there or on the ground. Planted ones stay behind.
+5. The boss only uses moves it already has, with their normal tells and damage.
 
 **When it ends**
 
-- A wound ends the meeting: the boss finishes the mood's last act, if there is one, then leaves. You follow.
-- **You choose when to go.** Leave with a crack after about 8s, or stay for the wound. Cracks from different ways add up, to two at most.
-- After 40s the boss leaves on its own. You keep what you have.
-- Going down gives the boss one blow back.
+- A wound ends the meeting: the boss leaves and you follow.
+- **You choose when to go.** Leave with a crack after about 8s, or stay for the wound.
+- After 40s the boss leaves on its own, on known ground after 25s. You keep what you have.
 
 The choice of what to farm is made by playing, not on a sign: want Pincer Blades, go and stand in front of the Pincer.
 
@@ -56,12 +68,12 @@ The choice of what to farm is made by playing, not on a sign: want Pincer Blades
 
 The ground poses the boss's question with terrain and escorts before the boss does.
 
-The meeting then twists it, so no two spaces in a row ask for the same movement.
+The meeting then twists it. No two spaces in a row ask for the same movement.
 
 | Level | Boss's question | The ground teaches | The meeting twists |
 |---|---|---|---|
 | Carapace Trench | How do you get past an armored front? | A wall has more than one way through | This wall turns, and it charges |
-| Siphon Caldera | How do you get around a gun that keeps firing? | Move ahead of the hand | Cover exists, and the gun eats it. When do you leave? |
+| Siphon Caldera | How do you get around a gun that keeps firing? | First: stay ahead of the hand. Then: leave cover before it is gone | Both at once |
 | Voltaic Rift | How do you fight something that will not hold still? | The still light is the trap | It only stops when it misses |
 
 ## Rules
@@ -75,16 +87,17 @@ The meeting then twists it, so no two spaces in a row ask for the same movement.
 5. Remove the terrain in your head. If the fight stays the same, the ground is not done.
 6. Terrain, hazards and boss attacks hurt escorts too. Luring is always an option. Planted enemies are immune, or the terrain would play the cast for you.
 7. Hits do not pass through solids. Telegraphs are clipped at them.
+8. **A breath before the boss:** at least 340px of empty lane between the ground and the meeting. A line across it starts the meeting. As the first hunter crosses it, the camera leads toward the boss for 1.2s and shows it whole.
 
 ### Waves
 
 1. A cast asks one thing in one sentence.
-2. **Escorts hold their post.** Each stays within 90px of its spawn until a hunter comes within 260px with a clear line, hits it, or 6s pass. Only then does it hunt. This is what makes the terrain matter. Two exceptions: Spitters fire from their post at anyone they can see within 450px, and a spawn marked `"hold": false` hunts at once.
+2. **Escorts hold their post.** Each stays within 90px of its spawn until a hunter comes within 260px with a clear line, hits it, or 6s have passed since it first saw one. Only then does it hunt. This is what makes the terrain matter. Two exceptions: Spitters fire from their post at anyone they can see within 450px, and a spawn marked `"hold": false` hunts at once.
 3. Two beats. The second enters when one enemy of the first is left, when a hunter has passed them all, or after 9s.
 4. At most two roles per beat on Normal, three above.
 5. **Attack tokens** limit simultaneous wind-ups: 2 on Normal, 3 on Hard, 4 on Nightmare, +1 in co-op. At most one zone attack at a time on Normal, two above.
-6. Enemies of the second beat enter from burrows drawn on the floor, with 0.7s of warning. Each uses the open burrow nearest to its spawn point. Burrows within 260px of a hunter stay shut.
-7. **Nothing is locked.** You can swim past a wave. Whatever can swim follows 2s behind you, a second beat that has not entered included, and guards the boss (see the blow contract). Still water shuts them out.
+6. Enemies of the second beat enter from burrows drawn on the floor, with 0.7s of warning. Each uses the open burrow nearest to its spawn point, or, when a cast says `"beat2_side": "opposite"`, the nearest one on the side of the terrain where fewer hunters are. Burrows within 260px of a hunter stay shut.
+7. **Nothing is locked.** You can swim past a wave. Whatever can swim follows, a second beat that has not entered included, and guards the boss (see the blow contract). Still water shuts them out.
 
 ### Variety
 
@@ -92,10 +105,10 @@ Each hunt draws from its seed: one of three **casts**, one of three **moods** fo
 
 - That is nine different starts, each in two mirrorings. No cast or mood comes twice in a row.
 - A mood changes where the boss is, what it does first, and how it answers a blow.
-- **Every mood makes one way harder, and that way pays 1 extra shard.** So the best plan changes from hunt to hunt. The marked part glows faintly when the boss comes into view.
+- **Every mood makes one way harder, and that way pays 1 extra shard.** It is never the way whose first blow the mood gives away. So the best plan changes from hunt to hunt. The marked part glows faintly when the boss comes into view.
 - The draw is fixed until the boss dies, so leaving and coming back changes nothing.
 - The very first hunt on a level is always the first cast and the first mood. They are the teaching versions.
-- **Known ground:** after three clears of a boss on a tier, its ground is only the second beat. You have learned the lesson; the wave shrinks to about 9s.
+- **Known ground:** after three clears of a boss on a tier, you start at the ground's edge and each cast shrinks to a single beat of two or three enemies, about 9s. It is written by hand for every cast and keeps the pair that makes the cast what it is. This is the version farmers play most, so it is designed first.
 
 ### Retry and skip
 
@@ -115,23 +128,23 @@ Each hunt draws from its seed: one of three **casts**, one of three **moods** fo
 
 - +1 pressure enemy or +2 Ticks per beat, inside the same token limit +1.
 - Both hunters share the wound and its materials.
-- At the meeting the boss faces whoever hit it last, or the nearest. Every way past has a two-hunter version: one holds its eyes. Each hunter picks their own guaranteed-rare part from the wound they helped with.
+- At the meeting the boss faces whoever hit it last, or the nearest. Every way past has a two-hunter version: one holds its eyes.
 
 ## Is it worth a farmer's time?
 
-Against "Straight to the den", with 5.1 breaks and 15s in the hub. The approach takes about 40s with a crack and 50s with a wound, and the wound shortens the fight by about 8s. That last figure is a guess to measure.
+Materials per minute against "Straight to the den", with 5.1 breaks and 15s in the hub. The first visits take about 40s with a crack and 50s with a wound; known ground takes 27s and 38s. A wound shortens the fight by about 8s, a guess to measure.
 
-| | Straight to the den | One crack | A wounded part | The same, on known ground |
-|---|---|---|---|---|
-| Slow Normal fight, 169s | 1.66 parts a minute | -2% | +13% | +18% |
-| Normal fight, 118s | 2.30 parts a minute | -8% | +6% | +11% |
-| Strong gear, 82s | 3.15 parts a minute | -15% | -3% | +3% |
+| | Straight to the den, per minute | Crack | Wounded part | Crack, known ground | Wounded part, known ground |
+|---|---|---|---|---|---|
+| Slow Normal fight, 169s | 1.66 | -2% | +13% | +4% | +20% |
+| Normal fight, 118s | 2.30 | -8% | +6% | -1% | +14% |
+| Strong gear, 82s | 3.15 | -15% | -3% | -6% | +6% |
 
-- A crack also pays 1 shard, 20% more shards for the kill, which covers the gap in the first two rows.
-- A wounded shell gives +29%, +20% and +9% shards a minute for the three rows.
-- Never more than one guaranteed rare per fight. The wound chooses the part and makes it come sooner.
+- A crack also pays 1 shard on top of 5.
+- A wounded shell gives +29%, +20% and +9% shards per minute for the three rows, on known ground +36%, +28% and +19%.
+- Never more than one guaranteed rare per fight. The wound chooses the part and makes it come sooner, which no other choice does.
 
-The approach should be the better choice for a targeted part and an even one otherwise, never the required one. Skipping stays right for someone who overpowers a boss and wants anything at all.
+So the approach is the better choice whenever you want one particular part, and never required. Skipping is right for someone who overpowers a boss and takes anything.
 
 ## Level file template
 

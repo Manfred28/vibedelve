@@ -157,6 +157,9 @@ def check(level):
             for s in ([] if any(x["kind"] == "KNOT" for x in first) else first):  # A Knot's strand is proof against heat
                 for h in level.get("hazards", []):
                     if h["kind"] == "sweep" and depth_in(h, *s["at"]) > -25: fails.append(f"{gid}/{cast['id']}: {s['kind']} at {s['at']} starts inside {h['id']}")
+            known = cast.get("known", [])
+            if not 2 <= len(known) <= 3: fails.append(f"{gid}/{cast['id']}: the known-ground version needs 2-3 enemies, has {len(known)}")
+            if first and not {s["kind"] for s in known} & {s["kind"] for s in cast["spawns"]}: fails.append(f"{gid}/{cast['id']}: the known-ground version shares nothing with the cast")
             for table in cast.get("lights", []):
                 for n in table:
                     if str(n) not in level["anchors"]: fails.append(f"{gid}/{cast['id']}: no anchor {n}")

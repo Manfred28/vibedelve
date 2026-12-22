@@ -10,7 +10,7 @@ Below the last daylight. Indigo water that never rests, the wreck of a cable shi
 
 **The moment:** you swim from lamp to lamp. One of them does not swing.
 
-**Signs of the boss:** a soft light far off sinks as fast as you do. On the ground, a harpoon line crosses the screen, takes one of the escorts in front of you and pulls it into the dark.
+**Signs of the boss:** a soft light far off sinks as fast as you do. Between the two beats of the ground the Angler passes down behind the wreck: every lamp swings hard, its light slides by the holes in the hull, and a harpoon line takes the Tick in front of you into the dark. It does not hurt you. It counts you.
 
 **Light**
 
@@ -36,10 +36,10 @@ A shaft, 1000px wide and 2000px deep, and the only ground you sink through inste
 
 **Lamps and lures.** A lamp swings on its line, 40px each way every 3s. A Gulper's light hangs perfectly still. In a place where everything moves, the thing that does not is the trap.
 
-- Six anchors, numbered in the layout. Each cast lists which sets of anchors may be false; the seed picks one set, and every other anchor holds a lamp. The Gulper positions in the layout show the first set.
+- Six anchors, numbered in the layout. Each cast lists sets of anchors that may be false; the seed picks one. Its first number is the Gulper of beat 1, the last that of beat 2. Every other anchor holds a lamp, and one more true lamp always hangs at the way out. The layout shows the first set.
 - On Normal a lure has no line, so there are two tells. From Hard on it has one, and stillness is the only tell.
 - When a Gulper has snapped, its mouth stays shut for 1.5s and it takes double damage. **It missed, now hit it.** The boss works the same way.
-- One Tick swims ahead of you at the start. The harpoon takes it. It belongs to no beat.
+- One Tick swims ahead of you from the start. The harpoon takes it. It belongs to no beat.
 
 ## 3. Casts
 
@@ -49,9 +49,11 @@ A shaft, 1000px wide and 2000px deep, and the only ground you sink through inste
 | River of eels | Two Eels in the current | A Gulper where the current ends, or in the way out; two Ticks | Save the dash for the ring, or for what the current carries you into? |
 | The lamplighter | A Knot under the lamp in the narrows, armoring an Eel that patrols a hole in the hull | A Scuttler and a Gulper at the lower right | Take the Eel's rings and wear it down, or cross over and find the Knot? |
 
+**Known ground:** the Scuttler and the Gulper at the way out; one Eel and the Gulper where the current ends; the Knot and its Eel.
+
 ## 4. The meeting: the Cable Nave
 
-There is no lane between the Drift and the Nave: you sink out from under the ship's stern into the dark. A round hall, 1080px across. Two live cables hang from top to bottom and cut it into three bands.
+Below the Drift, 350px of black water under the ship's stern, without a lamp. Then you sink out into the hall. A round hall, 1080px across. Two live cables hang from top to bottom and cut it into three bands.
 
 - **The left cable** runs from wall to wall. Behind it, a 340px band with a carcass and the first lamp.
 - **The right cable** is broken in the middle by a 240px gap between two pylons. Each half tears on its own.
@@ -62,19 +64,19 @@ There is no lane between the Drift and the Nave: you sink out from under the shi
 
 **How the Angler behaves**
 
-1. It circles its target at 300px, just outside what you see, with only its lure showing. Near a wall the circle flattens against it. While circling it glides over cables and nothing happens.
-2. Every 3.5s it lunges: Maw Lunge with the full normal tell of 0.83s. It travels 381px and so stops about 80px past where you stood, its tail beside you. The lure flares when the tell starts and goes dark as it lunges. A miss beaches it for 1.4s.
+1. It circles its target at 300px, just outside what you see, with only its lure showing. Near a wall the circle flattens against it; both mouths of the hall count as wall. While circling it glides over cables and nothing happens.
+2. Every 3.5s it lunges, the first time when the pack is dead or after 6s: Maw Lunge with the full normal tell of 0.83s. It travels 381px and so stops about 80px past where you stood, its tail beside you. The lure flares when the tell starts and goes dark as it lunges. A miss beaches it for 1.4s.
 3. 1.8s after each lunge the lure flares once without a tell line. A feint: the line is the truth, the light is not.
 4. After two lunges it uses Abyssal Harpoon once.
 5. After 40s, 4s after the last lamp, it leaves.
 
 **The blows.** One lunge pays one way: if a cable wraps it, only the shell counts.
 
-| Way | One blow is | After the first blow |
-|---|---|---|
-| Slip past → Harpoon Tendril | A hit on its tail while it is beached. Its tail lashes for the first 0.5s; hits only count after that | Its circle turns around, and the next lunge comes 1s sooner |
-| Stand up to it → Voltaic Lure | A perfect parry of the lunge or the harpoon, or a hit on the flaring lure from within 160px during the lunge's tell | The next lunge follows at once |
-| Use the place → Shell | It lunges across a cable that was between you and it when the tell locked. The cable wraps it for 2s and tears | One cable less |
+| Way | One blow is | Its answer | Blows count again |
+|---|---|---|---|
+| Slip past → Harpoon Tendril | A hit on its tail while it is beached. The tail lashes for the first 0.5s; hits only count after that | It circles the other way round | At the next lunge, 1s sooner than usual |
+| Stand up to it → Voltaic Lure | A perfect parry of the lunge or the harpoon, or a hit on the flaring lure from within 160px during the lunge's tell | Another lunge at once | With that lunge |
+| Use the place → Shell | It lunges across a cable that was between you and it when the tell locked. The cable wraps it for 2s and tears | Abyssal Harpoon as it comes free | After the harpoon |
 
 - A hit on the lure during the tell is the Lancer's way to stand up to it: 0.83s to dash into its mouth, strike the light, and be gone.
 - Using a cable means reading where the lure is and moving to the other side in time. Standing next to a cable and hoping works about four times in ten.
@@ -89,20 +91,22 @@ There is no lane between the Drift and the Nave: you sink out from under the shi
 
 **Moods**
 
-| Mood | What is different |
-|---|---|
-| Hunting (first visit) | As above. Pays 1 shard more: the shell |
-| Feeding | It lies on the carcass behind the left cable, tail toward you. Cross the cable quietly, with a dash or step, and hit it: the first blow. Touch the cable and it wakes. It answers blows with the harpoon. Pays more: the Harpoon Tendril |
-| Fourth lamp | One more lamp swings near the way out. It swings against all the others. It lunges when a hunter comes within 250px. Strike it first and that is the first blow against the Lure. After that it circles with its lure dark, and only the sound tells you where. Pays more: the Voltaic Lure |
+| Mood | What is different | Pays 1 shard more |
+|---|---|---|
+| Hunting (first visit) | As above | Shell: you have to bring it to the cables |
+| Feeding | It lies on the carcass behind the left cable, tail toward you. Cross the cable with a dash or step and hit the tail: the first blow. Touch the cable and it wakes. The left cable is torn from its thrashing once it wakes, so one is left | Voltaic Lure: it answers every blow with the harpoon first |
+| Fourth lamp | One more lamp swings near the way out, against all the others. It lunges when a hunter comes within 250px. Strike it first: the first blow against the Lure. After that it circles with its lure dark, and only the sound tells you where | Harpoon Tendril: you must hear where it will land |
 
 On the ground you learned that lights which hold still are false. The boss knows that you know.
 
 ## 5. What the den keeps
 
-| Wound | On the boss, for the first use | In the den |
+Until the Angler's first stage change:
+
+| Wound | On the boss | In the den |
 |---|---|---|
-| Harpoon Tendril | Its first harpoon snaps on contact and it reels for 2s | — |
-| Voltaic Lure | Its lure stays dark for the first 8s: no Lure Flash, and its first miss beaches it twice as long | — |
+| Harpoon Tendril | A harpoon that hits you pulls half as far and the line snaps | — |
+| Voltaic Lure | Its light flickers: Lure Flash is gone, and every miss beaches it 0.5s longer | — |
 | Shell | — | Two torn cables hang between the den's pylons, left to top and right to bottom. The first lunge across each one wraps the Angler: it lies still 1.5s longer, open from every side |
 
 ## 6. Classes and co-op
@@ -133,15 +137,15 @@ On the ground you learned that lights which hold still are false. The boss knows
 ```json layout
 {
  "id": "ANGLER_RIFT",
- "start": [-2050, -3580],
+ "start": [-2050, -3980],
  "den_entry": [-800, -60],
  "pauses_sec": 4,
  "palette": {"water": "#12183a", "rim": "#4f5996", "rock": "#4f5996", "void": "#04050c"},
  "water": [
-  {"id": "ledge", "name": "Last Light", "circle": [-2050, -3440, 230]},
-  {"id": "l1", "lane": [-2050, -3440, -2050, -2650, 260]},
-  {"id": "lamp_drift", "name": "Lamp Drift", "lane": [-2050, -2650, -2050, -1650, 1000], "entry": [-2050, -3140], "scrolls": true},
-  {"id": "stern", "lane": [-2050, -1650, -1990, -560, 300], "name": "Stern"},
+  {"id": "ledge", "name": "Last Light", "circle": [-2050, -3840, 230]},
+  {"id": "l1", "lane": [-2050, -3840, -2050, -3050, 260]},
+  {"id": "lamp_drift", "name": "Lamp Drift", "lane": [-2050, -3050, -2050, -2050, 1000], "entry": [-2050, -3540], "scrolls": true},
+  {"id": "stern", "lane": [-2050, -2050, -1990, -560, 300], "name": "Stern"},
   {"id": "nave", "name": "Cable Nave", "circle": [-1950, -660, 540]},
   {"id": "l3", "lane": [-1800, -560, -1130, -60, 260]},
   {"id": "still", "name": "Still Water", "circle": [-1130, -60, 210]},
@@ -149,10 +153,10 @@ On the ground you learned that lights which hold still are false. The boss knows
   {"id": "den", "name": "Den", "circle": [0, 0, 940]}
  ],
  "solid": [
-  {"id": "hull_a", "lane": [-2130, -2560, -2130, -2400, 80]},
-  {"id": "hull_b", "lane": [-2130, -2160, -2130, -2000, 80]},
-  {"id": "hull_c", "lane": [-2130, -1760, -2130, -1640, 80]},
-  {"id": "narrows", "circle": [-1680, -2100, 130]},
+  {"id": "hull_a", "lane": [-2130, -2960, -2130, -2800, 80]},
+  {"id": "hull_b", "lane": [-2130, -2560, -2130, -2400, 80]},
+  {"id": "hull_c", "lane": [-2130, -2160, -2130, -2040, 80]},
+  {"id": "narrows", "circle": [-1680, -2500, 130]},
   {"id": "py_l", "circle": [-1710, -800, 34]},
   {"id": "py_r", "circle": [-1760, -492, 34]},
   {"id": "d1", "circle": [-360, 0, 34]},
@@ -162,37 +166,49 @@ On the ground you learned that lights which hold still are false. The boss knows
   {"id": "wreckage", "circle": [-1930, -400, 45]}
  ],
  "hazards": [
-  {"id": "upper", "kind": "current", "lane": [-2360, -2700, -2360, -1600, 260]},
+  {"id": "upper", "kind": "current", "lane": [-2360, -3100, -2360, -2000, 260]},
   {"id": "cable_up", "kind": "live", "lane": [-2150, -1140, -2150, -160, 18]},
   {"id": "cable_low_l", "kind": "live", "lane": [-1750, -1160, -1710, -800, 18]},
   {"id": "cable_low_r", "kind": "live", "lane": [-1760, -492, -1860, -130, 18]}
  ],
- "paths": {"left": [[-2050, -3580], [-2100, -3000], [-2360, -2700], [-2360, -1650], [-2050, -1350], [-2000, -900], [-1735, -646], [-1640, -540], [-1130, -60], [-800, -60]], "right": [[-2050, -3580], [-1950, -2700], [-1930, -2100], [-1900, -1650], [-2050, -1350], [-2000, -900], [-1735, -646], [-1640, -540], [-1130, -60], [-800, -60]]},
- "ways": [{"what": "the Lamp Drift", "from": [-2050, -3140], "to": [-2030, -1230], "shut": {"left": [[-1950, -2100, 150], [-2130, -2280, 90], [-2130, -1880, 90]], "right": [[-2350, -2280, 230], [-2130, -2280, 90]]}}],
+ "paths": {"left": [[-2050, -3980], [-2100, -3400], [-2360, -3100], [-2360, -2050], [-2050, -1750], [-2000, -900], [-1735, -646], [-1640, -540], [-1130, -60], [-800, -60]], "right": [[-2050, -3980], [-1950, -3100], [-1930, -2500], [-1900, -2050], [-2050, -1750], [-2000, -900], [-1735, -646], [-1640, -540], [-1130, -60], [-800, -60]]},
+ "ways": [
+  {"what": "the Lamp Drift", "from": [-2050, -3540], "to": [-2030, -1630], "shut": {"left": [[-1950, -2500, 150], [-2130, -2680, 90], [-2130, -2280, 90]], "right": [[-2350, -2680, 230], [-2130, -2680, 90]]}}
+ ],
  "scenes": {"nave": 14},
  "props": [
-  {"id": "anchor 1", "at": [-1800, -2600], "r": 18},
-  {"id": "anchor 2", "at": [-1900, -2170], "r": 18},
-  {"id": "anchor 3", "at": [-1980, -2000], "r": 18},
-  {"id": "anchor 4", "at": [-1800, -1650], "r": 18},
-  {"id": "anchor 5", "at": [-2420, -1650], "r": 18},
-  {"id": "anchor 6", "at": [-2030, -1230], "r": 18},
+  {"id": "anchor 1", "at": [-1800, -3000], "r": 18},
+  {"id": "anchor 2", "at": [-1900, -2570], "r": 18},
+  {"id": "anchor 3", "at": [-1980, -2400], "r": 18},
+  {"id": "anchor 4", "at": [-1800, -2050], "r": 18},
+  {"id": "anchor 5", "at": [-2420, -2050], "r": 18},
+  {"id": "anchor 6", "at": [-2030, -1630], "r": 18},
   {"id": "lamp L", "at": [-2340, -660], "r": 18},
   {"id": "lamp M", "at": [-2000, -820], "r": 18},
   {"id": "lamp R", "at": [-1560, -660], "r": 18},
   {"id": "fourth lamp", "at": [-1600, -420], "r": 18},
-  {"id": "carcass", "at": [-2290, -560], "r": 40}
+  {"id": "carcass", "at": [-2290, -560], "r": 40},
+  {"id": "stern lamp", "at": [-2200, -1700], "r": 18}
  ],
  "casts": {"lamp_drift": [
-  {"id": "three-lights", "lights": [[3, 6], [2, 6], [4, 6]], "spawns": [{"kind": "GULPER", "at": [-1980, -2000]}, {"kind": "EEL", "at": [-2360, -1950]}, {"kind": "GULPER", "at": [-2030, -1230], "beat": 2}, {"kind": "SCUTTLER", "at": [-2130, -1450], "beat": 2}]},
-  {"id": "river-of-eels", "lights": [[5], [6]], "spawns": [{"kind": "EEL", "at": [-2360, -2250]}, {"kind": "EEL", "at": [-2360, -1850]}, {"kind": "GULPER", "at": [-2420, -1650], "beat": 2}, {"kind": "TICK", "at": [-1850, -1400], "beat": 2}, {"kind": "TICK", "at": [-2250, -1400], "beat": 2}]},
-  {"id": "the-lamplighter", "lights": [[4], [1]], "spawns": [{"kind": "KNOT", "at": [-1980, -2190]}, {"kind": "EEL", "at": [-2130, -2280]}, {"kind": "SCUTTLER", "at": [-2030, -1300], "beat": 2}, {"kind": "GULPER", "at": [-1800, -1650], "beat": 2}]}
+  {"id": "three-lights", "lights": [[3, 6], [2, 4], [3, 5]], "spawns": [{"kind": "GULPER", "at": [-1980, -2400]}, {"kind": "EEL", "at": [-2360, -2350]}, {"kind": "GULPER", "at": [-2030, -1630], "beat": 2}, {"kind": "SCUTTLER", "at": [-2130, -1850], "beat": 2}], "known": [{"kind": "GULPER", "at": [-2030, -1630]}, {"kind": "SCUTTLER", "at": [-2130, -1850]}]},
+  {"id": "river-of-eels", "lights": [[5], [6]], "spawns": [{"kind": "EEL", "at": [-2360, -2650]}, {"kind": "EEL", "at": [-2360, -2250]}, {"kind": "GULPER", "at": [-2420, -2050], "beat": 2}, {"kind": "TICK", "at": [-1850, -1800], "beat": 2}, {"kind": "TICK", "at": [-2250, -1800], "beat": 2}], "known": [{"kind": "EEL", "at": [-2360, -2250]}, {"kind": "GULPER", "at": [-2420, -2050]}]},
+  {"id": "the-lamplighter", "lights": [[4], [6]], "spawns": [{"kind": "KNOT", "at": [-1980, -2590]}, {"kind": "EEL", "at": [-2130, -2680]}, {"kind": "SCUTTLER", "at": [-2030, -1700], "beat": 2}, {"kind": "GULPER", "at": [-1800, -2050], "beat": 2}], "known": [{"kind": "KNOT", "at": [-1980, -2590]}, {"kind": "EEL", "at": [-2130, -2680]}]}
  ]},
- "views": [{"what": "the whole nave from its middle", "from": [-1950, -660], "to": [-2490, -660]}],
- "anchors": {"1": [-1800, -2600], "2": [-1900, -2170], "3": [-1980, -2000], "4": [-1800, -1650], "5": [-2420, -1650], "6": [-2030, -1230]},
- "bait": {"kind": "TICK", "at": [-1900, -2450], "role": "bait"},
- "burrows": {"lamp_drift": [[-2030, -1300], [-1850, -1400], [-2250, -1400], [-2130, -1450], [-1850, -2050], [-2360, -2500]]},
- "reach": [{"what": "lamp and lure 2 and 3 can be compared from one spot in the dark", "from": [-1900, -2170], "to": [-1980, -2000], "max": 380}, {"what": "a lunge started in the middle band across the left cable (381 travel)", "from": [-1950, -560], "to": [-2150, -560], "max": 240}, {"what": "lunge across a half cable, from the gap side", "from": [-1900, -960], "to": [-1740, -960], "max": 240}]
+ "views": [
+  {"what": "the whole nave from its middle", "from": [-1950, -660], "to": [-2490, -660]}
+ ],
+ "anchors": {"1": [-1800, -3000], "2": [-1900, -2570], "3": [-1980, -2400], "4": [-1800, -2050], "5": [-2420, -2050], "6": [-2030, -1630]},
+ "bait": {"kind": "TICK", "at": [-1900, -2850], "role": "bait"},
+ "burrows": {"lamp_drift": [[-2030, -1700], [-1850, -1800], [-2250, -1800], [-2130, -1850], [-1850, -2450], [-2360, -2900]]},
+ "reach": [
+  {"what": "lamp and lure 2 and 3 can be compared from one spot in the dark", "from": [-1900, -2170], "to": [-1980, -2000], "max": 380},
+  {"what": "a lunge started in the middle band across the left cable (381 travel)", "from": [-1950, -560], "to": [-2150, -560], "max": 240},
+  {"what": "lunge across a half cable, from the gap side", "from": [-1900, -960], "to": [-1740, -960], "max": 240},
+  {"what": "stern lamp and lure 6 seen together", "from": [-2200, -1700], "to": [-2030, -1630], "max": 240},
+  {"what": "black water before the Nave", "from": [-2050, -1550], "to": [-2050, -1200], "min": 340}
+ ],
+ "meeting_starts": "a hunter crosses y -1200"
 }
 ```
 
