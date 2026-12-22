@@ -112,8 +112,8 @@ function checkBreakaway(): void {
     const sim = fight("SIEGE_SIPHON", "NORMAL", true);
     const p = sim.getPlayer();
     let left = -1;
-    // It finishes the attack it is in first, and a volley is the longest
-    for (let t = 0; t < ticks + 520 && left < 0; t++) {
+    // It finishes the string it is in first
+    for (let t = 0; t < ticks + 760 && left < 0; t++) {
       run(sim, 1, dist);
       p.hp = p.maxHp;
       const clamp = sim.getBossState()!.breakables.find((b) => b.id === move.tiedBreakableId)!;
@@ -158,7 +158,7 @@ function checkPools(): void {
     sim.step(makeInput());
   }
   assert(p.hp < hp, "Standing in an armed pool must hurt");
-  run(sim, pool.totalTicks, null);
+  run(sim, pool.totalTicks + 100, null); // The last shell lands later than the first
   assert(sim.getBossState()!.seabedHazards.length === 0, "Pools must cool down");
 }
 
@@ -321,6 +321,90 @@ function checkShellCrack(): void {
   assert(Math.abs(frontalHit(sim) - closed) < 0.01, "The shell must close again");
 }
 
+/** Damage one fixed hit does to the boss from behind. */
+function rearHit(sim: ArenaSimulation): number {
+  const boss = sim.getBoss()!;
+  const before = boss.hp;
+  sim.applyDamage(boss, 20, CORE, boss.x - Math.cos(boss.angle) * 90, boss.y - Math.sin(boss.angle) * 90, sim.getPlayer());
+  return before - boss.hp;
+}
+
+/** The intake is shut between attacks, and open while the gun is hot or its battery is broken. */
+function checkShutter(): void {
+  const spec = getBossSpec("SIEGE_SIPHON", "NORMAL");
+  const isSoft = (sim: ArenaSimulation): boolean => rearHit(sim) / frontalHit(sim) > 2;
+  const at = (moveId: string, stage: string): boolean => {
+    const sim = fight("SIEGE_SIPHON", "NORMAL");
+    sim.triggerBossMove(moveId);
+    run(sim, 1, 500);
+    for (let t = 0; t < 600 && sim.getBossState()!.stage !== stage; t++) run(sim, 1, 500);
+    run(sim, 5, 500);
+    return isSoft(sim);
+  };
+  const idle = fight("SIEGE_SIPHON", "NORMAL");
+  idle.step(makeInput());
+  assert(!isSoft(idle), "The intake must be shut between attacks");
+  for (const move of spec.moves.filter((m) => m.opensRear)) {
+    assert(!at(move.id, "TELL"), `${move.name}: the intake must stay shut during the wind-up`);
+    assert(at(move.id, "ACTIVE") === (move.opensRear === "ACTIVE"), `${move.name}: the intake opens at the wrong moment`);
+    assert(at(move.id, "RECOVERY"), `${move.name}: the intake must be open afterwards`);
+  }
+  idle.getBossState()!.breakables.find((b) => b.id === spec.rearShutter!.jamPartId)!.broken = true;
+  assert(isSoft(idle), "A broken battery must jam the intake open");
+}
+
+/** Its own shot throws it back. Into a pylon that stuns it, and the pylon is gone for a while. */
+function checkRecoil(): void {
+  const spec = getBossSpec("SIEGE_SIPHON", "NORMAL");
+  const move = spec.moves.find((m) => m.recoil)!;
+  const shoot = (hasPylon: boolean) => {
+    const sim = fight("SIEGE_SIPHON", "NORMAL");
+    const boss = sim.getBoss()!;
+    const p = sim.getPlayer();
+    const [pylon, ...others] = sim.arenaToys.filter((t) => t.kind === "ANCHOR_PYLON");
+    for (const toy of others) toy.y += 4000;
+    boss.x = boss.y = 0;
+    [pylon.x, pylon.y] = hasPylon ? [-(boss.coreRadius + pylon.radius + 60), 0] : [0, 4000];
+    boss.angle = 0;
+    sim.triggerBossMove(move.id);
+    for (let t = 0; t < 300 && sim.getBossState()!.stage !== "RECOVERY"; t++) {
+      [p.x, p.y] = [300, 0];
+      sim.step(makeInput());
+    }
+    for (let t = 0; t < move.recoil!.ticks + 2; t++) sim.step(makeInput());
+    return { sim, boss, pylon, bs: sim.getBossState()! };
+  };
+  const free = shoot(false);
+  assert(Math.abs(-free.boss.x - move.recoil!.px) < 12, `The shot must throw it back ${move.recoil!.px}px, got ${(-free.boss.x).toFixed(0)}`);
+  assert(!free.bs.burrowCrashRecovery, "Without a pylon behind it nothing may stun it");
+  const { sim, pylon, bs } = shoot(true);
+  assert(bs.burrowCrashRecovery === true && bs.stage === "RECOVERY", "Backing into a pylon must stun it");
+  assert(pylon.disabledTicks > 0, "The pylon must be hammered into the ground");
+  assert(frontalHit(sim) / 20 > spec.shellDamageMult * 2, "A stunned Siphon must be open from every side");
+  run(sim, spec.recoilCrash!.sinkTicks + 5, 500);
+  assert(pylon.disabledTicks === 0, "The pylon must rise again");
+}
+
+/** The shells of a barrage come down one after another, each with its full warning, and swimming on is not enough. */
+function checkShells(): void {
+  const move = getBossSpec("SIEGE_SIPHON", "NORMAL").moves.find((m) => m.barrageStepTicks)!;
+  const sim = fight("SIEGE_SIPHON", "NORMAL");
+  sim.triggerBossMove(move.id);
+  const firstSeen = new Map<string, number>();
+  const landed = new Map<string, number>();
+  for (let t = 0; t < 200 && sim.getBossState()!.stage !== "RECOVERY"; t++) {
+    sim.getPlayer().iframeTicks = 5; // A hit would stop time for a moment
+    for (const tg of sim.step(makeInput()).telegraphs) {
+      if (!firstSeen.has(tg.id)) firstSeen.set(tg.id, t);
+      if (tg.stage === "ACTIVE" && !landed.has(tg.id)) landed.set(tg.id, t);
+    }
+  }
+  assert(landed.size === move.barrageCount, `All ${move.barrageCount} shells must land, got ${landed.size}`);
+  const times = [...landed.values()];
+  for (let i = 1; i < times.length; i++) assert(times[i] - times[i - 1] === move.barrageStepTicks, "Shells must land one by one");
+  for (const [id, t] of landed) assert(t - firstSeen.get(id)! >= move.tellTicks - 2, `${id} gave too little warning`);
+}
+
 function checkDashBoost(): void {
   const { dashBoost, dashDurationTicks } = CORE_BODY_PLANS.BASTION;
   /** Distance swum in the second after a step, or without one. */
@@ -387,7 +471,10 @@ export function runBossPatternChecks(): void {
   runCheck("Rocks stop bosses, and they find a way around", checkRocksStopBosses);
   runCheck("Charges hit whoever stands in their lane", checkChargesHit);
   runCheck("Volley: hits rushers, loses circlers, and stops with the battery", checkVolley);
-  runCheck("A perfect parry of Blister Pop cracks the Siphon's shell for a while", checkShellCrack);
+  runCheck("A perfect parry of the Siege Shot cracks the Siphon's shell for a while", checkShellCrack);
+  runCheck("Siphon: the intake only opens while the gun is hot", checkShutter);
+  runCheck("Siphon: recoil throws it back, and a pylon behind it stuns it", checkRecoil);
+  runCheck("Siege Barrage: shells land one by one with full warning", checkShells);
   runCheck("Bastion swims faster for a moment after a step", checkDashBoost);
   runCheck("Siphon breaks away from a crowd, covers its arrival, and a broken clamp stops it", checkBreakaway);
   runCheck("Thermal pools: only from Hard, they hurt, and they cool down", checkPools);

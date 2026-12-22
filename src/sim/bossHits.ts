@@ -14,7 +14,7 @@ import {
 import { applyTickForce, applyImpulseAtWorldPoint, getBaseMaxHp, wrapAngleRad } from "./physics.ts";
 import type { BossMoveSpec, ControlInput, CreatureEntity } from "./types.ts";
 import { hasSkill, isAnchored, noteEvade, noteGrabEscape } from "./skillEffects.ts";
-import { isMoveWeakenedByBreakable } from "./bossController.ts";
+import { isMoveWeakenedByBreakable, SHELL_BURST_TICKS } from "./bossController.ts";
 import type { ArenaSimulation, BossGrabTether } from "./engine.ts";
 
 export function pointOverlapsLine(
@@ -106,6 +106,8 @@ export function resolveBossMoveHits(
       }
     } else if (move.isMultiBarrage && sim.bossBarrageZones.length > 0) {
       for (const z of sim.bossBarrageZones) {
+        const sinceLanded = sim.bossMoveAge - (z.landAge ?? sim.bossMoveAge);
+        if (sinceLanded < 0 || sinceLanded >= SHELL_BURST_TICKS) continue;
         if (Math.hypot(target.x - z.x, target.y - z.y) <= z.radius + target.coreRadius * 0.45) {
           overlaps = true;
           hitSrcX = z.x;

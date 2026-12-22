@@ -27,7 +27,8 @@ import {
   getCableHazards,
   getNextGoal,
 } from "./approachStage.ts";
-import { drawDenFloor, drawDenWall, drawOldShell } from "./arenaStage.ts";
+import { drawCalderaFloor, drawCalderaWall, drawDenFloor, drawDenWall, drawIronPylon, drawOldShell } from "./arenaStage.ts";
+import { BOSS_SPECS } from "../sim/bosses/registry.ts";
 import { drawEscortStrands, drawMinorEnemy, drawPackBars } from "./bosses/minorEnemies.ts";
 import { drawSiegeSiphonBoss } from "./bosses/siegeSiphon.ts";
 import { drawTrainingDummyBoss } from "./bosses/trainingDummy.ts";
@@ -241,12 +242,13 @@ export function renderArenaSnapshot(
     const halfH = height / scale / 2 + 80;
     const view = { left: camera.x - halfW, right: camera.x + halfW, top: camera.y - halfH, bottom: camera.y + halfH };
     drawApproachWater(ctx, plan, snapshot.mapId, view, timeSec);
-    if (mapSpec?.scenery === "MOLTING_DEN" && view.right > -snapshot.arenaRadius) {
+    if (mapSpec?.scenery && view.right > -snapshot.arenaRadius) {
       ctx.save();
       ctx.beginPath();
       ctx.arc(0, 0, snapshot.arenaRadius - 40, 0, Math.PI * 2);
       ctx.clip();
-      drawDenFloor(ctx, snapshot.arenaRadius, timeSec);
+      if (mapSpec.scenery === "MOLTING_DEN") drawDenFloor(ctx, snapshot.arenaRadius, timeSec);
+      else drawCalderaFloor(ctx, snapshot.arenaRadius, timeSec);
       ctx.restore();
     }
     drawCurrent(ctx, plan, view, timeSec);
@@ -259,7 +261,7 @@ export function renderArenaSnapshot(
   }
 
   // 2. Physical Arena Geometry (Reef Rocks & Anchor Pylons)
-  drawArenaToys(ctx, snapshot.arenaToys, timeSec, mapSpec?.scenery === "MOLTING_DEN");
+  drawArenaToys(ctx, snapshot.arenaToys, timeSec, mapSpec);
 
   // 3. Trenches, pools and live wires on the seabed
   if (snapshot.boss && snapshot.runPhase !== "VICTORY") drawSeabedHazards(ctx, snapshot.boss.seabedHazards, timeSec);
@@ -521,7 +523,9 @@ function drawAbyssalStage(
   }
 
   const isDen = mapSpec.scenery === "MOLTING_DEN" && !isTestDrive;
+  const isCaldera = mapSpec.scenery === "CALDERA" && !isTestDrive;
   if (isDen) drawDenFloor(ctx, arenaR, timeSec);
+  else if (isCaldera) drawCalderaFloor(ctx, arenaR, timeSec);
   else drawOpenFloor(ctx, arenaR, currentR, mapSpec, timeSec, isTestDrive);
   ctx.restore();
 
@@ -617,6 +621,7 @@ function drawAbyssalStage(
     ctx.restore();
   }
   if (isDen) drawDenWall(ctx, arenaR);
+  if (isCaldera) drawCalderaWall(ctx, arenaR);
 
   // Arena Rim Hazards (e.g. Carapace Trench Abyssal Urchin Beds — punishing edge/throw zones)
   // Once the boss is dead nothing here hurts any more, and the way home may lead across
@@ -880,7 +885,7 @@ function drawArenaToys(
   ctx: CanvasRenderingContext2D,
   toys: readonly ArenaToyEntity[],
   timeSec: number,
-  areShells: boolean
+  mapSpec: ArenaMapSpec | undefined
 ): void {
   for (let i = 0; i < toys.length; i++) {
     const toy = toys[i];
@@ -888,8 +893,10 @@ function drawArenaToys(
     ctx.save();
     ctx.translate(toy.x, toy.y);
 
-    if (toy.kind === "REEF_ROCK" && areShells) {
+    if (toy.kind === "REEF_ROCK" && mapSpec?.scenery === "MOLTING_DEN") {
       drawOldShell(ctx, toy);
+    } else if (toy.kind === "ANCHOR_PYLON" && mapSpec?.scenery === "CALDERA") {
+      drawIronPylon(ctx, toy, BOSS_SPECS[mapSpec.bossId].recoilCrash?.sinkTicks ?? 1);
     } else if (toy.kind === "REEF_ROCK") {
       // Layered Abyssal Volcanic Reef Rock + swaying bioluminescent coral fronds
       const flash = toy.flashTicks > 0;

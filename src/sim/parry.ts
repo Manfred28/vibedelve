@@ -15,7 +15,7 @@ export const PARRY_COLOR = "#F0E442";
 /** What a perfect parry needs to know about the attack. */
 export type ParriedMove = Pick<
   BossMoveSpec,
-  "staggerOnPerfectParry" | "parryOpensGuard" | "parryCracksShellTicks" | "parryKnockbackPx" | "tiedBreakableId" | "nextMoveId" | "riposteMult"
+  "staggerOnPerfectParry" | "parryOpensGuard" | "parryCracksShellTicks" | "crackLabel" | "parryKnockbackPx" | "tiedBreakableId" | "nextMoveId" | "riposteMult"
 >;
 
 /** What a perfect parry earned. Spent by the next weapon strike that lands within the window. */
@@ -79,7 +79,7 @@ export function resolvePerfectParry(
     if (move.parryOpensGuard && !getNextBeat(sim)) {
       sim.openBossGuard(attacker, target, sim.getActiveBossSpec().guard?.parryOpenTicks);
     }
-    if (move.parryCracksShellTicks) sim.crackBossShell(attacker, target, move.parryCracksShellTicks);
+    if (move.parryCracksShellTicks) sim.crackBossShell(attacker, target, move.parryCracksShellTicks, move.crackLabel);
     if (move.parryKnockbackPx) pushBossBack(sim, attacker, target, move.parryKnockbackPx);
   }
 

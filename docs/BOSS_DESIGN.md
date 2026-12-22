@@ -29,7 +29,7 @@ Each boss asks one main question with two or three valid answers, and teaches it
 
 - **Own data, own art.** Data lives in `src/sim/bosses/<boss>.ts`, rendering in `src/render/bosses/<boss>.ts`. A boss never reuses a player body.
 - **Shell:** most of the hurtbox. Always hittable, takes about 15–25% damage. Chip only.
-- **Weak point:** exposed by position (rear, underside) or timing (after a move, after a break). An open rear is one option, not a requirement: a boss may show its weak point only after a certain move, or have none and rely on parts and topples. **(Not built:** every boss needs a `rearWeakArcRad` today, and nothing opens a weak point after a move except a crash or a perfect parry.)
+- **Weak point:** exposed by position (rear, underside) or timing (after a move, after a break). An open rear is one option, not a requirement: a boss may show its weak point only after a certain move, or have none and rely on parts and topples. A rear can be shut until a move opens it (`rearShutter`, `opensRear`: the Siphon). **(Not built:** every boss still needs a `rearWeakArcRad`.)
 - **Breakable parts:** 1–3 per boss, drawn about 2–3 times player-organ size, each with its own HP bar. A break must:
   - disable or weaken a named move,
   - add a large chunk of stagger,
@@ -51,7 +51,7 @@ Each boss asks one main question with two or three valid answers, and teaches it
 4. **A class answer for each class.** The boss file states how Lancer and how Bastion answer each move. Every unparryable attack must be escapable by a Bastion that starts next to the boss and reacts after 250ms, either by swimming or by **one timed step**. The step must work over at least 8 ticks of timing, or 6 for a wave.
    Each class also needs its own way to deal damage. Bastion's is the parry, so give it a perfect parry up close that opens the boss (`parryOpensGuard`, `parryCracksShellTicks`).
    A parry earns a **riposte**: the next weapon strike within 1.25s, at 45% strength after a good parry. In a fixed phrase (`nextMoveId`) or a string only the last beat earns it, and only the last beat opens the guard. `riposteMult` makes a light hit pay less.
-   **Parrying from one spot must not win.** Give every boss frontal attacks that cannot be parried and movement that shifts the fight (`skitter.circle`, `carry`, `parryKnockbackPx`, `prowl`). `sim:balance` runs a parked Bastion with perfect parries, and prints how long each boss stands still.
+   **Parrying from one spot must not win.** Give every boss frontal attacks that cannot be parried and movement that shifts the fight (`skitter.circle`, `carry`, `parryKnockbackPx`, `prowl`, `recoil`). `sim:balance` runs a parked Bastion with perfect parries, and prints how long each boss stands still.
 5. **Parryable flag.** Every move declares `parryable: true | false`. Its telegraph style is derived from that flag, never chosen by hand.
 6. **Damage.** A clean hit deals 20–35% of an expected-gear player's HP. **Slow attacks punish more:** a wind-up of 75 ticks or longer costs at least 35%, up to about 45%. Light beats of a string may cost less than 20%. One-shots only for named checks with a tell of at least 1.2s.
 7. **Selection.** Weighted by range band, by which side the target is on, and by cooldowns. Seeded randomness. No move more than twice in a row, and recent moves lose weight. Signature moves get a guaranteed slot. **No move takes more than 35% of the picks** for either class. A move that only fires from one side (rear, front) needs a long cooldown, because one class lives on that side.
@@ -225,9 +225,9 @@ Only your eyes can check these. Look at the frames without the telegraphs in min
 | Recovery about 25% of the fight | 30–37% on Normal, 34–43% on Hard and Nightmare. The Siphon fires and the Angler keeps gliding during most of it, so it is no longer idle time | Tuning after the playtest |
 | Nightmare at Entry gear, 50% wins or more | Met, except Lancer against the Angler (4 of 10) | Tuning after the playtest |
 | Starting gear loses on Nightmare | A realistic Bastion beats the Angler in it, in about 5 minutes. The crab holds. Not measured on the Siphon | Tuning after the playtest |
-| A second phase changes the moves or the answer | All three bosses only add a ring wave and speed. The crab's molt on Hard is the exception | Proposed: drop phase 2 |
-| Every boss file names its arena level | Only the crab's (Active). The Siphon and the Angler only have pylons on a bare floor | With their redesign |
+| A second phase changes the moves or the answer | The Siphon's strings and recoil change. The crab (before its molt on Hard) and the Angler only add a ring wave and speed | Proposed: drop phase 2 |
+| Every boss file names its arena level | The crab's and the Siphon's (both Active). The Angler only has pylons on a bare floor | With its redesign |
 | Modifiers on every boss | Only the crab has them | After the crab's are playtested |
-| Strings to learn on every boss | Only the crab has them | Next, once the crab is playtested |
+| Strings to learn on every boss | The crab and the Siphon have them, the Angler does not | With its redesign |
 
 Tests enforce the [design review](#design-review) limits, the timing minimums, the single answer, break and regrow behavior, determinism, and zero NaN or out-of-bounds (`npm run sim:contract`).

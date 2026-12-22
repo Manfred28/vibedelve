@@ -17,7 +17,7 @@ import { leavePools, leaveTrench } from "./arenaHazards.ts";
 import { getMuzzle, stepVolley } from "./bossFire.ts";
 import { getMarkerTicks, getTellTicks } from "./moveTiming.ts";
 import { getBeatSpec, getNextBeat, isInTier, isMoveDisabledByBreakable, pickString, type BossBeat } from "./bossStrings.ts";
-import { CLOSE_IN_GAP_PX, prowlAroundTarget, skitterToTarget, slideBoss, startBossCarry, stepBossSlide, walkBoss } from "./bossMovement.ts";
+import { CLOSE_IN_GAP_PX, prowlAroundTarget, skitterToTarget, slideBoss, startBossCarry, startBossRecoil, stepBossSlide, walkBoss } from "./bossMovement.ts";
 import { closeFortressVents, startFortress } from "./bossFortress.ts";
 import { getGuardBrokenFrac } from "./bossGuard.ts";
 import { getCastShell, noteBossMoveLanded, stepBossModifier } from "./bossModifiers.ts";
@@ -332,14 +332,20 @@ export function startBossMove(
   sim.bossState.burrowSubmerged = Boolean(move.isBurrowCharge || move.returnsToShell);
   sim.bossState.burrowCrashRecovery = false;
   sim.bossBarrageZones = [];
+  sim.bossMoveAge = 0;
 
   if (move.isPylonRelocate) {
     sim.bossState.crowdedFrac = 0;
-    // One of the two farthest pylons, so that the next position is not a given
-    const pylons = sim.arenaToys
+    // One of the two spots farthest from the hunter, so that the next position is not a given.
+    // They lie between two pylons, so that its recoil does not ram one unless a hunter makes it
+    const ring = sim.arenaToys
       .filter((t) => t.kind === "ANCHOR_PYLON")
-      .map((t) => ({ x: t.x * 0.78, y: t.y * 0.78 }))
-      .sort((a, b) => Math.hypot(b.x - boss.x, b.y - boss.y) - Math.hypot(a.x - boss.x, a.y - boss.y));
+      .sort((a, b) => Math.atan2(a.y, a.x) - Math.atan2(b.y, b.x));
+    const getSpotGap = (s: { x: number; y: number }): number =>
+      Math.min(Math.hypot(s.x - boss.x, s.y - boss.y), Math.hypot(s.x - target.x, s.y - target.y));
+    const pylons = ring
+      .map((t, i) => ({ x: (t.x + ring[(i + 1) % ring.length].x) * 0.6, y: (t.y + ring[(i + 1) % ring.length].y) * 0.6 }))
+      .sort((a, b) => getSpotGap(b) - getSpotGap(a));
     const spot = pylons[Math.min(sim.prng.int(0, 1), pylons.length - 1)] ?? { x: -boss.x * 0.7, y: -boss.y * 0.7 };
     const dest = sim.clampArenaPoint(spot.x, spot.y, boss.coreRadius + 55);
     sim.bossState.relocateTargetX = dest.x;
@@ -388,7 +394,9 @@ export function startBossMove(
   }
 
   // Multi-zone Siege Barrage & velocity-leading Rubble Spit volleys
-  if (move.isMultiBarrage) {
+  if (move.isMultiBarrage && move.barrageStepTicks) {
+    aimNextShell(sim, move);
+  } else if (move.isMultiBarrage) {
     const weakened = isMoveWeakenedByBreakable(sim, move.id);
     const tierCount =
       sim.difficulty === "NIGHTMARE"
@@ -460,6 +468,31 @@ export function startBossMove(
     move.name,
     boss.id
   );
+}
+
+/** How long the burst of a single shell hurts. */
+export const SHELL_BURST_TICKS = 6;
+/** A shell falls where its target will be this much later, but never further ahead than this. */
+const SHELL_LEAD_SEC = 0.55;
+const MAX_SHELL_LEAD_PX = 235;
+
+function getShellCount(sim: ArenaSimulation, move: BossMoveSpec): number {
+  const byTier = { NORMAL: move.barrageCount, HARD: move.hardBarrageCount, NIGHTMARE: move.nightmareBarrageCount };
+  const count = byTier[sim.difficulty] ?? move.barrageCount ?? 3;
+  return Math.max(1, count - (isMoveWeakenedByBreakable(sim, move.id) ? 1 : 0));
+}
+
+/** Aims the next shell of a barrage that lands one by one: the first at the target, the others ahead of it. */
+function aimNextShell(sim: ArenaSimulation, move: BossMoveSpec): void {
+  const zones = sim.bossBarrageZones;
+  if (zones.length >= getShellCount(sim, move) || sim.bossMoveAge < zones.length * move.barrageStepTicks!) return;
+  const boss = sim.getBoss()!;
+  const at = selectBossTarget(sim, boss, Boolean(move.targetFarthest));
+  const target = sim.creatures.find((c) => c.id === at.creatureId);
+  const lead = zones.length > 0 && target ? Math.min(SHELL_LEAD_SEC, MAX_SHELL_LEAD_PX / Math.max(1, Math.hypot(target.vx, target.vy))) : 0;
+  const { x, y } = sim.clampArenaPoint(at.x + (target?.vx ?? 0) * lead, at.y + (target?.vy ?? 0) * lead, 60);
+  const landAge = sim.bossMoveAge + getTellTicks(move, sim.difficulty);
+  zones.push({ x, y, radius: move.radius * (isMoveWeakenedByBreakable(sim, move.id) ? 0.85 : 1), landAge });
 }
 
 const NO_HITS: ReadonlySet<number> = new Set();
@@ -544,6 +577,30 @@ function buildBossTelegraphs(
   }
 
   // Multi-zone Siege Barrage
+  if (move.isMultiBarrage && move.barrageStepTicks) {
+    return sim.bossBarrageZones.flatMap((z, idx) => {
+      const left = z.landAge! - sim.bossMoveAge;
+      if (left <= -SHELL_BURST_TICKS) return [];
+      return [{
+        id: `${boss.id}_${move.id}_shell_${idx}`,
+        bossCreatureId: boss.id,
+        moveId: move.id,
+        moveName: idx === 0 ? move.name : "",
+        answer: move.answer,
+        parryable: move.parryable,
+        stage: left > 0 ? ("TELL" as const) : ("ACTIVE" as const),
+        progress: left > 0 ? 1 - left / getTellTicks(move, sim.difficulty) : -left / SHELL_BURST_TICKS,
+        landsInTicks: Math.max(0, left),
+        shape: "TARGET_ZONE" as const,
+        x: z.x,
+        y: z.y,
+        angle: 0,
+        radius: z.radius,
+        targetX: z.x,
+        targetY: z.y,
+      }];
+    });
+  }
   if (move.isMultiBarrage && sim.bossBarrageZones.length > 0) {
     return sim.bossBarrageZones.map((z, idx) => ({
       id: `${boss.id}_${move.id}_barrage_${idx}`,
@@ -870,6 +927,16 @@ function stepBossTick(sim: ArenaSimulation): void {
   }
 
   stepCrowding(sim, boss);
+  sim.bossMoveAge++;
+  if (activeMove && (bs.stage === "TELL" || bs.stage === "ACTIVE")) {
+    if (activeMove.barrageStepTicks) {
+      aimNextShell(sim, activeMove);
+      // Every shell can hit again
+      if (sim.bossBarrageZones.some((z) => z.landAge === sim.bossMoveAge)) sim.bossMoveHitPlayerIds.clear();
+      leavePools(sim, activeMove);
+    }
+    if (activeMove.prowls && spec.prowl && target.creatureId !== null) prowlAroundTarget(sim, boss, spec.prowl, target, 1);
+  }
 
   if (bs.stage === "IDLE") {
     bs.burrowSubmerged = false;
@@ -1113,13 +1180,14 @@ function stepBossTick(sim: ArenaSimulation): void {
       const rdy = bs.relocateTargetY - boss.y;
       const rdist = Math.hypot(rdx, rdy);
       if (rdist > 10) {
-        // Paced to land on the pylon at the end of the move, wherever it started
+        // Paced to land there at the end of the move, wherever it started. It leaps over what stands between
         const stepSpd = rdist / Math.max(SIM_CONFIG.dt, (bs.stageTicksRemaining + 1) * SIM_CONFIG.dt);
-        slideBoss(
-          sim,
+        stepBossKinematicTranslate(
           boss,
           (rdx / rdist) * stepSpd,
-          (rdy / rdist) * stepSpd
+          (rdy / rdist) * stepSpd,
+          SIM_CONFIG.dt,
+          sim.arenaRadius
         );
       }
     }
@@ -1150,6 +1218,10 @@ function stepBossTick(sim: ArenaSimulation): void {
     if (!activeMove.volley) {
       resolveBossMoveHits(sim, boss, activeMove, currentRadius);
     } else if (!stepVolley(sim, boss, activeMove.volley, target, elapsed)) {
+      if (bs.burrowCrashRecovery) {
+        sim.bossMoveCooldowns.set(activeMove.id, activeMove.cooldownTicks);
+        return;
+      }
       bs.stageTicksRemaining = 1;
     }
 
@@ -1183,10 +1255,11 @@ function stepBossTick(sim: ArenaSimulation): void {
     if (bs.stageTicksRemaining <= 0) {
       const tierScale = SIM_CONFIG.difficultyScaling[sim.difficulty];
       if (activeMove.isChargeDash) leaveTrench(sim, boss, activeMove);
-      leavePools(sim, activeMove);
+      if (!activeMove.barrageStepTicks) leavePools(sim, activeMove);
       noteBossMoveLanded(sim, boss, activeMove.id);
       const nextBeat = getNextBeat(sim);
       if (activeMove.carry && !nextBeat && target.creatureId !== null) startBossCarry(sim, boss, activeMove.carry, target);
+      if (activeMove.recoil) startBossRecoil(sim, activeMove.recoil);
       bs.burrowSubmerged = false;
       bs.burrowCrashRecovery = false;
       bs.stage = "RECOVERY";

@@ -1,6 +1,7 @@
 /** Volleys: a boss sprays bolts along an aim that turns slower than a hunter can circle. */
 import { SIM_CONFIG } from "../config.ts";
 import { getBossDamageMult } from "./bosses/tiers.ts";
+import { pushByRecoil } from "./bossRecoil.ts";
 import { wrapAngleRad } from "./physics.ts";
 import type { BossVolleySpec, CreatureEntity } from "./types.ts";
 import type { ArenaSimulation } from "./engine.ts";
@@ -14,7 +15,10 @@ export function getMuzzle(sim: ArenaSimulation, boss: CreatureEntity, volley: Bo
   return part ? { x: part.worldX, y: part.worldY } : { x: boss.x, y: boss.y };
 }
 
-/** One active tick of a volley. Returns false once its gun is broken, which ends the move. */
+/**
+ * One active tick of a volley. Breaking its gun ends it. A volley that starts with the gun already broken
+ * only sputters: every second bolt is missing. Returns false when the move is over.
+ */
 export function stepVolley(
   sim: ArenaSimulation,
   boss: CreatureEntity,
@@ -22,13 +26,20 @@ export function stepVolley(
   target: { x: number; y: number },
   elapsedTicks: number
 ): boolean {
-  if (isGunBroken(sim, volley)) return false;
+  const isBroken = isGunBroken(sim, volley);
+  if (elapsedTicks === 0) sim.isBossVolleySputtering = isBroken;
+  if (isBroken && !sim.isBossVolleySputtering) return false;
   const { x, y } = getMuzzle(sim, boss, volley);
   const maxTurn = volley.turnRadPerSec * SIM_CONFIG.dt;
   const err = wrapAngleRad(Math.atan2(target.y - boss.y, target.x - boss.x) - sim.bossLockedAngle);
   sim.bossLockedAngle = wrapAngleRad(sim.bossLockedAngle + Math.max(-maxTurn, Math.min(maxTurn, err)));
 
-  if (elapsedTicks % volley.everyTicks !== 0) return true;
+  if (volley.recoilPxPerSec) {
+    const back = sim.bossLockedAngle + Math.PI;
+    if (pushByRecoil(sim, boss, Math.cos(back), Math.sin(back), volley.recoilPxPerSec * SIM_CONFIG.dt)) return false;
+  }
+
+  if (elapsedTicks % (volley.everyTicks * (sim.isBossVolleySputtering ? 2 : 1)) !== 0) return true;
   const shot = elapsedTicks / volley.everyTicks;
   // Consecutive shots wobble across the lane, so standing just beside the aim line is not safe
   const wobble = ((shot % 3) - 1) * volley.wobbleRad;

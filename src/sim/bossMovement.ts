@@ -1,6 +1,7 @@
 /** How bosses move while they are not attacking: skittering and prowling, and the pull of an inhale. */
 import { SIM_CONFIG } from "../config.ts";
 import { applyTickForce, getBossTurnLead, stepBossKinematicTranslate, wrapAngleRad } from "./physics.ts";
+import { pushByRecoil } from "./bossRecoil.ts";
 import type { ArenaToyEntity, BossMoveSpec, BossProwlSpec, BossSkitterSpec, CreatureEntity } from "./types.ts";
 import type { ArenaSimulation } from "./engine.ts";
 
@@ -13,7 +14,8 @@ function turnTowards(sim: ArenaSimulation, boss: CreatureEntity, targetAngle: nu
 
 /** The rocks a boss cannot pass. Only a charge breaks this rule: it crashes into them. */
 function getRocks(sim: ArenaSimulation): ArenaToyEntity[] {
-  return sim.arenaToys.filter((t) => t.kind === "REEF_ROCK" && t.disabledTicks <= 0);
+  const arePylonsSolid = sim.getActiveBossSpec().recoilCrash !== undefined;
+  return sim.arenaToys.filter((t) => (t.kind === "REEF_ROCK" || (arePylonsSolid && t.kind === "ANCHOR_PYLON")) && t.disabledTicks <= 0);
 }
 
 /** How close a boss comes to its target before it stops closing in, measured from its shell. */
@@ -128,7 +130,7 @@ function orbit(sim: ArenaSimulation, boss: CreatureEntity, center: { x: number; 
 /** A slide during recovery: carried past the target by its own swing, or thrown back by a parry. */
 export type BossSlide =
   | { kind: "CARRY"; x: number; y: number; arcPx: number; ticks: number }
-  | { kind: "KNOCKBACK"; dirX: number; dirY: number; px: number; ticks: number };
+  | { kind: "KNOCKBACK" | "RECOIL"; dirX: number; dirY: number; px: number; ticks: number };
 
 const KNOCKBACK_TICKS = 14;
 
@@ -142,6 +144,12 @@ export function pushBossBack(sim: ArenaSimulation, boss: CreatureEntity, from: C
     px: px / KNOCKBACK_TICKS,
     ticks: KNOCKBACK_TICKS,
   };
+}
+
+/** Throws the boss back from its own shot. */
+export function startBossRecoil(sim: ArenaSimulation, recoil: { px: number; ticks: number }): void {
+  const angle = sim.bossLockedAngle + Math.PI;
+  sim.bossSlide = { kind: "RECOIL", dirX: Math.cos(angle), dirY: Math.sin(angle), px: recoil.px / recoil.ticks, ticks: recoil.ticks };
 }
 
 /** Longest way a carried boss goes, so that a swing at a distant target does not cross the arena. */
@@ -169,7 +177,9 @@ export function startBossCarry(
 export function stepBossSlide(sim: ArenaSimulation, boss: CreatureEntity): void {
   const slide = sim.bossSlide;
   if (!slide) return;
-  if (slide.kind === "CARRY") {
+  if (slide.kind === "RECOIL") {
+    if (pushByRecoil(sim, boss, slide.dirX, slide.dirY, slide.px)) return;
+  } else if (slide.kind === "CARRY") {
     orbit(sim, boss, slide, slide.arcPx);
   } else {
     const speed = slide.px / SIM_CONFIG.dt;

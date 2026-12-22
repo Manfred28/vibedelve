@@ -1,5 +1,5 @@
 import { SIM_CONFIG } from "../../config.ts";
-import type { BossSpec, BossVolleySpec } from "../types.ts";
+import type { BossBeatSpec, BossSpec, BossStringSpec, BossVolleySpec } from "../types.ts";
 
 const DEG = Math.PI / 180;
 
@@ -14,12 +14,32 @@ const VOLLEY: BossVolleySpec = {
   radius: 15,
   rangePx: 1300,
   damageFrac: 0.08,
+  recoilPxPerSec: 40,
+};
+
+const HARD_VOLLEY: BossVolleySpec = { ...VOLLEY, everyTicks: 10, turnRadPerSec: 28 * DEG, damageFrac: 0.07 };
+const NIGHTMARE_VOLLEY: BossVolleySpec = {
+  ...VOLLEY, everyTicks: 12, turnRadPerSec: 30 * DEG, barrels: 2, barrelSpreadRad: 14 * DEG, speed: 480, damageFrac: 0.045,
+};
+
+/** Phase 2: the recoil drags it across the arena while it fires. */
+const loosen = (volley: BossVolleySpec): BossVolleySpec => ({ ...volley, recoilPxPerSec: 80 });
+
+const POP: BossBeatSpec = { moveId: "siphon_blister_pop", pauseTicks: 22 };
+const SHOT: BossBeatSpec = { moveId: "siphon_siege_shot" };
+/** The pause leaves whoever got round during the volley a moment at the open intake. */
+const VOLLEY_BEAT: BossBeatSpec = { moveId: "siphon_suppressing_volley", pauseTicks: 54 };
+const BARRAGE_STRING: BossStringSpec = {
+  id: "barrage_volley_shot",
+  name: "Barrage, Volley, Shot",
+  withinPx: 900,
+  beats: [{ moveId: "siphon_siege_barrage", pauseTicks: 18 }, VOLLEY_BEAT, SHOT],
 };
 
 /**
  * Boss 2: Siege Siphon. Design: docs/bosses/siege-siphon.md.
- * - Planted artillery. After it relocates it sprays a long volley along a slowly turning aim: circle it to reach the exposed rear.
- * - Its only movement is Pylon Relocate, which breaks away from hunters who have stayed close. Breaking the Mortar Battery stops the volleys.
+ * - The intake at its rear only opens while its gun is hot: get round the gun while it fires.
+ * - Its guns throw it backwards. With a pylon behind it, it rams the pylon and lies stunned.
  */
 export const SIEGE_SIPHON_SPEC: BossSpec = {
   id: "SIEGE_SIPHON",
@@ -27,19 +47,24 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   subtitle: "Thermal Caldera Artillery",
   color: "#ef4444",
   mapId: "SIPHON_CALDERA",
-  maxHp: 1870,
-  difficultyHpMultOverride: { HARD: 3.1818, NIGHTMARE: 3.9091 },
+  maxHp: 1600,
+  difficultyHpMultOverride: { HARD: 3.2, NIGHTMARE: 4.2 },
   coreRadius: 70,
-  moveSpeed: 0, // Planted by design; Pylon Relocate is its only movement
+  moveSpeed: 0, // It prowls instead
+  prowl: { radiusPx: 310, speed: 95, turnRateRad: 2.4, phase2Mult: 1.15, recoveryMult: 0, reverseTicks: [150, 300] },
   turnSpeed: 3.4,
   rearWeakArcRad: (108 * Math.PI) / 180,
-  shellDamageMult: 0.36,
-  weakPointDamageMult: 1.35,
+  shellDamageMult: 0.3,
+  weakPointDamageMult: 2.1,
+  rearShutter: { jamPartId: "siphon_mortar_battery" },
+  recoilCrash: { stunTicks: 120, stagger: 34, sinkTicks: 900 },
   staggeredDamageMult: 2,
   maxStagger: 240,
   idlePauseTicks: 34,
   phase2HpFrac: 0.55,
   targetDurationSec: { NORMAL: 75, HARD: 135, NIGHTMARE: 135 },
+  // Its short Normal fight could otherwise be won by parrying from one spot
+  difficultyDamageMult: { NORMAL: 1.4 },
   coopHpMultByDifficulty: {
     NORMAL: 2.8,
     HARD: 2.6,
@@ -54,8 +79,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       radius: 32,
       maxHpFrac: 0.088,
       staggerOnBreak: 58,
-      weakensMoveIds: ["siphon_siege_barrage", "siphon_creeping_wall"],
-      disablesMoveIds: ["siphon_suppressing_volley"],
+      weakensMoveIds: ["siphon_siege_barrage", "siphon_suppressing_volley"],
       regrowTicks: SIM_CONFIG.bossBreakableRegrowTicks,
     },
     {
@@ -77,25 +101,24 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       answer: "MOVE_OUT",
       parryable: false,
       rangeBand: "FAR",
-      weight: 3.6,
-      cooldownTicks: 110,
+      weight: 0.8,
+      cooldownTicks: 540,
       tellTicks: 52,          // 867ms
       hardTellTicks: 52,      // 867ms
       nightmareTellTicks: 48, // 800ms
-      activeTicks: 12,
+      activeTicks: 66, // The last of the shells has just burst
       recoveryTicks: 48,
       shape: "TARGET_ZONE",
-      radius: 110,
-      damageFrac: 0.22,
+      radius: 105,
+      damageFrac: 0.16, // Each shell
       knockbackSpeed: 340,
       staggerOnPerfectParry: 32,
       tiedBreakableId: "siphon_mortar_battery",
       targetFarthest: true,
       isMultiBarrage: true,
-      barrageCount: 3,
-      hardBarrageCount: 3,
-      nightmareBarrageCount: 3,
-      leadBarrageVelocity: true,
+      barrageCount: 4,
+      barrageStepTicks: 20,
+      prowls: true,
     },
     {
       id: "siphon_blister_pop",
@@ -103,19 +126,19 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       answer: "MOVE_OUT",
       parryable: true,
       rangeBand: "CLOSE",
-      weight: 2.4,
+      weight: 0.8,
       cooldownTicks: 420,
-      tellTicks: 44,          // 733ms
-      hardTellTicks: 38,      // 633ms
+      tellTicks: 36,          // 600ms
+      hardTellTicks: 36,      // 600ms
       nightmareTellTicks: 30, // 500ms
       activeTicks: 10,
       recoveryTicks: 56,
       shape: "CIRCLE",
-      radius: 235,
-      damageFrac: 0.18,
+      radius: 215,
+      damageFrac: 0.15,
       knockbackSpeed: 420,
-      staggerOnPerfectParry: 40,
-      parryCracksShellTicks: 300, // 5s
+      staggerOnPerfectParry: 18,
+      riposteMult: 0.5,
       comboFollowUpMoveId: "siphon_thermal_stack", // Nightmare: Blister Pop chains into Thermal Vent!
       comboMinDifficulty: "NIGHTMARE",
     },
@@ -126,7 +149,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       parryable: false,
       rangeBand: "CLOSE",
       weight: 0,
-      whenCrowded: { radiusPx: 260, ticks: 480 },
+      whenCrowded: { radiusPx: 260, ticks: 720 },
       cooldownTicks: 220,
       tellTicks: 54,          // 900ms destination clearly marked!
       hardTellTicks: 46,      // 767ms
@@ -150,13 +173,16 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       answer: "GET_BEHIND",
       parryable: true,
       rangeBand: "FAR",
-      weight: 2.6,
+      weight: 0,
+      stringOnly: true, // And right after it relocates
       cooldownTicks: 720,
       tellTicks: 60,          // 1000ms
       hardTellTicks: 54,      // 900ms
       nightmareTellTicks: 46, // 767ms
-      activeTicks: 250,
+      activeTicks: 230,
       recoveryTicks: 84,
+      sideRequirement: "FRONT",
+      opensRear: "ACTIVE",
       shape: "LINE",
       radius: 760,
       width: 92,
@@ -167,27 +193,30 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       volley: VOLLEY,
     },
     {
-      id: "siphon_creeping_wall",
-      name: "Creeping Barrage",
-      answer: "DASH_THROUGH",
-      parryable: false,
+      id: "siphon_siege_shot",
+      name: "Siege Shot",
+      answer: "GET_BEHIND",
+      parryable: true,
       rangeBand: "ANY",
-      weight: 2.4,
-      cooldownTicks: 420,
-      tellTicks: 62,          // 1033ms
-      hardTellTicks: 54,      // 900ms
-      nightmareTellTicks: 46, // 767ms
-      activeTicks: 34,
-      recoveryTicks: 48,
-      shape: "RING",
-      radius: 500,
-      innerRadius: 96,
-      ringWidth: 56,
-      damageFrac: 0.29,
-      knockbackSpeed: 360,
-      staggerOnPerfectParry: 42,
-      tiedBreakableId: "siphon_mortar_battery",
-      minPhase: 2,
+      weight: 6,
+      cooldownTicks: 150,
+      tellTicks: 84,          // 1400ms
+      hardTellTicks: 80,      // 1333ms
+      nightmareTellTicks: 75, // 1250ms
+      activeTicks: 8,
+      recoveryTicks: 104,
+      shape: "LINE",
+      radius: 900,
+      width: 100,
+      damageFrac: 0.4,
+      knockbackSpeed: 460,
+      staggerOnPerfectParry: 32,
+      sideRequirement: "FRONT",
+      trackFrac: 0.6,
+      recoil: { px: 220, ticks: 18 },
+      opensRear: "RECOVERY",
+      parryCracksShellTicks: 140, // 2.3s
+      crackLabel: "SENT BACK!",
     },
     {
       id: "siphon_thermal_stack",
@@ -236,29 +265,47 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       openingMoveId: "siphon_pylon_relocate",
     },
   ],
+  strings: [
+    { id: "pop_shot", name: "Pop, Shot", withinPx: 380, beats: [POP, SHOT] },
+    BARRAGE_STRING,
+    { id: "shot_shot", name: "Shot, Shot", withinPx: 900, beats: [{ ...SHOT, pauseTicks: 34 }, SHOT] },
+  ],
+  stringShare: 0.8,
+  markerTicks: { NORMAL: 40, HARD: 36, NIGHTMARE: 32 },
   intendedCounters: {
     HARD: ["RECOIL_SPITTER", "PIERCING_LUNGE", "GRAPPLE", "THORN_BUCKLER"],
     NIGHTMARE: ["RECOIL_SPITTER", "PIERCING_LUNGE", "GRAPPLE", "THORN_BUCKLER"],
   },
   tiers: {
+    // Phase 2, on every tier: the gun comes loose
+    NORMAL: {
+      phase2: {
+        moveChanges: { siphon_suppressing_volley: { volley: loosen(VOLLEY) } },
+        strings: [
+          { id: "pop_shot", name: "Pop, Shot, Shot", withinPx: 380, beats: [POP, { ...SHOT, pauseTicks: 40 }, SHOT] },
+          BARRAGE_STRING,
+          { id: "shot_shot", name: "Shot, Volley, Shot", withinPx: 900, beats: [{ ...SHOT, pauseTicks: 34 }, VOLLEY_BEAT, SHOT] },
+        ],
+      },
+    },
     // "The caldera wakes"
     HARD: {
       moveChanges: {
-        siphon_pylon_relocate: { whenCrowded: { radiusPx: 260, ticks: 660 } },
-        siphon_suppressing_volley: { volley: { ...VOLLEY, everyTicks: 10, turnRadPerSec: 28 * DEG, damageFrac: 0.07 } },
+        siphon_pylon_relocate: { whenCrowded: { radiusPx: 260, ticks: 780 } },
+        siphon_suppressing_volley: { volley: HARD_VOLLEY },
         siphon_siege_barrage: { pools: { kind: "THERMAL", ticks: 360, armTicks: 40, radiusFrac: 0.6 } },
       },
+      phase2: { moveChanges: { siphon_suppressing_volley: { volley: loosen(HARD_VOLLEY) } } },
     },
     // "Eruption"
     NIGHTMARE: {
       maxComboFollowUps: 2,
       moveChanges: {
-        siphon_pylon_relocate: { whenCrowded: { radiusPx: 260, ticks: 660 } },
-        siphon_suppressing_volley: {
-          volley: { ...VOLLEY, everyTicks: 12, turnRadPerSec: 30 * DEG, barrels: 2, barrelSpreadRad: 14 * DEG, speed: 480, damageFrac: 0.045 },
-        },
+        siphon_pylon_relocate: { whenCrowded: { radiusPx: 260, ticks: 780 } },
+        siphon_suppressing_volley: { volley: NIGHTMARE_VOLLEY },
         siphon_siege_barrage: { pools: { kind: "THERMAL", ticks: 480, armTicks: 40, radiusFrac: 0.6 } },
       },
+      phase2: { moveChanges: { siphon_suppressing_volley: { volley: loosen(NIGHTMARE_VOLLEY) } } },
     },
   },
 };

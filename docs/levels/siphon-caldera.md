@@ -28,7 +28,7 @@ A gallery of 1350 × 500, open at the far end to the gate and the gun behind it.
 | Muzzle | In the whole level it fires from the center of the boss, so shadows and lanes are where they look |
 | Parry | Every bolt can be parried. Every third one glows, the one that flies down the middle (`shot % 3 == 2`). A perfect parry of a glowing one, with the guard raised at most 6 ticks before, swallows the next two as well |
 
-**The mortar.** While the gun turns, after every second sweep, the Siphon throws a Siege Barrage into the Trough: three shells, 110px, 22% each, normal tell.
+**The mortar.** While the gun turns, after every second sweep, the Siphon throws a Siege Barrage into the Trough: four shells, 105px, 16% each, normal tell.
 
 | Shell | Falls | Asks |
 |---|---|---|

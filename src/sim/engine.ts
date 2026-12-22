@@ -7,6 +7,7 @@ import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
 import { getBossSpec, getCurrentBossSpec } from "./bosses/tiers.ts";
 import { createModifierState, drawBossModifier, getModifierSpec, noteCarriedPartBroken } from "./bossModifiers.ts";
 import { stepArenaHazards } from "./arenaHazards.ts";
+import { isCrashedOpen, isRearOpen } from "./bossRear.ts";
 import { closeFortressVents, getChargingFortress, hitFortressVent } from "./bossFortress.ts";
 import { getGuardBrokenFrac, getRaisedGuardDamageMult } from "./bossGuard.ts";
 import { ARENA_MAPS } from "./maps.ts";
@@ -141,6 +142,15 @@ export const NEUTRAL_INPUT: ControlInput = {
   scheme: "MOUSE_AIM",
 };
 
+/** Where a shell of a barrage falls. */
+export interface BarrageZone {
+  x: number;
+  y: number;
+  radius: number;
+  /** For shells that land one by one: the age of the move (`bossMoveAge`) at which this one lands. */
+  landAge?: number;
+}
+
 export interface BossGrabTether {
   id: number;
   bossCreatureId: number;
@@ -238,7 +248,9 @@ export class ArenaSimulation {
   /** @internal */ bossPrevX = 0;
   /** @internal */ bossPrevY = 0;
   /** @internal */ bossPrevAngle = Math.PI;
-  /** @internal */ bossBarrageZones: Array<{ x: number; y: number; radius: number }> = [];
+  /** @internal */ bossBarrageZones: BarrageZone[] = [];
+  /** @internal Ticks since the current move began. Times the shells of a barrage that lands one by one. */ bossMoveAge = 0;
+  /** @internal */ isBossVolleySputtering = false;
   /** @internal */ bossMoveCursor = 0;
   /** @internal */ bossLastMoveId: string | null = null;
   /** @internal */ bossConsecutiveMoveCount = 0;
@@ -966,7 +978,6 @@ export class ArenaSimulation {
         if (guard && !fortress) this.fillBossGuard(target, guardFill * guard.partDamageFillMult, attacker);
       }
 
-      const isRearArmored = Boolean(this.getActiveBossSpec().isRearArmored);
       if (fortress) {
         dmg *= fortress.bodyDamageMult;
         effectiveStagger = 0;
@@ -975,7 +986,7 @@ export class ArenaSimulation {
       } else if (submergedDamageMult !== undefined) {
         dmg *= submergedDamageMult;
         effectiveStagger = 0;
-      } else if (isRearArmored && this.bossState.burrowCrashRecovery) {
+      } else if (isCrashedOpen(this.bossState)) {
         // On its back after a crash: the underside is the weak point, from every side
         dmg *= this.bossState.staggeredDamageMult;
         isWeakPointHit = true;
@@ -988,7 +999,7 @@ export class ArenaSimulation {
         const rearAngle = wrapAngleRad(target.angle + Math.PI);
         const diffFromRear = Math.abs(wrapAngleRad(hitAngleFromBoss - rearAngle));
         const isRearHit = diffFromRear <= this.bossState.rearWeakArcRad * 0.5;
-        if (isRearHit && isRearArmored) {
+        if (isRearHit && !isRearOpen(this.bossState) && this.bossState.shellCrackedTicks <= 0) {
           dmg *= this.bossState.shellDamageMult;
           effectiveStagger *= 0.45;
         } else if (isRearHit || this.bossState.shellCrackedTicks > 0) {
@@ -1323,11 +1334,11 @@ export class ArenaSimulation {
     );
   }
 
-  /** @internal */ crackBossShell(boss: CreatureEntity, by: CreatureEntity, ticks: number): void {
+  /** @internal */ crackBossShell(boss: CreatureEntity, by: CreatureEntity, ticks: number, label = "SHELL CRACKED!"): void {
     const bs = this.bossState;
     if (!bs) return;
     bs.shellCrackedTicks = Math.max(bs.shellCrackedTicks, ticks);
-    this.emitCue("BOSS_GUARD_OPEN", boss.x, boss.y, 1.35, boss.coreRadius + 48, "#38bdf8", "SHELL CRACKED!", by.id, boss.id);
+    this.emitCue("BOSS_GUARD_OPEN", boss.x, boss.y, 1.35, boss.coreRadius + 48, "#38bdf8", label, by.id, boss.id);
   }
 
   /** @internal */ healCreature(target: CreatureEntity, amount: number): void {

@@ -5,6 +5,7 @@ import type { Loadout } from "../sim/loadout.ts";
 import { wrapAngleRad } from "../sim/physics.ts";
 import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
 import { getBossSpec, getCurrentBossSpec } from "../sim/bosses/tiers.ts";
+import { isCrashedOpen, isRearOpen } from "../sim/bossRear.ts";
 import { getTellTicks } from "../sim/moveTiming.ts";
 import { getHazardExit, getRimHazards, isOnSeabedHazard } from "../sim/arenaHazards.ts";
 import { computePlayerModifiers } from "../sim/progression.ts";
@@ -111,6 +112,7 @@ function getMinorTargets(snap: SimSnapshot, shellChoice: ShellChoice): CreatureE
 /** How long a wind-up still runs, from what is on screen. */
 function getTellTicksLeft(snap: SimSnapshot, tg: BossTelegraph): number | null {
   if (tg.stage !== "TELL") return null;
+  if (tg.landsInTicks !== undefined) return tg.landsInTicks;
   if (tg.bossCreatureId === snap.boss?.creatureId) return snap.boss.stageTicksRemaining;
   const kind = snap.creatures.find((c) => c.id === tg.bossCreatureId)?.minorEnemyKind;
   const move = kind && MINOR_ENEMY_SPECS[kind].moves.find((m) => m.id === tg.moveId);
@@ -147,12 +149,26 @@ function planBossFight(
     const angle = Math.atan2(vent.worldY - boss.y, vent.worldX - boss.x);
     return { x: vent.worldX, y: vent.worldY, radius: vent.radius, style: "FLANK", angle };
   }
-  if (bs.stage === "STAGGERED" || bs.shellCrackedTicks > 0 || (spec.isRearArmored && bs.burrowCrashRecovery)) return { ...body, style: "RUSH" };
+  if (bs.stage === "STAGGERED" || bs.shellCrackedTicks > 0 || isCrashedOpen(bs)) return { ...body, style: "RUSH" };
+  // The shutter is open: everyone goes round
+  if (spec.rearShutter && isRearOpen(bs)) return { ...body, style: "FLANK" };
   if (flanks && !spec.isRearArmored) return { ...body, style: "FLANK" };
   // It swung past and shows its back: hit that instead of walking around to the front
   const bearing = Math.atan2(p.y - boss.y, p.x - boss.x);
   const isBehind = Math.abs(wrapAngleRad(bearing - rearAngle)) < bs.rearWeakArcRad * 0.5;
   if (isBehind && !spec.isRearArmored && bs.stage === "RECOVERY") return { ...body, style: "RUSH" };
+
+  // Its next shot throws it back: stand where that takes it into a pylon
+  const move = spec.moves.find((m) => m.id === bs.activeMoveId);
+  if (spec.recoilCrash && move?.recoil && bs.stage === "TELL") {
+    const reach = boss.coreRadius + move.recoil.px;
+    for (const toy of snap.arenaToys) {
+      if (toy.kind !== "ANCHOR_PYLON" || toy.disabledTicks > 0) continue;
+      const angle = Math.atan2(boss.y - toy.y, boss.x - toy.x);
+      const isNear = Math.hypot(boss.x - toy.x, boss.y - toy.y) < reach + toy.radius;
+      if (isNear && Math.abs(wrapAngleRad(angle - bearing)) < 1.3) return { ...body, style: "FLANK", angle };
+    }
+  }
 
   if (spec.isRearArmored) {
     // Bait its charge into the rim: stay on the outer side
@@ -1095,7 +1111,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
       const hurt = p1.hp - (snap.creatures[0]?.hp ?? 0);
       if (hurt > 0.5) params.log.push(`${at()}      hunter loses ${((hurt / p1.maxHp) * 100).toFixed(0)}% (${bs?.activeMoveName ?? "bolt"})`);
       for (const c of snap.cues) {
-        if (["CALLOUT", "BOSS_GUARD_OPEN", "BOSS_PART_BREAK", "BOSS_STAGGER_BREAK", "PARRY_PERFECT"].includes(c.kind)) params.log.push(`${at()}      ${c.label ?? c.kind}`);
+        if (["CALLOUT", "BOSS_GUARD_OPEN", "BOSS_PART_BREAK", "BOSS_STAGGER_BREAK", "PARRY_PERFECT", "REEF_BOUNCE"].includes(c.kind)) params.log.push(`${at()}      ${c.label ?? c.kind}`);
       }
     }
     if (delayTicks > 0) {

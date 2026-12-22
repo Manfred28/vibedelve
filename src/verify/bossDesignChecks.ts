@@ -267,11 +267,15 @@ function checkStringsPlay(): void {
     startBossMove(sim, spec.moves.find((m) => m.id === string.beats[0].moveId)!, null, { string, index: 0 });
     const played: string[] = [];
     let markedTicks = 0;
+    let allowedTicks = Infinity;
     for (let t = 0; t < 700 && sim.getBossState()!.stage !== "IDLE"; t++) {
       const bs = sim.getBossState()!;
       if (bs.stage === "TELL" && bs.stageTicksRemaining === bs.stageTotalTicks) {
         played.push(bs.activeMoveId!);
         markedTicks = 0;
+        const move = spec.moves.find((m) => m.id === bs.activeMoveId)!;
+        // Shells that land one by one are still being marked while the first ones burst
+        allowedTicks = move.barrageStepTicks ? Infinity : getMarkerTicks(spec, move, difficulty, bs.stageTotalTicks);
       }
       // Held in front, out of a grab's reach, so that nothing but the string itself decides how it goes
       p.x = boss.x + Math.cos(boss.angle) * 170;
@@ -281,7 +285,7 @@ function checkStringsPlay(): void {
       p.iframeTicks = 5;
       const snap = sim.step(makeInput({ aimWorldX: boss.x, aimWorldY: boss.y, hasAimTarget: true }));
       if (snap.telegraphs.some((tg) => tg.stage === "TELL")) markedTicks++;
-      assert(markedTicks <= (spec.markerTicks?.[difficulty] ?? Infinity) + 1, `${string.id}: the floor marker of ${bs.activeMoveId} shows too early`);
+      assert(markedTicks <= allowedTicks + 1, `${string.id}: the floor marker of ${bs.activeMoveId} shows too early`);
     }
     assert(played.join() === string.beats.map((b) => b.moveId).join(), `${string.id} must always play the same beats, got ${played.join()}`);
   }

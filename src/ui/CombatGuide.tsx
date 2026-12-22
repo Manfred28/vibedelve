@@ -30,7 +30,7 @@ const TAIL_DWELL_SEC = sec(getMove(CARAPACE_TYRANT_SPEC, "carapace_tail_slam").m
 const FORTRESS_SEC = sec(getBossSpec("CARAPACE_TYRANT", "NIGHTMARE", 2).moves.find((m) => m.fortress)!.nightmareTellTicks!);
 const ERUPTION_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_caldera_eruption").tellTicks, 1);
 const VOLLEY_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_suppressing_volley").activeTicks);
-const CRACK_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_blister_pop").parryCracksShellTicks!);
+const CRACK_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_siege_shot").parryCracksShellTicks!, 1);
 const MAW_SEC = sec(getMove(ABYSSAL_ANGLER_SPEC, "angler_abyssal_maw").tellTicks, 1);
 const BOSSES = [CARAPACE_TYRANT_SPEC, SIEGE_SIPHON_SPEC, ABYSSAL_ANGLER_SPEC];
 const BEST_REAR_MULT = Math.max(...BOSSES.map((b) => b.weakPointDamageMult));
@@ -109,10 +109,10 @@ const GUIDE_ENTRIES: GuideEntry[] = [
   },
   {
     id: "siphon",
-    title: "Siege Siphon: Circle the Guns",
-    summary: `When you stay close for long, it jumps to a far pylon and opens fire for ${VOLLEY_SEC}s. The spray follows you, but it turns slowly: circle it instead of rushing in, and you reach its soft rear while it is still firing at where you were.`,
-    lookFor: "The ring on its green clamp fills up before it jumps away. The yellow lane shows where the shots go, and the white ring at the barrels how long they last.",
-    howToUse: `Bastion can parry each shot, and perfect parries add stagger. A perfect parry of its Blister Pop cracks the shell for ${CRACK_SEC}s: every side is then as soft as its rear. Breaking the Mortar Battery stops a volley at once. Breaking the clamp keeps it from leaving. Both regrow.`,
+    title: "Siege Siphon: Get Behind the Gun",
+    summary: `The intake at its back is shut, and only opens while its guns are hot. A volley lasts ${VOLLEY_SEC}s and turns slowly, so circle it and strike from behind while it is still firing. After a Siege Shot the intake stays open for a moment too.`,
+    lookFor: "Doors that stand off its back and blue light behind them: go there now. The big gun running out means a Siege Shot. The ring on its green clamp fills up before it jumps away.",
+    howToUse: `Its shots throw it backwards. With a pylon behind it, it rams the pylon and lies stunned. Bastion can send the Siege Shot back: a perfect parry leaves every side soft for ${CRACK_SEC}s. Breaking the Mortar Battery jams the intake open, breaking the clamp keeps it from leaving. Both regrow.`,
     stats: `Hard: barrages leave hot pools · Nightmare: reach the calm ring around it within ${ERUPTION_SEC}s`,
   },
   {

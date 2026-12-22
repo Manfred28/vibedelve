@@ -3,6 +3,7 @@ import { SIM_CONFIG } from "../config.ts";
 import { ARENA_MAPS } from "./maps.ts";
 import { applyImpulseAtWorldPoint, getBaseMaxHp, wrapAngleRad } from "./physics.ts";
 import type { ArenaRimHazardSpec, BossMoveSpec, BossRuntimeState, CreatureEntity, SeabedHazard, SeabedHazardKind } from "./types.ts";
+import { stepSunkenPylons } from "./bossRecoil.ts";
 import type { ArenaSimulation } from "./engine.ts";
 
 /** Beds never close the whole rim: a quarter each leaves four beds touching. */
@@ -56,11 +57,12 @@ export function getHazardExit(h: SeabedHazard, x: number, y: number): { x: numbe
   return { x: nx * side, y: ny * side };
 }
 
-/** Leaves a pool where every zone of a barrage landed. */
+/** Leaves a pool where every zone of a barrage landed. Shells that land one by one leave theirs as they land. */
 export function leavePools(sim: ArenaSimulation, move: BossMoveSpec): void {
   const { pools } = move;
   if (!pools || !sim.bossState) return;
   for (const z of sim.bossBarrageZones) {
+    if (z.landAge !== undefined && z.landAge !== sim.bossMoveAge) continue;
     sim.bossState.seabedHazards.push({
       id: sim.nextEntityId++,
       kind: pools.kind,
@@ -110,6 +112,7 @@ function hurt(sim: ArenaSimulation, c: CreatureEntity, srcX: number, srcY: numbe
 }
 
 export function stepArenaHazards(sim: ArenaSimulation): void {
+  stepSunkenPylons(sim);
   const bs = sim.bossState;
   const creep = sim.getActiveBossSpec().rimCreep;
   if (bs && creep && sim.getBoss()?.alive) {

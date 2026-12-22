@@ -26,7 +26,7 @@ export interface ArenaMapSpec {
   currents: ReadonlyArray<ArenaCurrentLane>;
   rimHazards?: ReadonlyArray<ArenaRimHazardSpec>;
   /** Its own floor, rim and rocks in `src/render/arenaStage.ts`. Without one it is open water. */
-  scenery?: "MOLTING_DEN";
+  scenery?: "MOLTING_DEN" | "CALDERA";
 }
 
 export const ARENA_MAPS: Record<ArenaMapId, ArenaMapSpec> = {
@@ -97,7 +97,7 @@ export const ARENA_MAPS: Record<ArenaMapId, ArenaMapSpec> = {
     id: "SIPHON_CALDERA",
     bossId: "SIEGE_SIPHON",
     name: "Siphon Caldera",
-    tagline: "Thermal basalt crater ringed by four anchor pylons where Siege Siphon relocates between barrages.",
+    tagline: "A basalt crater ringed by six old pylons. The Siege Siphon's own guns can throw it into them.",
     accentColor: "#f97316",
     arenaRadius: 980,
     currentStartRadius: 880,
@@ -112,11 +112,15 @@ export const ARENA_MAPS: Record<ArenaMapId, ArenaMapSpec> = {
       rockStroke: "#7c4a32",
     },
     rocks: [],
+    scenery: "CALDERA",
     pylons: [
-      { x: -360, y: -320, radius: SIM_CONFIG.anchorPylonRadius },
-      { x: 360, y: -320, radius: SIM_CONFIG.anchorPylonRadius },
-      { x: -360, y: 320, radius: SIM_CONFIG.anchorPylonRadius },
-      { x: 360, y: 320, radius: SIM_CONFIG.anchorPylonRadius },
+      // A ring of six, 480px from the middle, with room for the Siphon in every gap
+      { x: 416, y: 240, radius: SIM_CONFIG.anchorPylonRadius },
+      { x: 0, y: 480, radius: SIM_CONFIG.anchorPylonRadius },
+      { x: -416, y: 240, radius: SIM_CONFIG.anchorPylonRadius },
+      { x: -416, y: -240, radius: SIM_CONFIG.anchorPylonRadius },
+      { x: 0, y: -480, radius: SIM_CONFIG.anchorPylonRadius },
+      { x: 416, y: -240, radius: SIM_CONFIG.anchorPylonRadius },
     ],
     currents: [],
   },

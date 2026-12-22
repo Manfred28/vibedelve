@@ -4,6 +4,9 @@
  * The Molting Den lies inside one enormous shell: ribs fan out from its hinge, growth rings cross them, and
  * light falls in from the upper left. What lies on the floor and does nothing is flat and dim. What is solid is
  * pale, raised and casts a shadow.
+ *
+ * The Siphon Caldera is a crater of cracked basalt: broken terraces around a vent that glows faintly, and scars
+ * where the Siphon's recoil has dragged it back and forth. Its pylons are iron posts driven into the rock.
  */
 import type { ArenaToyEntity } from "../sim/types.ts";
 
@@ -263,4 +266,195 @@ export function drawOldShell(ctx: CanvasRenderingContext2D, toy: ArenaToyEntity)
   ctx.lineTo(-r * 0.2, -r * 0.6);
   ctx.stroke();
   ctx.restore();
+}
+
+interface CalderaPaths {
+  slabs: Path2D;
+  terraces: Path2D;
+  cracks: Path2D;
+  scars: Path2D;
+  wall: Path2D;
+  columns: Path2D;
+}
+
+const calderaByRadius = new Map<number, CalderaPaths>();
+
+function getCalderaPaths(arenaR: number): CalderaPaths {
+  const cached = calderaByRadius.get(arenaR);
+  if (cached) return cached;
+  const p: CalderaPaths = {
+    slabs: new Path2D(), terraces: new Path2D(), cracks: new Path2D(),
+    scars: new Path2D(), wall: new Path2D(), columns: new Path2D(),
+  };
+  // Tops of basalt columns, more of them toward the rim
+  const step = 62;
+  for (let row = -20; row <= 20; row++) {
+    for (let col = -18; col <= 18; col++) {
+      const n = row * 97 + col * 13;
+      const [x, y] = [(col + (row & 1) * 0.5) * step * 1.05, row * step * 0.9];
+      const d = Math.hypot(x, y) / arenaR;
+      if (d > 1.02 || hash(n) > 0.12 + d * d * 0.62) continue;
+      const size = step * (0.42 + hash(n + 5) * 0.12);
+      for (let v = 0; v <= 6; v++) {
+        const a = (v / 6) * TAU + TAU / 12;
+        if (v === 0) p.slabs.moveTo(x + Math.cos(a) * size, y + Math.sin(a) * size);
+        else p.slabs.lineTo(x + Math.cos(a) * size, y + Math.sin(a) * size);
+      }
+    }
+  }
+  // Steps down to the vent, broken up so that they never read as a warning ring
+  for (const [i, f] of [0.3, 0.6, 0.83].entries()) {
+    for (let s = 0; s < 7; s++) {
+      const from = (s / 7) * TAU + hash(i * 11 + s) * 0.5;
+      const len = 0.35 + hash(i * 17 + s) * 0.35;
+      for (let q = 0; q <= 12; q++) {
+        const a = from + (q / 12) * len;
+        const d = arenaR * f + Math.sin(a * 9 + i) * 9 + hash(q + s * 31) * 9;
+        if (q === 0) p.terraces.moveTo(Math.cos(a) * d, Math.sin(a) * d);
+        else p.terraces.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+      }
+    }
+  }
+  for (let i = 0; i < 9; i++) {
+    let a = (i / 9) * TAU + hash(i + 40) * 0.4;
+    let d = 70 + hash(i) * 40;
+    p.cracks.moveTo(Math.cos(a) * d, Math.sin(a) * d);
+    while (d < arenaR * (0.55 + hash(i + 9) * 0.4)) {
+      d += 34 + hash(d + i) * 46;
+      a += (hash(d * 3 + i) - 0.5) * 0.2;
+      p.cracks.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+    }
+  }
+  for (let i = 0; i < 7; i++) {
+    const a = hash(i + 200) * TAU;
+    const [x, y] = [Math.cos(a) * arenaR * 0.45, Math.sin(a) * arenaR * 0.45];
+    const dir = hash(i + 220) * TAU;
+    for (const lane of [-40, -14, 14, 40]) {
+      p.scars.moveTo(x - Math.sin(dir) * lane, y + Math.cos(dir) * lane);
+      p.scars.lineTo(x - Math.sin(dir) * lane + Math.cos(dir) * 190, y + Math.cos(dir) * lane + Math.sin(dir) * 190);
+    }
+  }
+  const count = 64;
+  for (let i = 0; i < count; i++) {
+    const [a, b] = [(i / count) * TAU, ((i + 1) / count) * TAU];
+    const d = arenaR + 2 + hash(i + 400) * 26;
+    if (i === 0) p.wall.moveTo(Math.cos(a) * d, Math.sin(a) * d);
+    else p.wall.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+    p.wall.lineTo(Math.cos(b) * d, Math.sin(b) * d);
+    p.columns.moveTo(Math.cos(a) * (arenaR + 4), Math.sin(a) * (arenaR + 4));
+    p.columns.lineTo(Math.cos(a) * (arenaR + WALL_DEPTH), Math.sin(a) * (arenaR + WALL_DEPTH));
+  }
+  p.wall.closePath();
+  p.wall.moveTo(arenaR + WALL_DEPTH, 0);
+  p.wall.arc(0, 0, arenaR + WALL_DEPTH, 0, TAU, true);
+  calderaByRadius.set(arenaR, p);
+  return p;
+}
+
+/** The crater's floor. The caller clips to the arena. */
+export function drawCalderaFloor(ctx: CanvasRenderingContext2D, arenaR: number, timeSec: number): void {
+  const p = getCalderaPaths(arenaR);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.fillStyle = "rgba(168, 140, 124, 0.055)";
+  ctx.fill(p.slabs);
+  ctx.strokeStyle = "rgba(4, 2, 1, 0.55)";
+  ctx.lineWidth = 3;
+  ctx.stroke(p.slabs);
+  ctx.strokeStyle = "rgba(3, 1, 1, 0.6)";
+  ctx.lineWidth = 15;
+  ctx.stroke(p.terraces);
+  ctx.save();
+  ctx.translate(-4, -5);
+  ctx.strokeStyle = "rgba(214, 190, 174, 0.13)";
+  ctx.lineWidth = 3;
+  ctx.stroke(p.terraces);
+  ctx.restore();
+  ctx.strokeStyle = "rgba(3, 1, 1, 0.42)";
+  ctx.lineWidth = 9;
+  ctx.stroke(p.scars);
+
+  // The heat below shows through, dimly: nothing on the floor may compete with a warning
+  const breath = 0.8 + Math.sin(timeSec * 0.9) * 0.2;
+  ctx.strokeStyle = "rgba(3, 1, 1, 0.75)";
+  ctx.lineWidth = 9;
+  ctx.stroke(p.cracks);
+  ctx.strokeStyle = `rgba(190, 74, 32, ${(0.34 * breath).toFixed(3)})`;
+  ctx.lineWidth = 2.6;
+  ctx.stroke(p.cracks);
+  const vent = ctx.createRadialGradient(0, 0, 4, 0, 0, 190);
+  vent.addColorStop(0, `rgba(190, 74, 32, ${(0.3 * breath).toFixed(3)})`);
+  vent.addColorStop(1, "rgba(190, 74, 32, 0)");
+  ctx.fillStyle = vent;
+  ctx.fillRect(-190, -190, 380, 380);
+  ctx.restore();
+}
+
+/** Basalt columns around the crater. */
+export function drawCalderaWall(ctx: CanvasRenderingContext2D, arenaR: number): void {
+  const p = getCalderaPaths(arenaR);
+  ctx.save();
+  const body = ctx.createRadialGradient(0, 0, arenaR, 0, 0, arenaR + WALL_DEPTH);
+  body.addColorStop(0, "#4a3a33");
+  body.addColorStop(0.35, "#2a1f1b");
+  body.addColorStop(1, "#080403");
+  ctx.fillStyle = body;
+  ctx.fill(p.wall);
+  ctx.strokeStyle = "rgba(6, 3, 2, 0.75)";
+  ctx.lineWidth = 6;
+  ctx.stroke(p.columns);
+  ctx.strokeStyle = "rgba(198, 170, 152, 0.55)";
+  ctx.lineWidth = 3.5;
+  ctx.stroke(p.wall);
+  ctx.restore();
+}
+
+/** An iron post the Siphon can be thrown into. Hammered down it lies flush, and a ring shows when it rises again. */
+export function drawIronPylon(ctx: CanvasRenderingContext2D, toy: ArenaToyEntity, sinkTicks: number): void {
+  const r = toy.radius;
+  const isHit = toy.flashTicks > 0;
+  const hex = (radius: number): void => {
+    ctx.beginPath();
+    for (let v = 0; v < 6; v++) ctx.lineTo(Math.cos((v / 6) * TAU) * radius, Math.sin((v / 6) * TAU) * radius);
+    ctx.closePath();
+  };
+  if (toy.disabledTicks > 0) {
+    hex(r * 1.05);
+    ctx.fillStyle = "#0a0605";
+    ctx.fill();
+    hex(r * 0.8);
+    ctx.fillStyle = "#292524";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(168, 162, 158, 0.75)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.55, -TAU / 4, -TAU / 4 + TAU * (1 - toy.disabledTicks / sinkTicks));
+    ctx.stroke();
+    return;
+  }
+  const shadow = ctx.createRadialGradient(12, 14, r * 0.6, 12, 14, r * 1.7);
+  shadow.addColorStop(0, "rgba(2, 1, 1, 0.85)");
+  shadow.addColorStop(1, "rgba(2, 1, 1, 0)");
+  ctx.fillStyle = shadow;
+  ctx.beginPath();
+  ctx.arc(12, 14, r * 1.7, 0, TAU);
+  ctx.fill();
+  hex(r * 1.08);
+  ctx.fillStyle = "#1c1917";
+  ctx.fill();
+  hex(r * 0.92);
+  const top = ctx.createLinearGradient(-r, -r, r, r);
+  top.addColorStop(0, isHit ? "#ffffff" : "#d6d3d1");
+  top.addColorStop(1, isHit ? "#e7e5e4" : "#57534e");
+  ctx.fillStyle = top;
+  ctx.fill();
+  hex(r * 0.56);
+  ctx.fillStyle = "#44403c";
+  ctx.fill();
+  ctx.strokeStyle = "#5eead4";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.3, 0, TAU);
+  ctx.stroke();
 }

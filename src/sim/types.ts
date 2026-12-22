@@ -306,6 +306,8 @@ export interface BossVolleySpec {
   radius: number;
   rangePx: number;
   damageFrac: number;
+  /** Firing drives the boss backwards, away from where it aims. */
+  recoilPxPerSec?: number;
 }
 
 /** A charge that only ends early when its vent breaks. See `bossFortress.ts`. */
@@ -432,6 +434,16 @@ export interface BossMoveSpec {
   stringOnly?: boolean;
   /** Keeps aiming at the target for this share of the wind-up. */
   trackFrac?: number;
+  /** Thrown back, away from its aim, once it has fired. */
+  recoil?: { px: number; ticks: number };
+  /** Holds a shuttered rear open: from the first shot, or only once it is over. */
+  opensRear?: "ACTIVE" | "RECOVERY";
+  /** The shells of a barrage are aimed and land one after another, this far apart, each with the full wind-up as its warning. */
+  barrageStepTicks?: number;
+  /** Keeps circling while it winds up and fires. For attacks that do not come from its front. */
+  prowls?: boolean;
+  /** Shown over a perfect parry that cracks the shell. */
+  crackLabel?: string;
   /** A burrowing charge keeps aiming at the target until its floor marker shows, then the lane is fixed. */
   tracksUntilMarker?: boolean;
   /** Walks toward the target at this speed while it still aims. */
@@ -559,6 +571,10 @@ export interface BossSpec {
   moves: readonly BossMoveSpec[];
   /** The rear takes shell damage. The weak point is the underside: a stagger break or a crash exposes it. */
   isRearArmored?: boolean;
+  /** The rear is shut and takes shell damage, except while a move holds it open (`opensRear`), or this part is broken. */
+  rearShutter?: { jamPartId: string };
+  /** Recoil that drives it into a pylon stuns it and hammers the pylon into the ground for a while. */
+  recoilCrash?: { stunTicks: number; stagger: number; sinkTicks: number };
   /** Without a guard, hits in front deal this much instead of shell damage. */
   bareFrontMult?: number;
   /** It stays under the sand: no parts to hit, no stagger, and the body takes this share of the damage. */
@@ -688,6 +704,7 @@ export interface BossTelegraph {
   tensionFrac?: number;      // 0..1 for BREAK_LINE tether visual
   safeRadius?: number;       // Standing this close to the boss is safe
   isPulling?: boolean;       // Hunters are being dragged in
+  landsInTicks?: number;     // For shells that land one by one: when this one does
   isFiringLane?: boolean;    // The lane itself is harmless; bolts fly along it
   isBurrowTrail?: boolean;   // True for Carapace Tyrant submerged dirt trail
 }
