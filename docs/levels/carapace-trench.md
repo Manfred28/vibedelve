@@ -14,11 +14,11 @@ The crab's molting ground. Cold blue limestone, drag marks in the silt, and shel
 
 ## 2. The ground: the Broken Wall
 
-A gallery of 2000 × 1000 with a standing wall across it. Three ways through, top to bottom:
+A gallery of 2000 × 1000. Across it stands a wall of the crab's old shells, stacked back to back, small at the top and huge at the bottom, all facing left like the thing itself. The gaps are where a shell is missing; the plug is one that is still sealed. Three ways through, top to bottom:
 
 | Way | Opening | What it costs | Favors |
 |---|---|---|---|
-| The plug | 150px, blocked by cracked stone with 100 HP | About 2.5s of hits, or one parry counter or charged maul. The burst throws every escort within 170px behind it onto its back for 2s, and one always waits there | Bastion: come through the wall and hit first |
+| The plug | 150px, blocked by a sealed shell with 100 HP. Each thump of the crab shakes it and takes 10 | About 2.5s of hits, or one parry counter or charged maul. The burst throws every escort within 170px behind it onto its back for 2s, and one always waits there | Bastion: come through the wall and hit first |
 | The slit | 130px | The straight line. One escort can cover all of it | Lancer: dash through, turn, and the one that watches it shows you its back |
 | The broad gap | 330px | Open. You arrive in front of everyone at once | Anyone with a plan for a crowd |
 
@@ -26,7 +26,7 @@ A gallery of 2000 × 1000 with a standing wall across it. Three ways through, to
 - Hits do not pass through the wall, for either side.
 - Escorts hold their posts behind it, so you decide who is fought first. The one beside the plug does not move at all until it sees you.
 
-**Known ground:** two Ticks rush out through the slit while the Scuttler beside the plug waits behind it; the armored Scuttler and its Knot, with the Scuttler beside the plug; two Ticks that rush the gap, and that Scuttler again.
+**Known ground:** two Ticks rush out through the slit while the Scuttler beside the plug waits behind it; the armored Scuttler and its Knot, one Tick behind the plug; four Ticks, two through the gap and two behind the plug.
 
 ## 3. Casts
 
@@ -44,16 +44,16 @@ A hall of 1520 × 720 inside the empty shell. The crab plugs the 240px way out a
 
 1. It holds the door: it stays within 15px of its post and turns toward its target at 2 rad/s, Pincer guard raised.
 2. A hunter in front within 260px gets Pincer Jab, or every third time Claw Sweep.
-3. If nobody has been within 320px for 2.5s, it uses Burrow Charge at the farthest hunter it can see: 440px, or until it hits a rib. Then it walks back to its post at 200px/s, backward, its front to its target. Until it is back, the door is open. After two charges that hit nothing, its next post is 200px further into the hall, and the door behind it stays open.
-4. It cannot see into the Gill. While its only target is in there, its timers stand still. After 4.5s it has heard you and turns to the Gill's far end. Lancer swims the Gill in 2.7s, Bastion in 4.0s.
+3. If nobody has been within 320px for 2.5s, it uses Burrow Charge at the farthest hunter it can see: 440px, or until it hits a rib. Then it walks back to its post at 200px/s, backward, its front to its target. Until it is back, the door is open. It never charges past x -1000 and does not see hunters right of that line: still water is still.
+4. It cannot see into the Gill. While its only target is in there, its timers stand still. After 4.5s it has heard you and turns to the Gill's far end (3.5s in the Guarding mood). Lancer swims the Gill in 2.7s, Bastion in 4.0s.
 
 **The blows**
 
 | Way | One blow is | Its answer | Blows count again |
 |---|---|---|---|
-| Slip past → Crusher Claw | A hit on its rear. Once per charge and once per stay at its post | Tail Slam, then it turns to you. It now listens at the Gill: the second blow comes off a charge | When the Tail Slam is over |
-| Stand up to it → Pincer | Half its guard meter. A perfect parry of the jab fills exactly half; ordinary frontal hits fill it as in the fight | Claw Sweep, then a charge. The jab after that is held back 12 ticks longer | When it is back at its post |
-| Use the place → Shell | It crashes into a rib that was farther from it than you were as the tell locked. The rib breaks. Any other crash only cracks the rib, and a second one breaks it | It shakes loose for 1.5s and walks home. A crash pays only this way, whatever you hit meanwhile | When it is back at its post |
+| Slip past → Crusher Claw | A hit on its rear, the 115° weak arc of the boss fight. Once per charge and once per stay at its post | Tail Slam, then it turns to you. It now listens at the Gill: the second blow comes off a charge | When the Tail Slam is over |
+| Stand up to it → Pincer | Half its guard meter. A perfect parry of Pincer Jab fills one half, of Claw Sweep the other; ordinary frontal hits fill either, as in the fight | A charge. Back at its post it opens with the attack you have not parried yet | When it is back at its post |
+| Use the place → Shell | It crashes into a rib that was farther from it than you were as the tell locked. The rib breaks. Any other crash leaves the rib standing | It shakes loose for 1.5s and walks home. A crash pays only this way, whatever you hit meanwhile | When it is back at its post |
 
 When a wound lands, the crab burrows away and its trench points to the den. The shell folds shut from the left behind you, slower than you swim and harmless: 200px/s.
 
@@ -61,17 +61,17 @@ When a wound lands, the crab burrows away and its trench points to the den. The 
 
 | | Lancer | Bastion |
 |---|---|---|
-| Slip past | 6s, 13s | 8s, 16s |
-| Stand up to it | 10s, 20s, by hitting the guard | 4s, 14s, two jabs and a charge between them |
+| Slip past | 6s, 13s | 8s, 16s, off charges |
+| Stand up to it | 10s, 20s, by hitting the guard | 4s, 14s, a jab and a sweep, with a charge between |
 | Use the place | 6s, 15s | 6s, 15s |
 
 **Moods**
 
 | Mood | What is different | Pays 1 shard more |
 |---|---|---|
-| Guarding (first visit) | As above | Crusher Claw: it knows the Gill is there |
+| Guarding (first visit) | As above, but it listens at the Gill and hears you after 3.5s: Lancer still makes it, Bastion has to wait for a charge | Crusher Claw |
 | Hungry | The hall is empty and the door open. The camera finds nobody. When a hunter in the hall crosses x -1900 it bursts up at (-2130, -700), facing right, and charges at once. (Through the Gill does not count: then it rises at its post.) So both ribs stand behind you, and the Gill's mouth beside it. It then takes its post as usual. It answers every blow with another charge | Pincer: there is hardly a quiet moment in front of it |
-| Asleep | It lies at (-1900, -700), facing left, closed. The first blow is yours: a hit on the Pincer or on the rear counts for that way. It wakes, charges once and takes its post. The Crusher and the back are thick: hits there only wake it | Shell: only the charges after it woke count |
+| Asleep | It lies at (-1900, -700), facing left, closed. The first blow is yours: a hit on the Pincer or in the rear arc counts for that way. It wakes, charges once and takes its post. Hits anywhere else only wake it | Shell: only the charges after it woke count |
 
 ## 5. What the den keeps
 
@@ -96,8 +96,8 @@ Until the crab's first stage change:
 
 | | Broken Wall | The Moult |
 |---|---|---|
-| Hard | As beat 2 starts, the crab burrows across from right to left through the broad gap, shown 0.7s ahead. It throws escorts too, and leaves an urchin trench in the gap for 8s: now there are two ways | Hitting the raised guard draws a riposte jab. The charge leaves a trench in the hall |
-| Nightmare | Every cast gains a Knot behind the wall, within 180px of a Scuttler | Both claws guard. After the wound the shell folds in earnest: from 350px behind the last hunter, at 300px/s for up to 5s, and the crab charges across the door lane once. Being caught costs 20% and throws you forward |
+| Hard | As beat 2 starts, the crab burrows across from right to left through the broad gap, shown 0.7s ahead. It throws escorts too, runs straight from (-3200, -365) to (-4650, -365), and leaves an urchin trench in the gap for 8s: now there are two ways | Hitting the raised guard draws a riposte jab. The charge leaves a trench in the hall |
+| Nightmare | Each cast's `nightmare` spawns, mostly a Knot behind the wall | Both claws guard. After the wound the shell folds in earnest: from 350px behind the last hunter, at 300px/s for up to 5s, and the crab charges across the door lane once. Being caught costs 20% and throws you forward |
 
 ## 8. Sound and signs
 
@@ -163,9 +163,9 @@ Until the crab's first stage change:
   {"id": "rib in den ", "at": [560, 230], "r": 55}
  ],
  "casts": {"broken_wall": [
-  {"id": "two-at-the-wall", "spawns": [{"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}, {"kind": "SCUTTLER", "at": [-3900, -365]}, {"kind": "SCUTTLER", "at": [-3300, -700], "beat": 2}, {"kind": "TICK", "at": [-3380, -900], "beat": 2}, {"kind": "TICK", "at": [-3380, -500], "beat": 2}], "beat2_side": "opposite", "known": [{"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}, {"kind": "TICK", "at": [-3800, -700], "hold": false}, {"kind": "TICK", "at": [-3760, -800], "hold": false}]},
-  {"id": "armored-door", "spawns": [{"kind": "SCUTTLER", "at": [-4040, -400]}, {"kind": "KNOT", "at": [-3970, -570]}, {"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}, {"kind": "TICK", "at": [-3700, -330], "beat": 2}, {"kind": "TICK", "at": [-3700, -1050], "beat": 2}], "known": [{"kind": "SCUTTLER", "at": [-4040, -400]}, {"kind": "KNOT", "at": [-3970, -570]}, {"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}]},
-  {"id": "spilling-brood", "spawns": [{"kind": "TICK", "at": [-3900, -420], "hold": false}, {"kind": "TICK", "at": [-3840, -340], "hold": false}, {"kind": "TICK", "at": [-3820, -470], "hold": false}, {"kind": "TICK", "at": [-3950, -960], "leash": 0}, {"kind": "TICK", "at": [-3960, -1080]}, {"kind": "SCUTTLER", "at": [-3700, -330], "beat": 2}, {"kind": "SCUTTLER", "at": [-3700, -1050], "beat": 2}], "known": [{"kind": "TICK", "at": [-3900, -420], "hold": false}, {"kind": "TICK", "at": [-3840, -340], "hold": false}, {"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}]}
+  {"id": "two-at-the-wall", "spawns": [{"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}, {"kind": "SCUTTLER", "at": [-3900, -365]}, {"kind": "SCUTTLER", "at": [-3300, -700], "beat": 2}, {"kind": "TICK", "at": [-3380, -900], "beat": 2}, {"kind": "TICK", "at": [-3380, -500], "beat": 2}], "beat2_side": "opposite", "known": [{"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}, {"kind": "TICK", "at": [-3800, -700], "hold": false}, {"kind": "TICK", "at": [-3760, -800], "hold": false}], "duo": [{"kind": "TICK", "at": [-3850, -560]}, {"kind": "TICK", "at": [-3820, -640]}, {"kind": "SCUTTLER", "at": [-3400, -700], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3790, -880]}]},
+  {"id": "armored-door", "spawns": [{"kind": "SCUTTLER", "at": [-4040, -400]}, {"kind": "KNOT", "at": [-3970, -570]}, {"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}, {"kind": "TICK", "at": [-3700, -330], "beat": 2}, {"kind": "TICK", "at": [-3700, -1050], "beat": 2}], "known": [{"kind": "SCUTTLER", "at": [-4040, -400]}, {"kind": "KNOT", "at": [-3970, -570]}, {"kind": "TICK", "at": [-3960, -1080]}], "duo": [{"kind": "SCUTTLER", "at": [-3880, -300]}, {"kind": "TICK", "at": [-3500, -700], "beat": 2}, {"kind": "TICK", "at": [-3450, -800], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3780, -1010]}]},
+  {"id": "spilling-brood", "spawns": [{"kind": "TICK", "at": [-3900, -420], "hold": false}, {"kind": "TICK", "at": [-3840, -340], "hold": false}, {"kind": "TICK", "at": [-3820, -470], "hold": false}, {"kind": "TICK", "at": [-3950, -960], "leash": 0}, {"kind": "TICK", "at": [-3960, -1080]}, {"kind": "SCUTTLER", "at": [-3700, -330], "beat": 2}, {"kind": "SCUTTLER", "at": [-3700, -1050], "beat": 2}], "known": [{"kind": "TICK", "at": [-3900, -420], "hold": false}, {"kind": "TICK", "at": [-3840, -340], "hold": false}, {"kind": "TICK", "at": [-3950, -960]}, {"kind": "TICK", "at": [-3960, -1080]}], "duo": [{"kind": "TICK", "at": [-3780, -300], "hold": false}, {"kind": "TICK", "at": [-3780, -480], "hold": false}, {"kind": "SCUTTLER", "at": [-3400, -700], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3660, -420]}]}
  ]},
  "views": [
   {"what": "all three ways through, from the left", "from": [-4600, -700], "to": [-4060, -1045]},

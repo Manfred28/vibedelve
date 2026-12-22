@@ -10,7 +10,7 @@ Below the last daylight. Indigo water that never rests, the wreck of a cable shi
 
 **The moment:** you swim from lamp to lamp. One of them does not swing.
 
-**Signs of the boss:** a soft light far off sinks as fast as you do. Between the two beats of the ground the Angler passes down behind the wreck: every lamp swings hard, its light slides by the holes in the hull, and a harpoon line takes the Tick in front of you into the dark. It does not hurt you. It counts you.
+**Signs of the boss:** a soft light far off sinks as fast as you do. Between the two beats of the ground the Angler passes down behind the wreck: every lamp swings hard, its light slides by the holes in the hull, and a harpoon comes out of the dark. The first time, it takes the Tick in front of you. After that it is meant for you.
 
 **Light**
 
@@ -19,6 +19,8 @@ Below the last daylight. Indigo water that never rests, the wreck of a cable shi
 | Around a hunter, on the ground | 380px |
 | Around a hunter, in the Nave | 240px |
 | Around a lamp | 260px |
+| Around a lure | 130px, the reach of its snap: a smaller, meaner light |
+| The lights themselves | From anywhere on screen |
 | Anything winding up or attacking, telegraphs, live cables, the other hunter | Always, at full brightness, above the dark |
 
 Darkness hides where things wait, never what they are doing to you.
@@ -37,9 +39,9 @@ A shaft, 1000px wide and 2000px deep, and the only ground you sink through inste
 **Lamps and lures.** A lamp swings on its line, 40px each way every 3s. A Gulper's light hangs perfectly still. In a place where everything moves, the thing that does not is the trap.
 
 - Six anchors, numbered in the layout. Each cast lists two or three sets of lures; the seed picks one, and every other anchor holds a lamp. All lures hang there from the start. One more true lamp always hangs at the way out. The first visit always uses the first set, where a lure hangs right beside a lamp and another in the way out: nobody misses the lesson, whichever side they take.
-- On Normal a lure has no line, so there are two tells. From Hard on it has one, and stillness is the only tell.
+- On Normal a lure has no line, and its circle of light is half as wide: three tells with the stillness. From Hard on it has a line and the full light, and stillness is the only tell.
 - When a Gulper has snapped, its mouth stays shut for 1.5s and it takes double damage. **It missed, now hit it.** The boss works the same way.
-- One Tick swims ahead of you from the start. The harpoon takes it. It belongs to no beat.
+- **The harpoon.** As beat 2 enters, on known ground 5s after you start, the Angler fires one real Abyssal Harpoon into the ground with its normal tell. On the first visit it takes a Tick that swims ahead of you. Later it aims at a hunter. Parry it, or let it catch an escort instead, and you arrive at the Nave with the first blow against the Lure already landed. (That blow was a harpoon, so the second must be a lunge, and nothing counts before the Angler's second attack.) The hunt has begun before the meeting does.
 
 ## 3. Casts
 
@@ -49,7 +51,7 @@ A shaft, 1000px wide and 2000px deep, and the only ground you sink through inste
 | River of eels | Two Eels in the current, a lure on the quiet side | A Gulper where the current ends, or in the way out; two Ticks | Save the dash for the ring, or for what the current carries you into? |
 | The lamplighter | A Knot under the lamp in the narrows, armoring an Eel that patrols a hole in the hull | A Scuttler and a Gulper at the lower right | Take the Eel's rings and wear it down, or cross over and find the Knot? |
 
-**Known ground:** the Scuttler and the Gulper at the way out; one Eel and the Gulper where the current ends; the Knot and its Eel.
+**Known ground:** the Scuttler and the Gulper at the way out; one Eel and the Gulper where the current ends; the Knot and its Eel. Lure positions are fixed there.
 
 ## 4. The meeting: the Cable Nave
 
@@ -65,9 +67,9 @@ Below the Drift, 350px of black water under the ship's stern, without a lamp. Th
 **How the Angler behaves**
 
 1. It circles its target at 300px, just outside what you see, with only its lure showing. Near a wall the circle flattens against it; both mouths of the hall count as wall. While circling it glides over cables, pylons and wreckage, and nothing happens.
-2. It acts every 3.5s, the first time when the pack is dead or after 6s, always in the same order: **lunge, feint, lunge, harpoon.**
+2. It acts every 3.5s, the first time when the pack is dead or after 6s, always in the same order: **lunge, harpoon, feint, lunge.**
 3. **Lunge:** Maw Lunge with the full normal tell of 0.83s. The lure flares, a line shows. It travels 381px and stops about 80px past where you stood. A miss beaches it for 1.4s.
-4. **Feint:** the lure flares and there is **no line**. For 1.6s it hangs perfectly still, waiting for you to dodge. That is the moment to go around it.
+4. **Feint:** the lure flares and there is **no line**. For 2.0s (1.7 on Hard, 1.5 on Nightmare) it hangs perfectly still, waiting for you to dodge. That is the moment to go around it. Whoever swims into its face instead, within 160px of the lure, gets a lunge at once, with its normal tell.
 5. **Harpoon:** Abyssal Harpoon with its normal tell; the lure flares here too.
 6. After 40s, on known ground after 25s, it leaves.
 
@@ -78,10 +80,10 @@ On the ground the still light was the trap. Here the still light is the chance, 
 | Way | One blow is | Its answer | Blows count again |
 |---|---|---|---|
 | Slip past → Harpoon Tendril | A hit on its tail while it hangs still in a feint, or while it is beached after a lunge. One of each makes the wound | It whips round and circles the other way | At its next lunge or feint |
-| Stand up to it → Voltaic Lure | A perfect parry, or a hit on the flaring lure from within 160px during the tell. One blow must come from a lunge, the other from the harpoon | It lunges at once if you parried the harpoon, and goes on in its order otherwise | At its next attack |
+| Stand up to it → Voltaic Lure | A perfect parry, or a hit on the flaring lure from within 160px during the tell. One blow must come from a lunge, the other from a harpoon | None: it goes on in its order | At its next attack |
 | Use the place → Shell | It lunges across a cable that was between you and it when the tell locked. The cable wraps it for 2s and tears. That lunge pays nothing else | Abyssal Harpoon as it comes free | After the harpoon |
 
-- From in front of it to its tail is about 430px: 0.9s for Lancer, 1.3s for Bastion. A feint lasts 1.6s.
+- From in front of it to its tail is about 430px: 0.9s for Lancer, 1.3s for Bastion. A feint lasts 2.0s, which leaves Bastion 0.7s to see that the line is missing.
 - A hit on the lure during the tell is the Lancer's way to stand up to it: 0.83s to dash into its mouth, strike the light, and be gone.
 - Using a cable means reading where the lure is and moving to the other side in time. Standing next to a cable and hoping works about four times in ten.
 
@@ -89,8 +91,8 @@ On the ground the still light was the trap. Here the still light is the chance, 
 
 | | Lancer | Bastion |
 |---|---|---|
-| Slip past | 5s, 8s | 5s, 9s; the feint is tight |
-| Stand up to it | 5s, 14s | 5s, 14s |
+| Slip past | 5s, 12s | 5s, 12s |
+| Stand up to it | 5s, 9s, two clean strikes into its mouth | 5s, 9s, two perfect parries |
 | Use the place | 7s, 14s | 7s, 15s |
 
 **Moods**
@@ -127,7 +129,7 @@ Until the Angler's first stage change:
 | | Lamp Drift | The Cable Nave |
 |---|---|---|
 | Hard | Lures have lines. The water on the right now rises at 120px/s: slow and lit, or fast and blind | The lunge leaves a live wire for 6s |
-| Nightmare | One lamp fewer. The Angler's harpoon really hunts: one more crosses the ground at a hunter as beat 2 starts, with its normal tell | Lunges chain twice. After the wound every light goes out and its lure leads the way to still water. It is not being helpful: it lunges once at whoever follows closer than 250px |
+| Nightmare | Each cast's `nightmare` spawns. The lamp at anchor 1 is dead, and the Angler fires two harpoons into the ground, 2s apart | Lunges chain twice. After the wound every light goes out and its lure leads the way to still water. It is not being helpful: it lunges once at whoever follows closer than 250px |
 
 ## 8. Sound and signs
 
@@ -195,9 +197,9 @@ Until the Angler's first stage change:
   {"id": "stern lamp", "at": [-2200, -1700], "r": 18}
  ],
  "casts": {"lamp_drift": [
-  {"id": "three-lights", "spawns": [{"kind": "GULPER", "at": [-1980, -2400]}, {"kind": "EEL", "at": [-2360, -2350]}, {"kind": "GULPER", "at": [-2030, -1630], "beat": 2}, {"kind": "SCUTTLER", "at": [-2200, -1800], "beat": 2}], "known": [{"kind": "GULPER", "at": [-2030, -1630]}, {"kind": "SCUTTLER", "at": [-2200, -1800]}], "sets": [{"lures": [3, 6], "scuttler": [-2200, -1800]}, {"lures": [2, 5], "scuttler": [-2250, -1900]}, {"lures": [4, 6], "scuttler": [-2200, -1800]}]},
-  {"id": "river-of-eels", "spawns": [{"kind": "EEL", "at": [-2360, -2650]}, {"kind": "EEL", "at": [-2360, -2250]}, {"kind": "GULPER", "at": [-1900, -2570]}, {"kind": "GULPER", "at": [-2420, -2050], "beat": 2}, {"kind": "TICK", "at": [-1850, -1800], "beat": 2}, {"kind": "TICK", "at": [-2250, -1800], "beat": 2}], "known": [{"kind": "EEL", "at": [-2360, -2250]}, {"kind": "GULPER", "at": [-2420, -2050]}], "sets": [{"lures": [2, 5]}, {"lures": [4, 6]}]},
-  {"id": "the-lamplighter", "spawns": [{"kind": "KNOT", "at": [-1980, -2590]}, {"kind": "EEL", "at": [-2130, -2680]}, {"kind": "SCUTTLER", "at": [-1950, -1900], "beat": 2}, {"kind": "GULPER", "at": [-1800, -2050], "beat": 2}], "known": [{"kind": "KNOT", "at": [-1980, -2590]}, {"kind": "EEL", "at": [-2130, -2680]}], "sets": [{"lures": [4], "scuttler": [-1950, -1900]}, {"lures": [6], "scuttler": [-2200, -1800]}]}
+  {"id": "three-lights", "spawns": [{"kind": "GULPER", "at": [-1980, -2400]}, {"kind": "EEL", "at": [-2360, -2350]}, {"kind": "GULPER", "at": [-2030, -1630], "beat": 2}, {"kind": "SCUTTLER", "at": [-2200, -1800], "beat": 2}], "known": [{"kind": "GULPER", "at": [-2030, -1630]}, {"kind": "SCUTTLER", "at": [-2200, -1800]}], "sets": [{"lures": [3, 6], "scuttler": [-2200, -1800]}, {"lures": [2, 5], "scuttler": [-2250, -1900]}, {"lures": [4, 6], "scuttler": [-2200, -1800]}], "duo": [{"kind": "EEL", "at": [-2360, -2650]}, {"kind": "SCUTTLER", "at": [-1900, -1800], "beat": 2}], "nightmare": [{"kind": "EEL", "at": [-2360, -2750]}]},
+  {"id": "river-of-eels", "spawns": [{"kind": "EEL", "at": [-2360, -2650]}, {"kind": "EEL", "at": [-2360, -2250]}, {"kind": "GULPER", "at": [-1900, -2570]}, {"kind": "GULPER", "at": [-2420, -2050], "beat": 2}, {"kind": "TICK", "at": [-1850, -1800], "beat": 2}, {"kind": "TICK", "at": [-2250, -1800], "beat": 2}], "known": [{"kind": "EEL", "at": [-2360, -2250]}, {"kind": "GULPER", "at": [-2420, -2050]}], "sets": [{"lures": [2, 5]}, {"lures": [4, 6]}], "duo": [{"kind": "EEL", "at": [-1750, -2900]}, {"kind": "SCUTTLER", "at": [-2050, -1900], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-2270, -2400]}]},
+  {"id": "the-lamplighter", "spawns": [{"kind": "KNOT", "at": [-1980, -2590]}, {"kind": "EEL", "at": [-2130, -2680]}, {"kind": "SCUTTLER", "at": [-1950, -1900], "beat": 2}, {"kind": "GULPER", "at": [-1800, -2050], "beat": 2}], "known": [{"kind": "KNOT", "at": [-1980, -2590]}, {"kind": "EEL", "at": [-2130, -2680]}], "sets": [{"lures": [4], "scuttler": [-1950, -1900]}, {"lures": [6], "scuttler": [-2200, -1800]}], "duo": [{"kind": "EEL", "at": [-2360, -2350]}, {"kind": "TICK", "at": [-1850, -1700], "beat": 2}, {"kind": "TICK", "at": [-2250, -1700], "beat": 2}], "nightmare": [{"kind": "EEL", "at": [-2360, -2250]}]}
  ]},
  "views": [
   {"what": "the whole nave from its middle", "from": [-1950, -660], "to": [-2490, -660]}

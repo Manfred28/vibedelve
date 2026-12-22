@@ -16,59 +16,59 @@ A battery that never stopped. The Siphon has fired over this crater for so long 
 
 Two dead barrels, two rooms, two halves of the lesson. A neck 260px wide joins them, and both are open from the start.
 
-**The Clock.** A round basin, 1000px across. The first barrel stands in the middle and vents a jet to the wall that turns like a clock hand.
+**The Clock.** A round basin, 1000px across. The first barrel stands in the middle and vents two jets, opposite each other, that reach the wall and turn like the hands of a clock.
 
 | | Value |
 |---|---|
-| Turn | Exactly as fast as the Siphon's volley on this tier: 26°/s on Normal, 28 on Hard, 30 on Nightmare. Once around in 13.8s |
+| Turn | Exactly as fast as the Siphon's volley on this tier: 26°/s on Normal, 28 on Hard, 30 on Nightmare. At any spot one passes every 6.9s |
 | Width, damage | 70px; 6% per touch, at most once every 0.75s |
 | Speed at the wall | About 210px/s. Lancer is 2.4 times as fast, Bastion 1.6 times |
-| Start | When the first hunter enters, just above the way out. It sweeps across it after about 1s and then comes round toward you, through the middle of the first fight |
+| Start | When the first hunter enters. After 1.2s one hand crosses the way in and the other the way out: nobody swims through without meeting one |
 
-Ahead of the hand, along the wall, suits Lancer. Close behind it suits Bastion: nothing comes at them from the front. A dash or step also passes through it.
+Ahead of a hand, along the wall, suits Lancer. Close behind one suits Bastion: nothing comes at them from the front. A dash or step also passes through it.
 
-**The Breath.** A gallery, 1000 × 500. The second barrel lies on its side at the far end, below the way out, and breathes straight down it.
+**The Breath.** A gallery, 1000 × 500. The second barrel lies on its side at the far end, below the way out, and breathes through its split side over the gallery's full height.
 
 | | Value |
 |---|---|
-| Rhythm | Starts when the first hunter leaves the Clock (x -4250). Every 5s: 2.5s of quiet, 1s of rising hiss and glowing floor, 1.5s of fire |
-| Reach, damage | The whole gallery, wall to wall, straight to the left; 8%, once per breath, and it pushes you 150px back |
+| Rhythm | Starts when the first hunter leaves the Clock (x -4250). Every 4s: 1s of rising hiss and glowing floor, 1.5s of fire, 1.5s of quiet. It starts with the hiss, so whoever swims straight in needs the first block |
+| Reach, damage | The whole gallery from x -3050 to -4050, wall to wall, straight to the left; 8%, once per breath, and it pushes you 150px back |
 | Cover | Two slag blocks, 150px wide. Behind each, 250px of shelter. Each breath eats a third of a block: after the third it is gone |
 
 **The Flue.** A side channel, 240px wide, leaves the Clock at the upper right, runs above the gallery and comes out behind the barrel. No fire reaches it. It is no longer than the gallery, and the Spitter at its far end looks straight up it.
 
 | Way | Costs | Favors |
 |---|---|---|
-| Through the gallery | One or two breaths, from block to block. Lancer needs 2.0s from end to end, Bastion 3.0s; there are 3.5s between two fires | Whoever reads the rhythm |
-| Through the Flue | No cover and nowhere to step aside from the lobs: one long rush | Lancer: over before the second lob. Bastion with the guard up arrives in the Spitter's face |
+| Through the gallery | One or two breaths, from block to block. Lancer needs 2.0s from end to end, Bastion 3.0s; there are 2.5s between two fires | Whoever reads the rhythm |
+| Through the Flue | No cover and little room: the Spitter leads you by 0.8s here, so a straight run is hit. Stop, turn or dash at each lob | Lancer, who can break stride with a dash |
 
-From the Flue you come out behind everyone who hides from the breath.
+From the Flue you come out behind everyone who hides from the breath. When its Spitter is not there yet, in "Hot trails", it is the easy way in, and the Skates' trails lie across its mouth.
 
 - Mobile escorts take 40 damage per touch of the hand or breath, and hide behind blocks from the breath. Spitters are used to the heat.
-- On known ground you start where the Clock ends, with the gallery and the Flue both ahead of you.
+- On known ground you start at the edge of the Clock.
 
 ## 3. Casts
 
 | Cast | Beat 1 | Beat 2 | Asks |
 |---|---|---|---|
 | Two batteries (first visit) | A Spitter in the Clock, one where the Flue and the Breath meet | A Skate that cuts across between the blocks | They burn the place you stand on. What if that is the only cover? |
-| Hot trails | Two Skates in the Clock, cutting across your circle | A Skate and a Spitter in the Breath | Which side of the hand do the trails leave open? |
-| The stoker | A Scuttler at the way out of the Clock. In the Breath a Knot on the fire side of the second block, armoring a Scuttler on the sheltered side | A Spitter at the far end | The Knot sits where the fire goes. Rush it between two breaths, or come at it from the Flue? Break it, and the next breath kills what it armored |
+| Hot trails | Two Skates in the Clock, cutting across your circle | A Skate and a Spitter in the Breath | Which side of the hands do the trails leave open? |
+| The stoker | A Knot on the fire side of the second block, armoring a Spitter at the far end that covers both ways | Two Scuttlers, one from each room | The Knot sits where the fire goes. Rush it between two breaths, or come at it from the Flue under the Spitter's lobs? Break it, and the next breath all but kills the Spitter |
 
-**Known ground:** the far Spitter and the Skate; a Skate and a Spitter; the Knot and one Scuttler.
+**Known ground:** a Spitter in the Clock and a Skate in the Breath; a Skate in the Clock and one in the Breath; the Knot and its Spitter.
 
 ## 4. The meeting: the Gun Road
 
 A round road, 240px wide and 420px from the center, all of it on one screen. The Siphon sits on a chimney in the middle. A low parapet between them stops hunters but not shots. Three ramps cross it: top, right and bottom. You come in on the left. The way out, on the right, is always open.
 
-**Four slag screens** stand on the parapet, one in each quarter. Each throws a shade 44° wide over the road behind it, with 46° of open road between two shades: 340px, 1.0s for Bastion and 0.7s for Lancer. A screen stops 7 bolts, which is 1.3s of fire, and then falls inward. The wrecks stay where they fell.
+**Four slag screens** stand on the parapet, one in each quarter. Each throws a shade 44° wide over the road behind it, with 46° of open road between two shades: 340px, 1.0s for Bastion and 0.7s for Lancer. A screen stops 7 bolts with a hunter in its shade, 1.3s of fire, and then falls inward. Bolts that hit it while nobody is there do it no harm: only a target makes the gun insist. The shade is the 44° sector seen from the center; a bolt aimed into it ends at the screen.
 
 So the road is light and shade, and the shade does not last. The Clock taught you to stay ahead, the Breath to leave in time. Here the hand has a gun at the end of it.
 
 **How the Siphon behaves**
 
-1. It fires its normal Suppressing Volley at the nearest hunter: 4.2s, aim turning at 26°/s. Then it waits 1.4s with its aim frozen, and fires again from there. It always starts with its full tell. In the 1.4s its vents stand open: hits on the battery count double, so one pause of steady hits is one blow.
-2. Ramps count as road. A hunter closer than 200px to its center for more than 1.2s gets Blister Pop, then the volley resumes. While a hunter inside the parapet is anywhere but in its rear 108°, its aim turns at 270°/s: swimming straight in at the first ramp leads into the barrel. A hunter in the rear arc is not seen.
+1. It fires its normal Suppressing Volley at the nearest hunter: 4.2s, aim turning at 26°/s. Then it waits 1.4s with its aim frozen, unless rule 2 applies, and fires again from there. It always starts with its full tell. In the 1.4s its vents stand open: hits on the battery count double.
+2. Ramps count as road. A hunter closer than 200px to its center for more than 1.2s gets Blister Pop, then the volley resumes. While a hunter inside the parapet is anywhere but in its rear 108°, its aim turns at 270°/s, in the pause too: no ramp in front of the gun leads behind it. A hunter in the rear arc is not seen: the aim holds, but Blister Pop still comes.
 3. Shade does not hide you. It keeps firing at the screen until the screen falls.
 4. It does not relocate until it is wounded.
 
@@ -77,8 +77,8 @@ So the road is light and shade, and the shade does not last. The Clock taught yo
 | Way | One blow is | Its answer | Blows count again |
 |---|---|---|---|
 | Slip past → Anchor Clamp | A hit on the rear intake, from a ramp or the chimney | It whips round to you in 0.6s and starts a volley | 1.5s after that volley began to fire. You may earn the next blow by outrunning it |
-| Stand up to it → Mortar Battery | 3 points. A perfect parry of a **glowing bolt** gives 1; two weapon hits on the battery give 1 | A volley whose first second has a second barrel: the extra bolts all glow | When that volley is over |
-| Use the place → Shell | It shoots down one of its own screens with a hunter in its shade, and that hunter reaches another shade or a ramp within 1.5s without being hit. With both hunters in shade, the one it aims at counts | The wreck cracks its two neighbors: they fall after 5 bolts, 0.9s | At once: the volley goes on |
+| Stand up to it → Mortar Battery | 3 points, 4 for the second blow. A perfect parry of a **glowing bolt** gives 1; two weapon hits on the battery give 1 | A volley whose first second has a second barrel: the extra bolts are plain, and hide the glowing ones | When that volley is over |
+| Use the place → Shell | It shoots down one of its own screens with a hunter in its shade, and that hunter reaches **another shade** within 1.5s without being hit. With both hunters in shade, the one it aims at counts | The wreck cracks its two neighbors: they fall after 5 bolts, 0.9s | At once: the volley goes on |
 
 Every third bolt glows and rings higher: one every 0.55s. Parrying a plain bolt is safe and gives nothing. A good parry never costs a point.
 
@@ -89,7 +89,7 @@ When a wound lands, the Siphon leaps over the rim toward the den.
 | | Lancer | Bastion |
 |---|---|---|
 | Slip past | 5s, 11s | 7s, 15s |
-| Stand up to it | 6s, 12s, one pause per blow | 5s, 12s, one blow per volley |
+| Stand up to it | 6s, 14s, in the pauses | 5s, 13s, one blow per volley |
 | Use the place | 4s, 12s | 5s, 14s |
 
 **Moods**
@@ -114,7 +114,7 @@ Until the Siphon's first stage change:
 
 | | Lancer | Bastion | Two hunters |
 |---|---|---|---|
-| The Clock | Ahead of the hand | Behind the hand | One draws the Spitter's fire, the other takes it from behind the hand |
+| The Clock | Ahead of a hand | Behind a hand | One draws the Spitter's fire, the other takes it from behind the hand |
 | The Breath | Swim it in one go and come back behind them | From block to block | One behind each block. Two hunters behind one block are twice the target |
 | Slip past | Run right round in the light: the third ramp for free, the second for both dashes | Hug the parapet, in by the third ramp | One draws the aim, the other takes the ramp behind it |
 | Stand up to it | Strike the battery in the pause between volleys, leave as the tell starts | Stand in the lane and parry | Bastion parries, Lancer hits the battery meanwhile |
@@ -124,12 +124,12 @@ Until the Siphon's first stage change:
 
 | | Clockworks | The Gun Road |
 |---|---|---|
-| Hard | The hand has a second arm opposite the first. As beat 2 starts, one Siege Barrage lands on the ground | Bolts that hit the outer wall leave a heat pool for 6s |
-| Nightmare | Every cast gains a Skate. The breath eats half a block | Two barrels: a screen lasts half as long. After the wound it fires one last volley down the way out before it leaps. Weave through it, or parry it |
+| Hard | Three hands instead of two. As beat 2 starts, one Siege Barrage lands on the ground | Bolts that hit the outer wall leave a heat pool for 6s |
+| Nightmare | Each cast's `nightmare` spawns. The breath eats half a block | Two barrels: a screen lasts half as long. After the wound it fires one last volley down the way out before it leaps. Weave through it, or parry it |
 
 ## 8. Sound and signs
 
-- The hand hisses louder as it comes closer. The breath draws in before it blows.
+- A hand hisses louder as it comes closer. The breath draws in before it blows.
 - A screen shows one more glowing crack per bolt and groans two bolts before it falls.
 - A returned bolt rings like metal, and the battery's glow drops a step per point.
 - A blow and a wound sound and look as in the Trench.
@@ -174,7 +174,8 @@ Until the Siphon's first stage change:
   {"id": "p4", "circle": [360, 320, 34]}
  ],
  "hazards": [
-  {"id": "hand", "kind": "sweep", "lane": [-4750, 0, -4351, -230, 70]}
+  {"id": "hand_1", "kind": "sweep", "lane": [-4750, 0, -4351, -230, 70]},
+  {"id": "hand_2", "kind": "sweep", "lane": [-4750, 0, -5149, 230, 70]}
  ],
  "shade": [
   {"id": "screen_nw", "kind": "shade", "lane": [-2369, -112, -2262, -219, 34]},
@@ -185,7 +186,7 @@ Until the Siphon's first stage change:
  "hands": {"deg_per_sec": 26, "meet": [-4250, 0], "hands": [{"at": [-4750, 0], "start_deg": -30, "dir": 1}]},
  "paths": {"over the top": [[-5640, 0], [-5150, -40], [-4750, -300], [-4350, -40], [-4000, 0], [-3800, 85], [-3640, 85], [-3560, 0], [-3400, -90], [-3200, 0], [-2570, 0], [-2447, -297], [-2150, -420], [-1853, -297], [-1730, 0], [-820, 0]], "under": [[-5640, 0], [-5150, 40], [-4750, 300], [-4350, 40], [-4000, 0], [-3800, 85], [-3640, 85], [-3560, 0], [-3400, -90], [-3200, 0], [-2570, 0], [-2447, 297], [-2150, 420], [-1853, 297], [-1730, 0], [-820, 0]], "flue": [[-5640, 0], [-5150, -40], [-4750, -300], [-4450, -280], [-3950, -455], [-3400, -455], [-3040, -40], [-2570, 0], [-2447, -297], [-2150, -420], [-1853, -297], [-1730, 0], [-820, 0]]},
  "scenes": {"gun_road": 12},
- "burrows": {"breath": [[-3560, 150], [-3560, -150], [-3120, -140], [-3180, 110], [-4600, 330], [-4600, -330]]},
+ "burrows": {"breath": [[-3560, 150], [-3560, -150], [-3120, -140], [-3180, 110], [-4600, 330], [-4600, -330], [-4360, 80], [-3450, 170]]},
  "reach": [
   {"what": "a hit from the end of a ramp reaches the Siphon", "from": [-1970, 0], "to": [-2150, 0], "max": 185},
   {"what": "breath of empty lane before the Gun Road", "from": [-3050, 0], "to": [-2690, 0], "min": 340}
@@ -194,9 +195,9 @@ Until the Siphon's first stage change:
   {"id": "barrel_b", "at": [-3070, 190], "r": 60}
  ],
  "casts": {"breath": [
-  {"id": "two-batteries", "spawns": [{"kind": "SPITTER", "at": [-4600, 330]}, {"kind": "SPITTER", "at": [-3120, -140]}, {"kind": "SKATE", "at": [-3560, 150], "beat": 2}], "known": [{"kind": "SPITTER", "at": [-3120, -140]}, {"kind": "SKATE", "at": [-3560, 150]}]},
-  {"id": "hot-trails", "spawns": [{"kind": "SKATE", "at": [-4750, -330]}, {"kind": "SKATE", "at": [-4500, 320]}, {"kind": "SKATE", "at": [-3560, 150], "beat": 2}, {"kind": "SPITTER", "at": [-3120, -140], "beat": 2}], "known": [{"kind": "SKATE", "at": [-3560, 150]}, {"kind": "SPITTER", "at": [-3120, -140]}]},
-  {"id": "the-stoker", "spawns": [{"kind": "SCUTTLER", "at": [-4360, 80]}, {"kind": "KNOT", "at": [-3285, 60]}, {"kind": "SCUTTLER", "at": [-3450, 170]}, {"kind": "SPITTER", "at": [-3120, -140], "beat": 2}], "known": [{"kind": "KNOT", "at": [-3285, 60]}, {"kind": "SCUTTLER", "at": [-3450, 170]}]}
+  {"id": "two-batteries", "spawns": [{"kind": "SPITTER", "at": [-4600, 330]}, {"kind": "SPITTER", "at": [-3120, -140]}, {"kind": "SKATE", "at": [-3560, 150], "beat": 2}], "known": [{"kind": "SPITTER", "at": [-4600, 330]}, {"kind": "SKATE", "at": [-3560, 150]}], "duo": [{"kind": "SKATE", "at": [-4750, -330]}, {"kind": "SKATE", "at": [-3560, -150], "beat": 2}], "nightmare": [{"kind": "SKATE", "at": [-4500, -320]}]},
+  {"id": "hot-trails", "spawns": [{"kind": "SKATE", "at": [-4750, -330]}, {"kind": "SKATE", "at": [-4500, 320]}, {"kind": "SKATE", "at": [-3560, 150], "beat": 2}, {"kind": "SPITTER", "at": [-3120, -140], "beat": 2}], "known": [{"kind": "SKATE", "at": [-4500, 320]}, {"kind": "SKATE", "at": [-3560, -150]}], "duo": [{"kind": "SPITTER", "at": [-3120, -140]}, {"kind": "SKATE", "at": [-4000, 60], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3250, -20], "beat": 2}]},
+  {"id": "the-stoker", "spawns": [{"kind": "KNOT", "at": [-3285, 60]}, {"kind": "SPITTER", "at": [-3190, -105]}, {"kind": "SCUTTLER", "at": [-4360, 80], "beat": 2}, {"kind": "SCUTTLER", "at": [-3450, 170], "beat": 2}], "known": [{"kind": "KNOT", "at": [-3285, 60]}, {"kind": "SPITTER", "at": [-3190, -105]}], "duo": [{"kind": "SPITTER", "at": [-4600, 330]}, {"kind": "SCUTTLER", "at": [-3560, -150], "beat": 2}], "nightmare": [{"kind": "SKATE", "at": [-3560, 150]}]}
  ]},
  "views": [
   {"what": "the Siphon from the bottom of the road", "from": [-2150, 420], "to": [-2150, 0]},
@@ -204,11 +205,11 @@ Until the Siphon's first stage change:
   {"what": "the gallery, the Flue and the barrel from the neck", "from": [-4000, 0], "to": [-3070, 190]}
  ],
  "meeting_starts": "a hunter crosses x -2690",
- "known_start": [-4380, -60]
+ "known_start": [-5200, 0]
 }
 ```
 
 ## 10. Risks
 
-- **Shade may be too kind.** The blow needs you out in time, and the second screen lasts 0.9s. If more than half of all wounds are to the shell, take one screen away.
+- **Shade may be too kind.** The blow needs a swim of 340px in the open, 1.0s of the 1.5s for Bastion, and the second screen lasts 0.9s. If more than half of all wounds are to the shell, take one screen away.
 - **Screens in the den.** They stop 14 bolts in total, less than one volley. Check that players bait them for the choke, not hide.

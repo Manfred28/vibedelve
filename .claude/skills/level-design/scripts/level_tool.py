@@ -151,6 +151,10 @@ def check(level):
         if len(burrows) < 4: fails.append(f"{gid}: needs at least four burrows")
         for b in burrows:
             if clearance(level, *b) < 40: fails.append(f"{gid}: burrow {b} is not in open water")
+        for i, a in enumerate(casts):  # The version farmers repeat must not repeat itself
+            for b in casts[i + 1:]:
+                same = [s for s in a.get("known", []) if any(s["kind"] == o["kind"] and math.dist(s["at"], o["at"]) < 60 for o in b.get("known", []))]
+                if len(same) > 1: fails.append(f"{gid}: known {a['id']} and {b['id']} share {len(same)} enemies")
         for cast in casts:
             first = [s for s in cast["spawns"] if s.get("beat", 1) == 1]
             if need and not any(math.dist(s["at"], need["at"]) <= need["max"] for s in first): fails.append(f"{gid}/{cast['id']}: nobody within {need['max']}px of {need['what']}")
@@ -158,7 +162,13 @@ def check(level):
                 for h in level.get("hazards", []):
                     if h["kind"] == "sweep" and depth_in(h, *s["at"]) > -25: fails.append(f"{gid}/{cast['id']}: {s['kind']} at {s['at']} starts inside {h['id']}")
             known = cast.get("known", [])
-            if not 2 <= len(known) <= 3: fails.append(f"{gid}/{cast['id']}: the known-ground version needs 2-3 enemies, has {len(known)}")
+            for tier in ("duo", "nightmare"):
+                ex = cast.get(tier, [])
+                if not ex: fails.append(f"{gid}/{cast['id']}: no {tier} spawns")
+                for s in ex:
+                    if clearance(level, *s["at"]) < 24: fails.append(f"{gid}/{cast['id']}: {tier} {s['kind']} at {s['at']} is in a wall")
+                    if s["kind"] == "KNOT" and not any(math.dist(o["at"], s["at"]) <= KNOT_RANGE for o in cast["spawns"]): fails.append(f"{gid}/{cast['id']}: the {tier} Knot reaches nobody")
+            if not 2 <= sum(0.5 if s["kind"] == "TICK" else 1 for s in known) <= 3: fails.append(f"{gid}/{cast['id']}: the known-ground version needs 2-3 enemies, has {len(known)}")
             if first and not {s["kind"] for s in known} & {s["kind"] for s in cast["spawns"]}: fails.append(f"{gid}/{cast['id']}: the known-ground version shares nothing with the cast")
             if need and any(s["kind"] in ("SCUTTLER", "TICK") for s in known) and not any(math.dist(s["at"], need["at"]) <= need["max"] for s in known): fails.append(f"{gid}/{cast['id']}: on known ground nobody is within {need['max']}px of {need['what']}")
             for s in known:

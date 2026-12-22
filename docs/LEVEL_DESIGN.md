@@ -33,7 +33,7 @@ At the meeting the boss takes no HP damage. There are three ways to get the bett
 
 | | A part | The shell |
 |---|---|---|
-| **Crack** (one blow) | Its first break gives 1 extra material, the kill 1 extra shard | 2 extra shards on the kill |
+| **Crack** (one blow) | Its first break needs 20% less damage and gives 1 extra material, the kill 1 extra shard | 2 extra shards on the kill |
 | **Wound** (two blows) | Its first break needs 40% less damage and gives 2 extra materials. The fight's one guaranteed rare moves to this part and comes at its second break | 3 extra shards |
 | **In the fight, until the boss's first stage change** | A wounded part does its job badly. Each level says how | The terrain you used stands in the den |
 
@@ -53,6 +53,7 @@ How they add up:
 
 1. One opening pays one way, once.
 2. After a blow the boss **answers** with an attack. Each blow in a level file states the answer and when blows count again.
+   Every way stays possible for the whole meeting: what a wound needs is never used up by accident.
 3. Blows by hitting it must come from within 160px of the spot. Blows by parrying need a perfect parry.
 4. **No blow counts while its pack is with it.** Escorts that can swim follow you: they burrow, and come up at the meeting's entrance 2s after you cross the line. Beat them there or on the ground. Planted ones stay behind.
 5. The boss only uses moves it already has, with their normal tells and damage.
@@ -130,21 +131,21 @@ Each hunt draws from its seed: one of three **casts**, one of three **moods** fo
 
 ### Co-op
 
-- +1 pressure enemy or +2 Ticks per beat, inside the same token limit +1.
+- Each cast lists its extra enemies for two (`duo` in the layout) and for Nightmare (`nightmare`), with positions. Same token limit +1.
 - Both hunters share the wound and its materials.
 - At the meeting the boss faces whoever hit it last, or the nearest. Every way past has a two-hunter version: one holds its eyes.
 
 ## Is it worth a farmer's time?
 
-Materials per minute against "Straight to the den", with 5.1 breaks and 15s in the hub. Approach times come from the checker: about 48s with a wound on a first visit; on known ground about 35s for Lancer and 39s for Bastion. Leaving with a crack saves 8s. A wound also shortens the fight by about 8s, a guess to measure.
+Materials per minute against "Straight to the den", with 5.1 breaks and 15s in the hub. Approach times come from the checker: about 48s with a wound on a first visit; on known ground about 35s for Lancer and 39s for Bastion. Leaving with a crack saves 8s. A wound shortens the fight by about 8s and a crack by about 4s, guesses to measure.
 
 | | Straight to the den, per minute | Crack | Wounded part | Crack, known ground (Lancer / Bastion) | Wounded part, known ground (Lancer / Bastion) |
 |---|---|---|---|---|---|
-| Slow Normal fight, 169s | 1.66 | -2% | +13% | +4% / +2% | +21% / +19% |
-| Normal fight, 118s | 2.30 | -8% | +6% | -1% / -3% | +16% / +13% |
-| Strong gear, 82s | 3.15 | -15% | -3% | -6% / -9% | +9% / +5% |
+| Slow Normal fight, 169s | 1.66 | +0% | +13% | +6% / +4% | +21% / +19% |
+| Normal fight, 118s | 2.30 | -6% | +6% | +2% / -1% | +16% / +13% |
+| Strong gear, 82s | 3.15 | -13% | -3% | -3% / -6% | +9% / +5% |
 
-- A crack also pays 1 shard on top of 5.
+- A crack also pays 1 shard on top of 5, 20% more shards. It is the hedge: leave with it when you are hurt or bored, and lose nothing you would notice.
 - A wounded shell on known ground gives +37%, +30% and +21% shards per minute for the three rows.
 - Never more than one guaranteed rare per fight. The wound chooses the part and makes it come sooner, which no other choice does.
 

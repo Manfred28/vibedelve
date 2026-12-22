@@ -27,14 +27,14 @@ A role is the problem an enemy poses. Good casts pair two.
 | Spark Eel | 135 | 215 | Voltaic Surge: ring out to 220px | 46/42/30 | 52 | 14% | `DASH_THROUGH` | No |
 | Gulper | 110 | 0 | Snap: 130px circle around its light, then holds for 1.5s | 44/40/30 | 70 | 10% | `MOVE_OUT` | Yes |
 
-Built today: Scuttler, Spitter, Eel. The Scuttler changes: it is faster, closes in before it snaps, and has a **front**: 50% damage from the front 120°, 150% from behind.
+Built today: Scuttler, Spitter, Eel. The Scuttler changes: it is faster, closes in before it snaps, and has a **front**: 50% damage from the front 120°, 150% from everywhere else.
 
 ## Behavior
 
 - **Scuttler:** keeps its front toward the nearest hunter, turning at 2.5 rad/s. A Lancer circling at 150px turns faster than that (3.3) and gets behind it; a Bastion does not (2.2) and parries instead. A perfect parry throws it 200px and flips it for 2s.
 - **Tick:** hops one after another, never more than two in the air. Dies to any hit.
-- **Knot:** sits on terrain. It and everything it armors are proof against heat and live water until it breaks. Then the heat they were kept from catches up: the next fire or jet does 120 to each of them and no cover helps. A visible strand runs to each escort it armors. A Scuttler thrown into it breaks it.
-- **Spitter:** keeps 300px away. Fires from its post as soon as it sees someone within 450px. Lobs at where you are, so moving is enough.
+- **Knot:** sits on terrain. It and everything it armors are proof against heat and live water until it breaks. Then the heat they were kept from catches up: the next fire or jet does 120 to each of them, Spitters too, and no cover helps. A visible strand runs to each escort it armors. A Scuttler thrown into it breaks it.
+- **Spitter:** keeps 300px away. In the open it lobs at where you are; along a lane it leads you by 0.8s, so a straight run gets hit. Fires from its post as soon as it sees someone within 450px.
 - **Skate:** lines up across your path, not at you. Its trail is what matters.
 - **Eel:** rides currents where there are any.
 - **Gulper:** invisible except for its light until it snaps or is hit. It starts to snap when any body, escort or hunter, comes within 100px of the light. Its circle reaches 130px, so leaving at once is enough. Then its mouth stays shut for 1.5s, with prey or without, and it takes double damage from everyone. **It missed, now hit it.** It can snap again 2s after it has recovered. Hitting it before it snaps stuns it for 2s.
