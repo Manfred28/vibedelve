@@ -62,28 +62,28 @@ The Angler leaves after 40s, 25s on known ground, whatever is still lit.
 
 **The Cable Nave** at the bottom is a round hall, 1080px across. Two live cables hang from top to bottom and cut it into three bands: the left one whole, the right one with a 240px gap between two pylons, each half tearing on its own. Touching a cable costs 5.5%; a dash or step passes it safely. The way out is at the lower right, always open.
 
-**One wound in the Drift, the other in the Nave.** Once wounded in the Drift, the Angler breaks off, and its light drops past you into the depth. It waits for you among the cables. 3s after the first hunter enters the Nave it begins again, with a lunge. If you reach the Nave with no wound given, both are open there.
+**One wound in the Drift, the other in the Nave.** Once wounded in the Drift, the Angler breaks off, and its light drops past you into the depth. It waits for you among the cables. 1s after the first hunter enters the Nave it begins again, with a lunge. If you reach the Nave with no wound given, both are open there.
 
 **How the Angler behaves**
 
 1. **It is faster than you.** Its light streaks down past the wreck and stops 300px above the higher hunter. Whenever its target is more than 380px away it closes in at 560px/s; from there it circles at 300px and 200px/s, with only its lure showing. It begins no attack from further than 340px. So nobody outswims it: sinking wins you light, not distance. Near a wall the circle flattens against it. Circling, it glides over everything: wreck, pylons, cables.
-2. It has three acts: **lunge, feint, harpoon.** On the first visit the order is lunge, feint, lunge, harpoon. Later the seed picks that one, or feint, lunge, harpoon, lunge, or harpoon, feint, lunge, lunge. One act starts every 3.5s, the first 1.5s after it arrives. While Eels are still alive it only circles, for up to 15s.
+2. It has three acts: **lunge, flash, harpoon.** On the first visit the order is lunge, flash, lunge, harpoon. Later the seed picks that one, or flash, lunge, harpoon, lunge, or harpoon, lunge, flash, lunge. One act starts every 3.5s, the first 1.5s after it arrives. While Eels are still alive it only circles, for up to 15s.
 3. **Lunge:** Maw Lunge, full normal tell. The lure flares and a line shows. It travels 381px and stops about 80px past where you stood. A miss beaches it for 1.4s; if it hits the wreck, a pylon or the wreckage in the Nave, for 2.2s.
-4. **Feint:** the lure flares and there is **no line**. For 2.0s it hangs perfectly still, waiting for you to dodge, and its own light shows all of it, tail included. Its tail is 430px of swimming away: 0.9s for Lancer, 1.3s for Bastion. Swim into its face instead, within 160px of the lure, and it lunges at once with its normal tell.
+4. **Flash:** Lure Flash, normal tell. It glides to within 200px and hangs perfectly still; a circle grows around its light, 225px. When the circle has burst, it hangs there for another 0.8s with its light out.
 5. **Harpoon:** Abyssal Harpoon, normal tell; the lure flares here too.
 
-On the ground the still light was the trap. Now it is the chance, for whoever sees that the line is missing.
+**The flash is the lamp lesson, grown up.** A still light, a circle, a snap, and then it is open: exactly what every Gulper on the way down has done. And it is exactly what the Angler does in the den.
 
 **The three ways**
 
 | Way | A wound is | Lancer | Bastion | Two hunters |
 |---|---|---|---|---|
-| Slip past → Harpoon Tendril | A hit on its tail while it hangs still in a feint or lies beached after a lunge | Sidestep and strike, or round it in the feint | The same; the lunge ends beside you | It hunts one. The other waits where the line ends |
-| Stand up to it → Voltaic Lure | A perfect parry of lunge or harpoon, or a hit on the flaring lure from within 160px during their tell | Dash in, strike the light, be gone: 0.8s | Parry | Bastion stands, Lancer strikes beside them |
-| Use the place → Shell | It lunges across a cable that was between you and it when the tell locked. The cable wraps it for 2s and tears | Cross with a dash as it circles round | Pass the gap, the cable is behind you | The hunted one brings it to the cable |
+| Slip past → Harpoon Tendril | A hit on its tail while it lies beached after a lunge, or hangs dark after a flash | Sidestep and strike, or out of the circle, round it and in | The same; the lunge ends beside you, and after a flash you stand 0.4s from its tail | It hunts one. The other waits where the line ends |
+| Stand up to it → Voltaic Lure | A perfect parry of lunge or harpoon, or a hit on the flaring lure from within 160px during any tell | Dash in, strike the light, be gone: 0.8s | Parry | Bastion stands, Lancer strikes beside them |
+| Use the place → Shell | It lunges across a cable that was between you and it when the tell locked, and that you crossed or went round in the last 3s. The cable wraps it for 2s and tears | Cross with a dash as it circles round | Pass the gap, the cable is behind you | The hunted one brings it to the cable |
 
 - The first two ways work anywhere. The third needs the Nave.
-- Standing next to a cable and hoping works about four times in ten. Reading where the lure is works every time.
+- In the Nave every second act is a lunge, so nobody waits long for one.
 - A wounded Angler breaks off and circles the other way round. After the second wound its light drops out of sight toward the den.
 
 **Expected time:** first wound after 4–8s, second after 12–18s, the way down included.
@@ -93,8 +93,8 @@ On the ground the still light was the trap. Now it is the chance, for whoever se
 | Mood | What is different | Easy pair | Opens the den fight with |
 |---|---|---|---|
 | Hunting (first visit) | As above | A part in the Drift, then the cables | Maw Lunge |
-| Feeding | It does not follow. It lies on a carcass behind the Nave's left cable, tail to the wall, and wakes when a hunter crosses any cable or comes within 250px. The dark drives you down to it | The shell: it begins beside a cable | Lure Flash |
-| False lamp | It is already here: the lamp under the stern swings, but against all the others. It is the one lamp the dark does not put out. There is no lure at anchor 6 then: that Gulper hangs at anchor 4, or at 2 if 4 is taken. Strike it first, with any weapon or a dash through it, and it starts with two feints in a row. Linger within 160px for 1s without striking, and it starts with a lunge | Tendril first, nothing to parry for 7s if you strike first | Abyssal Harpoon |
+| Feeding | It does not follow. It lies on a carcass behind the Nave's left cable, tail to the wall, and wakes, with a harpoon, when a hunter crosses any cable or comes within 250px. The clock starts then. The dark drives you down to it | The shell: it begins beside a cable | Lure Flash |
+| False lamp | It is already here: the lamp under the stern swings, but against all the others. It is the one lamp the dark does not put out. There is no lure at anchor 6 then: that Gulper hangs at anchor 4, or at 2 if 4 is taken. Strike it first, with any weapon or a dash through it, and it starts with two flashes in a row. Linger within 160px for 1s without striking, or sink past y -1500, and it starts with a lunge | Tendril first, two flashes if you strike first | Abyssal Harpoon |
 
 ## 5. What the den keeps
 
@@ -110,8 +110,8 @@ Until the Angler's first stage change:
 
 | | Lamp Drift | The pursuit |
 |---|---|---|
-| Hard | Lures have lines and full light. The water on the right rises at 60px/s | Feint 1.9s. The lunge leaves a live wire for 6s |
-| Nightmare | Each cast's `nightmare` spawns. The lamp at anchor 1 is dead | Feint 1.8s, and its line flickers up for 0.2s before it vanishes. After the last wound every light goes out and its lure leads the way to still water. It is not being helpful: it lunges once at whoever follows closer than 250px |
+| Hard | Lures have lines and full light. The water on the right rises at 60px/s | Lunge into flash, as in its Hard fight. The lunge leaves a live wire for 6s |
+| Nightmare | Each cast's `nightmare` spawns. The lamp at anchor 1 is dead | Lunges chain twice, and only the second beaches it. After the last wound every light goes out and its lure leads the way to still water. It is not being helpful: it lunges once at whoever follows closer than 250px |
 
 ## 7. Sound and signs
 
@@ -179,7 +179,7 @@ Until the Angler's first stage change:
   {"id": "stern lamp", "at": [-2260, -1720], "r": 18}
  ],
  "casts": {"lamp_drift": [
-  {"id": "three-lights", "spawns": [{"kind": "GULPER", "at": [-1980, -2880]}, {"kind": "GULPER", "at": [-2030, -1630]}, {"kind": "EEL", "at": [-2360, -2900]}], "known": [{"kind": "GULPER", "at": [-1980, -2880]}, {"kind": "EEL", "at": [-2360, -2850]}], "sets": [{"lures": [3, 6]}, {"lures": [2, 5]}, {"lures": [4, 6]}], "duo": [{"kind": "EEL", "at": [-2360, -3150]}], "nightmare": [{"kind": "EEL", "at": [-2360, -3250]}]},
+  {"id": "three-lights", "spawns": [{"kind": "GULPER", "at": [-1980, -2880]}, {"kind": "GULPER", "at": [-2030, -1630]}, {"kind": "EEL", "at": [-2130, -2780]}], "known": [{"kind": "GULPER", "at": [-1980, -2880]}, {"kind": "EEL", "at": [-2360, -2850]}], "sets": [{"lures": [3, 6]}, {"lures": [2, 5]}, {"lures": [4, 6]}], "duo": [{"kind": "EEL", "at": [-2360, -3150]}], "nightmare": [{"kind": "EEL", "at": [-2360, -3250]}]},
   {"id": "river-of-eels", "spawns": [{"kind": "EEL", "at": [-2360, -3100]}, {"kind": "EEL", "at": [-2360, -2800]}, {"kind": "GULPER", "at": [-1900, -3120]}, {"kind": "GULPER", "at": [-2420, -2600]}], "known": [{"kind": "EEL", "at": [-2360, -3100]}, {"kind": "GULPER", "at": [-2420, -2600]}], "sets": [{"lures": [2, 5]}, {"lures": [4, 6]}], "duo": [{"kind": "EEL", "at": [-1750, -3400]}], "nightmare": [{"kind": "KNOT", "at": [-2270, -2950]}]},
   {"id": "the-lamplighter", "spawns": [{"kind": "KNOT", "at": [-1980, -3130]}, {"kind": "EEL", "at": [-2130, -3180]}, {"kind": "EEL", "at": [-1900, -2760]}, {"kind": "GULPER", "at": [-1800, -2650]}], "known": [{"kind": "KNOT", "at": [-1980, -3130]}, {"kind": "EEL", "at": [-2130, -3180]}], "duo": [{"kind": "EEL", "at": [-2360, -2850]}], "nightmare": [{"kind": "EEL", "at": [-2360, -2750]}], "sets": [{"lures": [4]}, {"lures": [3]}]}
  ]},

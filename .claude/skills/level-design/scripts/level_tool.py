@@ -97,6 +97,38 @@ def height(shapes):
     b = bounds({"water": shapes}); return b[3] - b[1] - 120
 
 
+def sweep_run(g, solids, path, v, body, phase, blind=False, parries=0):
+    """Cross a space under a gun that sweeps from side to side. Blind: swim on, count bolts. Otherwise: (seconds, 0) of the
+    fastest crossing without a hit, swimming, waiting or backing up along the path, or None."""
+    gx, gy = g["at"]; blocks = [s["circle"] for s in solids if s["id"].startswith("block")]; pts = []
+    for a, b in zip(path, path[1:]):
+        n = max(1, int(math.dist(a, b) / 10)); pts += [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n)]
+    lo = min(range(len(pts)), key=lambda i: math.dist(pts[i], g["stops"][0])); hi = min(range(len(pts)), key=lambda i: math.dist(pts[i], g["stops"][-1])); pts = pts[lo:hi + 1]
+    arc, rate, dt = g["sweep_deg"], g["deg_per_sec"], 11 / 60; half = 2 * arc / rate; step = int(v * dt / 10)
+    def hit(p, ang):
+        dx, dy = -math.cos(math.radians(ang)), math.sin(math.radians(ang)); rx, ry = p[0] - gx, p[1] - gy; along = rx * dx + ry * dy
+        return along > 0 and abs(rx * dy - ry * dx) < body + g["bolt_radius"] and not any((b[0] - gx) * dx + (b[1] - gy) * dy < along - 40 and abs((b[0] - gx) * dy - (b[1] - gy) * dx) < b[2] for b in blocks)
+    cur, t, taken, pos = {(0, 0): 0}, 0, 0, 0
+    while t < 20:
+        t += dt; k, u = divmod(t + phase, half + g["turn_sec"]); fire = u < half; ang = (-arc + rate * u) * (1 if int(k) % 2 else -1)
+        if blind:
+            pos += v * dt / 10
+            if pos >= len(pts) - 1: return t, taken
+            taken += fire and hit(pts[int(pos)], ang); continue
+        nxt = {}
+        for (i, c), n in cur.items():
+            for q in range(max(0, i - step), min(len(pts) - 1, i + step) + 1):
+                c2, m = max(0, c - 1), n
+                if fire and hit(pts[q], ang) and c2 < 4:  # A glowing parry or a step covers three bolts, once a second
+                    if c2 or n >= parries: continue
+                    c2, m = 6, n + 1
+                if nxt.get((q, c2), 99) > m: nxt[(q, c2)] = m
+        cur = nxt
+        if any(q == len(pts) - 1 for q, _ in cur): return t, 0
+        if not cur: return None
+    return None
+
+
 def check(level):
     fails, notes = [], []
     spaces = {s["id"]: s for s in level["water"]}
@@ -150,26 +182,22 @@ def check(level):
             for y in range(int(b[1]), int(b[3]), 25):
                 if depth_in(s, x, y) >= 35: pts += 1; hidden += not sees(x, y)
         print(f"Gun: {hidden / pts:.0%} of {g['into']} is out of its sight without cover")
-        # From cover to cover while the gun is silent, bolts already in the air and the next ones included
-        r_b, sp = g["bolt_radius"], g["bolt_speed"]
-        for a, b in zip(g["stops"], g["stops"][1:]):
-            da, db = math.dist(g["at"], a), math.dist(g["at"], b)
-            for c, (v, _) in CLASSES.items():
-                # Leaves as the last bolt passes; the next volley must not reach the far cover first
-                spare = g["silence"] + (db - da) / sp - math.dist(a, b) / v
-                if spare < 0: fails.append(f"gun: {c} cannot get from {a} to {b} in the silence ({spare:.1f}s)")
-                print(f"Gun: {a} to {b}, {c}: {spare:.1f}s to spare")
+        for c, (v, r) in CLASSES.items():
+            path = level["paths"][g["route"]]; phases = [0.3 * i for i in range(18)]
+            blind = [sweep_run(g, solids, path, v, r, p, blind=True)[1] for p in phases]
+            best = [sweep_run(g, solids, path, v, r, p, parries=g["parries"][c]) for p in phases]
+            ok = [b for b in best if b]
+            print(f"Gun: {c} sprinting blind takes {sum(blind) / len(blind):.1f} bolts (worst {max(blind)}); reading the sweep, with at most {g['parries'][c]} parry or step, clean in {len(ok)} of {len(best)} starts" + (f", {min(b[0] for b in ok):.1f}-{max(b[0] for b in ok):.1f}s" if ok else ""))
+            if len(ok) < len(best): fails.append(f"gun: {c} cannot always cross clean")
+            if sum(blind) / len(blind) < 1: fails.append(f"gun: {c} can ignore the sweep")
         for s in solids:
             if s["id"].startswith("block"):
-                off = math.tan(math.radians(g["wobble_deg"])) * math.dist(g["at"], s["circle"][:2]) + r_b
+                off = math.tan(math.radians(g["wobble_deg"])) * math.dist(g["at"], s["circle"][:2]) + g["bolt_radius"]
                 if off > s["circle"][2]: fails.append(f"gun: bolts can miss {s['id']} by wobble ({off:.0f}px)")
         for cast in (c for cs in level["casts"].values() for c in cs):
             for s in (s for s in cast["spawns"] if s["kind"] == "SPITTER"):
                 n = sum(math.dist(s["at"], q) <= 620 for q in g["stops"][1:-1])
                 if n < 3: fails.append(f"{cast['id']}: the Spitter reaches only {n} covers with its lob")
-        for what, vol in g["volleys"].items():
-            fire = [vol[min(i, len(vol) - 1)] for i in range(len(g["stops"]) - 2)]
-            print(f"Gun: one cover per silence, {what}: at the road after {sum(fire) + g['silence'] * len(fire) + math.dist(*g['stops'][-2:]) / CLASSES['Bastion'][0]:.0f}s")
         if g["range"] < max(math.dist(g["at"], q) for q in g["stops"]): fails.append("gun: bolts end before the first cover")
         if hidden / pts > g["max_hidden"]: fails.append(f"gun: {hidden / pts:.0%} of {g['into']} is a permanent safe spot")
     # Interactions the text promises: distances between named points
