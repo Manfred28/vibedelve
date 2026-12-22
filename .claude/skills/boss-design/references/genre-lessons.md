@@ -29,7 +29,7 @@ Read this when designing a new boss or when a fight feels flat. It is advice. Th
 1. **A loss teaches nothing.** The summary shows time and Essence only. Cuphead shows how far you got (G), and Miyazaki's stated goal is accomplishment through fights that are hard but fair (D). Idea: boss HP left, the phase reached, and the move that hit you hardest with its answer.
 2. **Our phase 2 is not one.** Every boss gains a ring wave and some speed at 55% HP. A second phase is optional; where games have one, it changes or recombines the moves. Mantis Lords pairs the same three attacks (hollowknight.wiki, search summary). Proposal: drop it.
 3. **A learnt pattern becomes routine.** Once you know a string you press the same buttons every time. Idea, from Hard on: the same opening with two endings, picked by where the hunter stands. Position, never a coin flip: a player must be able to cause the ending they want.
-4. **To consider: the tenth kill is the same as the first.** This is a farming game, so repeats matter more here than in a game with one kill per boss. Hades varies returning bosses and has them remember you (D for the dialogue, G for the variants). Idea: one small, announced change per hunt, drawn from the kill count like elites are.
+4. **The tenth kill is the same as the first,** except on the crab, which has modifiers (`docs/BOSS_DESIGN.md`). This is a farming game, so repeats matter more here than in a game with one kill per boss. Hades varies returning bosses and has them remember you (D for the dialogue, G for the variants). Give the other bosses modifiers too.
 5. **Far backlog: no music that follows the fight.** We have effects only. A layer for the last 20% would carry tension that numbers cannot.
 
 ## Copy with care

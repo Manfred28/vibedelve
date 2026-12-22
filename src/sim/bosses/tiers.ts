@@ -1,5 +1,5 @@
-/** Resolves what a boss is at a given tier and phase. Tiers stack: Nightmare builds on Hard. */
-import type { BossDifficulty, BossGuardSpec, BossId, BossSpec, BossTierPatch } from "../types.ts";
+/** Resolves what a boss is at a given tier and phase, and in the form of its modifier. Tiers stack: Nightmare builds on Hard. */
+import type { BossDifficulty, BossGuardSpec, BossId, BossRuntimeState, BossSpec, BossTierPatch } from "../types.ts";
 import { BOSS_SPECS } from "./registry.ts";
 
 const TIER_STACK: Record<BossDifficulty, readonly BossDifficulty[]> = {
@@ -10,19 +10,25 @@ const TIER_STACK: Record<BossDifficulty, readonly BossDifficulty[]> = {
 
 function applyPatch(spec: BossSpec, patch: Omit<BossTierPatch, "phase2"> | undefined): BossSpec {
   if (!patch) return spec;
-  const { guard, moveChanges, ...fields } = patch;
+  const { guard, moveChanges, withoutMoves, ...fields } = patch;
+  const moves = withoutMoves ? spec.moves.filter((m) => !withoutMoves.includes(m.id)) : spec.moves;
   return {
     ...spec,
     ...fields,
-    guard: guard ? ({ ...spec.guard, ...guard } as BossGuardSpec) : spec.guard,
-    moves: moveChanges ? spec.moves.map((m) => ({ ...m, ...moveChanges[m.id] })) : spec.moves,
+    guard: guard === null ? undefined : guard ? ({ ...spec.guard, ...guard } as BossGuardSpec) : spec.guard,
+    moves: moveChanges ? moves.map((m) => ({ ...m, ...moveChanges[m.id] })) : moves,
   };
 }
 
 const cache = new Map<string, BossSpec>();
 
-export function getBossSpec(bossId: BossId, difficulty: BossDifficulty, phase: 1 | 2 = 1): BossSpec {
-  const key = `${bossId}|${difficulty}|${phase}`;
+export function getBossSpec(
+  bossId: BossId,
+  difficulty: BossDifficulty,
+  phase: 1 | 2 = 1,
+  modifier?: { id: string; isActive: boolean }
+): BossSpec {
+  const key = `${bossId}|${difficulty}|${phase}|${modifier?.id}|${modifier?.isActive}`;
   const cached = cache.get(key);
   if (cached) return cached;
   const base = BOSS_SPECS[bossId] ?? BOSS_SPECS.TRAINING_DUMMY;
@@ -36,6 +42,14 @@ export function getBossSpec(bossId: BossId, difficulty: BossDifficulty, phase: 1
   if (phase === 2) {
     for (const patch of patches) spec = applyPatch(spec, patch?.phase2);
   }
+  const mod = base.modifiers?.find((m) => m.id === modifier?.id);
+  if (mod?.moves) spec = { ...spec, moves: [...spec.moves, ...mod.moves] };
+  if (mod && modifier?.isActive) spec = applyPatch(spec, mod.form.changes);
   cache.set(key, spec);
   return spec;
+}
+
+/** What the boss of a running fight is right now. */
+export function getCurrentBossSpec(bs: Pick<BossRuntimeState, "bossId" | "difficulty" | "phase" | "modifier">): BossSpec {
+  return getBossSpec(bs.bossId, bs.difficulty, bs.phase, bs.modifier);
 }

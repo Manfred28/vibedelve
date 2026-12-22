@@ -19,9 +19,10 @@ import { ALL_ORGAN_IDS, CORE_BODY_PLANS, ORGAN_SPECS } from "../config.ts";
 import { soundEngine } from "../audio/soundEngine.ts";
 import { BOSS_SPECS, REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { getDifficultyIlvl } from "../sim/economy.ts";
+import { drawBossModifier } from "../sim/bossModifiers.ts";
 import { APPROACH_BUILDS } from "../sim/levels/approach.ts";
 import { MATERIAL_SPECS, getPartMaterial } from "../sim/materials.ts";
-import { isHuntUnlocked } from "../sim/progression.ts";
+import { getApproachKey, isHuntUnlocked } from "../sim/progression.ts";
 import { countUnspentSkills } from "../sim/skills.ts";
 import type {
   BossDifficulty,
@@ -270,6 +271,7 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
                 const spec = BOSS_SPECS[bossId];
                 const organs = ALL_ORGAN_IDS.filter((id) => ORGAN_SPECS[id].sourceBoss === bossId);
                 const selectedBoss = profile.selectedBossId === bossId;
+                const nextModifier = drawBossModifier(bossId, getApproachKey(profile, bossId, "NORMAL").index);
                 return (
                   <div
                     key={bossId}
@@ -292,6 +294,13 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
                     <p className="text-xs text-slate-300 leading-relaxed">
                       Base HP {spec.maxHp} · Phase 2 at {Math.round(spec.phase2HpFrac * 100)}% HP · Target {Math.round(spec.targetDurationSec.NORMAL)}s.
                     </p>
+
+                    {nextModifier && (
+                      <div className="rounded-lg border border-orange-400/40 bg-orange-500/10 px-3 py-2">
+                        <div className="text-xs font-semibold text-orange-200">This hunt: {nextModifier.name}</div>
+                        <p className="text-[11px] text-slate-300 mt-0.5">{nextModifier.hint}</p>
+                      </div>
+                    )}
 
                     <div className="border-t border-slate-800/80 pt-3 flex flex-col gap-1.5">
                       <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">

@@ -24,6 +24,7 @@ SCENES = [
     "telegraphs",
     "approach",
     "guard",
+    "modifiers",
     "stagger",
     "siphon",
     "angler",

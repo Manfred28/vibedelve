@@ -416,3 +416,12 @@ Decision by the designer: some gearing, but not a big deal. No values changed.
 - **Crusher Grab** and its string start on Hard. The realistic bots saw it 3–4 times per fight on Normal and were never caught, so it was one more lane to leave. On Normal the crab now has two strings, and nothing in front of it that a parry does not answer. A parked Bastion still wins 0 of 10 there.
 - **Result:** both-class averages, tuning seeds, Normal / Hard / Nightmare: crab `139 / 138 / 134s`, Siphon `110 / 128 / 131s`, Angler `134 / 129 / 131s`. Realistic bots win 9–10 of 10 everywhere. Full gate passes.
 - **Watch:** a parked Bastion now wins 3 of 10 on Angler Normal (was 1) and 6 of 10 on Nightmare (was 5). Those cells are report-only until the Angler is redesigned.
+
+### Phase 9 — Crab modifiers
+Realistic bots, tuning seeds. Gates: 100–180s, 7 of 10 wins, a parked Bastion wins at most 2 of 10.
+
+- **Submerged, first dive:** `30s` → `70s`. With `30s` every fight saw two dives or more, and Lancer on Hard took 269s.
+- **Submerged, health and damage:** `hpMult` `1` → `0.93`, damage taken under the sand `0.25` → `0.65`, stagger does not drain during a dive. Lower health than that let a parked Bastion win 3–4 of 10 on Hard, because it won before the first dive.
+- **Submerged, elites:** health `2` → `0.75` of a normal Scuttler, and killing both ends the dive. This fixed the length without lowering the boss's health further. Volatile is not used: its burst only exists on the way to a boss.
+- **Cast Off:** damage to the front `1.4` → `0.9`, and Burrow Charge at any range every 5s. A soft front let a parked Bastion win 4–5 of 10 on Hard.
+- **Rage:** pause `16` → `40` ticks, circling speed `240` → `330`, `hpMult` `1` → `1.04`, front damage `0.9` → `0.8`. With no pauses it stood still for 80% of the fight.

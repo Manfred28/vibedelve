@@ -20,6 +20,7 @@ import { getBeatSpec, getNextBeat, isInTier, isMoveDisabledByBreakable, pickStri
 import { prowlAroundTarget, skitterToTarget, startBossCarry, stepBossSlide } from "./bossMovement.ts";
 import { closeFortressVents, startFortress } from "./bossFortress.ts";
 import { getGuardBrokenFrac } from "./bossGuard.ts";
+import { getCastShell, noteBossMoveLanded, stepBossModifier } from "./bossModifiers.ts";
 import type { ArenaSimulation } from "./engine.ts";
 
 /**
@@ -156,12 +157,13 @@ function pickNextBossMove(
     return true;
   };
 
+  const isOnlyMove = spec.moves.filter((m) => isMoveInTier(sim, m)).length === 1;
   let eligible = spec.moves.filter((m) => {
     if (m.minPhase && bs.phase < m.minPhase) return false;
     if (!isMoveInTier(sim, m)) return false;
     if (isMoveDisabledByBreakable(sim, m.id)) return false;
     if (sim.bossMoveCooldowns.has(m.id)) return false;
-    if (m.id === sim.bossLastMoveId && sim.bossConsecutiveMoveCount >= 2) return false;
+    if (m.id === sim.bossLastMoveId && sim.bossConsecutiveMoveCount >= 2 && !isOnlyMove) return false;
     if (!passesSideCheck(m)) return false;
     return true;
   });
@@ -327,7 +329,7 @@ export function startBossMove(
   sim.bossState.targetCreatureId = target.creatureId;
   sim.bossState.relocateTargetX = undefined;
   sim.bossState.relocateTargetY = undefined;
-  sim.bossState.burrowSubmerged = Boolean(move.isBurrowCharge);
+  sim.bossState.burrowSubmerged = Boolean(move.isBurrowCharge || move.returnsToShell);
   sim.bossState.burrowCrashRecovery = false;
   sim.bossBarrageZones = [];
 
@@ -345,6 +347,11 @@ export function startBossMove(
     sim.bossLockedTargetX = dest.x;
     sim.bossLockedTargetY = dest.y;
     sim.bossLockedAngle = Math.atan2(dest.y - boss.y, dest.x - boss.x);
+  } else if (move.returnsToShell) {
+    const shell = getCastShell(sim) ?? boss;
+    sim.bossLockedAngle = Math.atan2(shell.y - boss.y, shell.x - boss.x);
+    sim.bossLockedTargetX = shell.x;
+    sim.bossLockedTargetY = shell.y;
   } else if (move.noPivot || move.isRearCounterPivot) {
     // Hold facing rock-steady during TELL (Shell-Snap snaps 180° when ACTIVE begins!)
     sim.bossLockedAngle = boss.angle;
@@ -667,13 +674,18 @@ function endCombo(sim: ArenaSimulation): void {
 }
 
 export function stepBossAI(sim: ArenaSimulation): void {
+  stepBossTick(sim);
+  if (sim.bossState && sim.getActiveBossSpec().submergedDamageMult !== undefined) sim.bossState.burrowSubmerged = true;
+}
+
+function stepBossTick(sim: ArenaSimulation): void {
   const boss = sim.getBoss();
   const bs = sim.bossState;
   if (!boss || !bs || !boss.alive) {
     return;
   }
 
-  const spec = sim.getActiveBossSpec();
+  let spec = sim.getActiveBossSpec();
 
   // Update breakables flash & regrow timers
   sim.syncBossBreakablesWorldTransforms(boss);
@@ -707,7 +719,9 @@ export function stepBossAI(sim: ArenaSimulation): void {
     spec.rearWeakArcRad + (bs.rearWidenTicks > 0 ? SKILL_CONFIG.flankWidenRad : 0);
 
   // Stagger decay after 3.0s without stagger input (makes topples an earned burst window)
-  if (bs.stage !== "STAGGERED" && bs.stagger > 0 && bs.bossId !== "TRAINING_DUMMY") {
+  // Under the sand nobody can add any, so it does not drain either
+  const isBuried = spec.submergedDamageMult !== undefined;
+  if (bs.stage !== "STAGGERED" && bs.stagger > 0 && !isBuried && bs.bossId !== "TRAINING_DUMMY") {
     bs.ticksSinceLastStagger = (bs.ticksSinceLastStagger ?? 0) + 1;
     if (bs.ticksSinceLastStagger >= SIM_CONFIG.bossStaggerDecayDelayTicks) {
       const decayPerTick =
@@ -813,6 +827,10 @@ export function stepBossAI(sim: ArenaSimulation): void {
     bs.targetBehindTicks = Math.max(0, (bs.targetBehindTicks ?? 0) - 2);
     bs.rearWeakpointDamageAccum = (bs.rearWeakpointDamageAccum ?? 0) * 0.992;
   }
+
+  if (stepBossModifier(sim, boss)) return;
+  // It may have changed what the boss is
+  spec = sim.getActiveBossSpec();
 
   const activeMove = bs.activeMoveId
     ? spec.moves.find((m) => m.id === bs.activeMoveId) ?? null
@@ -945,7 +963,17 @@ export function stepBossAI(sim: ArenaSimulation): void {
     const elapsed = bs.stageTotalTicks - bs.stageTicksRemaining;
     const progress = Math.max(0, Math.min(1, elapsed / Math.max(1, bs.stageTotalTicks)));
 
-    if (!activeMove.isPylonRelocate && !activeMove.noPivot && !activeMove.isRearCounterPivot) {
+    if (activeMove.returnsToShell) {
+      // Paced to arrive as the wind-up ends
+      const pace = 1 / (Math.max(1, bs.stageTicksRemaining) * SIM_CONFIG.dt);
+      stepBossKinematicTranslate(
+        boss,
+        (sim.bossLockedTargetX - boss.x) * pace,
+        (sim.bossLockedTargetY - boss.y) * pace,
+        SIM_CONFIG.dt,
+        sim.arenaRadius
+      );
+    } else if (!activeMove.isPylonRelocate && !activeMove.noPivot && !activeMove.isRearCounterPivot) {
       const trackTarget = selectBossTarget(sim, boss, Boolean(activeMove.targetFarthest));
       if (activeMove.shape === "TARGET_ZONE" && !activeMove.isMultiBarrage) {
         if (progress < 0.28) {
@@ -1156,6 +1184,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
       const tierScale = SIM_CONFIG.difficultyScaling[sim.difficulty];
       if (activeMove.isChargeDash) leaveTrench(sim, boss, activeMove);
       leavePools(sim, activeMove);
+      noteBossMoveLanded(sim, boss, activeMove.id);
       const nextBeat = getNextBeat(sim);
       if (activeMove.carry && !nextBeat && target.creatureId !== null) startBossCarry(sim, boss, activeMove.carry, target);
       bs.burrowSubmerged = false;
