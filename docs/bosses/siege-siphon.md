@@ -13,7 +13,7 @@ Second boss of every tier. The crab's weak rear is always there and the crab tur
 "How do you get at a gun that is only open while it fires?"
 
 - **Lancer:** outrun the aim. The volley turns at 26°/s and Lancer circles faster, so it reaches the intake with seconds to spare. After a Siege Shot, dash past and chase.
-- **Bastion:** send the shell back. A perfect parry of the Siege Shot cracks the hull for 2.3s, open from every side. Against the volley it circles behind its guard.
+- **Bastion:** send the shell back. A perfect parry of the Siege Shot cracks the hull for 2.3s: it takes plain damage from every side. The intake is open at the same time and still takes twice that, so walking round pays. Against the volley it circles behind its guard.
 - **Either, with some thought:** stand so that a pylon is behind the Siphon when it fires. The recoil rams it into the pylon and it lies stunned for 2s, open from every side.
 
 ## 3. Availability
@@ -56,7 +56,7 @@ Which part to break first is the choice of the fight. The battery sits on the si
 | Siege Shot | Normal | `GET_BEHIND` | Step off the line late, it keeps aiming for 60% of the wind-up. Then chase the open intake | Perfect parry sends it back and cracks the hull | Yes |
 | Suppressing Volley | Normal | `GET_BEHIND` | Circle ahead of the aim to the intake | Circle, and parry what catches up | Yes, each bolt |
 | Siege Barrage | Normal | `MOVE_OUT` | Four shells, one by one. The first lands on you, the rest where you are heading: turn after every mark | Same, starting on the mark | No |
-| Blister Pop | Normal | `MOVE_OUT` | Out, then back in | Parry, quick | Yes |
+| Blister Pop | Normal | `MOVE_OUT` | Out, then back in | Step through the blast. The guard does not help | No |
 | Pylon Relocate | Normal | `GET_CLOSE` | Step off the lane, then chase | Same | No |
 | Thermal Vent | Hard | `STACK`, alone `MOVE_OUT` | Leave it when alone, share it in co-op | Same | No |
 | Caldera Eruption | Nightmare | `GET_CLOSE` | Reach the Siphon | Reach the Siphon | No |
@@ -68,7 +68,7 @@ Damage is a share of the class's health before Essence. Normal tells run 10% lon
 | Siege Shot | 84 / 80 / 75 | 8 | 104 | 40% |
 | Suppressing Volley | 60 / 54 / 46 | 230 | 84 | 8% / 7% / 2 × 4.5% per bolt, every 0.2s |
 | Siege Barrage | 52 / 52 / 48, each shell | 4 × 20 apart | 48 | 16%, each shell |
-| Blister Pop | 36 / 36 / 30 | 10 | 56 | 15% |
+| Blister Pop | 44 / 44 / 40 | 10 | 56 | 15% |
 | Pylon Relocate | 54 / 46 / 35 | 26 | 48 | 22% |
 | Thermal Vent | 66 / 56 (H / NM) | 12 | 48 | 20%, shared |
 | Caldera Eruption | 210 (NM) | 14 | 60 | 55% |
@@ -106,7 +106,7 @@ At 55% health, on every tier. The mount tears, seams glow, smoke trails behind i
 
 ## 9. Intended counter-organs
 
-- **Recoil Spitter** breaks the Mortar Battery from outside.
+- **Recoil Spitter** (Lancer) breaks the Mortar Battery from outside; **Crusher Maul** (Bastion) does it up close.
 - **Piercing Lunge** and **Grapple** close distance after a recoil.
 - **Chitin Plate** and **Thorn Buckler** make the parries easier or more rewarding.
 
@@ -123,18 +123,33 @@ The tier targets in `BOSS_DESIGN.md` apply unchanged. Measured with realistic bo
 
 | | Lancer | Bastion |
 |---|---|---|
-| Normal | 10 and 10 wins, 63s and 65s | 10 and 10 wins, 51s and 56s |
-| Hard | 9 and 9 wins, 136s and 137s | 10 and 10 wins, 114s and 121s |
-| Nightmare | 10 and 10 wins, 121s and 124s | 10 and 10 wins, 135s and 137s |
+| Normal | 10 and 10 wins, 69s and 64s | 10 and 10 wins, 72s and 75s |
+| Hard | 9 and 10 wins, 135s and 130s | 10 and 10 wins, 135s and 146s |
+| Nightmare | 10 and 10 wins, 121s and 120s | 10 and 10 wins, 166s and 159s |
 
 These are bots. They say nothing about whether it is fun, or whether people discover the pylons.
 
-## 12. Risks and tuning history
+## 12. Weak points
+
+Found by the two reviewers of the second version ([`RATINGS.md`](RATINGS.md)), weakest line first. None is fixed unless it says so.
+
+| Line, score | Weak point | Where | Suggested change |
+|---|---|---|---|
+| J5 Arc, 6.9 | **Phase 2 has no turn.** It doubles the recoil and changes string endings, but asks for no new decision and starts without a moment | `tiers.NORMAL.phase2` | Open it with a set piece: the mount tears, then a loose volley always drags it across the pylons |
+| J5 Arc | **Burst could skip phase 2.** One returned shell took it from 44% to 6% in about 2s. *Softened since:* a cracked hull takes 1× instead of 2.1× (`crackedDamageMult`). Not reviewed again | `parryCracksShellTicks`, `staggeredDamageMult` | Check that crack and topple no longer stack into a skip |
+| J2 Moves, 7.2 | **Barrage and Blister Pop are stock.** Any boss could own them. Neither touches intake, recoil or pylons on Normal | `siphon_siege_barrage`, `siphon_blister_pop` | The Pop vents through the intake, so whoever stays close is paid. Shells that land on a pylon hammer it down |
+| J2 Moves | **Perfectly parried bolts earn nothing** | `staggerOnPerfectParry: 0` on the volley | About six in a row jam the battery and end the volley with the intake open |
+| J4 Place, 7.6 | **The pylon ram looks like luck.** Nothing shows where the recoil goes, and from mid-arena one shot reaches no pylon | `recoilCrash`, pylons in `src/sim/maps.ts` | Draw the recoil path during the wind-up, light the pylon in it, move three pylons in to about 300px |
+| J4 Place | **It stands still for about two thirds of the fight**, and its walk is slow | `prowl` | Only worth it after the ram is a plan |
+| J3 Readability, 7.7 | **Phase 2 barely shows**, and the dark red body sinks into the dark floor at play zoom | `drawTornMount` | Hang the gun visibly off its axis, brighten the rim of the hull |
+| J1 Question, 7.9 | **A broken battery switches the question off.** The intake stays open for 20s, a third of a Normal fight | `rearShutter.jamPartId` | Jam it for about 6s, then let it close 1s later after each gun move |
+| M3 Movement | **Parrying from one spot still wins** about one Normal fight in four, for a bot with perfect timing | `parked` in `sim:balance` | An attack that punishes standing in front, not more damage |
+
+**Order:** the recoil path first (small, helps three lines), then the opening of phase 2, then the battery.
+
+## 13. Risks and tuning history
 
 - **People may not notice that the intake was shut.** If so, make the closed doors spark when hit.
-- **The pylon ram may stay a lucky accident.** Watch whether hunters start to aim for it. The Nightmare and Hard tips could name it.
-- A perfect Bastion that only parries still wins some Normal fights (`parked` in `sim:balance`).
 - A volley must stay outrunnable. `checkVolley` in `src/verify/bossPatternChecks.ts` fails if circling no longer beats the aim. `checkShutter`, `checkRecoil` and `checkShells` hold the other rules.
 - Cut: Creeping Barrage, a ring like the crab's that made phase 2 a phase in name only. A battery break used to delete the volley, the best move of the fight.
-- **Burst can skip phase 2.** One logged Bastion went from 44% to 6% in about 2s after a returned shell.
-- Ratings and what reviewers would change next: [`RATINGS.md`](RATINGS.md). History: `docs/TUNING_LOG.md`.
+- History: `docs/TUNING_LOG.md`.

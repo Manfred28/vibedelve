@@ -19,6 +19,7 @@ export const TUTORIAL_SHOT_IDS = [
   "siphon",
   "angler",
   "arena",
+  "abilities",
   "crafting",
 ] as const;
 export type TutorialShotId = (typeof TUTORIAL_SHOT_IDS)[number];
@@ -351,9 +352,50 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
     draw(ctx, sim, particles, { x: (p.x + pylon.x) / 2, y: (p.y + pylon.y) / 2, zoom: 1.6 });
   },
 
+  // Left: a Bumper Sac breaks a wind-up. Right: a black attack, which nothing breaks
+  abilities(ctx) {
+    const half = document.createElement("canvas");
+    half.width = WIDTH;
+    half.height = HEIGHT;
+    const halfCtx = half.getContext("2d");
+    if (!halfCtx) return;
+    const shots = [
+      { label: "AN ORANGE OR YELLOW ATTACK CAN BE STOPPED", difficulty: "NORMAL", moveId: "carapace_claw_sweep", ticks: 34, isPressed: true },
+      { label: "A BLACK ONE CANNOT", difficulty: "NIGHTMARE", moveId: "carapace_shell_fortress", ticks: 230, isPressed: false },
+    ] as const;
+    shots.forEach((shot, i) => {
+      const sim = new ArenaSimulation({
+        seed: 7106,
+        playerBlueprint: buildLoadoutBlueprint("LANCER", { weapon: "BONE_SPIKE", mobility1: "JET_FLAGELLA", ability1: "BUMPER_SAC" }),
+        bossId: "CARAPACE_TYRANT",
+        difficulty: shot.difficulty,
+        skipApproach: true,
+        autoCycleBossMoves: false,
+      });
+      const particles = new ParticlePool();
+      const p = sim.getPlayer();
+      const boss = sim.getBoss()!;
+      sim.getBossState()!.phase = 2;
+      p.x = boss.x - boss.coreRadius - 70;
+      p.y = boss.y + 60;
+      sim.triggerBossMove(shot.moveId);
+      play(sim, particles, shot.ticks, () => aimAt(boss.x, boss.y));
+      if (shot.isPressed) play(sim, particles, 14, (t) => ({ altFire: t === 0, ...aimAt(boss.x, boss.y) }));
+      draw(halfCtx, sim, particles, { x: boss.x - 20, y: boss.y, zoom: 1.15 });
+      ctx.drawImage(half, WIDTH / 4, 0, WIDTH / 2, HEIGHT, (i * WIDTH) / 2, 0, WIDTH / 2, HEIGHT);
+      ctx.fillStyle = "rgba(4, 12, 20, 0.85)";
+      ctx.fillRect((i * WIDTH) / 2, 0, WIDTH / 2, 28);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "600 14px sans-serif";
+      ctx.fillText(shot.label, (i * WIDTH) / 2 + 12, 19);
+    });
+    ctx.fillStyle = "#1e3a4c";
+    ctx.fillRect(WIDTH / 2 - 1, 0, 2, HEIGHT);
+  },
+
   // The same Lancer at Rank 1 and with Apex organs
   crafting(ctx) {
-    const loadout = { weapon: "CRUSHER_MAUL", mobility1: "JET_FLAGELLA", mobility2: "PIERCING_LUNGE" } as const;
+    const loadout = { weapon: "RECOIL_SPITTER", mobility1: "JET_FLAGELLA", mobility2: "PIERCING_LUNGE" } as const;
     const upgraded = buildLoadoutBlueprint("LANCER", loadout);
     for (const node of upgraded.organs) {
       node.rank = 3;

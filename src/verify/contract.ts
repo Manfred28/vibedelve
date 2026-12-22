@@ -39,6 +39,7 @@ import {
   runCheck,
 } from "./harness.ts";
 import { runEconomyChecks } from "./economyChecks.ts";
+import { runArsenalChecks } from "./arsenalChecks.ts";
 import { runHunterChecks } from "./hunterChecks.ts";
 import { runTierChecks } from "./tierChecks.ts";
 import { runBossPatternChecks } from "./bossPatternChecks.ts";
@@ -230,7 +231,7 @@ console.log("\n=== Abyssal Hunter (Co-op Boss Hunter) — Contract checks ===\n"
 // Invariant 1: Organ Registry Integrity
 // ----------------------------------------------------------------------------
 runCheck("Invariant 1: Organ specs and plugins", () => {
-  assert(ALL_ORGAN_IDS.length === 13, `Expected 13 organs, found ${ALL_ORGAN_IDS.length}`);
+  assert(ALL_ORGAN_IDS.length === 15, `Expected 15 organs, found ${ALL_ORGAN_IDS.length}`);
   assert(ALL_CORE_BODY_PLAN_IDS.length === 2, `Expected 2 body plans, found ${ALL_CORE_BODY_PLAN_IDS.length}`);
 
   const slotTypes = new Set(ALL_CORE_BODY_PLAN_IDS.flatMap((b) => CORE_BODY_PLANS[b].hardpoints.map((h) => h.type)));
@@ -247,8 +248,8 @@ runCheck("Invariant 1: Organ specs and plugins", () => {
     // Guard organs act through getGuardParams instead of a plugin
     assert(spec.slot === "GUARD" || ORGAN_PLUGINS[id], `Missing ORGAN_PLUGINS[${id}]`);
     assert(
-      spec.slot !== "WEAPON" || ORGAN_PLUGINS[id]?.onRiposte,
-      `${id}: every weapon needs a riposte`
+      spec.slot !== "WEAPON" || (spec.body && Boolean(ORGAN_PLUGINS[id]?.onRiposte) === (CORE_BODY_PLANS[spec.body].guard !== null)),
+      `${id}: every weapon belongs to a class, and exactly those of a class that parries have a riposte`
     );
   }
 });
@@ -268,7 +269,7 @@ runCheck("Invariant 2: Class slots match the design and starters fill them with 
   const equipped = (body: CoreBodyPlanId) =>
     createStarterBlueprint(body).organs.map((o) => o.organId).sort().join(",");
   assert(equipped("LANCER") === "BONE_SPIKE,JET_FLAGELLA", `Lancer starts with ${equipped("LANCER")}`);
-  assert(equipped("BASTION") === "BONE_SPIKE,CHITIN_PLATE", `Bastion starts with ${equipped("BASTION")}`);
+  assert(equipped("BASTION") === "CHITIN_PLATE,PINCER_GAUNTLET", `Bastion starts with ${equipped("BASTION")}`);
 });
 
 // ----------------------------------------------------------------------------
@@ -539,6 +540,8 @@ runCheck("Invariant 10: Every organ at every rank survives active fire + dash + 
     buildLoadoutBlueprint("LANCER", { weapon: "RECOIL_SPITTER", mobility1: "PIERCING_LUNGE", mobility2: "JET_FLAGELLA", ability1: "INK_CLOAK" }),
     buildLoadoutBlueprint("BASTION", { weapon: "GRINDER_MAW", guard: "CHITIN_PLATE", ability1: "BUMPER_SAC", ability2: "VOLATILE_BLISTER" }),
     buildLoadoutBlueprint("BASTION", { weapon: "CRUSHER_MAUL", guard: "THORN_BUCKLER" }),
+    buildLoadoutBlueprint("BASTION", { weapon: "PINCER_GAUNTLET", guard: "CHITIN_PLATE" }),
+    buildLoadoutBlueprint("LANCER", { weapon: "RAZOR_FINS", mobility1: "JET_FLAGELLA" }),
   ];
   const covered = new Set(builds.flatMap((b) => b.organs.map((o) => o.organId)));
   assert(ALL_ORGAN_IDS.every((id) => covered.has(id)), "Every organ must be in a stress build");
@@ -780,10 +783,10 @@ runCheck("Invariant 14: Boss breakable organ breaks (stagger + cue), regrows aft
     guardSpec.raisedDamageMult < BOSS_SPECS.CARAPACE_TYRANT.shellDamageMult && guardSpec.openDamageMult > 1,
     "A raised guard must be tougher than the shell, and an open one must reward hitting the front"
   );
-  for (const weapon of ["BONE_SPIKE", "CRUSHER_MAUL", "GRINDER_MAW", "RECOIL_SPITTER"] as const) {
+  for (const weapon of ["PINCER_GAUNTLET", "CRUSHER_MAUL", "GRINDER_MAW", "BONE_SPIKE", "RECOIL_SPITTER"] as const) {
     const guardSim = new ArenaSimulation({
       seed: 8202,
-      playerBlueprint: buildLoadoutBlueprint("BASTION", { weapon }),
+      playerBlueprint: buildLoadoutBlueprint(ORGAN_SPECS[weapon].body!, { weapon }),
       bossId: "CARAPACE_TYRANT",
       difficulty: "NORMAL",
       skipApproach: true,
@@ -1754,6 +1757,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
 });
 
 runHunterChecks();
+runArsenalChecks();
 runApproachChecks();
 runDenChecks();
 runTierChecks();

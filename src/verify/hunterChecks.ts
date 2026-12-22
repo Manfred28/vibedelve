@@ -284,14 +284,13 @@ function checkCounters(): void {
     throw new Error("ASSERTION FAILED: Setup: the sweep was not parried");
   };
   const unarmed = counterDamage({});
-  const spike = counterDamage({ weapon: "BONE_SPIKE" });
+  const gauntlet = counterDamage({ weapon: "PINCER_GAUNTLET" });
   const maw = counterDamage({ weapon: "GRINDER_MAW" });
-  const spitter = counterDamage({ weapon: "RECOIL_SPITTER" });
-  assert(
-    spike.damage > maw.damage && spike.damage > spitter.damage && spike.damage > unarmed.damage,
-    "Bone Spike must have the hardest-hitting riposte"
-  );
-  assert(maw.armor > spike.armor + 30, `Grinder Maw's counter must fill the guard meter (${maw.armor} vs ${spike.armor})`);
+  const maul = counterDamage({ weapon: "CRUSHER_MAUL" });
+  for (const [name, { damage }] of Object.entries({ gauntlet, maw, maul })) {
+    assert(damage > unarmed.damage, `The ${name} riposte must beat an unarmed counter (${damage.toFixed(0)} vs ${unarmed.damage.toFixed(0)})`);
+  }
+  assert(maw.armor > gauntlet.armor + 30, `Grinder Maw's counter must fill the guard meter (${maw.armor} vs ${gauntlet.armor})`);
 }
 
 /** A good parry earns a smaller riposte than a perfect one, and an unused one runs out. */
@@ -360,24 +359,26 @@ function checkCrabMovement(): void {
   assert(gap(reeled) > before + 60, `A perfect parry must throw the crab back (${before.toFixed(0)} -> ${gap(reeled).toFixed(0)}px)`);
 }
 
-/** The horn hits as hard for the slow class as for the fast one, and only a charge or real speed makes it hit hard. */
+/** Only a charge, real speed or a dash makes the horn hit hard. */
 function checkSpike(): void {
-  const thrust = (body: "LANCER" | "BASTION", holdTicks: number): number => {
-    const s = scene(buildLoadoutBlueprint(body, { weapon: "BONE_SPIKE" }));
+  const start = (): Scene => {
+    const s = scene(buildLoadoutBlueprint("LANCER", { weapon: "BONE_SPIKE" }));
     approach(s, 25);
+    return s;
+  };
+  const thrust = (holdTicks: number, isDashing = false): number => {
+    const s = start();
     const hp = s.sim.getBoss()!.hp;
+    if (isDashing) s.sim.getPlayer().dashStrikeTicks = 10;
     for (let t = 0; t < holdTicks; t++) s.step({ firePrimary: true });
     s.step({});
-    return (hp - s.sim.getBoss()!.hp) / CORE_BODY_PLANS[body].meleeDamageMult;
+    return hp - s.sim.getBoss()!.hp;
   };
-  for (const body of ["LANCER", "BASTION"] as const) {
-    const [tap, full] = [thrust(body, 1), thrust(body, SIM_CONFIG.spikeChargeTicks)];
-    assert(tap > 0 && full > tap * 2, `${body}: a charged thrust must hit much harder than a tap (${tap.toFixed(1)} -> ${full.toFixed(1)})`);
-  }
-  const [lancer, bastion] = [thrust("LANCER", SIM_CONFIG.spikeChargeTicks), thrust("BASTION", SIM_CONFIG.spikeChargeTicks)];
-  assert(Math.abs(lancer - bastion) < 0.1 * bastion, `A charged thrust must not depend on the class's speed (${lancer.toFixed(1)} vs ${bastion.toFixed(1)})`);
+  const [tap, full, dashed] = [thrust(1), thrust(SIM_CONFIG.spikeChargeTicks), thrust(1, true)];
+  assert(tap > 0 && full > tap * 2, `A charged thrust must hit much harder than a tap (${tap.toFixed(1)} -> ${full.toFixed(1)})`);
+  assert(dashed >= full * 0.95, `A tap out of a dash must hit like a full charge (${dashed.toFixed(1)} vs ${full.toFixed(1)})`);
 
-  const lean = scene(buildLoadoutBlueprint("BASTION", { weapon: "BONE_SPIKE" }));
+  const lean = start();
   approach(lean, 0);
   for (let t = 0; t < 40; t++) lean.step({ moveX: 1 });
   const hp = lean.sim.getBoss()!.hp;
@@ -406,7 +407,7 @@ function checkSlots(): void {
     for (const h of CORE_BODY_PLANS[body].hardpoints) {
       for (const organId of ALL_ORGAN_IDS) {
         const empty: CreatureBlueprint = { ...createStarterBlueprint(body), organs: [] };
-        const fits = ORGAN_SPECS[organId].slot === h.type;
+        const fits = ORGAN_SPECS[organId].slot === h.type && (ORGAN_SPECS[organId].body ?? body) === body;
         assert(!getEquipError(empty, h.slotId, organId) === fits, `${body}.${h.slotId} vs ${organId}`);
         assert(equipOrgan(empty, h.slotId, organId).organs.length === (fits ? 1 : 0), `equip ${organId}`);
       }
@@ -442,7 +443,7 @@ function checkInputs(): void {
   // Each button reaches exactly its own slot
   const loadouts: Record<CoreBodyPlanId, Loadout> = {
     LANCER: { weapon: "RECOIL_SPITTER", mobility1: "GRAPPLE", mobility2: "PIERCING_LUNGE", ability1: "BUMPER_SAC" },
-    BASTION: { weapon: "RECOIL_SPITTER", guard: "CHITIN_PLATE", ability1: "BUMPER_SAC", ability2: "VOLATILE_BLISTER" },
+    BASTION: { weapon: "PINCER_GAUNTLET", guard: "CHITIN_PLATE", ability1: "BUMPER_SAC", ability2: "INK_CLOAK" },
   };
   const buttons = { LMB: "firePrimary", RMB: "altFire", Q: "slotQ", E: "slotE" } as const;
   for (const body of ["LANCER", "BASTION"] as const) {
@@ -451,7 +452,7 @@ function checkInputs(): void {
       s.step({ [buttons[pressed.binding]]: true });
       s.step();
       const p = s.sim.getPlayer();
-      const used = p.organs.filter((o) => o.cooldownTicks > 0 || o.disabledTicks > 0).map((o) => o.node.nodeId);
+      const used = p.organs.filter((o) => o.cooldownTicks > 0).map((o) => o.node.nodeId);
       if (pressed.type === "GUARD") assert(used.length === 0 && p.guardTicks > 0, `${body}: RMB must only guard`);
       else assert(used.join() === pressed.slotId, `${body}: ${pressed.binding} used "${used.join()}"`);
     }
@@ -532,15 +533,6 @@ function checkOrgans(): void {
     pulled && Math.hypot(after.x - me.x, after.y - me.y) < Math.hypot(ally.x - me.x, ally.y - me.y) - 20,
     "Grapple must pull an ally toward its owner"
   );
-
-  // Voltaic Node charges from speed, not from standing still
-  const voltaic = scene(buildLoadoutBlueprint("LANCER", { ability1: "VOLTAIC_NODE" }));
-  for (let t = 0; t < 120; t++) voltaic.step();
-  assert((voltaic.sim.getPlayer().organs[0].charge ?? 0) === 0, "Voltaic must not charge at rest");
-  for (let t = 0; t < 200; t++) {
-    voltaic.step({ moveX: Math.cos(t * 0.03), moveY: Math.sin(t * 0.03), dash: t % 60 === 0 });
-  }
-  assert((voltaic.sim.getPlayer().organs[0].charge ?? 0) > 40, "Voltaic must charge while moving fast");
 }
 
 function checkSnapshotRoundTrip(): void {
@@ -611,9 +603,9 @@ export function runHunterChecks(): void {
   runCheck("Ripostes: a perfect parry opens a window, and each weapon spends it in its own way", checkCounters);
   runCheck("Ripostes: good parries earn a smaller one, and an unused one runs out", checkRiposteWindow);
   runCheck("Carapace Tyrant: circles, swings past and is thrown back by a parry", checkCrabMovement);
-  runCheck("Bone Spike: charging replaces speed for every class, and leaning does nothing", checkSpike);
+  runCheck("Bone Spike: a charge or a dash makes it hit hard, and leaning does nothing", checkSpike);
   runCheck("Grabs: parrying a crush tick breaks free", checkGrabEscape);
-  runCheck("Organs: Ink Cloak, Piercing Lunge, Grapple and Voltaic Node", checkOrgans);
+  runCheck("Organs: Ink Cloak, Piercing Lunge and Grapple", checkOrgans);
   runCheck("Netcode: new hunter state survives the snapshot codec", checkSnapshotRoundTrip);
   runCheck("Netcode: guest parry rewind honors only presses before the hit, within 150ms", checkParryRewind);
   runCheck("Minor enemies: only melee attacks are parryable", () => {

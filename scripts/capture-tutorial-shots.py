@@ -29,6 +29,7 @@ SCENES = [
     "siphon",
     "angler",
     "arena",
+    "abilities",
     "crafting",
 ]
 

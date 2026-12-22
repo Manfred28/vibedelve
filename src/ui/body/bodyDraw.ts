@@ -9,7 +9,7 @@ import { materialKey } from "../../sim/materials.ts";
 import { getSkillModSlots } from "../../sim/skills.ts";
 import type { CoreBodyPlanId, MaterialId, OrganId, OrganRank } from "../../sim/types.ts";
 import { drawGlow, drawGlyph, drawGrowth, getOrganSprite, strokeRing } from "./bodyArt.ts";
-import { SELF_SPOT, getRecipe, type Thing } from "./bodyLayout.ts";
+import { SELF_SPOT, canWear, getRecipe, type Thing } from "./bodyLayout.ts";
 import { describeThing, getGlandFill } from "./bodyText.ts";
 import type { BodyOrigin, BodyView, Mark } from "./bodyView.ts";
 
@@ -121,13 +121,17 @@ function drawWeaponReach(ctx: CanvasRenderingContext2D, view: BodyView, organ: O
   if (spec.maulReachPx && spec.maulSlamRadius) {
     ctx.arc(x + (edge + spec.maulReachPx) * z, y, spec.maulSlamRadius * grown * z, 0, TAU);
   } else if (organ === "RECOIL_SPITTER") {
+    const far = x + (edge + (spec.spitterGlobSpeed! * spec.spitterGlobTicks!) / SIM_CONFIG.tickRate) * z;
     ctx.moveTo(x + edge * z, y - 5 * z);
-    ctx.lineTo(view.width + 20, y - 22 * z);
-    ctx.lineTo(view.width + 20, y + 22 * z);
+    ctx.lineTo(far, y - 22 * z);
+    ctx.lineTo(far, y + 22 * z);
     ctx.lineTo(x + edge * z, y + 5 * z);
+  } else if (organ === "RAZOR_FINS") {
+    // All around, but only while you move
+    ctx.arc(x, y, (edge + spec.finReachPx!) * z, 0, TAU);
   } else {
     const isSpike = organ === "BONE_SPIKE";
-    const length = spec.radius * 2 * grown + (isSpike ? SIM_CONFIG.spikeThrustReachPx * grown : SIM_CONFIG.grinderClampReachPx);
+    const length = spec.radius * 2 * grown + (isSpike ? SIM_CONFIG.spikeThrustReachPx * grown : (spec.jabReachPx ?? SIM_CONFIG.grinderClampReachPx));
     ctx.ellipse(x + (edge + length / 2) * z, y, (length / 2) * z, (isSpike ? 9 : spec.radius) * grown * z, 0, 0, TAU);
   }
   ctx.fill();
@@ -142,7 +146,7 @@ function drawSockets(ctx: CanvasRenderingContext2D, view: BodyView, focused: Thi
   const organ = view.drag ?? loose?.organ;
   const worn = view.profile.blueprintsByBody[view.body].organs;
   for (const s of view.getSockets()) {
-    const fits = organ !== undefined && ORGAN_SPECS[organ].slot === s.type;
+    const fits = organ !== undefined && canWear(view.body, organ) && ORGAN_SPECS[organ].slot === s.type;
     if (!fits && worn.some((o) => o.nodeId === s.slotId)) continue;
     const r = (fits ? 38 + Math.sin(time * 6) * 5 : 24) * u;
     ctx.save();

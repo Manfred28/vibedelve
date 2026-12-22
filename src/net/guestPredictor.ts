@@ -203,7 +203,6 @@ export class GuestSelfPredictor {
     body.wobblePhase += 0.14;
     for (const org of body.organs) {
       if (org.cooldownTicks > 0) org.cooldownTicks--;
-      if (org.disabledTicks > 0) org.disabledTicks--;
     }
 
     if (!body.downed) {
@@ -238,7 +237,6 @@ export class GuestSelfPredictor {
         if (!c.downed) {
           for (let oi = 0; oi < c.organs.length; oi++) {
             const org = c.organs[oi];
-            if (org.disabledTicks > 0) continue;
             ORGAN_PLUGINS[org.node.organId]?.onSubstepForce?.(c, org, input);
           }
         }
@@ -353,7 +351,6 @@ export class GuestSelfPredictor {
       organs: this.predicted.organs.map((o, idx) => ({
         ...o,
         cooldownTicks: auth.organs[idx]?.cooldownTicks ?? o.cooldownTicks,
-        disabledTicks: auth.organs[idx]?.disabledTicks ?? o.disabledTicks,
         flashTicks: auth.organs[idx]?.flashTicks ?? o.flashTicks,
         node: { ...o.node },
       })),

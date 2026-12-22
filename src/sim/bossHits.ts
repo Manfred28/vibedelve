@@ -212,6 +212,8 @@ export function resolveBossMoveHits(
       continue;
     }
 
+    // Nothing hides from an attack that no dash gets through
+    if (move.isUnavoidable) target.cloakTicks = 0;
     if (sim.tryCloakNegate(target, boss)) continue;
 
     // 3. Land the hit, reduced by a good parry or a held guard

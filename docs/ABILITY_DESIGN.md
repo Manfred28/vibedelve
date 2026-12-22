@@ -1,6 +1,6 @@
 # Ability design: the framework
 
-**Status: draft, being workshopped. Nothing here is built yet.** Numbers marked *(proposed)* have not been tested.
+**Status: built, not yet played by people.** Read this before adding or changing an ability: the rules, the cancel table, the budget and the five feedback beats all apply. Behavior is in `src/sim/abilityEffects.ts` and `src/sim/organs.ts`, and what each ability promises is checked in `src/verify/arsenalChecks.ts`. Sheets below describe intent; current numbers live in `ORGAN_SPECS` and `SIM_CONFIG`.
 
 This covers organs in the Ability slot: Lancer has one, Bastion two. The catalogue is [`ORGANS.md`](ORGANS.md). Boss rules in [`BOSS_DESIGN.md`](BOSS_DESIGN.md) win where the two disagree.
 
@@ -28,12 +28,12 @@ The warning color tells the player, so there is nothing to memorize.
 | Warning | Cancellable during the wind-up |
 |---|---|
 | Yellow, parryable | Yes |
-| Orange (vermilion), unparryable | Yes *(proposed)*. It is what makes a cancel worth taking on Bastion, who already parries yellow |
-| Blue wave, stack, spread | Yes *(proposed)*. Same rule: only black refuses |
+| Orange (vermilion), unparryable | Yes. It is what makes a cancel worth taking on Bastion, who already parries yellow |
+| Blue wave, stack, spread | Yes. Same rule: only black refuses |
 | **Black, new: unstoppable** | **No.** The boss is committed: do what the move asks |
 
 - **Unstoppable moves are the named checks,** the long set pieces that come at fixed boss HP: Shell Fortress (6s), Caldera Eruption and Abyssal Maw (3.5s each). The rule comes from data (`atHpFracs`), never from a boss or move id.
-- **Look *(proposed)*:** a pale ash area that fills with black, a bone-colored spiked rim, and crimson cracks that spread with the black until they reach the rim. It starts with no red at all, so it never opens looking like the orange warning. Black alone disappears on our floors, which are nearly black, so the ash and the rim carry the contrast. The spikes keep it apart from the calm white ring of a safe place.
+- **Look:** a pale ash area that fills with black, a bone-colored spiked rim, and crimson cracks that spread with the black until they reach the rim. It starts with no red at all, so it never opens looking like the orange warning. Black alone disappears on our floors, which are nearly black, so the ash and the rim carry the contrast. The spikes keep it apart from the calm white ring of a safe place.
 - **The boss shows it too:** its body darkens and the same crimson cracks run over it for the whole wind-up. That says "cannot be stopped" better than any floor symbol.
 - **Unstoppable does not mean unanswerable.** Abyssal Maw can still be parried: the warning is black during the pull, and the jaws flash yellow when the parry window opens. Breaking the Lure still ends it.
 - An ability used on an unstoppable move still deals its damage, and its shockwave visibly breaks against the boss.
@@ -54,7 +54,7 @@ Nothing Heavy is planned yet. Quick and Heavy abilities state in their sheet why
 
 Bastion's two abilities share no lockout. Chaining them is part of its fun, so budgets are also checked for the pair.
 
-**Budget *(proposed)*, per ability:**
+**Budget, per ability:**
 
 - At most 15% of the player's damage in a fight, or 20% for one whose only job is damage.
 - At most one extra topple per fight.
@@ -76,9 +76,9 @@ Every ability has all five. Numbers come from config.
 - Nothing yellow. Yellow means parryable.
 - Effects on the boss do not hide its parts or its weak point.
 
-## Current abilities against these rules
+## The old abilities against these rules
 
-Measured with the realistic bot on Crab Hard at Expected gear, 10 fights each, Bone Spike equipped. The bot presses abilities whenever it is close, so this shows their value on cooldown, not with good timing.
+Kept as the reason for the redesign. Measured with the realistic bot on Crab Hard at Expected gear, 10 fights each, Bone Spike equipped. The bot presses abilities whenever it is close, so this shows their value on cooldown, not with good timing.
 
 | Ability | Uses per fight, Lancer / Bastion | Share of damage | Fight length | Main problem |
 |---|---|---|---|---|
@@ -90,11 +90,25 @@ Measured with the realistic bot on Crab Hard at Expected gear, 10 fights each, B
 
 Bots replay hunts to get their gear, so different abilities can also mean different weapon ranks. The Bumper and Bone Spike share a material, which may explain Lancer's slow fights with it.
 
-## Proposed redesigns
+## After the redesign
+
+Same bot and boss, now pressing at the right moment, with each class's starting weapon.
+
+| Ability | Uses per fight, Lancer / Bastion | Share of damage | Fight length |
+|---|---|---|---|
+| None | — | — | 102s / 146s |
+| Bumper Sac | 6 / 5 | 2% / 1% | 124s / 132s |
+| Volatile Blister | 4 / 6 | 10% / 12% | 94s / 120s |
+| Voltaic Node | not counted | 11% / 10% | 99s / 138s |
+| Ink Cloak | 8 / 14 | — | 112s / 150s |
+
+- Every ability is inside its budget. Bumper Sac adds about one topple per fight.
+- Lancer is slower with the Bumper than without an ability, though it takes half the damage. Bone Spike shares its material, and the bot dodges anyway instead of using the opening. Check this with people.
+- The bot's Cloak on Bastion mostly guesses wrong and lives off the refund.
+
+## The abilities
 
 ### Bumper Sac: knock the boss out of its attack
-
-All numbers *(proposed)*.
 
 1. **Verb:** interrupt.
 2. **Moment:** any wind-up that is not black. The pose is the cue, so no extra marker is needed.
@@ -125,7 +139,7 @@ All numbers *(proposed)*.
 
 ### Volatile Blister: plant a bomb in it
 
-All numbers *(proposed)*. Damage is before gear and weak-point multipliers.
+Damage is before gear and weak-point multipliers.
 
 1. **Verb:** plant.
 2. **Moment:** the start of an opening you know is coming: a long recovery, a topple, your own interrupt.
@@ -133,12 +147,12 @@ All numbers *(proposed)*. Damage is before gear and weak-point multipliers.
 
    | Size at the burst | Damage |
    |---|---|
-   | Small, not fed | 50 |
-   | Swollen | 100 |
-   | Full | 160, and it bursts at once |
+   | Small, not fed | 38 |
+   | Swollen | 76 |
+   | Full | 122, and it bursts at once |
 
    On a part, the burst hits that part. If it cannot stick, nothing is spent.
-4. **Cooldown:** 18s from planting, Standard. Today's Blister does 60 about every 8s, so a fully fed one gives slightly more over a fight, and an unfed one much less.
+4. **Cooldown:** 18s from planting, Standard. Today's Blister does 60 about every 8s, so a fully fed one gives about as much over a fight, and an unfed one much less.
 5. **Lancer / Bastion:** it swells by damage, not by number of hits, so a riposte or a full Maul slam feeds it as well as a Lancer flurry.
 6. **Ranks:** R2: press again to burst it early. R3: its fuse pauses while the boss reels or is toppled.
 7. **Feedback:**
@@ -175,7 +189,7 @@ All numbers *(proposed)*. Damage is before gear and weak-point multipliers.
 
 1. **Verb:** trick.
 2. **Moment:** just before a hit you cannot, or do not want to, avoid.
-3. **Effect:** for 1.5s the next hit is negated, as today. **New:** the negated hit leaves an ink double where you were. For 2.5s the boss attacks the double: the rest of its string, or its next attack, goes there. Your next weapon hit breaks the trick unless it lands on the weak point.
+3. **Effect:** for 1.5s the next hit is negated, as today. **New:** the negated hit leaves an ink double where you were. The boss attacks the double: the rest of its string, or its next attack, goes there. The double lasts 4s, and that clock stops while the boss attacks. (2.5s was planned, but bosses rest longer than that between attacks.) Your next weapon hit breaks the trick unless it lands on the weak point.
 
    | Pressed | Result |
    |---|---|
@@ -208,7 +222,7 @@ Bastion's six pairs should each suggest a plan. Bumper and Blister: make an open
 ## Still open
 
 - **Bastion's feel** beyond its abilities is a separate workshop.
-- **Class weapons** come after the abilities.
+- **Real play.** Everything here was tuned with bots.
 
 ## Ability sheet
 

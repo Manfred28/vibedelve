@@ -26,19 +26,21 @@ export type BossMoveStage = "IDLE" | "TELL" | "ACTIVE" | "RECOVERY" | "STAGGERED
 export type TelegraphShape = "CONE" | "CIRCLE" | "RING" | "LINE" | "TETHER" | "TARGET_ZONE";
 
 export type OrganId =
-  | "BONE_SPIKE"       // Weapon: burst melee scaled by speed
-  | "GRINDER_MAW"      // Weapon: sustained melee while attached; cracks armor
-  | "CRUSHER_MAUL"     // Weapon: slow charged slam; fills guard meters
-  | "RECOIL_SPITTER"   // Weapon: cursor-aimed ranged attack; breaks parts
+  | "BONE_SPIKE"       // Lancer weapon: one charged thrust
+  | "RECOIL_SPITTER"   // Lancer weapon: mid-range shots that push you; breaks parts
+  | "RAZOR_FINS"       // Lancer weapon: cuts while swimming past, torn open by a dash
+  | "PINCER_GAUNTLET"  // Bastion weapon: quick jabs, also from behind the guard
+  | "CRUSHER_MAUL"     // Bastion weapon: slow charged slam; breaks parts and guards
+  | "GRINDER_MAW"      // Bastion weapon: bites on and chews faster and faster
   | "JET_FLAGELLA"     // Mobility: dash distance and recharge
   | "PIERCING_LUNGE"   // Mobility: hold to charge, drive through the boss
   | "GRAPPLE"          // Mobility: cursor-aimed hook for bosses, terrain and allies
   | "CHITIN_PLATE"     // Guard: wider good parry window, stronger reduction
   | "THORN_BUCKLER"    // Guard: shorter perfect window, stronger counter
-  | "BUMPER_SAC"       // Ability: short-range shockwave
-  | "VOLATILE_BLISTER" // Ability: cooldown burst damage
-  | "VOLTAIC_NODE"     // Ability: charges while moving fast, then discharges a bolt
-  | "INK_CLOAK";       // Ability: negates the next hit
+  | "BUMPER_SAC"       // Ability: knocks the boss out of its attack
+  | "VOLATILE_BLISTER" // Ability: a bomb on the boss that damage swells
+  | "VOLTAIC_NODE"     // Ability: charges while moving, then strikes every part at once
+  | "INK_CLOAK";       // Ability: negates a hit and leaves a double for the boss to chase
 
 export type SlotType = "WEAPON" | "MOBILITY" | "GUARD" | "ABILITY";
 
@@ -102,12 +104,19 @@ export interface MountedOrganState {
   cooldownTicks: number;
   maxCooldownTicks: number;     // Last applied cooldown duration for radial recharge arc
   readyPulseTicks: number;      // Brief glow pulse when cooldown finishes
-  disabledTicks: number;        // Used for Volatile Blister self-regrow timer (never player limb loss!)
   flashTicks: number;
   tipSpeed: number;             // Tangential + linear world speed of organ (px/s) for whip trails
   triggerHeld: boolean;         // Last tick's button state, for press edges
   actionTicks: number;          // Recharge of the weapon's button action (spike thrust, maw clamp)
-  charge?: number;              // 0..100: Voltaic Node's stored power, Crusher Maul's wind-up
+  /**
+   * 0..100, what the organ has built up: thrust or slam wind-up, Voltaic power (up to 200 with a second
+   * charge), Gauntlet Pressure, open Fin cuts, or chewing speed.
+   */
+  charge?: number;
+  /** Until built-up Pressure or cuts are lost. */
+  fadeTicks?: number;
+  /** Which strike of a combo comes next. */
+  comboStep?: number;
 }
 
 export interface ContactPartRef {
@@ -571,6 +580,8 @@ export interface BossSpec {
   moves: readonly BossMoveSpec[];
   /** The rear takes shell damage. The weak point is the underside: a stagger break or a crash exposes it. */
   isRearArmored?: boolean;
+  /** Damage multiplier on a shell cracked by a perfect parry, away from an open rear. Default: the weak point's. */
+  crackedDamageMult?: number;
   /** The rear is shut and takes shell damage, except while a move holds it open (`opensRear`), or this part is broken. */
   rearShutter?: { jamPartId: string };
   /** Recoil that drives it into a pylon stuns it and hammers the pylon into the ground for a while. */
@@ -707,6 +718,34 @@ export interface BossTelegraph {
   landsInTicks?: number;     // For shells that land one by one: when this one does
   isFiringLane?: boolean;    // The lane itself is harmless; bolts fly along it
   isBurrowTrail?: boolean;   // True for Carapace Tyrant submerged dirt trail
+  /** Nothing can cancel this attack. */
+  unstoppable?: boolean;
+}
+
+/** Ink Cloak's double: the boss attacks it instead of a hunter. */
+export interface InkDecoy {
+  ownerId: number;
+  x: number;
+  y: number;
+  angle: number;
+  ticksRemaining: number;
+  attacksLeft: number;
+}
+
+/** A Volatile Blister growing on an enemy. */
+export interface BlisterImplant {
+  ownerId: number;
+  targetId: number;
+  /** The boss part it sits on, if any. */
+  partId: string | null;
+  /** Where it sits, in the target's own frame. */
+  localX: number;
+  localY: number;
+  worldX: number;
+  worldY: number;
+  fuseTicks: number;
+  /** Damage dealt to the target since planting, as a share of what fills it. */
+  fed: number;
 }
 
 export interface BossRuntimeState {
@@ -753,6 +792,13 @@ export interface BossRuntimeState {
   enraged: boolean;
   /** Flanker's Edge: the rear weak arc is wider while this runs. */
   rearWidenTicks: number;
+  /** Knocked out of an attack: helpless while it runs. */
+  reelTicks: number;
+  /** No second interrupt until this runs out. */
+  interruptImmuneTicks: number;
+  /** Grinder Maw has worn the shell down: frontal hits get part of the way through it. */
+  armorWornTicks: number;
+  decoy: InkDecoy | null;
   /** Challenge: this player holds the boss's attention while it runs. */
   challengerId: number | null;
   challengeTicks: number;
@@ -832,6 +878,7 @@ export interface CreatureEntity {
   riposteTicks: number;         // After a perfect parry: time left to land the weapon's riposte
   // Ink Cloak and Piercing Lunge
   cloakTicks: number;           // The next hit within this time is negated
+  ambushTicks: number;          // Ink Cloak rank 3: the next weapon hit within this time is stronger
   lungeChargeTicks: number;     // Piercing Lunge hold time (0 = not charging)
   lungeActive: boolean;         // The current dash is a Piercing Lunge: passes through enemies
   lungePower: number;           // 0..1 charge of the current lunge
@@ -928,6 +975,8 @@ export interface ProjectileEntity {
   ticksRemaining: number;
   pierceRemaining?: number;
   hitCreatureIds?: number[];
+  /** Damage falls from full to `farDamageMult` over the rest of the flight once this many ticks are left. */
+  falloff?: { fromTicks: number; farDamageMult: number };
 }
 
 export type SimEventCueKind =
@@ -958,6 +1007,13 @@ export type SimEventCueKind =
   | "LUNGE_HIT"
   | "GRINDER_SHRED"
   | "BLISTER_EXPLODE"
+  | "BLISTER_PLANT"
+  | "BLISTER_SWELL"
+  | "BOSS_INTERRUPT"
+  | "ABILITY_WHIFF"
+  | "FIN_CUT"
+  | "FIN_TEAR"
+  | "GAUNTLET_JAB"
   | "REEF_BOUNCE"
   | "SHELL_DEFLECT"
   | "VOLTAIC_ZAP"
@@ -1027,6 +1083,7 @@ export interface SimSnapshot {
   tethers: TetherConstraint[];
   telegraphs: BossTelegraph[];
   boss: BossRuntimeState | null;
+  implants: BlisterImplant[];
   /** Set until the den closes behind the hunters. */
   approach: ApproachView | null;
   winnerId: string | null;

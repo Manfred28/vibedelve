@@ -315,8 +315,8 @@ function checkShellCrack(): void {
   const closed = frontalHit(sim);
   resolvePerfectParry(sim, sim.getPlayer(), sim.getBoss()!, move);
   const cracked = frontalHit(sim);
-  const expected = spec.weakPointDamageMult / spec.shellDamageMult;
-  assert(Math.abs(cracked / closed - expected) < 0.05, `A cracked shell must be as soft as the rear (${(cracked / closed).toFixed(2)}x, expected ${expected.toFixed(2)}x)`);
+  const expected = (spec.crackedDamageMult ?? spec.weakPointDamageMult) / spec.shellDamageMult;
+  assert(Math.abs(cracked / closed - expected) < 0.05, `A cracked shell must be as soft as the spec says (${(cracked / closed).toFixed(2)}x, expected ${expected.toFixed(2)}x)`);
   run(sim, move.parryCracksShellTicks! + 10, 400);
   assert(Math.abs(frontalHit(sim) - closed) < 0.01, "The shell must close again");
 }

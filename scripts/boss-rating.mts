@@ -1,6 +1,6 @@
 /**
  * The measured half of a boss's rating. The rubric, and what each line means, is in
- * .claude/skills/boss-design/references/rubric.md. Keep the anchors here in step with it.
+ * docs/BOSS_REVIEW.md. Keep the anchors here in step with it.
  *
  *   npx tsx scripts/boss-rating.mts                       every boss on Normal
  *   npx tsx scripts/boss-rating.mts SIEGE_SIPHON NORMAL   one boss, with its metrics

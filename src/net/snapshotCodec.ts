@@ -6,6 +6,7 @@ import type {
   ApproachView,
   ArenaMapId,
   ArenaToyKind,
+  BlisterImplant,
   BossDifficulty,
   BossId,
   BossRuntimeState,
@@ -32,6 +33,10 @@ function r1(n: number): number {
 
 function r2(n: number): number {
   return Math.round(n * 100) / 100;
+}
+
+function roundImplant(b: BlisterImplant): BlisterImplant {
+  return { ...b, localX: r1(b.localX), localY: r1(b.localY), worldX: r1(b.worldX), worldY: r1(b.worldY), fed: r2(b.fed) };
 }
 
 const TOY_KINDS: readonly ArenaToyKind[] = ["REEF_ROCK", "ANCHOR_PYLON"];
@@ -72,6 +77,13 @@ const CUE_KINDS: readonly SimEventCueKind[] = [
   "LUNGE_HIT",
   "GRINDER_SHRED",
   "BLISTER_EXPLODE",
+  "BLISTER_PLANT",
+  "BLISTER_SWELL",
+  "BOSS_INTERRUPT",
+  "ABILITY_WHIFF",
+  "FIN_CUT",
+  "FIN_TEAR",
+  "GAUNTLET_JAB",
   "REEF_BOUNCE",
   "SHELL_DEFLECT",
   "VOLTAIC_ZAP",
@@ -139,8 +151,8 @@ export interface SnapshotMeta {
   creatures: PackedCreatureMeta[];
 }
 
-// [cooldownTicks, maxCooldownTicks, disabledTicks, flashTicks, tipSpeed, charge, actionTicks]
-export type PackedOrganTuple = [number, number, number, number, number, number, number];
+// [cooldownTicks, maxCooldownTicks, flashTicks, tipSpeed, charge, actionTicks]
+export type PackedOrganTuple = [number, number, number, number, number, number];
 
 // [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks, surge, speedTicks, lastBreathUses, dashBoostTicks, riposteTicks], or 0 when all are zero
 export type PackedStatusTuple = [number, number, number, number, number, number, number, number, number, number];
@@ -187,6 +199,7 @@ export interface PackedSnapshot {
   ap?: ApproachView;
   es?: Array<[number, EscortView]>;
   tg?: BossTelegraph[];
+  im?: BlisterImplant[];
   rv?: Array<[number, number, number]>; // [creatureId, reviveProgressTicks, selfRevivesRemaining]
   c: PackedCreatureTuple[];
   ty: PackedToyTuple[];
@@ -266,7 +279,6 @@ export class SnapshotPacker {
       const organsCompact: PackedOrganTuple[] = c.organs.map((o) => [
         o.cooldownTicks,
         o.maxCooldownTicks,
-        o.disabledTicks,
         o.flashTicks,
         Math.round(o.tipSpeed),
         o.charge ? Math.round(o.charge) : 0,
@@ -389,6 +401,7 @@ export class SnapshotPacker {
       ...(snapshot.approach ? { ap: snapshot.approach } : {}),
       ...(escorts.length > 0 ? { es: escorts } : {}),
       ...(snapshot.telegraphs.length > 0 ? { tg: snapshot.telegraphs } : {}),
+      ...(snapshot.implants.length > 0 ? { im: snapshot.implants.map(roundImplant) } : {}),
       ...(revives.length > 0 ? { rv: revives } : {}),
       c: creatures,
       ty: arenaToys,
@@ -477,12 +490,11 @@ export class SnapshotUnpacker {
           cooldownTicks: oTuple ? oTuple[0] : 0,
           maxCooldownTicks: oTuple ? oTuple[1] : spec.cooldownTicks,
           readyPulseTicks: 0,
-          disabledTicks: oTuple ? oTuple[2] : 0,
-          flashTicks: oTuple ? oTuple[3] : 0,
-          tipSpeed: oTuple ? oTuple[4] : 0,
-          charge: oTuple ? oTuple[5] : 0,
+          flashTicks: oTuple ? oTuple[2] : 0,
+          tipSpeed: oTuple ? oTuple[3] : 0,
+          charge: oTuple ? oTuple[4] : 0,
           triggerHeld: false,
-          actionTicks: oTuple ? oTuple[6] : 0,
+          actionTicks: oTuple ? oTuple[5] : 0,
         };
       });
 
@@ -551,6 +563,7 @@ export class SnapshotUnpacker {
         rallyTicks,
         riposteTicks,
         cloakTicks,
+        ambushTicks: 0,
         lungeChargeTicks,
         lungeActive: (flags & FLAG_LUNGE_ACTIVE) !== 0,
         lungePower: 0,
@@ -648,6 +661,7 @@ export class SnapshotUnpacker {
       })),
       telegraphs: packed.tg ?? [],
       boss: packed.b ?? null,
+      implants: packed.im ?? [],
       approach: packed.ap ?? null,
       winnerId: packed.w,
       matchStatsByCreatureId: packed.ms,

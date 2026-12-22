@@ -1,6 +1,7 @@
 /** Where everything floats in the body view (docs/UI_DESIGN.md, "The body view"). Positions only, no drawing. */
 import { ALL_ORGAN_IDS, CORE_BODY_PLANS, ORGAN_SPECS } from "../../config.ts";
 import { countMaterial, getCraftRecipe, type CraftAction, type CraftRecipe } from "../../sim/economy.ts";
+import { isMadeFor } from "../../sim/loadout.ts";
 import { ALL_MATERIAL_IDS, MATERIAL_SPECS, type HuntBossId } from "../../sim/materials.ts";
 import { SKILL_MOD_IDS, SKILL_ROWS, getSkillRow, isSkillRowOpen, type SkillNode } from "../../sim/skills.ts";
 import type {
@@ -101,8 +102,9 @@ const SPOTS: Readonly<Record<SlotType, ReadonlyArray<readonly [number, number]>>
   ABILITY: [[-310, 230], [-125, 290], [70, 300], [255, 285]],
 };
 const FAR_SPOTS: Readonly<Record<SlotType, (i: number) => readonly [number, number]>> = {
-  WEAPON: (i) => [-88, -312 + i * 158],
-  ABILITY: (i) => [88, -312 + i * 158],
+  // Each class's own weapons stand on its side: the first three are Lancer's
+  WEAPON: (i) => [i < 3 ? -165 : 165, -290 + (i % 3) * 170],
+  ABILITY: (i) => [0, -312 + i * 158],
   MOBILITY: (i) => [-570 + i * 170, i === 1 ? -262 : -205],
   GUARD: (i) => [315 + i * 170, -240],
 };
@@ -127,7 +129,7 @@ export function getOwnedReach(body: CoreBodyPlanId): number {
 }
 
 export function canWear(body: CoreBodyPlanId, organ: OrganId): boolean {
-  return CORE_BODY_PLANS[body].hardpoints.some((h) => h.type === ORGAN_SPECS[organ].slot);
+  return isMadeFor(body, organ);
 }
 
 export function getWornSlot(profile: PlayerProfile, body: CoreBodyPlanId, organ: OrganId): string | undefined {
@@ -221,7 +223,9 @@ export function layoutFar(input: LayoutInput): Thing[] {
   const cy = height / 2;
   const out: Thing[] = [];
   for (const type of SLOT_TYPES) {
-    ALL_ORGAN_IDS.filter((id) => ORGAN_SPECS[id].slot === type).forEach((organ, i) => {
+    const ofType = ALL_ORGAN_IDS.filter((id) => ORGAN_SPECS[id].slot === type);
+    ofType.sort((a, b) => Number(ORGAN_SPECS[a].body === "BASTION") - Number(ORGAN_SPECS[b].body === "BASTION"));
+    ofType.forEach((organ, i) => {
       const [x, y] = FAR_SPOTS[type](i);
       const isOwned = Boolean(profile.organs[organ]);
       out.push({ kind: "organ", id: organ, organ, isOwned, x: cx + x * u, y: cy + y * u + Math.sin(time * 0.8 + i) * 3 });

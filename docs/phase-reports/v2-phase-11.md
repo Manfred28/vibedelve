@@ -1,26 +1,32 @@
-# V2 phase 11: A rating for bosses, and the Siege Siphon's second design
+# V2 phase 11: Class weapons and abilities for the right moment
 
 ## Built
-- **Rating system:** rubric in the `boss-design` skill, `scripts/boss-rating.mts` for the measured half, `?bossSheet=<BOSS_ID>` and `scripts/capture-boss-sheet.sh` for the frames. History in `docs/bosses/RATINGS.md`.
-- **Siege Siphon on every tier:** an intake that only opens while its gun is hot, guns that throw it backwards, pylons it can be rammed into, a Siege Shot that Bastion sends back, shells that land one by one, three strings, a phase 2 that changes them.
-- **Shared mechanics** as data fields: `rearShutter`, `opensRear`, `recoil`, `recoilPxPerSec`, `recoilCrash`, `barrageStepTicks`, `prowls`, `crackLabel`.
-- A new body with a silhouette per move, and a crater arena with iron pylons.
-- Three new contract checks: shutter, recoil and ram, shells.
+- **Three weapons for each class.** Lancer: Bone Spike, Recoil Spitter, Razor Fins (new). Bastion: Pincer Gauntlet (new starter), Crusher Maul, Grinder Maw. Lancer weapons have a dash strike, Bastion weapons a riposte.
+- **Four reworked abilities:** Bumper Sac interrupts, Volatile Blister is planted and fed, Voltaic Node charges by time spent moving and strikes every part, Ink Cloak leaves a double the boss attacks.
+- **Black warnings** for the set pieces at fixed boss health (Shell Fortress, Caldera Eruption, Abyssal Maw): ash that fills with black, a bone rim, crimson cracks, and a boss that blackens too. Everything else can be interrupted.
+- Art, sounds and hit effects for all of it, a new page and scene in the combat guide, and the body view sorted by class.
+- Save version 8: Bastion gets a Gauntlet as good as its Bone Spike, no organ is lost, and builds with the other class's weapon go back to the starting one.
+- Two binding design docs, `WEAPON_DESIGN.md` and `ABILITY_DESIGN.md`, linked from `AGENTS.md`.
+- Eleven new contract checks (`src/verify/arsenalChecks.ts`), and bots that play each weapon and ability its own way.
 
 ## Cut
-- Creeping Barrage. The battery break no longer removes the volley.
+- Ripostes of Bone Spike and Recoil Spitter, as Lancer cannot parry.
+- Speed-based charging of Voltaic Node, and the Blister's self-regrow timer (`disabledTicks` on organs).
+- The old orange look of arena charges and safe-ring blasts.
 
-## Measured
-- Rating on Normal: 6.1 → 8.0. The crab, unchanged: 7.4 to 7.7.
-- Fights at Expected gear, tuning and holdout: Normal 51–65s, Hard 114–137s, Nightmare 121–137s, 9 to 10 wins of 10 each. Details in `docs/bosses/siege-siphon.md`, tuning in `docs/TUNING_LOG.md`.
+## Changed from the design
+- The ink double lasts 4s instead of 2.5s, and its clock stops while the boss attacks.
+- The Maul's recovery depends on whether the slam landed and how far it was charged.
 
 ## Verification
-- Typecheck and build pass. 104 contract checks pass. Balance gate passes, 201 gated cells.
-- Looked at in the browser: every move on the sheet, the guide scene, and moments from bot fights (volley, shot, sent back, topple, ram).
+- Typecheck, build, 112 contract checks and the balance gate (201 gated cells) pass.
+- Numbers: "First tuning" in `WEAPON_DESIGN.md`, "After the redesign" in `ABILITY_DESIGN.md`, values in `TUNING_LOG.md`.
+- Looked at in the browser: the guide scene, the three black warnings, planted blister, double, open cuts, new weapon art and the body view.
 
 ## Known issues
-- **Nobody has played it.** The score comes from bots and AI reviewers.
-- Burst damage can skip most of phase 2 (one logged Bastion fight).
-- Entry gear is thinnest for Lancer: 8 of 10 wins on Hard, 7 of 10 on Nightmare.
-- A parked Bastion with perfect parries still beats Normal 5 of 20 times.
-- The approach level was only adapted to the new barrage, not looked at again.
+- **No person has played it.** Bots cannot tell whether grazing with the Fins feels fair, or whether a last-moment interrupt feels good.
+- A Bastion that stands still and parries perfectly beats the Angler in 10, 6 and 10 of 10 fights on Normal, Hard and Nightmare (7, 0 and 6 before). Report only for now.
+- Several modifier cells on the crab sit close to their limits.
+- No whole fight was played in the browser, only the den, the body view and still scenes.
+- `scripts/capture-tutorial-shots.py` was not run, as playwright is not installed here.
+- Co-op was tested in the simulation and the network checks, not between two browsers.

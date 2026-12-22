@@ -21,7 +21,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   subtitle: "Hadal Voltaic Predator",
   color: "#6366f1",
   mapId: "ANGLER_RIFT",
-  maxHp: 2310,
+  maxHp: 2400,
   difficultyHpMultOverride: { HARD: 2.3636, NIGHTMARE: 3.2182 },
   // Its short Normal fight would otherwise be won by parrying from one spot
   difficultyDamageMult: { NORMAL: 1.5 },

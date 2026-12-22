@@ -33,6 +33,17 @@ import { drawEscortStrands, drawMinorEnemy, drawPackBars } from "./bosses/minorE
 import { drawSiegeSiphonBoss } from "./bosses/siegeSiphon.ts";
 import { drawTrainingDummyBoss } from "./bosses/trainingDummy.ts";
 import type { ParticlePool } from "./particles.ts";
+import {
+  applyReelSway,
+  drawImplant,
+  drawInkDecoy,
+  drawOpenCuts,
+  drawPincerGauntlet,
+  drawRazorFins,
+  drawReadyGlow,
+  drawReelMarks,
+  drawUnstoppableBody,
+} from "./arsenalArt.ts";
 import { TELEGRAPH_STYLES } from "../sim/telegraphStyle.ts";
 import { HAZARD_EDGE_COLOR } from "../sim/telegraphStyle.ts";
 import { drawBossTelegraphs, drawParryWindowFlash, drawSlamMark } from "./telegraphs.ts";
@@ -184,6 +195,20 @@ export function drawBossBody(ctx: CanvasRenderingContext2D, boss: CreatureEntity
   }
 }
 
+/** The boss, plus what hunters did to it: it reels, blackens before an unstoppable attack, and shows open cuts. */
+function drawBossWithMarks(ctx: CanvasRenderingContext2D, boss: CreatureEntity, snapshot: SimSnapshot, timeSec: number): void {
+  const state = snapshot.boss;
+  const isReeling = state !== null && state.reelTicks > 0;
+  ctx.save();
+  if (isReeling) applyReelSway(ctx, boss, state, timeSec);
+  drawBossBody(ctx, boss, state, timeSec);
+  drawOpenCuts(ctx, boss, snapshot.creatures, timeSec);
+  ctx.restore();
+  const black = snapshot.telegraphs.find((t) => t.unstoppable && t.stage === "TELL" && t.bossCreatureId === boss.id);
+  if (black) drawUnstoppableBody(ctx, boss, black.progress, timeSec);
+  if (isReeling) drawReelMarks(ctx, boss, state, timeSec);
+}
+
 /**
  * Stateless L2 Procedural Abyssal Hunter Open-Water Canvas 2D Renderer.
  * Strictly reads `SimSnapshot` and renders; never mutates simulation state.
@@ -298,6 +323,9 @@ export function renderArenaSnapshot(
 
   opts.drawBelow?.(ctx);
 
+  const decoy = snapshot.boss?.decoy;
+  if (decoy) drawInkDecoy(ctx, decoy, snapshot, timeSec, (hunter) => drawCreature(ctx, hunter, timeSec, true));
+
   // 7. Creatures (Bosses + Minor Wave Enemies + Branching Hunters)
   const localCreature =
     localCreatureId !== undefined
@@ -308,7 +336,7 @@ export function renderArenaSnapshot(
     const c = snapshot.creatures[i];
     if (!c.alive) continue;
     if (c.isBoss) {
-      drawBossBody(ctx, c, snapshot.boss, timeSec);
+      drawBossWithMarks(ctx, c, snapshot, timeSec);
       continue;
     }
     if (c.minorEnemyKind) {
@@ -327,6 +355,7 @@ export function renderArenaSnapshot(
     drawCreature(ctx, c, timeSec, isTestDrive || Boolean(opts.hideHpBars), isLocal, isAlly);
   }
 
+  for (const implant of snapshot.implants) drawImplant(ctx, implant, timeSec);
   if (approach) drawPackBars(ctx, snapshot.creatures);
 
   // 7a. Attackers whose hit can be parried right now
@@ -856,7 +885,10 @@ function drawBossTargetReticle(
   let ty: number | null = null;
   let r = 42;
 
-  if (boss.targetCreatureId !== null) {
+  if (boss.decoy) {
+    tx = boss.decoy.x;
+    ty = boss.decoy.y;
+  } else if (boss.targetCreatureId !== null) {
     const target = snapshot.creatures.find((c) => c.id === boss.targetCreatureId && c.alive);
     if (target) {
       tx = target.x;
@@ -2042,18 +2074,18 @@ export function drawMountedOrgan(
 ): void {
   const spec = ORGAN_SPECS[organ.node.organId];
   const isFlashing = organ.flashTicks > 0;
-  const isDisabled = organ.disabledTicks > 0;
+  // A planted Blister leaves an empty socket, in which the next one grows
+  const isRegrowing = organ.node.organId === "VOLATILE_BLISTER" && organ.cooldownTicks > 0;
   const r = organ.radius;
   const isCoolingDown =
-    organ.cooldownTicks > 0 && organ.maxCooldownTicks >= 20 && !isDisabled;
+    organ.cooldownTicks > 0 && organ.maxCooldownTicks >= 20;
 
   ctx.save();
   ctx.translate(organ.worldX, organ.worldY);
   ctx.rotate(organ.worldAngle);
 
-  if (isDisabled) {
-    const regrowTotal = spec.blisterRegrowTicks ?? 360;
-    const progress = 1 - organ.disabledTicks / regrowTotal;
+  if (isRegrowing) {
+    const progress = 1 - organ.cooldownTicks / Math.max(1, organ.maxCooldownTicks);
     const budR = r * (0.42 + progress * 0.48);
     const budGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, budR);
     budGrad.addColorStop(0, "rgba(254, 202, 202, 0.35)");
@@ -2098,7 +2130,19 @@ export function drawMountedOrgan(
     ctx.restore();
   }
 
+  if (spec.slot === "ABILITY" && organ.cooldownTicks === 0 && (organ.node.organId !== "VOLTAIC_NODE" || (organ.charge ?? 0) >= 100)) {
+    drawReadyGlow(ctx, r, hexToRgb(spec.accentColor), timeSec);
+  }
+
   switch (organ.node.organId) {
+    case "PINCER_GAUNTLET":
+      drawPincerGauntlet(ctx, organ, timeSec);
+      break;
+
+    case "RAZOR_FINS":
+      drawRazorFins(ctx, organ, timeSec);
+      break;
+
     case "JET_FLAGELLA": {
       // Translucent siphon bell + 3 layered animated undulating cilia strands
       const thrustActive =
@@ -2597,7 +2641,7 @@ export function drawMountedOrgan(
     case "VOLTAIC_NODE": {
       // Kinetic Bio-Capacitor Coil — luminous indigo bulb + twin electrodes + live charge glow
       const chargeFrac = Math.max(0, Math.min(1, (organ.charge ?? 0) / 100));
-      const charged = chargeFrac >= 0.55;
+      const charged = chargeFrac >= 1;
       const pulse = 1 + Math.sin(timeSec * (charged ? 18 : 6) + index) * (charged ? 0.09 : 0.04);
 
       if (chargeFrac > 0.12) {
@@ -2965,6 +3009,11 @@ function drawOffscreenPointers(
     if (approach && !c.isPlayer && (c.immovable || Math.hypot(c.x - camera.x, c.y - camera.y) > 900)) continue;
     drawChevron(c.x, c.y, c.isBoss ? "#f97316" : c.color, false, Boolean(c.isBoss));
   }
+}
+
+function hexToRgb(hex: string): string {
+  const v = parseInt(hex.slice(1), 16);
+  return `${v >> 16}, ${(v >> 8) & 255}, ${v & 255}`;
 }
 
 function hexToRgba(hex: string, alpha: number): string {

@@ -325,7 +325,6 @@ export class ParticlePool {
 
       for (let o = 0; o < c.organs.length; o++) {
         const org = c.organs[o];
-        if (org.disabledTicks > 0) continue;
 
         // Whip-Arc Motion Smear tracking whenever organ tipSpeed exceeds 260 px/s!
         if (isNewTick) {
@@ -333,6 +332,7 @@ export class ParticlePool {
           const isWhipWeapon =
             org.node.organId === "BONE_SPIKE" ||
             org.node.organId === "BUMPER_SAC" ||
+            org.node.organId === "RAZOR_FINS" ||
             org.node.organId === "GRINDER_MAW" ||
             org.node.organId === "CRUSHER_MAUL";
           if (isWhipWeapon && org.tipSpeed >= SIM_CONFIG.whipTrailSpeedThreshold) {
@@ -765,7 +765,7 @@ export class ParticlePool {
           radius: 18,
           maxRadius: r,
           maxLife: 0.44,
-          color: "#f59e0b",
+          color: "#fb923c",
           alpha: 0.98,
           drag: 1,
           lineWidth: 8,
@@ -795,7 +795,7 @@ export class ParticlePool {
             vy: Math.sin(a) * spd,
             radius: 3.2 + this.rand() * 2.8,
             maxLife: 0.42,
-            color: "#fde68a",
+            color: "#fed7aa",
             alpha: 0.9,
             drag: 0.9,
           });
@@ -1070,6 +1070,34 @@ export class ParticlePool {
         }
         break;
       }
+      case "BOSS_INTERRUPT": {
+        // The wind-up shatters: pieces of it fly off, and a hard white ring
+        const r = cue.radius ?? 180;
+        this.burst(cue, { ring: r, ringWidth: 13, color: "#ffffff", sparks: 34, speed: 420, life: 0.6 });
+        this.burst(cue, { ring: r * 0.6, ringWidth: 8, color: "#fb923c", sparks: 0, speed: 0, life: 0.45 });
+        break;
+      }
+      case "MAUL_SLAM":
+        this.burst(cue, { ring: cue.radius ?? 60, ringWidth: 4 + cue.intensity * 4, color: cue.color ?? "#d97706", sparks: Math.round(cue.intensity * 14), speed: 230, life: 0.38 });
+        break;
+      case "BLISTER_PLANT":
+        this.burst(cue, { ring: cue.radius ?? 40, ringWidth: 5, color: "#ef4444", sparks: 8, speed: 120, life: 0.3 });
+        break;
+      case "BLISTER_SWELL":
+        this.burst(cue, { ring: cue.radius ?? 50, ringWidth: 5, color: "#fecaca", sparks: 10, speed: 150, life: 0.34 });
+        break;
+      case "ABILITY_WHIFF":
+        this.burst(cue, { ring: cue.radius ?? 60, ringWidth: 3, color: cue.color ?? "#a8a29e", sparks: 0, speed: 0, life: 0.3 });
+        break;
+      case "GAUNTLET_JAB":
+        this.burst(cue, { ring: 16 + cue.intensity * 22, ringWidth: 4, color: "#fdba74", sparks: Math.round(cue.intensity * 10), speed: 210, life: 0.24 });
+        break;
+      case "FIN_CUT":
+        this.burst(cue, { ring: 0, ringWidth: 0, color: "#a5f3fc", sparks: 9, speed: 260, life: 0.24 });
+        break;
+      case "FIN_TEAR":
+        this.burst(cue, { ring: cue.radius ?? 60, ringWidth: 7, color: "#67e8f9", sparks: Math.round(cue.intensity * 24), speed: 400, life: 0.46 });
+        break;
       case "CLOAK_NEGATE":
       case "INK_CLOAK": {
         this.spawn({
@@ -1106,6 +1134,27 @@ export class ParticlePool {
       }
       default:
         break;
+    }
+  }
+
+  /** A ring and a spray of sparks. */
+  private burst(
+    at: { x: number; y: number },
+    b: { ring: number; ringWidth: number; color: string; sparks: number; speed: number; life: number }
+  ): void {
+    if (b.ring > 0) {
+      this.spawn({
+        kind: "RING", x: at.x, y: at.y, vx: 0, vy: 0, radius: 8, maxRadius: b.ring, maxLife: b.life,
+        color: b.color, alpha: 0.96, drag: 1, lineWidth: b.ringWidth,
+      });
+    }
+    for (let i = 0; i < b.sparks; i++) {
+      const a = this.rand() * Math.PI * 2;
+      const speed = b.speed * (0.4 + this.rand() * 0.6);
+      this.spawn({
+        kind: "SPARK", x: at.x, y: at.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, radius: 2.8,
+        maxLife: b.life * (0.7 + this.rand() * 0.4), color: i % 3 === 0 ? "#ffffff" : b.color, alpha: 0.96, drag: 0.88,
+      });
     }
   }
 

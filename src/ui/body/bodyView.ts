@@ -325,6 +325,7 @@ export class BodyView {
   }
 
   private attach(organ: OrganId, wanted?: string): void {
+    if (!canWear(this.body, organ)) return;
     const profile = this.host.getProfile();
     const fitting = CORE_BODY_PLANS[this.body].hardpoints.filter((h) => h.type === ORGAN_SPECS[organ].slot);
     const worn = profile.blueprintsByBody[this.body].organs;

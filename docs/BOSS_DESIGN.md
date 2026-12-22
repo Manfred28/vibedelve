@@ -109,6 +109,7 @@ Colors are Okabe-Ito. Every cue also has a distinct shape or pattern, so color i
 | Parryable hit | Yellow `#F0E442` | Solid border; shield glyph at the impact point |
 | Unparryable damage | Vermilion `#D55E00` | Dashed border; outward chevrons |
 | Dash-through wave | Sky blue `#56B4E9` | Double-stroke ring |
+| Unstoppable: a set piece at fixed boss health | Ash filling with black, bone rim `#EDE6D6` | Bone spikes on the rim; crimson cracks that reach it on impact. The boss blackens and cracks as well |
 | Stack (co-op) | Bluish green `#009E73` | Inward arrows |
 | Spread (co-op) | Orange `#E69F00` | Outward arrows |
 | Lingering hazard | Reddish purple `#CC79A7` | Solid edge with teeth pointing in; no dashes, arrows or fill |
@@ -116,13 +117,15 @@ Colors are Okabe-Ito. Every cue also has a distinct shape or pattern, so color i
 | Parry timing | Yellow | The attacking part flashes yellow exactly when the perfect window opens |
 
 - Yellow means "you may parry this" and nothing else: never on unparryable moves, effects or particles.
+- Black means "nothing cancels this". It comes from data (`atHpFracs`), and every other wind-up can be interrupted by an ability, so no move may depend on always finishing. What can be cancelled is in [`ABILITY_DESIGN.md`](ABILITY_DESIGN.md).
+- An unstoppable move can still be parryable: the floor stays black, and the attacker flashes yellow in the parry window.
 - Telegraphs render above water, particles and organs.
 - A fill always means "this area, when the fill reaches the border". A travelling ring therefore fills only its launch ring, and shows its full reach as an outline with outward arrows.
 - **A warning asks for what this player should do.** A co-op move aimed at a lone hunter looks and sounds like `MOVE_OUT`.
 - **Warnings and hazards never look alike.** Anything that stays on the floor uses the hazard edge, whatever its theme color.
 - **Contrast.** A new warning has at least 1.25:1 luminance contrast with the arena floor and its filled part 1.7:1. Warm floors hide vermilion, so check a new arena before drawing its art.
 - A volley shows its firing lane for as long as it fires. The aim must turn slower than a hunter can circle.
-- **Audio cues are required:** one wind-up sound per answer (parry, leave, dash through, stack, spread), a short rising tone when a perfect window opens, in sync with the flash, and a distinct crunch for every part break. No two may be confused.
+- **Audio cues are required:** one wind-up sound per answer (parry, leave, dash through, stack, spread, unstoppable), a short rising tone when a perfect window opens, in sync with the flash, and a distinct crunch for every part break. No two may be confused.
 
 ## Tiers
 
@@ -217,6 +220,8 @@ Only your eyes can check these. Look at the frames without the telegraphs in min
 - Is anything yellow that cannot be parried?
 - Does anything the boss draws hide its parts, its weak point or a warning?
 - Can you tell at a glance what in the arena is solid, what hurts and what is only scenery?
+
+These are the minimum. How good a boss is, and how to have it rated, is in [`BOSS_REVIEW.md`](BOSS_REVIEW.md).
 
 ## What the code does today
 

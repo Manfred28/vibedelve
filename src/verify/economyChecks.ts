@@ -140,7 +140,7 @@ function checkRecipes(): void {
     assert(!getCraftRecipe(id, owned, "RANK") && !getCraftRecipe(id, owned, "LEVEL") && !getCraftRecipe(id, owned, "APEX"), `${id}: a finished organ has no upgrades`);
     assert(!getCraftRecipe(id, { rank: 2, ilvl: 1, isApex: false }, "APEX"), `${id}: Apex needs rank 3`);
   }
-  assert(pool.CARAPACE_TYRANT === 4 && pool.SIEGE_SIPHON === 5 && pool.ABYSSAL_ANGLER === 4, `Organs per boss: ${JSON.stringify(pool)}`);
+  assert(pool.CARAPACE_TYRANT === 5 && pool.SIEGE_SIPHON === 5 && pool.ABYSSAL_ANGLER === 5, `Organs per boss: ${JSON.stringify(pool)}`);
 
   // Counters a boss file relies on must be craftable from earlier hunts
   LINEAR_HUNT_STEPS.forEach((step, i) => {
@@ -246,7 +246,7 @@ function checkRanksAndApex(): void {
 
   // Breaker: the same hit staggers more; Hunger: a hit heals
   const hit = (weapon: OrganId, isApex: boolean) => {
-    const sim = arena(withItem(buildLoadoutBlueprint("LANCER", { weapon }), { isApex }));
+    const sim = arena(withItem(buildLoadoutBlueprint(ORGAN_SPECS[weapon].body!, { weapon }), { isApex }));
     const p = sim.getPlayer();
     const boss = sim.getBoss()!;
     sim.applyDamage(p, 60, { kind: "CORE", organIndex: null, organId: null }, boss.x, boss.y, boss);
@@ -260,7 +260,7 @@ function checkRanksAndApex(): void {
 
 function checkMigration(): void {
   const starter = createDefaultProfile();
-  assert(Object.keys(starter.organs).sort().join() === "BONE_SPIKE,CHITIN_PLATE,JET_FLAGELLA", "A new profile owns the three starter organs");
+  assert(Object.keys(starter.organs).sort().join() === "BONE_SPIKE,CHITIN_PLATE,JET_FLAGELLA,PINCER_GAUNTLET", "A new profile owns the four starter organs");
   const wanted = buildLoadoutBlueprint("LANCER", { weapon: "BONE_SPIKE", ability1: "VOLTAIC_NODE", mobility1: "JET_FLAGELLA" });
   assert(bindBlueprintToOwned(wanted, starter.organs).organs.length === 2, "Organs that are not owned cannot be equipped");
 
@@ -272,7 +272,7 @@ function checkMigration(): void {
   });
   assert(
     broken.schemaVersion === CURRENT_PROFILE_SCHEMA_VERSION && broken.activeBody === "LANCER" && broken.essenceByBody.LANCER.unspent === 0 &&
-      Object.keys(broken.organs).length === 3 && broken.progressionStep === 9,
+      Object.keys(broken.organs).length === 4 && broken.progressionStep === 9,
     "A corrupted save must fall back to safe values"
   );
 
@@ -286,7 +286,7 @@ function checkMigration(): void {
     firstClears: ["CARAPACE_TYRANT:NORMAL"],
     selectedSkills: { DRIFTER: ["drifter_r1_well"] },
   });
-  assert(fromV1.activeBody === "LANCER" && Object.keys(fromV1.organs).length === 3, "A v1 Drifter save must load as a Lancer");
+  assert(fromV1.activeBody === "LANCER" && Object.keys(fromV1.organs).length === 4, "A v1 Drifter save must load as a Lancer");
   assert(fromV1.essenceByBody.LANCER.unspent === 100 + value(1, 1) + value(2, 2), "Cut organs must be refunded");
   assert(migratePlayerProfile(fromV1).essenceByBody.LANCER.unspent === fromV1.essenceByBody.LANCER.unspent, "Loading a migrated save must not refund twice");
 
@@ -341,7 +341,30 @@ function checkMigration(): void {
   assert(fromV4.clearsByBody.BASTION.length === 5 && fromV4.clearsByBody.LANCER.length === 5, "Shared v4 clears must count for both classes");
   assert(Object.keys(fromV4.skills.LANCER).length === 3, "v4 skill picks must survive");
 
-  for (const profile of [fromV1, fromV2, fromV3, fromV4, fromV6, getGearProfile("BASTION", "ABYSSAL_ANGLER", "NIGHTMARE", "EXPECTED")]) {
+  // v7: weapons were shared. The Gauntlet copies the Spike, and each class keeps only its own weapons
+  const { PINCER_GAUNTLET: _new, ...sharedOrgans } = fromV4.organs;
+  const spikeV7 = { rank: 2, ilvl: 3, isApex: false } as const;
+  const v7Build = (body: "LANCER" | "BASTION", weapon: OrganId) => {
+    const starting = createDefaultProfile().blueprintsByBody[body];
+    return { ...starting, organs: starting.organs.map((o) => (o.nodeId === "weapon" ? { ...o, organId: weapon } : o)) };
+  };
+  const loadV7 = (lancer: OrganId, bastion: OrganId) =>
+    migratePlayerProfile({
+      ...fromV4,
+      schemaVersion: 7,
+      organs: { ...sharedOrgans, BONE_SPIKE: spikeV7, CRUSHER_MAUL: { rank: 1, ilvl: 1, isApex: false }, RECOIL_SPITTER: { rank: 1, ilvl: 1, isApex: false } },
+      blueprintsByBody: { LANCER: v7Build("LANCER", lancer), BASTION: v7Build("BASTION", bastion) },
+    });
+  const weaponOf = (p: PlayerProfile, body: "LANCER" | "BASTION") => p.blueprintsByBody[body].organs.find((o) => o.nodeId === "weapon");
+  const fromV7 = loadV7("CRUSHER_MAUL", "BONE_SPIKE");
+  assert(JSON.stringify(fromV7.organs.PINCER_GAUNTLET) === JSON.stringify(spikeV7), "The Gauntlet must be as good as the v7 Bone Spike");
+  assert(fromV7.organs.CRUSHER_MAUL && fromV7.organs.RECOIL_SPITTER, "No weapon may be lost in the split");
+  assert(weaponOf(fromV7, "LANCER")?.organId === "BONE_SPIKE" && weaponOf(fromV7, "BASTION")?.organId === "PINCER_GAUNTLET", "Foreign weapons must give way to the starting one");
+  assert(weaponOf(fromV7, "BASTION")?.rank === 2, "The new weapon must be bound to its owned rank");
+  const keeps = loadV7("RECOIL_SPITTER", "CRUSHER_MAUL");
+  assert(weaponOf(keeps, "LANCER")?.organId === "RECOIL_SPITTER" && weaponOf(keeps, "BASTION")?.organId === "CRUSHER_MAUL", "A weapon of the right class must stay equipped");
+
+  for (const profile of [fromV1, fromV2, fromV3, fromV4, fromV6, fromV7, getGearProfile("BASTION", "ABYSSAL_ANGLER", "NIGHTMARE", "EXPECTED")]) {
     assert(
       JSON.stringify(migratePlayerProfile(JSON.parse(JSON.stringify(profile)))) === JSON.stringify(profile),
       "Loading a current save must not change it"
@@ -357,5 +380,5 @@ export function runEconomyChecks(): void {
   runCheck("Economy: Essence curves and the ceiling per tier", checkEssence);
   runCheck("Economy: skill rows, free respec, modifier slots and partner modifiers", checkSkillSelection);
   runCheck("Economy: rank upgrades and Apex traits work", checkRanksAndApex);
-  runCheck("Economy: saves migrate from v1 to v4", checkMigration);
+  runCheck("Economy: saves migrate from every version", checkMigration);
 }

@@ -47,7 +47,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   subtitle: "Thermal Caldera Artillery",
   color: "#ef4444",
   mapId: "SIPHON_CALDERA",
-  maxHp: 1600,
+  maxHp: 1745,
   difficultyHpMultOverride: { HARD: 3.2, NIGHTMARE: 4.2 },
   coreRadius: 70,
   moveSpeed: 0, // It prowls instead
@@ -56,6 +56,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   rearWeakArcRad: (108 * Math.PI) / 180,
   shellDamageMult: 0.3,
   weakPointDamageMult: 2.1,
+  crackedDamageMult: 1, // The open intake stays worth the walk
   rearShutter: { jamPartId: "siphon_mortar_battery" },
   recoilCrash: { stunTicks: 120, stagger: 34, sinkTicks: 900 },
   staggeredDamageMult: 2,
@@ -66,9 +67,9 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   // Its short Normal fight could otherwise be won by parrying from one spot
   difficultyDamageMult: { NORMAL: 1.4 },
   coopHpMultByDifficulty: {
-    NORMAL: 2.8,
-    HARD: 2.6,
-    NIGHTMARE: 2.7,
+    NORMAL: 2.3,
+    HARD: 2.1,
+    NIGHTMARE: 2.2,
   },
   breakables: [
     {
@@ -124,13 +125,13 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       id: "siphon_blister_pop",
       name: "Blister Pop",
       answer: "MOVE_OUT",
-      parryable: true,
+      parryable: false,
       rangeBand: "CLOSE",
       weight: 0.8,
       cooldownTicks: 420,
-      tellTicks: 36,          // 600ms
-      hardTellTicks: 36,      // 600ms
-      nightmareTellTicks: 30, // 500ms
+      tellTicks: 44,          // 733ms
+      hardTellTicks: 44,      // 733ms
+      nightmareTellTicks: 40, // 667ms
       activeTicks: 10,
       recoveryTicks: 56,
       shape: "CIRCLE",
@@ -138,7 +139,6 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       damageFrac: 0.15,
       knockbackSpeed: 420,
       staggerOnPerfectParry: 18,
-      riposteMult: 0.5,
       comboFollowUpMoveId: "siphon_thermal_stack", // Nightmare: Blister Pop chains into Thermal Vent!
       comboMinDifficulty: "NIGHTMARE",
     },
@@ -217,6 +217,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       opensRear: "RECOVERY",
       parryCracksShellTicks: 140, // 2.3s
       crackLabel: "SENT BACK!",
+      riposteMult: 0.6, // Full from Hard on
     },
     {
       id: "siphon_thermal_stack",
@@ -273,8 +274,8 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   stringShare: 0.8,
   markerTicks: { NORMAL: 40, HARD: 36, NIGHTMARE: 32 },
   intendedCounters: {
-    HARD: ["RECOIL_SPITTER", "PIERCING_LUNGE", "GRAPPLE", "THORN_BUCKLER"],
-    NIGHTMARE: ["RECOIL_SPITTER", "PIERCING_LUNGE", "GRAPPLE", "THORN_BUCKLER"],
+    HARD: ["RECOIL_SPITTER", "CRUSHER_MAUL", "PIERCING_LUNGE", "GRAPPLE", "THORN_BUCKLER"],
+    NIGHTMARE: ["RECOIL_SPITTER", "CRUSHER_MAUL", "PIERCING_LUNGE", "GRAPPLE", "THORN_BUCKLER"],
   },
   tiers: {
     // Phase 2, on every tier: the gun comes loose
@@ -294,6 +295,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
         siphon_pylon_relocate: { whenCrowded: { radiusPx: 260, ticks: 780 } },
         siphon_suppressing_volley: { volley: HARD_VOLLEY },
         siphon_siege_barrage: { pools: { kind: "THERMAL", ticks: 360, armTicks: 40, radiusFrac: 0.6 } },
+        siphon_siege_shot: { riposteMult: 1 },
       },
       phase2: { moveChanges: { siphon_suppressing_volley: { volley: loosen(HARD_VOLLEY) } } },
     },

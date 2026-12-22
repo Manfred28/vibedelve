@@ -53,6 +53,15 @@ export function getParryCounterMult(body: CreatureEntity): number {
   return base ? base + ((organ!.rank ?? 1) - 1) * SIM_CONFIG.parryCounterMultPerRank : 1;
 }
 
+/** Some weapons take both arms: no guard while they are raised, swinging, or biting. */
+function areArmsBusy(body: CreatureEntity): boolean {
+  return body.organs.some((o) => {
+    const { dropsGuard } = ORGAN_SPECS[o.node.organId];
+    if (dropsGuard === "SWING") return Boolean(o.charge) || o.actionTicks > 0;
+    return dropsGuard === "ATTACHED" && o.actionTicks > 0;
+  });
+}
+
 /**
  * Advances the guard by one tick. A press raises it; a tap keeps it up through the good window;
  * holding keeps it up as a weaker block. Lowering a guard that stopped nothing is a whiff.
@@ -62,8 +71,10 @@ export function stepCreatureGuard(
   held: boolean
 ): "RAISED" | "WHIFFED" | null {
   const params = getGuardParams(body);
-  const justPressed = held && !body.guardWasPressed;
-  body.guardWasPressed = held;
+  // A press during a swing or a bite counts once the arms are free, for as long as it is held
+  const isBusy = body.guardTicks === 0 && areArmsBusy(body);
+  const justPressed = held && !body.guardWasPressed && !isBusy;
+  body.guardWasPressed = held && (!isBusy || body.guardWasPressed);
   if (body.guardLockoutTicks > 0) body.guardLockoutTicks--;
   if (!params) return null;
 

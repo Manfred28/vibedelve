@@ -17,6 +17,7 @@ import type {
   CoreBodyPlanId,
   CreatureBlueprint,
   CreatureEntity,
+  MountedOrganState,
   PlayerModifiers,
   SimSnapshot,
 } from "../sim/types.ts";
@@ -266,30 +267,110 @@ const RIM_MARGIN = 185;
 /** Farther than this from the target, a step that ends in a speed burst is worth spending on the chase. */
 const CHASE_STEP_DIST = 330;
 
-/** Slot buttons: the weapon in reach, abilities up close, Piercing Lunge from a safe moment. */
+/** Slot buttons: each weapon the way it is meant to be played, and abilities saved for their moment. */
 function useSlots(
+  snap: SimSnapshot,
   p: CreatureEntity,
   dist: number,
   targetRadius: number,
   isSafe: boolean,
-  wantGuard: boolean
+  wantGuard: boolean,
+  /** How old `snap` is. */
+  delayTicks = 0
 ): Partial<ControlInput> {
   const isGuardian = CORE_BODY_PLANS[p.coreBodyPlan].guard !== null;
-  const wantAbility = dist - targetRadius < 130;
-  const isCharging = p.lungeChargeTicks > 0;
-  const maul = p.organs.find((o) => o.node.organId === "CRUSHER_MAUL");
-  const isMaulReady = (maul?.charge ?? 0) >= 100 && dist - targetRadius < 80;
-  const spike = p.organs.find((o) => o.node.organId === "BONE_SPIKE");
-  const isSpikeReady = (spike?.charge ?? 0) >= 100 && dist - targetRadius < 115;
-  const weapon = p.organs.find((o) => ORGAN_SPECS[o.node.organId].slot === "WEAPON");
-  // Taps the button until the riposte lands
-  const riposteTap = p.riposteTicks > 0 && dist - targetRadius < 170 ? !weapon?.triggerHeld : null;
-  return {
-    firePrimary: riposteTap ?? (maul ? !isMaulReady : spike ? !isSpikeReady : dist - targetRadius < 85),
-    altFire: isGuardian ? wantGuard : wantAbility,
-    slotQ: isGuardian && wantAbility,
-    slotE: isGuardian ? wantAbility : isCharging ? p.lungeChargeTicks < 38 : isSafe && dist < 320,
+  const gap = dist - targetRadius;
+  const press = (slotId: string): boolean => {
+    const organ = p.organs.find((o) => o.node.nodeId === slotId);
+    return organ !== undefined && wantsAbility(snap, p, organ, gap, delayTicks);
   };
+  const isCharging = p.lungeChargeTicks > 0;
+  return {
+    firePrimary: wantsWeapon(snap, p, gap, wantGuard, delayTicks),
+    altFire: isGuardian ? wantGuard : press("ability1"),
+    slotQ: isGuardian && press("ability1"),
+    slotE: isGuardian ? press("ability2") : isCharging ? p.lungeChargeTicks < 38 : isSafe && dist < 320,
+  };
+}
+
+function isBossOpen(snap: SimSnapshot): boolean {
+  const bs = snap.boss;
+  return !bs || bs.stage === "RECOVERY" || bs.stage === "STAGGERED" || bs.reelTicks > 0;
+}
+
+function wantsWeapon(snap: SimSnapshot, p: CreatureEntity, gap: number, wantGuard: boolean, delayTicks: number): boolean {
+  const weapon = p.organs.find((o) => ORGAN_SPECS[o.node.organId].slot === "WEAPON");
+  if (!weapon) return false;
+  // Taps the button until the riposte lands
+  if (p.riposteTicks > 0 && gap < 170) return !weapon.triggerHeld;
+  const isFull = (weapon.charge ?? 0) >= 100;
+  // A parry is coming up, so both arms have to be free
+  const needsGuard = wantGuard || snap.telegraphs.some((tg) => tg.parryable && isInTelegraph(p, tg, 40) && (getTellTicksLeft(snap, tg) ?? 99) - delayTicks < 34);
+  switch (weapon.node.organId) {
+    case "BONE_SPIKE":
+      return !(isFull && gap < 115);
+    case "CRUSHER_MAUL":
+      // Raising it takes the guard and the legs, so not with an attack coming
+      if (snap.telegraphs.some((tg) => isInTelegraph(p, tg, 60))) return false;
+      return !(isFull && gap < 80);
+    case "GRINDER_MAW":
+      return gap < 85 && !needsGuard;
+    case "RECOIL_SPITTER":
+      return gap < 330;
+    default:
+      return gap < 95;
+  }
+}
+
+function wantsAbility(snap: SimSnapshot, p: CreatureEntity, organ: MountedOrganState, gap: number, delayTicks: number): boolean {
+  if (organ.cooldownTicks > 0) return false;
+  const bs = snap.boss;
+  const isFightingEscorts = snap.creatures.some((c) => c.minorEnemyKind && c.alive);
+  switch (organ.node.organId) {
+    case "BUMPER_SAC": {
+      if (isFightingEscorts && gap < 60) return true;
+      const tg = snap.telegraphs.find((t) => t.stage === "TELL" && t.bossCreatureId === bs?.creatureId);
+      const left = tg ? getTellTicksLeft(snap, tg) : null;
+      if (!bs || !tg || left === null || tg.unstoppable || bs.interruptImmuneTicks > 0 || gap > 150) return false;
+      // A guard already answers what can be parried
+      if (CORE_BODY_PLANS[p.coreBodyPlan].guard && tg.parryable) return false;
+      return left - delayTicks < 24;
+    }
+    case "VOLATILE_BLISTER":
+      return gap < 90 && (bs?.stage === "STAGGERED" || (bs?.reelTicks ?? 0) > 0 || (bs?.stage === "RECOVERY" && bs.stageTicksRemaining > 40));
+    case "VOLTAIC_NODE":
+      return (organ.charge ?? 0) >= 100 && gap < 260;
+    case "INK_CLOAK":
+      return snap.telegraphs.some((t) => isInTelegraph(p, t, 10) && (getTellTicksLeft(snap, t) ?? 99) - delayTicks < 14);
+    default:
+      return false;
+  }
+}
+
+/** Weapons that are not for standing in front of the boss: the Fins circle it, the Spitter keeps its range. */
+function steerForWeapon(
+  p: CreatureEntity,
+  boss: CreatureEntity | undefined,
+  plan: FightPlan,
+  orbitSign: number,
+  move: { x: number; y: number }
+): boolean {
+  const weapon = p.organs.find((o) => ORGAN_SPECS[o.node.organId].slot === "WEAPON");
+  const organId = weapon?.node.organId;
+  if (!boss || (organId !== "RAZOR_FINS" && organId !== "RECOIL_SPITTER")) return false;
+  const ang = Math.atan2(p.y - boss.y, p.x - boss.x);
+  const err = wrapAngleRad(plan.angle - ang);
+  const isFins = organId === "RAZOR_FINS";
+  // Back and forth across the soft side
+  const heading = Math.sign(-Math.sin(ang) * p.vx + Math.cos(ang) * p.vy) || orbitSign;
+  const side = Math.abs(err) > 0.7 ? Math.sign(err) : isFins ? heading : orbitSign * 0.25;
+  const wantR = boss.coreRadius + p.coreRadius + (isFins ? 16 : 130);
+  const gapOff = wantR - Math.hypot(p.x - boss.x, p.y - boss.y);
+  const radial = Math.max(-1, Math.min(1, gapOff / (isFins ? 45 : 90)));
+  move.x = -Math.sin(ang) * side + Math.cos(ang) * radial;
+  move.y = Math.cos(ang) * side + Math.sin(ang) * radial;
+  // A full set of cuts is worth a dash
+  return isFins && (weapon!.charge ?? 0) >= 80 && p.dashCharges > 0 && Math.abs(gapOff) < 40;
 }
 
 export function computeHunterBotInput(
@@ -456,6 +537,11 @@ export function computeHunterBotInput(
     }
   }
 
+  const styled = { x: moveX, y: moveY };
+  const wantsTear = minors.length === 0 && plan !== null && steerForWeapon(p, boss, plan, orbitSign, styled);
+  moveX = styled.x;
+  moveY = styled.y;
+
   // Rim & Urchin-Bed safety margin
   const rCenter = Math.hypot(p.x, p.y);
   if (rCenter > snap.arenaRadius - RIM_MARGIN) {
@@ -610,6 +696,8 @@ export function computeHunterBotInput(
     }
   }
 
+  if (wantsTear && !inImmediateDanger) wantDash = true;
+
   // Body-specific tactical dash usage ONLY during guaranteed safe RECOVERY / STAGGERED windows!
   if (!inImmediateDanger && boss) {
     if (
@@ -646,6 +734,7 @@ export function computeHunterBotInput(
     moveY,
     dash: wantDash,
     ...useSlots(
+      snap,
       p,
       dist,
       targetRadius,
@@ -710,6 +799,7 @@ export function computeRealisticHunterBotInput(
   let moveX = perpX * 0.7;
   let moveY = perpY * 0.7;
   let wantDash = false;
+  let wantsTear = false;
   let wantGuard = false;
   let aimX = targetX;
   let aimY = targetY;
@@ -761,6 +851,10 @@ export function computeRealisticHunterBotInput(
         moveY = dirY * 0.9 + perpY * 0.25;
       }
     }
+    const styled = { x: moveX, y: moveY };
+    wantsTear = steerForWeapon(liveSelf, boss, plan, strafeDir, styled);
+    moveX = styled.x;
+    moveY = styled.y;
   }
 
   // Rim safety
@@ -899,6 +993,8 @@ export function computeRealisticHunterBotInput(
     moveY = zoneEscY / zl;
   }
 
+  if (wantsTear && !inDanger && !bolt) wantDash = true;
+
   // A step that starts a speed burst also closes distance, when no zone or wave needs it
   if (
     CORE_BODY_PLANS[liveSelf.coreBodyPlan].dashBoost &&
@@ -928,11 +1024,13 @@ export function computeRealisticHunterBotInput(
     moveY,
     dash: wantDash,
     ...useSlots(
+      delayedSnap,
       liveSelf,
       dist,
       targetRadius,
       !inDanger && (delayedSnap.boss?.stage === "RECOVERY" || delayedSnap.boss?.stage === "STAGGERED"),
-      wantGuard
+      wantGuard,
+      delayTicks
     ),
     aimWorldX: aimX,
     aimWorldY: aimY,

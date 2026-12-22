@@ -77,14 +77,14 @@ const TUNED_TIERS: ReadonlyArray<{
 /** The named check must not ask for one build: three full loadouts per class have to pass it. */
 const FORTRESS_LOADOUTS: Record<(typeof CLASSES)[number], readonly Loadout[]> = {
   LANCER: [
-    { weapon: "CRUSHER_MAUL", mobility1: "JET_FLAGELLA", mobility2: "PIERCING_LUNGE", ability1: "VOLATILE_BLISTER" },
+    { weapon: "RECOIL_SPITTER", mobility1: "JET_FLAGELLA", mobility2: "PIERCING_LUNGE", ability1: "VOLATILE_BLISTER" },
     { weapon: "BONE_SPIKE", mobility1: "JET_FLAGELLA", mobility2: "PIERCING_LUNGE", ability1: "VOLTAIC_NODE" },
     { weapon: "BONE_SPIKE", mobility1: "JET_FLAGELLA", mobility2: "GRAPPLE", ability1: "VOLATILE_BLISTER" },
   ],
   BASTION: [
     { weapon: "GRINDER_MAW", guard: "CHITIN_PLATE", ability1: "BUMPER_SAC", ability2: "VOLATILE_BLISTER" },
-    { weapon: "BONE_SPIKE", guard: "CHITIN_PLATE", ability1: "VOLTAIC_NODE", ability2: "VOLATILE_BLISTER" },
-    { weapon: "BONE_SPIKE", guard: "CHITIN_PLATE", ability1: "VOLATILE_BLISTER", ability2: "INK_CLOAK" },
+    { weapon: "CRUSHER_MAUL", guard: "CHITIN_PLATE", ability1: "VOLTAIC_NODE", ability2: "VOLATILE_BLISTER" },
+    { weapon: "PINCER_GAUNTLET", guard: "CHITIN_PLATE", ability1: "VOLATILE_BLISTER", ability2: "INK_CLOAK" },
   ],
 };
 

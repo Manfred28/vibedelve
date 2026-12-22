@@ -14,6 +14,7 @@ import {
   createStarterBlueprint,
   equipOrgan,
   getEquipError,
+  isMadeFor,
   normalizeBlueprint,
 } from "./loadout.ts";
 import { getEffectiveOrganPowerMult } from "./organPower.ts";
@@ -43,7 +44,7 @@ import type {
 } from "./types.ts";
 
 export const PROFILE_STORAGE_KEY = "abyssal_hunter_profile_v1";
-export const CURRENT_PROFILE_SCHEMA_VERSION = 7;
+export const CURRENT_PROFILE_SCHEMA_VERSION = 8;
 
 export interface HuntStepDef {
   stepIndex: number;
@@ -370,7 +371,9 @@ function convertFreeformBlueprint(raw: CreatureBlueprint, body: CoreBodyPlanId):
  * drops and skill points with crafting and boss-gated skill rows (old picks are dropped; choosing is free),
  * v4 -> v5 counts clears per class (both classes keep the shared clears made so far),
  * v5 -> v6 counts kills per hunt (a cleared hunt starts at one) and remembers paid-out prizes,
- * v6 -> v7 gives each class its own Essence (both keep the shared Essence saved and spent so far).
+ * v6 -> v7 gives each class its own Essence (both keep the shared Essence saved and spent so far),
+ * v7 -> v8 makes weapons belong to a class: Bastion gets a Pincer Gauntlet as good as its Bone Spike was,
+ * and a build with the other class's weapon goes back to its starting one.
  */
 export function migratePlayerProfile(raw: unknown): PlayerProfile {
   const defaults = createDefaultProfile();
@@ -392,13 +395,17 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
   } else if (Array.isArray(obj.inventory)) {
     ({ organs, refund } = convertInventory(obj.inventory));
   }
+  if (version < 8 && organs.BONE_SPIKE) organs.PINCER_GAUNTLET = { ...organs.BONE_SPIKE };
   organs = { ...defaults.organs, ...organs };
 
   const migrateBlueprint = (body: CoreBodyPlanId): CreatureBlueprint => {
     const saved = obj.blueprintsByBody?.[body];
     if (!saved || !Array.isArray(saved.organs)) return defaults.blueprintsByBody[body];
     const blueprint = version >= 3 ? saved : convertFreeformBlueprint(saved, body);
-    return { ...blueprint, coreBodyPlan: body };
+    const isForeign = blueprint.organs.some((o) => o?.nodeId === "weapon" && ORGAN_SPECS[o.organId] && !isMadeFor(body, o.organId));
+    return isForeign && version < 8
+      ? equipOrgan({ ...blueprint, coreBodyPlan: body }, "weapon", STARTER_LOADOUTS[body].weapon!)
+      : { ...blueprint, coreBodyPlan: body };
   };
 
   const materials: MaterialStock = {};

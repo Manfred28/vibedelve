@@ -19,6 +19,8 @@ const TELL_VOICES: Record<TelegraphMeaning, TellVoice> = {
   // Two voices closing in on each other, or drifting apart
   STACK: { wave: "sine", gain: 0.15, notes: [{ from: 200, to: 300, at: 0, dur: 0.42 }, { from: 440, to: 300, at: 0, dur: 0.42 }] },
   SPREAD: { wave: "sine", gain: 0.15, notes: [{ from: 300, to: 200, at: 0, dur: 0.42 }, { from: 300, to: 440, at: 0, dur: 0.42 }] },
+  // Two low, slow tolls, a semitone apart: nothing stops this one
+  UNSTOPPABLE: { wave: "square", gain: 0.11, notes: [{ from: 65, to: 62, at: 0, dur: 0.7 }, { from: 69, to: 58, at: 0.35, dur: 0.8 }] },
 };
 
 /** Cues carry the telegraph color, and every meaning has its own. */
@@ -262,6 +264,33 @@ export class SoundEngine {
         break;
       case "BLISTER_EXPLODE":
         if (this.canTrigger(cue.kind, 0.1)) this.synthBlisterDrop(gainScale * 1.1);
+        break;
+      case "BLISTER_PLANT":
+        if (this.canTrigger(cue.kind, 0.1)) this.synthFleshHit(gainScale);
+        break;
+      case "BLISTER_SWELL":
+        if (this.canTrigger(cue.kind, 0.1)) this.synthEvadeChime(gainScale * 0.8);
+        break;
+      case "BOSS_INTERRUPT":
+        if (this.canTrigger(cue.kind, 0.2)) {
+          this.synthBlisterDrop(gainScale);
+          this.synthParryGong(gainScale * 0.9);
+        }
+        break;
+      case "ABILITY_WHIFF":
+        if (this.canTrigger(cue.kind, 0.2)) this.synthThud(gainScale * 0.6);
+        break;
+      case "FIN_CUT":
+        if (this.canTrigger(cue.kind, 0.06)) this.synthSpikeClang(gainScale * 0.5);
+        break;
+      case "FIN_TEAR":
+        if (this.canTrigger(cue.kind, 0.1)) {
+          this.synthFleshHit(gainScale * 1.2);
+          this.synthLimbSever(gainScale * 0.6);
+        }
+        break;
+      case "GAUNTLET_JAB":
+        if (this.canTrigger(cue.kind, 0.05)) this.synthFleshHit(gainScale * 0.9);
         break;
       case "PARRY_WINDOW":
         if (this.canTrigger(cue.kind, 0.1)) this.synthParryWindow(gainScale);

@@ -15,6 +15,7 @@ import { SKILL_CONFIG } from "./skills.ts";
 import { DIFFICULTY_ORDER } from "./bosses/registry.ts";
 import { leavePools, leaveTrench } from "./arenaHazards.ts";
 import { getMuzzle, stepVolley } from "./bossFire.ts";
+import { isUnstoppable, noteAttackOver, stepDecoy } from "./abilityEffects.ts";
 import { getMarkerTicks, getTellTicks } from "./moveTiming.ts";
 import { getBeatSpec, getNextBeat, isInTier, isMoveDisabledByBreakable, pickString, type BossBeat } from "./bossStrings.ts";
 import { CLOSE_IN_GAP_PX, prowlAroundTarget, skitterToTarget, slideBoss, startBossCarry, startBossRecoil, stepBossSlide, walkBoss } from "./bossMovement.ts";
@@ -35,6 +36,9 @@ function selectBossTarget(
   if (alivePlayers.length === 0) {
     return { x: boss.x - 200, y: boss.y, creatureId: null };
   }
+  // An ink double takes the hunters' place until the trick is over
+  const decoy = sim.bossState?.decoy;
+  if (decoy) return { x: decoy.x, y: decoy.y, creatureId: null };
   const challenger = alivePlayers.find((c) => c.id === sim.bossForcedTargetId) ?? sim.getChallenger();
   if (alivePlayers.length === 1 || challenger) {
     const p = challenger ?? alivePlayers[0];
@@ -464,7 +468,7 @@ export function startBossMove(
     move.shape === "TARGET_ZONE" ? sim.bossLockedTargetY : boss.y,
     1.05,
     move.radius,
-    getTelegraphStyle({ parryable: move.parryable, answer }).color,
+    getTelegraphStyle({ parryable: move.parryable, answer, unstoppable: isUnstoppable(move) }).color,
     move.name,
     boss.id
   );
@@ -714,6 +718,7 @@ function stepBossGuard(sim: ArenaSimulation, boss: CreatureEntity, spec: BossSpe
   }
   bs.guardRaised =
     bs.stage === "IDLE" &&
+    bs.reelTicks <= 0 &&
     bs.guardOpenTicks <= 0 &&
     getGuardBrokenFrac(bs, guard) < 1 &&
     sim.getPlayers().some((p) => {
@@ -725,7 +730,7 @@ function stepBossGuard(sim: ArenaSimulation, boss: CreatureEntity, spec: BossSpe
 
 const COMBO_COOLDOWN_TICKS = 390;
 
-function endCombo(sim: ArenaSimulation): void {
+export function endCombo(sim: ArenaSimulation): void {
   if (sim.bossComboSteps > 0) sim.bossComboCooldownTicks = COMBO_COOLDOWN_TICKS;
   sim.bossComboSteps = 0;
 }
@@ -772,6 +777,9 @@ function stepBossTick(sim: ArenaSimulation): void {
   if (bs.challengeTicks > 0) bs.challengeTicks--;
   if (bs.rearWidenTicks > 0) bs.rearWidenTicks--;
   if (bs.shellCrackedTicks > 0) bs.shellCrackedTicks--;
+  if (bs.interruptImmuneTicks > 0) bs.interruptImmuneTicks--;
+  if (bs.armorWornTicks > 0) bs.armorWornTicks--;
+  stepDecoy(sim);
   bs.rearWeakArcRad =
     spec.rearWeakArcRad + (bs.rearWidenTicks > 0 ? SKILL_CONFIG.flankWidenRad : 0);
 
@@ -922,6 +930,17 @@ function stepBossTick(sim: ArenaSimulation): void {
         sim.queuedBossMoveId = null;
         if (queued) startBossMove(sim, queued);
       }
+    }
+    return;
+  }
+
+  if (bs.reelTicks > 0) {
+    bs.reelTicks--;
+    stepBossSlide(sim, boss);
+    const check = spec.moves.find((m) => m.id === sim.bossForcedFollowUpId);
+    if (bs.reelTicks <= 0 && check) {
+      sim.bossForcedFollowUpId = null;
+      startBossMove(sim, check);
     }
     return;
   }
@@ -1083,7 +1102,8 @@ function stepBossTick(sim: ArenaSimulation): void {
       bs.stageTicksRemaining > markerTicks
         ? []
         : buildBossTelegraphs(sim, boss, activeMove, "TELL", filled, activeMove.innerRadius ?? 90);
-    for (const tg of tgs) sim.telegraphs.push({ ...tg, parryWindowOpen });
+    const unstoppable = isUnstoppable(activeMove);
+    for (const tg of tgs) sim.telegraphs.push({ ...tg, parryWindowOpen, unstoppable });
 
     bs.stageTicksRemaining--;
     if (bs.stageTicksRemaining <= 0) {
@@ -1213,7 +1233,8 @@ function stepBossTick(sim: ArenaSimulation): void {
     const ticksToActive = activeMove.shape === "RING" ? -elapsed : 0;
     const parryWindowOpen = updateParryWindow(sim, boss, activeMove, ticksToActive, sim.bossMoveHitPlayerIds);
     const tgs = buildBossTelegraphs(sim, boss, activeMove, "ACTIVE", progress, currentRadius);
-    for (const tg of tgs) sim.telegraphs.push({ ...tg, parryWindowOpen });
+    const unstoppable = isUnstoppable(activeMove);
+    for (const tg of tgs) sim.telegraphs.push({ ...tg, parryWindowOpen, unstoppable });
 
     if (!activeMove.volley) {
       resolveBossMoveHits(sim, boss, activeMove, currentRadius);
@@ -1302,6 +1323,7 @@ function stepBossTick(sim: ArenaSimulation): void {
         sim.bossComboFollowUpId = null;
         endCombo(sim);
       }
+      noteAttackOver(sim);
     }
     return;
   }

@@ -477,7 +477,23 @@ Asked for by the designer: Normal fights overstayed their welcome. Aim: about 75
 - **Result, realistic bots:** Normal 10 of 10 wins with both classes on every boss, 53–93s; duo 72–81s. Hard and Nightmare results are identical to before, except with Submerged.
 - **Open:** a parked Bastion beats the Normal Angler in expected gear 7 of 10 times (3 before); at damage ×2 it would be about 3 of 30, but every hit would then cost twice as much. Normal hits now cost more than the same hits on Hard. Crab materials per minute rise by about half; costs were left alone.
 
-### V2 Phase 11 — Siege Siphon, second design
+### After V2 — Class weapons and abilities for the right moment
+Asked for by the designer: weapons of their own for each class, abilities that visibly change the fight, and a Spitter with a limited range. Design in `WEAPON_DESIGN.md` and `ABILITY_DESIGN.md`. Tuned on the tuning seeds of the balance gate, realistic bots.
+
+- **Recoil Spitter:** range about `840px` → `420px`, full damage for the first half, then down to `45%` (new). Damage per shot `18` → `21`.
+- **Bone Spike:** `spikeBaseDamage` `9.8` → `7`. A dash now loads a full charge, and abilities add more damage in openings; at 9.8, Hard fights took 88–100s against a floor of 100s.
+- **Good parry ripostes** `goodRiposteMult` `0.45` → `0.6`, with Pincer Gauntlet's own riposte at `84` (proposed 105). A Bastion parrying from one spot lives off perfect parries, honest ones off good ones. This trade took parked wins on Normal Crab from 5 to 1–2 of 10 and kept Nightmare Bastion alive.
+- **Pincer Gauntlet:** jabs `13 / 13 / 25` → `12 / 12 / 21`, their stagger `5 / 5 / 12` → `4 / 4 / 9` (the crab spent too much of the fight toppled), part damage `0.6` → `0.75` (at 0.6 the Boulder modifier dragged on), guard-meter damage `1` → `0.9`.
+- **Razor Fins:** cut `13` → `9`, tear per cut `17` → `14`. At the first values they beat the Siphon in 61s.
+- **Crusher Maul:** full slam `56` → `68`, part damage `1` → `1.2`. The guard stayed down for the whole 40 tick recovery at first, and the bot lost 10 of 10 on Crab Hard. Now `14` ticks after a hit, `40` after a miss, less for a light swing.
+- **Grinder Maw:** bite `12.2` → `12.5`, now with a ramp of 3s to full speed.
+- **Volatile Blister:** burst `50 / 100 / 160` → `38 / 76 / 122`.
+- **Boss health, all tiers:** Siphon `1870` → `2040`, Angler `2310` → `2400`. Abilities shorten fights by up to 20%, and only these two fell under the 100s floor on Hard and Nightmare.
+- **Fortress loadouts** changed with the class split: Lancer's Maul became a Spitter, Bastion's Spikes a Maul and a Gauntlet.
+- **Result:** all 201 gated cells pass. Many crab cells with modifiers sit close to their limits (parked Bastion on Boulder up to 6 of 40, limit 8; standing still 77%, limit 78%), so small changes can tip them.
+- **Open:** a parked Bastion beats the Angler on every tier (10, 6 and 10 of 10 on Normal, Hard and Nightmare, report only; 7, 0 and 6 before). Its lunges are all parryable, and the Gauntlet can punish them without moving.
+
+### V2 Phase 12 — Siege Siphon, second design
 Asked for by the designer: rate the second boss and improve it. Scores are in `docs/bosses/RATINGS.md`, the design in `docs/bosses/siege-siphon.md`. Measured with realistic bots at Expected gear, 10 tuning and 10 holdout seeds. Normal unless a tier is named.
 
 - **Intake shut** except while the gun is hot (`rearShutter`). Weak point `1.35×` → `2.1×`, hull `36%` → `30%`: damage moves into openings (54–60% of it falls into them).
@@ -492,3 +508,12 @@ Asked for by the designer: rate the second boss and improve it. Scores are in `d
 - **Creeping Barrage** cut on all tiers.
 - **Bots:** both classes go round when the intake opens, and use the angle that puts a pylon behind the Siphon when it is close by.
 - **Checks:** the string check now knows that target zones mark the floor from the start, as `getMarkerTicks` always did.
+
+**After merging with the class weapons** (same phase). The new Bastion starter, Pincer Gauntlet, let a Bastion parrying from one spot win Normal 37 of 40 times. More damage, tougher parts, no jammed intake or a weaker topple left it at 14 or more of 40. Taking the crack away left 1, so the crack was the cause.
+
+- **Cracked hull** `2.1×` → `1×` (`crackedDamageMult`, new). The open intake keeps `2.1×`, so walking round it pays.
+- **Siege Shot riposte** `1` → `0.6` on Normal only. At `0.6` on every tier, Bastion took 168s on Hard and 184s on Nightmare.
+- **Blister Pop** can no longer be parried, wind-up `36 / 36 / 30` → `44 / 44 / 40`.
+- **HP** `1600` → `1745`, the same 9% the class weapons added to the old Siphon.
+- **Co-op HP** `2.8 / 2.6 / 2.7` → `2.3 / 2.1 / 2.2`, as Normal duos had gone from about 72s to 110s.
+- **Result:** parked wins on Normal 9 of 40. Ten seeds gave anything from 1 to 8 of 10 for nearly the same boss, so judge parked cells on 40.
