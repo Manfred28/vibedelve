@@ -53,7 +53,7 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
    - No organ can be equipped twice.
    - Every organ is themed on one boss (`ORGAN_SPECS[id].sourceBoss`: recipe shards and Apex trait) and lists its `recipeParts`. Recipes may only use bosses met by then.
    - Every `OrganId` must document its explicit PvE role in `ORGAN_SPECS[id].description`.
-   - New profiles own `BONE_SPIKE`, `JET_FLAGELLA` and `CHITIN_PLATE`. The hub only equips crafted organs. A profile holds at most one of each organ.
+   - New profiles own `BONE_SPIKE`, `JET_FLAGELLA` and `CHITIN_PLATE`. The body view only equips crafted organs. A profile holds at most one of each organ.
 4. **Crafting** (`src/sim/economy.ts`, costs in `ECONOMY_CONFIG`, materials in `src/sim/materials.ts`):
    - Materials need a kill; a wipe only pays Essence. The one exception is elites and glimmers on the way, which are kept. A kill gives shards, every part break gives that part's material, and three breaks of one part in a fight guarantee its rare. Rewards are rolled per player from shared break counts.
    - **Rank (1–3)** changes how an organ works, not just its numbers. **Item level (1–3)** is the tier its materials came from, `+12%` per level. **Apex** needs Rank 3 and rares, and adds the boss's trait (`APEX_TRAITS`).
@@ -78,9 +78,9 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 
 1. **Unobscured, Colorblind-Safe Telegraphs:** Floor telegraphs must always render above water, ink clouds, and ambient particles, using both Okabe-Ito-safe colors and distinct shape/pattern cues (border dash, fill progress, directional chevrons). What stays on the floor and hurts uses `HAZARD_EDGE_COLOR` and teeth, never the look of a warning.
 2. **Keep the Illustrated Combat Guide Updated:** Whenever changing core combat mechanics, boss telegraphs, dash variants, or arenas:
-   - Update `src/ui/CombatGuideModal.tsx` so rules and numbers derive from `SIM_CONFIG` / boss configs.
+   - Update `src/ui/CombatGuide.tsx` so rules and numbers derive from `SIM_CONFIG` / boss configs.
    - Update the scenes in `src/ui/TutorialShotStage.tsx`, which the guide draws live, and look at them: `?tutorialShot=<scene>`, or all at once with `python3 scripts/capture-tutorial-shots.py`.
-3. **UI outside a boss's attacks follows [`docs/UI_DESIGN.md`](docs/UI_DESIGN.md)** (agreed direction, not built). No menus you walk to: objects never open panels. A new feature gets a feature card and a score there before code, and never a new hub tab.
+3. **UI outside a boss's attacks follows [`docs/UI_DESIGN.md`](docs/UI_DESIGN.md)** (built; what is still open is listed at its end). No menus you walk to: objects never open panels. A new feature gets a feature card and a score there before code. The den's layout is `src/sim/den.ts`, checked in `src/verify/denChecks.ts`; its art is `src/render/denStage.ts`. The body view is `src/ui/body/`.
 
 ---
 

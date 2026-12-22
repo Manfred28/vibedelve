@@ -1,0 +1,47 @@
+/** Keys are shown beside the thing they work on until they have been used once, ever. */
+import { BINDING_LABELS, type InputDevice } from "./slotLabels.ts";
+import type { SlotBinding } from "../sim/types.ts";
+
+export type HintId = SlotBinding | "DASH" | "BODY" | "PULL_BACK" | "INSIDE";
+
+const STORAGE_KEY = "abyssal_hunter_keys_learned";
+
+function load(): Set<string> {
+  try {
+    return new Set(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+
+const learned = load();
+
+export function isLearned(id: HintId): boolean {
+  return learned.has(id);
+}
+
+export function learn(id: HintId): void {
+  if (learned.has(id)) return;
+  learned.add(id);
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...learned]));
+  } catch {
+    // Without storage the hints simply come back next time
+  }
+}
+
+const OTHER_KEYS: Readonly<Record<Exclude<HintId, SlotBinding>, readonly [keyboard: string, pad: string]>> = {
+  DASH: ["Space", "A"],
+  BODY: ["Tab", "Y"],
+  PULL_BACK: ["Space", "A"],
+  INSIDE: ["J", "RT"],
+};
+
+export function getKeyLabel(id: HintId, device: InputDevice): string {
+  if (id in OTHER_KEYS) {
+    const [keyboard, pad] = OTHER_KEYS[id as keyof typeof OTHER_KEYS];
+    if (id === "INSIDE" && device === "MOUSE") return "Click";
+    return device === "PAD" ? pad : keyboard;
+  }
+  return BINDING_LABELS[device][id as SlotBinding];
+}

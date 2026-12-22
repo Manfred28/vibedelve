@@ -1,70 +1,76 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { soundEngine } from "./audio/soundEngine.ts";
-import { HostGuestInputQueue } from "./net/guestPredictor.ts";
-import { NET_LATENCY_PRESETS } from "./net/latencySim.ts";
-import {
-  PLAYER_COLORS,
-  P2PNetworkManager,
-  clearInviteParamsFromUrl,
-  generatePeerId,
-  parseInviteFromUrl,
-  sanitizePeerBlueprint,
-  unpackControlInput,
-  type LobbyMember,
-  type MatchSpawnEntry,
-  type NetMessage,
-  type RoomConfig,
-} from "./net/network.ts";
-import type { PackedSnapshot } from "./net/snapshotCodec.ts";
+import { DEN_CONFIG, createDenPlan, getGateId, type DenGate } from "./sim/den.ts";
 import { rollHuntRewards, rollPrize } from "./sim/economy.ts";
+import type { HuntBossId } from "./sim/materials.ts";
 import {
+  LINEAR_HUNT_STEPS,
   applyHuntResult,
   applyPrize,
-  getApproachKey,
-  bindBlueprintToOwned,
   computePlayerModifiers,
+  getApproachKey,
   loadPlayerProfile,
-  sanitizePeerModifiers,
   savePlayerProfile,
 } from "./sim/progression.ts";
-import { createStarterBlueprint } from "./sim/loadout.ts";
-import type {
-  BossDifficulty,
-  BossId,
-  ControlScheme,
-  CoreBodyPlanId,
-  CreatureBlueprint,
-  HuntResult,
-  MaterialGain,
-  NetLatencyProfile,
-  PlayerProfile,
-  PrizeClaim,
-} from "./sim/types.ts";
+import type { BossDifficulty, ControlScheme, MaterialGain, MaterialStock, PlayerProfile, PrizeClaim } from "./sim/types.ts";
 import {
   ArenaView,
   type ApproachSetup,
   type CoopHuntSession,
+  type HuntEnd,
   type RunCompletePayload,
 } from "./ui/ArenaView.tsx";
-import { CombatGuideModal } from "./ui/CombatGuideModal.tsx";
-import { CoopRoomModal } from "./ui/CoopRoomModal.tsx";
-import { CreatureLab } from "./ui/CreatureLab.tsx";
-import { RunSummaryModal } from "./ui/RunSummaryModal.tsx";
-import { SettingsPopover } from "./ui/SettingsPopover.tsx";
-import { TitleScreen } from "./ui/TitleScreen.tsx";
-
-type ScreenState = "TITLE" | "HUB" | "ARENA";
+import { BodyView } from "./ui/body/bodyView.ts";
+import { CombatGuide } from "./ui/CombatGuide.tsx";
+import { DenView, type DenPosition } from "./ui/DenView.tsx";
+import { Panel, PausePanel, steerPanel, type GameSettings } from "./ui/PausePanel.tsx";
+import { useCoopRoom } from "./ui/useCoopRoom.ts";
+import type { UiCommand } from "./ui/useGameInput.ts";
+import type { WaterViewProps } from "./ui/useWaterView.ts";
 
 const CONTROL_SCHEME_KEY = "abyssal_hunter_control_scheme";
+const HOLD_TOGGLE_KEY = "abyssal_hunter_hold_toggle";
+const NAME_KEY = "abyssal_hunter_name";
+/** How far in front of a gate a lost hunt lets you out. */
+const GATE_ENTRY_PX = 150;
+
+interface Den {
+  kind: "DEN";
+  key: number;
+  entry: { x: number; y: number };
+  openedGateId: string | null;
+  isFirstVisit: boolean;
+}
+
+interface Hunt {
+  kind: "HUNT";
+  key: number;
+  bossId: HuntBossId;
+  difficulty: BossDifficulty;
+  seed: number;
+  approach: ApproachSetup;
+  session: CoopHuntSession | null;
+}
+
+function readStored(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function store(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Without storage it holds until the page is closed
+  }
+}
 
 function loadControlScheme(): ControlScheme {
-  try {
-    const saved = window.localStorage.getItem(CONTROL_SCHEME_KEY);
-    if (saved === "MOUSE_AIM" || saved === "KEYBOARD" || saved === "TANK") return saved;
-  } catch {
-    // Ignore storage unavailability
-  }
-  return "MOUSE_AIM";
+  const saved = readStored(CONTROL_SCHEME_KEY);
+  return saved === "KEYBOARD" || saved === "TANK" ? saved : "MOUSE_AIM";
 }
 
 function hashStringSeed(str: string): number {
@@ -77,705 +83,286 @@ function hashStringSeed(str: string): number {
 }
 
 export function App() {
-  const [screen, setScreen] = useState<ScreenState>("TITLE");
   const [profile, setProfile] = useState<PlayerProfile>(loadPlayerProfile);
-  const [activeBossId, setActiveBossId] = useState<BossId>("CARAPACE_TYRANT");
-  const [activeDifficulty, setActiveDifficulty] = useState<BossDifficulty>("NORMAL");
-  const [runSeed, setRunSeed] = useState<number>(4201);
-  const [runSummary, setRunSummary] = useState<{ result: HuntResult; prizes: MaterialGain[]; reachedBoss: boolean } | null>(null);
-  const [approachSetup, setApproachSetup] = useState<ApproachSetup>({ key: { index: 0, start: "ENTRY" }, claimedPrizes: [] });
-  /** What elites and glimmers paid this hunter during the current hunt. */
-  const prizeGainsRef = useRef<MaterialGain[]>([]);
-
-  const [controlScheme, setControlScheme] = useState<ControlScheme>(loadControlScheme);
-  const [muted, setMuted] = useState(() => soundEngine.isMuted());
-  const [volume, setVolume] = useState(() => soundEngine.getVolume());
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(false);
-
-  // Co-op P2P room state
-  const [coopModalOpen, setCoopModalOpen] = useState(false);
-  const [coopConnected, setCoopConnected] = useState(false);
-  const [coopIsHost, setCoopIsHost] = useState(false);
-  const [coopRoomSlug, setCoopRoomSlug] = useState("");
-  const [coopMembers, setCoopMembers] = useState<LobbyMember[]>([]);
-  const [coopNote, setCoopNote] = useState<string | null>(null);
-  const [roomConfig, setRoomConfig] = useState<RoomConfig>({
-    mode: "COOP_HUNT",
-    maxSlots: 2,
-    bossId: "CARAPACE_TYRANT",
-    difficulty: "NORMAL",
-  });
-  const [latencyProfile, setLatencyProfile] = useState<NetLatencyProfile>(
-    () => ({ ...NET_LATENCY_PRESETS.OFF.profile })
-  );
-  const [coopSession, setCoopSession] = useState<CoopHuntSession | null>(null);
-
-  const localPeerIdRef = useRef<string>(generatePeerId());
-  const netRef = useRef<P2PNetworkManager | null>(null);
-  const hostPeerIdRef = useRef<string>("");
-  const guestInputQueueRef = useRef<HostGuestInputQueue>(new HostGuestInputQueue());
-  const incomingSnapshotsRef = useRef<PackedSnapshot[]>([]);
   const profileRef = useRef(profile);
-  profileRef.current = profile;
-  const membersRef = useRef(coopMembers);
-  membersRef.current = coopMembers;
-  const roomConfigRef = useRef(roomConfig);
-  roomConfigRef.current = roomConfig;
-  const latencyRef = useRef(latencyProfile);
-  latencyRef.current = latencyProfile;
+  const [place, setPlace] = useState<Den | Hunt>({
+    kind: "DEN",
+    key: 0,
+    entry: DEN_CONFIG.start,
+    openedGateId: null,
+    isFirstVisit: true,
+  });
+  const placeRef = useRef(place);
+  placeRef.current = place;
+  /** The gate whose next dash leads straight back to its boss. */
+  const [returnGateId, setReturnGateId] = useState<string | null>(null);
+  const [panel, setPanel] = useState<"PAUSE" | "GUIDE" | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [settings, setSettings] = useState<GameSettings>(() => ({
+    controlScheme: loadControlScheme(),
+    isHoldToggled: readStored(HOLD_TOGGLE_KEY) === "1",
+  }));
+  const [volume, setVolume] = useState(() => (soundEngine.isMuted() ? 0 : soundEngine.getVolume()));
+  const [playerName, setPlayerName] = useState(() => readStored(NAME_KEY) ?? "");
+  const pendingRef = useRef<(() => MaterialStock) | null>(null);
+  const denPositionRef = useRef<DenPosition | null>(null);
+  /** The hunt is won or lost, so nobody has to be called back from it. */
+  const isHuntOverRef = useRef(false);
 
-  // Persist profile automatically on changes
-  useEffect(() => {
-    savePlayerProfile(profile);
-  }, [profile]);
+  /** The one way to change the profile. Reads and writes in the same frame always agree. */
+  const changeProfile = useCallback((change: (p: PlayerProfile) => PlayerProfile) => {
+    const next = change(profileRef.current);
+    if (next === profileRef.current) return;
+    profileRef.current = next;
+    setProfile(next);
+  }, []);
+  useEffect(() => savePlayerProfile(profile), [profile]);
 
-  const modifiersByBody = useMemo(
-    () => ({
-      LANCER: computePlayerModifiers(profile, "LANCER"),
-      BASTION: computePlayerModifiers(profile, "BASTION"),
-    }),
-    [profile]
+  const bodyView = useMemo(
+    () => new BodyView({ getProfile: () => profileRef.current, changeProfile, getPending: () => pendingRef.current?.() ?? {} }),
+    [changeProfile]
   );
 
-  // Clean up P2P network on unmount
-  useEffect(() => {
-    return () => {
-      netRef.current?.close();
-      netRef.current = null;
-    };
+  const blueprint = profile.blueprintsByBody[profile.activeBody];
+  const modifiers = useMemo(() => computePlayerModifiers(profile, profile.activeBody), [profile]);
+  const build = useMemo(() => ({ blueprint, modifiers }), [blueprint, modifiers]);
+
+  const swimHome = useCallback((entry: { x: number; y: number }, openedGateId: string | null = null) => {
+    setPanel(null);
+    setPlace((prev) => ({ kind: "DEN", key: prev.key + 1, entry, openedGateId, isFirstVisit: false }));
   }, []);
 
-  const broadcastLobbySync = useCallback(
-    (nextMembers: LobbyMember[], nextCfg: RoomConfig, phase: "HUB" | "HUNT" = "HUB") => {
-      const net = netRef.current;
-      if (!net || !net.isHost) return;
-      net.sendControl({
-        type: "lobbySync",
-        hostPeerId: net.localPeerId,
-        roomConfig: nextCfg,
-        members: nextMembers,
-        phase,
-      });
+  const swimToGate = useCallback(
+    (bossId: HuntBossId, difficulty: BossDifficulty) => {
+      const gate = createDenPlan(0).gates.find((g) => g.id === getGateId(bossId, difficulty))!;
+      swimHome({ x: gate.x - gate.side * GATE_ENTRY_PX, y: gate.y });
     },
-    []
+    [swimHome]
   );
 
-  const handleLeaveRoom = useCallback(() => {
-    netRef.current?.close();
-    netRef.current = null;
-    setCoopConnected(false);
-    setCoopIsHost(false);
-    setCoopRoomSlug("");
-    setCoopMembers([]);
-    setCoopSession(null);
-    setCoopNote(null);
-    guestInputQueueRef.current.reset();
-    incomingSnapshotsRef.current = [];
+  const startHunt = useCallback((hunt: Omit<Hunt, "kind" | "key">) => {
+    isHuntOverRef.current = false;
+    setPanel(null);
+    setPlace((prev) => ({ kind: "HUNT", key: prev.key + 1, ...hunt }));
   }, []);
 
-  const connectToCoopRoom = useCallback(
-    (roomName: string, playerName: string, isHost: boolean) => {
-      handleLeaveRoom();
-      const localPeerId = localPeerIdRef.current;
-      const getOwnBuild = () => ({
-        blueprint: profileRef.current.blueprintsByBody[profileRef.current.activeBody],
-        modifiers: computePlayerModifiers(profileRef.current, profileRef.current.activeBody),
-      });
-
-      const initialConfig: RoomConfig = {
-        mode: "COOP_HUNT",
-        maxSlots: 2,
-        bossId:
-          profileRef.current.selectedBossId === "TRAINING_DUMMY"
-            ? "CARAPACE_TYRANT"
-            : profileRef.current.selectedBossId,
-        difficulty: profileRef.current.selectedDifficulty,
-      };
-      setRoomConfig(initialConfig);
-      roomConfigRef.current = initialConfig;
-
-      const selfMember: LobbyMember = {
-        peerId: localPeerId,
-        name: playerName,
-        isHost,
-        color: isHost ? PLAYER_COLORS[0] : PLAYER_COLORS[1],
-        ...getOwnBuild(),
-        ready: isHost,
-        connected: true,
-      };
-      setCoopMembers([selfMember]);
-      membersRef.current = [selfMember];
-
-      const net = new P2PNetworkManager({
-        roomName,
-        localPeerId,
-        localName: playerName,
-        isHost,
-        onMessage: (msg: NetMessage, fromPeerId: string) => {
-          if (msg.type === "hello") {
-            if (isHost) {
-              const build = {
-                blueprint: sanitizePeerBlueprint(msg.blueprint, PLAYER_COLORS[1]),
-                modifiers: sanitizePeerModifiers(msg.modifiers),
-              };
-              setCoopMembers((prev) => {
-                if (prev.length >= 2 && !prev.some((m) => m.peerId === msg.peerId)) {
-                  net.sendControl(
-                    { type: "kick", targetPeerId: msg.peerId, reason: "Room full (2/2)" },
-                    msg.peerId
-                  );
-                  return prev;
-                }
-                const exists = prev.some((m) => m.peerId === msg.peerId);
-                const next = exists
-                  ? prev.map((m) =>
-                      m.peerId === msg.peerId
-                        ? { ...m, name: msg.name, ...build, ready: msg.ready, connected: true }
-                        : m
-                    )
-                  : [
-                      ...prev,
-                      {
-                        peerId: msg.peerId,
-                        name: msg.name,
-                        isHost: false,
-                        color: PLAYER_COLORS[1],
-                        ...build,
-                        ready: msg.ready,
-                        connected: true,
-                      },
-                    ];
-                membersRef.current = next;
-                broadcastLobbySync(next, roomConfigRef.current);
-                return next;
-              });
-            }
-          } else if (msg.type === "lobbySync") {
-            if (!isHost) {
-              hostPeerIdRef.current = msg.hostPeerId;
-              setRoomConfig(msg.roomConfig);
-              roomConfigRef.current = msg.roomConfig;
-              setCoopMembers(msg.members);
-              membersRef.current = msg.members;
-              setCoopNote(null);
-            }
-          } else if (msg.type === "buildSync") {
-            if (isHost) {
-              const build = {
-                blueprint: sanitizePeerBlueprint(msg.blueprint, PLAYER_COLORS[1]),
-                modifiers: sanitizePeerModifiers(msg.modifiers),
-              };
-              setCoopMembers((prev) => {
-                const next = prev.map((m) =>
-                  m.peerId === msg.peerId ? { ...m, ...build } : m
-                );
-                membersRef.current = next;
-                broadcastLobbySync(next, roomConfigRef.current);
-                return next;
-              });
-            }
-          } else if (msg.type === "readyState") {
-            if (isHost) {
-              setCoopMembers((prev) => {
-                const next = prev.map((m) =>
-                  m.peerId === msg.peerId ? { ...m, ready: msg.ready } : m
-                );
-                membersRef.current = next;
-                broadcastLobbySync(next, roomConfigRef.current);
-                return next;
-              });
-            }
-          } else if (msg.type === "kick") {
-            if (msg.targetPeerId === localPeerId) {
-              setCoopNote(msg.reason ?? "Removed from room.");
-              handleLeaveRoom();
-            }
-          } else if (msg.type === "leave") {
-            if (isHost) {
-              setCoopMembers((prev) => {
-                const next = prev.filter((m) => m.peerId !== msg.peerId);
-                membersRef.current = next;
-                broadcastLobbySync(next, roomConfigRef.current);
-                return next;
-              });
-            } else if (fromPeerId === hostPeerIdRef.current) {
-              setCoopNote("Host closed the room.");
-              handleLeaveRoom();
-            }
-          } else if (msg.type === "startMatch") {
-            if (!isHost) {
-              hostPeerIdRef.current = fromPeerId;
-              const mySpawn = msg.spawns.find((s) => s.peerId === localPeerId);
-              const hostSpawn = msg.spawns.find((s) => s.peerId !== localPeerId);
-              incomingSnapshotsRef.current = [];
-              prizeGainsRef.current = [];
-              setActiveBossId(msg.roomConfig.bossId);
-              setActiveDifficulty(msg.roomConfig.difficulty);
-              setRunSeed(msg.seed);
-              setRunSummary(null);
-              setCoopSession({
-                role: "GUEST",
-                matchId: msg.matchId,
-                seed: msg.seed,
-                net,
-                hostPeerId: fromPeerId,
-                remotePeerIds: [fromPeerId],
-                localCreatureId: mySpawn?.creatureId ?? 2,
-                allyName: hostSpawn?.name ?? "Host",
-                guestInputQueueRef,
-                incomingSnapshotsRef,
-              });
-              setCoopModalOpen(false);
-              setScreen("ARENA");
-            }
-          } else if (msg.type === "returnToLobby") {
-            if (!isHost) {
-              setCoopSession(null);
-              setScreen("HUB");
-            }
-          } else if (msg.type === "input") {
-            if (isHost) {
-              const primary = unpackControlInput(msg.input);
-              const recent = msg.recent?.map((r) => unpackControlInput(r));
-              guestInputQueueRef.current.enqueuePacket(primary, recent);
-            }
-          } else if (msg.type === "snapshot") {
-            if (!isHost) {
-              incomingSnapshotsRef.current.push(msg.packed);
-              if (incomingSnapshotsRef.current.length > 8) {
-                incomingSnapshotsRef.current.splice(0, incomingSnapshotsRef.current.length - 8);
-              }
-            }
-          }
-        },
-        onPeerTimeout: (peerId) => {
-          if (isHost) {
-            setCoopMembers((prev) => {
-              const next = prev.filter((m) => m.peerId !== peerId);
-              membersRef.current = next;
-              broadcastLobbySync(next, roomConfigRef.current);
-              return next;
-            });
-          }
+  const coop = useCoopRoom(build, playerName, {
+    onStartMatch: (msg) => {
+      const net = coop.netRef.current;
+      const host = coop.friend;
+      if (!net || !host) return;
+      startHunt({
+        bossId: msg.bossId,
+        difficulty: msg.difficulty,
+        seed: msg.seed,
+        // The host's fight decides which way it goes. This guest only sees it
+        approach: { key: { index: 0, start: "ENTRY" }, claimedPrizes: [] },
+        session: {
+          role: "GUEST",
+          matchId: msg.matchId,
+          net,
+          hostPeerId: host.peerId,
+          remotePeerIds: [host.peerId],
+          localCreatureId: msg.creatureId,
+          guestInputQueueRef: coop.guestInputQueueRef,
+          incomingSnapshotsRef: coop.incomingSnapshotsRef,
         },
       });
-
-      net.setLatencyProfile(latencyRef.current);
-      net.start();
-      netRef.current = net;
-      setCoopConnected(true);
-      setCoopIsHost(isHost);
-      setCoopRoomSlug(net.roomSlug);
-      setCoopNote(isHost ? null : "Searching for host in room...");
-
-      if (!isHost) {
-        // Send hello immediately + repeat once after 900ms for WebRTC/MQTT handshake
-        const sendHello = () => {
-          net.sendControl({
-            type: "hello",
-            peerId: localPeerId,
-            name: playerName,
-            isHost: false,
-            ...getOwnBuild(),
-            ready: false,
-          });
-        };
-        sendHello();
-        setTimeout(() => {
-          if (netRef.current === net) sendHello();
-        }, 900);
-      } else {
-        hostPeerIdRef.current = localPeerId;
-      }
     },
-    [broadcastLobbySync, handleLeaveRoom]
-  );
+    onGateDash: (msg) => {
+      if (placeRef.current.kind !== "DEN" || denPositionRef.current?.gateId !== msg.gateId) return;
+      const gate = createDenPlan(profileRef.current.progressionStep).gates.find((g) => g.id === msg.gateId);
+      if (gate?.isOpen) enterGate(gate, msg.isShortWay && gate.crack !== null);
+    },
+    onHuntCalledOff: () => {
+      const { current } = placeRef;
+      // A guest who is still at the carcass finishes there
+      if (current.kind === "HUNT" && !isHuntOverRef.current) swimToGate(current.bossId, current.difficulty);
+    },
+  });
+  const { friend, room } = coop;
 
-  // Auto-join via `?room=...` invite link
-  useEffect(() => {
-    const invite = parseInviteFromUrl();
-    if (invite) {
-      clearInviteParamsFromUrl();
-      setCoopModalOpen(true);
-      setScreen("HUB");
-      connectToCoopRoom(invite.room, "Guest Hunter", false);
+  const enterGate = (gate: DenGate, isShortWay: boolean): void => {
+    const { bossId, difficulty } = gate;
+    const net = coop.netRef.current;
+    if (room?.isGuest && friend) {
+      net?.sendControl({ type: "gateDash", gateId: gate.id, isShortWay }, friend.peerId);
+      return;
     }
-  }, [connectToCoopRoom]);
-
-  const handleToggleReady = useCallback(() => {
-    const net = netRef.current;
-    if (!net || net.isHost) return;
-    const myId = localPeerIdRef.current;
-    setCoopMembers((prev) => {
-      const me = prev.find((m) => m.peerId === myId);
-      const nextReady = !(me?.ready ?? false);
-      net.sendControl({ type: "readyState", peerId: myId, ready: nextReady });
-      return prev.map((m) => (m.peerId === myId ? { ...m, ready: nextReady } : m));
-    });
-  }, []);
-
-  const handleUpdateRoomConfig = useCallback(
-    (patch: Partial<RoomConfig>) => {
-      const next = { ...roomConfigRef.current, ...patch };
-      setRoomConfig(next);
-      roomConfigRef.current = next;
-      broadcastLobbySync(membersRef.current, next);
-    },
-    [broadcastLobbySync]
-  );
-
-  const handleChangeLatencyProfile = useCallback((next: NetLatencyProfile) => {
-    setLatencyProfile(next);
-    latencyRef.current = next;
-    netRef.current?.setLatencyProfile(next);
-  }, []);
-
-  /** Draws the way to the den from the kills so far, or skips it. */
-  const prepareApproach = useCallback((bossId: BossId, difficulty: BossDifficulty, toDen: boolean) => {
     const cur = profileRef.current;
     const key = getApproachKey(cur, bossId, difficulty);
-    setApproachSetup({
-      key: toDen ? { ...key, start: "STILL" } : key,
-      claimedPrizes: cur.claimedPrizes[`${bossId}:${difficulty}`] ?? [],
-    });
-    prizeGainsRef.current = [];
-  }, []);
-
-  const handleStartCoopHunt = useCallback((toDen = false) => {
-    const net = netRef.current;
-    if (!net || !net.isHost) return;
-    const cfg = roomConfigRef.current;
-    const members = membersRef.current;
     const seed = Math.floor(Date.now() % 1000000) + 1337;
-    const matchId = `hunt_${seed}`;
-
-    const hostMember = members.find((m) => m.isHost);
-    const guestMember = members.find((m) => !m.isHost);
-    const spawns: MatchSpawnEntry[] = [];
-    if (hostMember) {
-      spawns.push({
-        slotId: "p1",
-        creatureId: 1,
-        peerId: hostMember.peerId,
-        isHuman: true,
-        name: hostMember.name,
-        blueprint: profileRef.current.blueprintsByBody[profileRef.current.activeBody],
-        teamId: 1,
-      });
+    let session: CoopHuntSession | null = null;
+    if (net && friend) {
+      const matchId = `hunt_${seed}`;
+      coop.guestInputQueueRef.current.reset();
+      net.sendControl({ type: "startMatch", matchId, seed, bossId, difficulty, creatureId: 2 });
+      session = {
+        role: "HOST",
+        matchId,
+        net,
+        hostPeerId: net.localPeerId,
+        remotePeerIds: [friend.peerId],
+        localCreatureId: 1,
+        allyBlueprint: friend.blueprint,
+        allyModifiers: friend.modifiers,
+        guestInputQueueRef: coop.guestInputQueueRef,
+        incomingSnapshotsRef: coop.incomingSnapshotsRef,
+      };
     }
-    if (guestMember) {
-      spawns.push({
-        slotId: "p2",
-        creatureId: 2,
-        peerId: guestMember.peerId,
-        isHuman: true,
-        name: guestMember.name,
-        blueprint: guestMember.blueprint,
-        teamId: 1,
-      });
-    }
-
-    guestInputQueueRef.current.reset();
-    incomingSnapshotsRef.current = [];
-    net.sendControl({
-      type: "startMatch",
-      matchId,
+    startHunt({
+      bossId,
+      difficulty,
       seed,
-      roomConfig: cfg,
-      spawns,
-    });
-
-    prepareApproach(cfg.bossId, cfg.difficulty, toDen);
-    setActiveBossId(cfg.bossId);
-    setActiveDifficulty(cfg.difficulty);
-    setRunSeed(seed);
-    setRunSummary(null);
-    setCoopSession({
-      role: "HOST",
-      matchId,
-      seed,
-      net,
-      hostPeerId: net.localPeerId,
-      remotePeerIds: guestMember ? [guestMember.peerId] : [],
-      localCreatureId: 1,
-      allyBlueprint: guestMember?.blueprint,
-      allyModifiers: guestMember?.modifiers,
-      allyName: guestMember?.name,
-      guestInputQueueRef,
-      incomingSnapshotsRef,
-    });
-    setCoopModalOpen(false);
-    setScreen("ARENA");
-  }, []);
-
-  // Audio & Controls Handlers
-  const handleToggleMute = useCallback(() => {
-    soundEngine.unlock();
-    const next = !soundEngine.isMuted();
-    soundEngine.setMuted(next);
-    setMuted(next);
-  }, []);
-
-  const handleChangeVolume = useCallback((vol: number) => {
-    soundEngine.unlock();
-    soundEngine.setVolume(vol);
-    if (vol > 0 && soundEngine.isMuted()) {
-      soundEngine.setMuted(false);
-      setMuted(false);
-    }
-    setVolume(vol);
-  }, []);
-
-  const handleChangeControlScheme = useCallback((scheme: ControlScheme) => {
-    setControlScheme(scheme);
-    try {
-      window.localStorage.setItem(CONTROL_SCHEME_KEY, scheme);
-    } catch {
-      // Ignore storage unavailability
-    }
-  }, []);
-
-  // Profile & Hub Actions
-  const activeBlueprint = profile.blueprintsByBody[profile.activeBody];
-  const activeModifiers = modifiersByBody[profile.activeBody];
-  useEffect(() => {
-    const net = netRef.current;
-    if (!net) return;
-    const build = { blueprint: activeBlueprint, modifiers: activeModifiers };
-    if (net.isHost) {
-      const next = membersRef.current.map((m) => (m.peerId === net.localPeerId ? { ...m, ...build } : m));
-      membersRef.current = next;
-      setCoopMembers(next);
-      broadcastLobbySync(next, roomConfigRef.current);
-    } else {
-      net.sendControl({ type: "buildSync", peerId: net.localPeerId, ...build });
-    }
-  }, [activeBlueprint, activeModifiers, broadcastLobbySync]);
-
-  const handleSelectBody = useCallback((plan: CoreBodyPlanId) => {
-    setProfile((prev) => ({ ...prev, activeBody: plan }));
-  }, []);
-
-  const handleUpdateBlueprint = useCallback((bp: CreatureBlueprint) => {
-    setProfile((prev) => ({
-      ...prev,
-      blueprintsByBody: {
-        ...prev.blueprintsByBody,
-        [bp.coreBodyPlan]: bindBlueprintToOwned(bp, prev.organs),
+      approach: {
+        key: isShortWay || returnGateId === gate.id ? { ...key, start: "STILL" } : key,
+        claimedPrizes: cur.claimedPrizes[gate.id] ?? [],
       },
-    }));
-  }, []);
+      session,
+    });
+  };
 
-  const handleResetToStarter = useCallback(() => {
-    handleUpdateBlueprint(createStarterBlueprint(profileRef.current.activeBody));
-  }, [handleUpdateBlueprint]);
+  const handlePrize = (hunt: Hunt, prize: PrizeClaim): void => {
+    const seed = (hunt.seed ^ hashStringSeed(coop.localPeerIdRef.current)) >>> 0;
+    const { bossId, difficulty } = hunt;
+    const gains = rollPrize({ seed, bossId, difficulty, prize });
+    changeProfile((p) => applyPrize(p, { bossId, difficulty, prizeId: prize.id, gains, isOwnDraw: hunt.session?.role !== "GUEST" }));
+  };
 
-  const handleSelectHunt = useCallback((bossId: BossId, difficulty: BossDifficulty) => {
-    setProfile((prev) => ({
-      ...prev,
-      selectedBossId: bossId,
-      selectedDifficulty: difficulty,
-    }));
-  }, []);
+  const openedByKillRef = useRef<string | null>(null);
+  const handleRunComplete = (hunt: Hunt, payload: RunCompletePayload): readonly MaterialGain[] => {
+    isHuntOverRef.current = true;
+    const cur = profileRef.current;
+    const result = rollHuntRewards({
+      seed: (hunt.seed ^ hashStringSeed(coop.localPeerIdRef.current) ^ (cur.totalHuntsCompleted * 2654435761)) >>> 0,
+      bossId: hunt.bossId,
+      difficulty: hunt.difficulty,
+      ...payload,
+      body: cur.activeBody,
+      clears: cur,
+    });
+    changeProfile((p) => applyHuntResult(p, result));
+    const { progressionStep } = profileRef.current;
+    const opened = progressionStep > cur.progressionStep ? LINEAR_HUNT_STEPS[progressionStep] : undefined;
+    openedByKillRef.current = opened ? getGateId(opened.bossId, opened.difficulty) : null;
+    return result.materials;
+  };
 
-  const handleLaunchSoloHunt = useCallback((bossId: BossId, difficulty: BossDifficulty, toDen = false) => {
+  const handleGoHome = (hunt: Hunt, end: HuntEnd): void => {
+    if (end.victory) {
+      setReturnGateId(null);
+      swimHome(DEN_CONFIG.home, openedByKillRef.current);
+      return;
+    }
+    const gateId = getGateId(hunt.bossId, hunt.difficulty);
+    setReturnGateId((prev) => (end.reachedBoss || prev === gateId ? gateId : null));
+    swimToGate(hunt.bossId, hunt.difficulty);
+  };
+
+  const handleLeaveHunt = (): void => {
+    if (place.kind !== "HUNT") return;
+    if (place.session?.role === "HOST" && !isHuntOverRef.current) place.session.net.sendControl({ type: "returnToLobby" });
+    swimToGate(place.bossId, place.difficulty);
+  };
+
+  const handleChangeVolume = (next: number): void => {
     soundEngine.unlock();
-    prepareApproach(bossId, difficulty, toDen);
-    setCoopSession(null);
-    setActiveBossId(bossId);
-    setActiveDifficulty(difficulty);
-    setRunSeed(Math.floor(Date.now() % 1000000) + 100);
-    setRunSummary(null);
-    setScreen("ARENA");
-  }, [prepareApproach]);
+    soundEngine.setVolume(next);
+    soundEngine.setMuted(next === 0);
+    setVolume(next);
+  };
 
-  const handleLaunchTraining = useCallback(() => {
-    soundEngine.unlock();
-    setCoopSession(null);
-    setActiveBossId("TRAINING_DUMMY");
-    setActiveDifficulty("NORMAL");
-    setRunSeed(4201);
-    setRunSummary(null);
-    setScreen("ARENA");
-  }, []);
+  const handleChangeSettings = (patch: Partial<GameSettings>): void => {
+    const next = { ...settings, ...patch };
+    setSettings(next);
+    store(CONTROL_SCHEME_KEY, next.controlScheme);
+    store(HOLD_TOGGLE_KEY, next.isHoldToggled ? "1" : "0");
+  };
 
-  const handlePrize = useCallback(
-    (prize: PrizeClaim) => {
-      if (activeBossId === "TRAINING_DUMMY") return;
-      const seed = (runSeed ^ hashStringSeed(localPeerIdRef.current)) >>> 0;
-      const gains = rollPrize({ seed, bossId: activeBossId, difficulty: activeDifficulty, prize });
-      prizeGainsRef.current = [...prizeGainsRef.current, ...gains];
-      setProfile((prev) =>
-        applyPrize(prev, {
-          bossId: activeBossId,
-          difficulty: activeDifficulty,
-          prizeId: prize.id,
-          gains,
-          isOwnDraw: coopSession?.role !== "GUEST",
-        })
-      );
-    },
-    [activeBossId, activeDifficulty, runSeed, coopSession?.role]
-  );
+  const handlePanelCommand = (command: UiCommand): void => {
+    if (command === "PAUSE") setPanel(null);
+    else steerPanel(panelRef.current, command);
+  };
 
-  const handleRunComplete = useCallback(
-    (payload: RunCompletePayload) => {
-      const cur = profileRef.current;
-      const personalSeed =
-        (runSeed ^ hashStringSeed(localPeerIdRef.current) ^ (cur.totalHuntsCompleted * 2654435761)) >>>
-        0;
-      const result = rollHuntRewards({
-        seed: personalSeed,
-        bossId: activeBossId,
-        difficulty: activeDifficulty,
-        victory: payload.victory,
-        breaksByPart: payload.breaksByPart,
-        durationSec: payload.durationSec,
-        body: cur.activeBody,
-        clears: cur,
-      });
-      setProfile((prev) => applyHuntResult(prev, result));
-      setRunSummary({ result, prizes: prizeGainsRef.current, reachedBoss: payload.reachedBoss });
-    },
-    [activeBossId, activeDifficulty, runSeed]
-  );
+  const water: WaterViewProps = {
+    ...settings,
+    bodyView,
+    isPanelOpen: panel !== null,
+    onPanelCommand: handlePanelCommand,
+    onPause: () => setPanel("PAUSE"),
+  };
 
   return (
-    <>
-      {screen === "TITLE" && (
-        <TitleScreen
-          muted={muted}
-          onToggleMute={handleToggleMute}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onOpenGuide={() => setGuideOpen(true)}
-          onEnterHub={() => {
-            soundEngine.unlock();
-            setScreen("HUB");
-          }}
-          onEnterTrainingArena={handleLaunchTraining}
-          onOpenCoopRoom={() => {
-            soundEngine.unlock();
-            setScreen("HUB");
-            setCoopModalOpen(true);
-          }}
-        />
-      )}
-
-      {screen === "HUB" && (
-        <CreatureLab
+    <div className="fixed inset-0 overflow-hidden bg-[#02080e] select-none">
+      {place.kind === "DEN" ? (
+        <DenView
+          key={place.key}
+          {...water}
           profile={profile}
-          controlScheme={controlScheme}
-          muted={muted}
-          coopConnected={coopConnected}
-          coopMemberCount={coopMembers.length}
-          onSelectBody={handleSelectBody}
-          onUpdateBlueprint={handleUpdateBlueprint}
-          onResetToStarter={handleResetToStarter}
-          onSelectHunt={handleSelectHunt}
-          onLaunchHunt={handleLaunchSoloHunt}
-          onUpdateProfile={setProfile}
-          onOpenCoopRoom={() => setCoopModalOpen(true)}
-          onToggleMute={handleToggleMute}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onOpenGuide={() => setGuideOpen(true)}
-          onBackToTitle={() => setScreen("TITLE")}
-          onEnterTrainingArena={handleLaunchTraining}
+          modifiers={modifiers}
+          step={room?.isGuest && friend ? room.hostStep : profile.progressionStep}
+          entry={place.entry}
+          openedGateId={place.openedGateId}
+          returnGateId={returnGateId}
+          isFirstVisit={place.isFirstVisit}
+          room={room && { ...room, friend }}
+          note={coop.note}
+          friendRef={coop.friendRef}
+          onMove={(position) => {
+            denPositionRef.current = position;
+            coop.sendDenPosition(position, profileRef.current.progressionStep);
+          }}
+          onCallFriend={coop.callFriend}
+          onEnterGate={enterGate}
         />
-      )}
-
-      {screen === "ARENA" && (
+      ) : (
         <ArenaView
-          blueprintsByBody={profile.blueprintsByBody}
-          activeBody={profile.activeBody}
-          modifiersByBody={modifiersByBody}
-          bossId={activeBossId}
-          difficulty={activeDifficulty}
-          runSeed={runSeed}
-          controlScheme={controlScheme}
-          muted={muted}
-          coopSession={coopSession}
-          onSwitchBody={handleSelectBody}
-          onToggleMute={handleToggleMute}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onOpenGuide={() => setGuideOpen(true)}
-          onReturnToHub={() => {
-            if (coopSession?.role === "HOST") {
-              coopSession.net.sendControl({ type: "returnToLobby" });
-            }
-            setCoopSession(null);
-            setRunSummary(null);
-            setScreen("HUB");
-          }}
-          onRunComplete={handleRunComplete}
-          onPrize={handlePrize}
-          approach={approachSetup}
+          key={place.key}
+          {...water}
+          approach={place.approach}
+          blueprint={blueprint}
+          modifiers={modifiers}
+          bossId={place.bossId}
+          difficulty={place.difficulty}
+          runSeed={place.seed}
+          coopSession={place.session}
+          onRunComplete={(payload) => handleRunComplete(place, payload)}
+          onPrize={(prize) => handlePrize(place, prize)}
+          onGoHome={(end) => handleGoHome(place, end)}
+          pendingRef={pendingRef}
         />
       )}
 
-      {runSummary && (
-        <RunSummaryModal
-          result={runSummary.result}
-          prizes={runSummary.prizes}
-          startsAtDen={!runSummary.result.victory && runSummary.reachedBoss}
-          profile={profile}
-          onHuntAgain={() => {
-            const toDen = !runSummary.result.victory && runSummary.reachedBoss;
-            setRunSummary(null);
-            if (coopSession?.role === "HOST") {
-              handleStartCoopHunt(toDen);
-            } else {
-              handleLaunchSoloHunt(activeBossId, activeDifficulty, toDen);
-            }
-          }}
-          onReturnToHub={() => {
-            if (coopSession?.role === "HOST") {
-              coopSession.net.sendControl({ type: "returnToLobby" });
-            }
-            setCoopSession(null);
-            setRunSummary(null);
-            setScreen("HUB");
-          }}
-        />
+      {panel && (
+        <Panel key={panel} panelRef={panelRef} isWide={panel === "GUIDE"} onClose={() => setPanel(null)}>
+          {panel === "GUIDE" ? (
+            <CombatGuide />
+          ) : (
+            <PausePanel
+              isInHunt={place.kind === "HUNT"}
+              volume={volume}
+              settings={settings}
+              room={room && { code: room.code, isGuest: room.isGuest, friendName: friend?.name ?? null }}
+              playerName={playerName}
+              onChangeVolume={handleChangeVolume}
+              onChangeSettings={handleChangeSettings}
+              onChangePlayerName={(name) => {
+                setPlayerName(name);
+                store(NAME_KEY, name);
+              }}
+              onJoinRoom={(code) => {
+                setPanel(null);
+                coop.join(code);
+              }}
+              onLeaveRoom={() => coop.leaveRoom()}
+              onOpenGuide={() => setPanel("GUIDE")}
+              onLeaveHunt={handleLeaveHunt}
+              onClose={() => setPanel(null)}
+            />
+          )}
+        </Panel>
       )}
-
-      {coopModalOpen && (
-        <CoopRoomModal
-          profile={profile}
-          connected={coopConnected}
-          isHost={coopIsHost}
-          roomSlug={coopRoomSlug}
-          localPeerId={localPeerIdRef.current}
-          members={coopMembers}
-          roomConfig={roomConfig}
-          latencyProfile={latencyProfile}
-          connectionNote={coopNote}
-          onCreateRoom={(roomName, playerName) => connectToCoopRoom(roomName, playerName, true)}
-          onJoinRoom={(roomName, playerName) => connectToCoopRoom(roomName, playerName, false)}
-          onLeaveRoom={handleLeaveRoom}
-          onToggleReady={handleToggleReady}
-          onUpdateRoomConfig={handleUpdateRoomConfig}
-          onChangeLatencyProfile={handleChangeLatencyProfile}
-          onStartCoopHunt={() => handleStartCoopHunt()}
-          onClose={() => setCoopModalOpen(false)}
-        />
-      )}
-
-      {settingsOpen && (
-        <SettingsPopover
-          muted={muted}
-          volume={volume}
-          controlScheme={controlScheme}
-          onToggleMute={handleToggleMute}
-          onChangeVolume={handleChangeVolume}
-          onChangeControlScheme={handleChangeControlScheme}
-          onOpenGuide={() => setGuideOpen(true)}
-          onClose={() => setSettingsOpen(false)}
-        />
-      )}
-
-      {guideOpen && <CombatGuideModal onClose={() => setGuideOpen(false)} />}
-    </>
+    </div>
   );
 }
 

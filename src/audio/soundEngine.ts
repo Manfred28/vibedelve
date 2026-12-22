@@ -47,7 +47,8 @@ export class SoundEngine {
     if (typeof window !== "undefined") {
       try {
         this.muted = window.localStorage.getItem(STORAGE_MUTE_KEY) === "1";
-        const savedVol = Number(window.localStorage.getItem(STORAGE_VOL_KEY));
+        // Nothing saved must not read as volume 0
+        const savedVol = Number(window.localStorage.getItem(STORAGE_VOL_KEY) ?? NaN);
         if (Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1) {
           this.volume = savedVol;
         }
@@ -155,12 +156,22 @@ export class SoundEngine {
     }
   }
 
-  play(kind: SimEventCue["kind"] | "UI_CLICK" | "ORGAN_SNAP", intensity = 1): void {
+  play(kind: SimEventCue["kind"] | "UI_CLICK" | "ORGAN_SNAP" | "HEARTBEAT" | "CONCH", intensity = 1): void {
     if (this.muted || this.volume <= 0.001 || !this.ctx || this.ctx.state !== "running") {
       return;
     }
     if (kind === "UI_CLICK") {
       if (this.canTrigger("UI_CLICK", 0.04)) this.synthChitinKnock(this.volume * intensity * 0.45);
+      return;
+    }
+    if (kind === "HEARTBEAT") {
+      this.synthTone(this.volume * intensity * 0.5, "sine", 62, 44, 0.12, 0);
+      this.synthTone(this.volume * intensity * 0.35, "sine", 56, 40, 0.14, 0.17);
+      return;
+    }
+    if (kind === "CONCH") {
+      this.synthTone(this.volume * intensity * 0.3, "triangle", 146, 196, 1.1, 0);
+      this.synthTone(this.volume * intensity * 0.12, "sine", 294, 392, 1.1, 0.04);
       return;
     }
     if (kind === "ORGAN_SNAP") {
@@ -355,6 +366,23 @@ export class SoundEngine {
     gain.connect(this.getOutput());
     osc.start(now);
     osc.stop(now + 0.22);
+  }
+
+  /** One tone that slides from one pitch to another, starting after `delay` seconds. */
+  private synthTone(vol: number, type: OscillatorType, from: number, to: number, sec: number, delay: number): void {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(to, t + sec);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + Math.min(0.02, sec * 0.2) + sec * 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + sec);
+    osc.connect(gain).connect(this.getOutput());
+    osc.start(t);
+    osc.stop(t + sec + 0.02);
   }
 
   private synthDashWhoosh(vol: number): void {

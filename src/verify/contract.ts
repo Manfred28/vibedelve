@@ -45,6 +45,7 @@ import { runBossPatternChecks } from "./bossPatternChecks.ts";
 import { getApproachPlan } from "../sim/levels/approach.ts";
 import { getWaterDepth } from "../sim/levels/geometry.ts";
 import { runApproachChecks } from "./approachChecks.ts";
+import { runDenChecks } from "./denChecks.ts";
 import { runBossDesignChecks } from "./bossDesignChecks.ts";
 import { runModifierChecks } from "./modifierChecks.ts";
 import { runSkillChecks } from "./skillChecks.ts";
@@ -1754,6 +1755,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
 
 runHunterChecks();
 runApproachChecks();
+runDenChecks();
 runTierChecks();
 runBossPatternChecks();
 runBossDesignChecks();

@@ -152,7 +152,7 @@ A modifier is one announced change to a boss for one hunt, so the tenth kill doe
 1. **Never on a first kill.** Until a boss has died once, on any tier, it fights without one. The first fight teaches the boss.
 2. **One per hunt, drawn from the kill count,** like elites. Every modifier comes up once before any repeats, and never twice in a row. Losing or restarting does not reroll it.
 3. **The same on every tier.** Harder tiers do not get a harder version. Only health scales, with the boss.
-4. **Announced.** The hub names it before the hunt, the banner when the fight starts, and the boss's health bar all through it. A short line says what to do.
+4. **Announced.** The boss's gate names it before the hunt. Holding inspect, at the gate or in the fight, adds a short line on what to do.
 5. **It changes what the hunter does,** not only a number. It does not have to be big: dropping the guard is enough. A boss should have a mix of simple and involved ones.
 6. **It comes and goes.** The boss enters a *form* for a while, with a callout and a silhouette of its own, then returns to the fight you know. Causing it (a topple) beats a timer.
 7. **Both classes have an answer,** and hunters can do something to end the form early or profit from it.
