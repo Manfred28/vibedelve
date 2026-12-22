@@ -276,12 +276,12 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       tellTicks: 62,          // 1033ms
       hardTellTicks: 54,      // 900ms
       nightmareTellTicks: 44, // 733ms
-      activeTicks: 32,
+      activeTicks: 44,         // 496 px/s
       recoveryTicks: 54,      // 900ms
       shape: "RING",
       radius: 460,
       innerRadius: 96,
-      ringWidth: 54,
+      ringWidth: 30,          // A fleeing Bastion stays in a wide band for longer than its step protects it
       damageFrac: 0.24,
       knockbackSpeed: 320,
       staggerOnPerfectParry: 42,

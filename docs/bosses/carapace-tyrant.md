@@ -58,6 +58,7 @@ Three breaks of one claw in a fight guarantee its rare material: Pristine Crushe
 - **Carry:** Claw Sweep's momentum takes it about 130° around the target, still facing the way it swung. Its rear ends up toward you. This is Bastion's flank, without having to outrun the crab.
 - **Reel:** a perfect parry throws it back (Claw Sweep 120 px, Pincer Jab 70 px) and cancels the carry, so you step in to riposte.
 - **Locomotion move:** Burrow Charge is its long-range repositioning move.
+- **Walk:** it eases into a circle over 18 ticks. Each foot stays planted while the shell passes over it, then lifts and reaches ahead, with a puff of silt where it lands. The shell leans the way it goes. The art reads `bossState.gait`, so any boss can walk this way.
 - **Planted time:** recovery at about 25% of the fight. The long recovery after a rock crash is a punish window by design.
 
 ## 6. Moves
@@ -71,9 +72,10 @@ Three breaks of one claw in a fight guarantee its rare material: Pristine Crushe
 | Crusher Grab | Crusher | `BREAK_LINE` | Dash free | Step away. Once caught: parry a crush, or step free | No |
 | Tail Slam | Body | `MOVE_OUT` | Leave the rear after the dwell warning | Same; mostly a Lancer problem | No |
 | Burrow Charge | Body, locomotion | `MOVE_OUT` | Sidestep the trench line; bait it into rocks | Step aside; bait it into rocks | No |
-| Shell Quake (phase 2) | Body | `DASH_THROUGH` | Dash through the ring | Step through the ring | No |
+| Shell Quake (phase 2) | Body | `DASH_THROUGH` | Dash through the ring, or outrun it | Step through the ring, in any direction | No |
 
 - **Normal's one phrase:** Pincer Jab always leads into Claw Sweep after a short beat (20 ticks), quick then slow. The riposte comes after the second parry, not the first. From Hard on this fixed pair is gone: the jab may be followed by the Crusher Grab, which cannot be parried.
+- **Shell Quake** travels at about 500 px/s in a narrow band. It must let a Bastion that swims straight away step through it, because that is what players do first. A faster, wider wave ran along with them for longer than the step protects.
 - **Crusher Grab** is the attack in front that a parry does not answer. It keeps a Bastion's feet moving.
 - Tail Slam fires only after a player stays behind for about 0.8s, so flanking is a rhythm and not a camp. It has a 6s cooldown: in between, the crab turns and skitters to face the flanker again.
 - The Pincer Jab is a snap and the Crusher Grab a heavy reach. Their wind-ups differ by more than the perfect-parry window on every tier.
@@ -92,7 +94,7 @@ Damage is a share of the class's health before Essence, so Core Vitality always 
 | Crusher Grab | 58 / 50 / 40 | 14 | 54 | 20%, then crush ticks and a 10% throw |
 | Tail Slam | 48 / 40 / 32 | 10 | 52 | 20% |
 | Burrow Charge | 60 / 52 / 42 | 24 | 58, or 132 after a crash | 24% |
-| Shell Quake | 62 / 54 / 44 | 32 | 54 | 24% |
+| Shell Quake | 62 / 54 / 44 | 44 | 54 | 24% |
 | Shell-Snap (Hard) | 36 / 32 (H / NM) | 12 | 50 | 20% |
 | Rubble Spit (Hard) | 44 / 36 (H / NM) | 10 | 54 | 17% |
 | Pincer Jab | 36 / 36 / 27 | 8 | 48, or 20 before its Claw Sweep on Normal | 12% |

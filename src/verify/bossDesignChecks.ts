@@ -94,10 +94,16 @@ function escapes(bossId: BossId, difficulty: BossDifficulty, move: BossMoveSpec,
 }
 
 /** Longest run of ticks at which a step gets away, over a few plain directions. Stops looking at `enough`. */
-function getStepWindow(bossId: BossId, difficulty: BossDifficulty, move: BossMoveSpec, enough: number): number {
+function getStepWindow(
+  bossId: BossId,
+  difficulty: BossDifficulty,
+  move: BossMoveSpec,
+  enough: number,
+  headings: readonly number[] = [0, 0.9, -0.9, Math.PI / 2, -Math.PI / 2]
+): number {
   const last = getTellTicks(move, difficulty) + move.activeTicks;
   let best = 0;
-  for (const heading of [0, 0.9, -0.9, Math.PI / 2, -Math.PI / 2]) {
+  for (const heading of headings) {
     let run = 0;
     for (let t = REACTION_TICKS; t <= last && best < enough; t++) {
       run = escapes(bossId, difficulty, move, heading, t) ? run + 1 : 0;
@@ -115,6 +121,10 @@ function checkBastionEscapes(): void {
       const needed = move.answer === "DASH_THROUGH" ? MIN_WAVE_STEP_WINDOW_TICKS : MIN_STEP_WINDOW_TICKS;
       const window = getStepWindow(bossId, difficulty, move, needed);
       assert(window >= needed, `${label}: ${move.id} leaves Bastion a step window of ${window} ticks, needs ${needed}`);
+      if (move.answer !== "DASH_THROUGH") continue;
+      // Swimming straight away is what most players do first, and it keeps them inside the wave for longest
+      const fleeing = getStepWindow(bossId, difficulty, move, needed, [0]);
+      assert(fleeing >= needed, `${label}: ${move.id} leaves a fleeing Bastion a step window of ${fleeing} ticks, needs ${needed}`);
     }
   });
 }

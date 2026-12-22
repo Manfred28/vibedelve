@@ -294,6 +294,7 @@ export function startBossMove(sim: ArenaSimulation, move: BossMoveSpec, forcedTa
   sim.bossForcedTargetId = forcedTargetId;
   sim.bossSlide = null;
   sim.bossCircleSide = 0;
+  sim.bossCirclePace = 0;
   const target = selectBossTarget(sim, boss, Boolean(move.targetFarthest));
   const tellTicks = getTellTicks(move, sim.difficulty);
   sim.moveParryStaggerAwarded = 0;
@@ -720,9 +721,22 @@ export function stepBossAI(sim: ArenaSimulation): void {
   }
 
   // Speed-driven locomotion phase for leg stride animation
-  const movedDist = Math.hypot(boss.x - sim.bossPrevX, boss.y - sim.bossPrevY);
-  const turnedDist = Math.abs(wrapAngleRad(boss.angle - sim.bossPrevAngle)) * boss.coreRadius;
+  const movedX = boss.x - sim.bossPrevX;
+  const movedY = boss.y - sim.bossPrevY;
+  const turned = wrapAngleRad(boss.angle - sim.bossPrevAngle);
+  const movedDist = Math.hypot(movedX, movedY);
+  const turnedDist = Math.abs(turned) * boss.coreRadius;
   bs.locomotionPhase = (bs.locomotionPhase ?? 0) + (movedDist + turnedDist * 0.85) * 0.055;
+  // The same motion as the boss feels it, smoothed, so that its art can step the right way
+  const cos = Math.cos(boss.angle);
+  const sin = Math.sin(boss.angle);
+  const gait = bs.gait ?? { forward: 0, side: 0, turn: 0 };
+  const ease = (from: number, to: number): number => Math.round((from + (to - from) * 0.25) * 1e4) / 1e4;
+  bs.gait = {
+    forward: ease(gait.forward, movedX * cos + movedY * sin),
+    side: ease(gait.side, movedY * cos - movedX * sin),
+    turn: ease(gait.turn, turned),
+  };
   sim.bossPrevX = boss.x;
   sim.bossPrevY = boss.y;
   sim.bossPrevAngle = boss.angle;

@@ -15,7 +15,7 @@ import {
   VolumeX,
   Wrench,
 } from "lucide-react";
-import { ALL_ORGAN_IDS, ORGAN_SPECS } from "../config.ts";
+import { ALL_ORGAN_IDS, CORE_BODY_PLANS, ORGAN_SPECS } from "../config.ts";
 import { soundEngine } from "../audio/soundEngine.ts";
 import { BOSS_SPECS, REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { getDifficultyIlvl } from "../sim/economy.ts";
@@ -152,7 +152,8 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
         {/* Center Essence & Clears Readout */}
         <div className="hidden xl:flex items-center gap-4 text-xs font-mono tabular-nums">
           <span className="text-slate-400">
-            Essence <strong className="text-amber-300">{profile.essence}</strong>
+            {CORE_BODY_PLANS[profile.activeBody].name} Essence{" "}
+            <strong className="text-amber-300">{profile.essenceByBody[profile.activeBody].unspent}</strong>
           </span>
           <span className="text-slate-600">·</span>
           <span className="text-slate-400">
@@ -415,7 +416,9 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
           }}
         />
       )}
-      {activeTab === "ESSENCE" && <EssenceTab profile={profile} onUpdateProfile={onUpdateProfile} />}
+      {activeTab === "ESSENCE" && (
+        <EssenceTab profile={profile} onSelectBody={onSelectBody} onUpdateProfile={onUpdateProfile} />
+      )}
       {activeTab === "SKILLS" && (
         <SkillsTab profile={profile} onSelectBody={onSelectBody} onUpdateProfile={onUpdateProfile} />
       )}

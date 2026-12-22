@@ -3,6 +3,7 @@ import { ALL_ORGAN_IDS, APEX_TRAITS, ECONOMY_CONFIG, ESSENCE_CURVE_CONFIG, ORGAN
 import { BOSS_SPECS, REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import {
   canAfford,
+  addEssence,
   convertMaterial,
   craftOrgan,
   getCraftRecipe,
@@ -37,6 +38,7 @@ import { assert, createRangedTestCreature, makeInput, runCheck } from "./harness
 
 const ALL_CLEARS = LINEAR_HUNT_STEPS.map((s) => `${s.bossId}:${s.difficulty}`);
 const profileWith = (over: Partial<PlayerProfile>): PlayerProfile => ({ ...createDefaultProfile(), ...over });
+const withEssence = (unspent: number, over: Partial<PlayerProfile> = {}): PlayerProfile => addEssence(profileWith(over), "LANCER", unspent);
 const countOf = (r: HuntResult, id: MaterialId): number =>
   r.materials.filter((m) => m.id === id).reduce((n, m) => n + m.count, 0);
 
@@ -101,7 +103,11 @@ function checkRewards(): void {
   const other = rollCrab({ clears: prof, body: "BASTION" });
   assert(!other.isFirstClear && other.isFirstClearForBody, "The other class still has its own first clear to earn");
   assert(countUnspentSkills(prof, "LANCER") === 1 && countUnspentSkills(prof, "BASTION") === 0, "A clear opens a skill row only for the class that fought");
-  assert(countUnspentSkills(applyHuntResult(prof, other), "BASTION") === 1, "Clearing it with the other class opens that class's row");
+  assert(other.essenceEarned === plain.essenceEarned, "Each class gets the first-clear Essence once");
+  const both = applyHuntResult(prof, other);
+  assert(both.essenceByBody.BASTION.unspent === other.essenceEarned, "A hunt pays Essence to the class that fought");
+  assert(both.essenceByBody.LANCER.unspent === prof.essenceByBody.LANCER.unspent, "A hunt pays nothing to the other class");
+  assert(countUnspentSkills(both, "BASTION") === 1, "Clearing it with the other class opens that class's row");
 }
 
 /** Every recipe must be payable from bosses met no later than the organ's own. */
@@ -161,8 +167,9 @@ function checkCrafting(): void {
   assert(!made.materials[blade(1)] && made.materials[blade(2)] === 3 && made.materials[shard(1)] === 4, "Lower-tier materials are spent first");
   const level = getCraftRecipe("BONE_SPIKE", made.organs.BONE_SPIKE, "LEVEL")!;
   assert(!canAfford(made.materials, level), "Raising an item level needs materials of that level");
-  const converted = convertMaterial(made, blade(2), 99);
-  assert(!converted.materials[blade(2)] && converted.essence === 3 * getMaterialEssence("PINCER_BLADE", 2), "Surplus converts to Essence");
+  const converted = convertMaterial(made, "BASTION", blade(2), 99);
+  assert(!converted.materials[blade(2)] && converted.essenceByBody.BASTION.unspent === 3 * getMaterialEssence("PINCER_BLADE", 2), "Surplus converts to Essence");
+  assert(converted.essenceByBody.LANCER.unspent === 0, "Converted Essence goes to one class only");
 }
 
 function checkEssence(): void {
@@ -177,10 +184,12 @@ function checkEssence(): void {
     assert(ceiling(clears) === want, `Ceiling after ${clears} clears is ${ceiling(clears)}%, not ${want}%`);
   }
   for (const id of Object.keys(ESSENCE_CURVE_CONFIG) as EssenceStatId[]) {
-    const rich = investEssence(profileWith({ essence: 1e6, firstClears: ALL_CLEARS.slice(0, 3) }), id, 1e6);
+    const rich = investEssence(withEssence(1e6, { firstClears: ALL_CLEARS.slice(0, 3) }), "LANCER", id, 1e6);
     const cap = ESSENCE_CURVE_CONFIG[id].cap * ECONOMY_CONFIG.essenceCeilingByTiersCleared[1];
-    assert(Math.abs(getEssenceBonus(rich, id) - cap) < 0.002, `${id} must reach its ceiling after Normal`);
-    assert(rich.essence > 0 && investEssence(rich, id, 1000) === rich, `${id}: no Essence can go in past the ceiling`);
+    assert(Math.abs(getEssenceBonus(rich, "LANCER", id) - cap) < 0.002, `${id} must reach its ceiling after Normal`);
+    assert(rich.essenceByBody.LANCER.unspent > 0 && investEssence(rich, "LANCER", id, 1000) === rich, `${id}: no Essence can go in past the ceiling`);
+    assert(getEssenceBonus(rich, "BASTION", id) === 0, `${id}: one class must not gain from the other's Essence`);
+    assert(investEssence(rich, "BASTION", id, 100) === rich, `${id}: one class cannot spend the other's Essence`);
   }
 }
 
@@ -262,7 +271,7 @@ function checkMigration(): void {
     progressionStep: 99,
   });
   assert(
-    broken.schemaVersion === CURRENT_PROFILE_SCHEMA_VERSION && broken.activeBody === "LANCER" && broken.essence === 0 &&
+    broken.schemaVersion === CURRENT_PROFILE_SCHEMA_VERSION && broken.activeBody === "LANCER" && broken.essenceByBody.LANCER.unspent === 0 &&
       Object.keys(broken.organs).length === 3 && broken.progressionStep === 9,
     "A corrupted save must fall back to safe values"
   );
@@ -278,8 +287,8 @@ function checkMigration(): void {
     selectedSkills: { DRIFTER: ["drifter_r1_well"] },
   });
   assert(fromV1.activeBody === "LANCER" && Object.keys(fromV1.organs).length === 3, "A v1 Drifter save must load as a Lancer");
-  assert(fromV1.essence === 100 + value(1, 1) + value(2, 2), "Cut organs must be refunded");
-  assert(migratePlayerProfile(fromV1).essence === fromV1.essence, "Loading a migrated save must not refund twice");
+  assert(fromV1.essenceByBody.LANCER.unspent === 100 + value(1, 1) + value(2, 2), "Cut organs must be refunded");
+  assert(migratePlayerProfile(fromV1).essenceByBody.LANCER.unspent === fromV1.essenceByBody.LANCER.unspent, "Loading a migrated save must not refund twice");
 
   const oldNode = (organId: string, i: number) => ({ nodeId: `n${i}`, parentId: "CORE", organId, localX: 30, localY: 0, mountAngleRad: 0, depth: 1 });
   const fromV2 = migratePlayerProfile({
@@ -295,7 +304,7 @@ function checkMigration(): void {
   });
   assert(fromV2.organs.GRAPPLE?.rank === 2 && fromV2.organs.INK_CLOAK?.isApex, "Harpoon, Anchor and Ink Vent become Grapple and Ink Cloak");
   assert(fromV2.organs.JET_FLAGELLA?.rank === 2, "The best copy of an organ is kept");
-  assert(fromV2.essence === 40 + 2 * value(1, 1), `Other copies are refunded, got ${fromV2.essence - 40}`);
+  assert(fromV2.essenceByBody.LANCER.unspent === 40 + 2 * value(1, 1), `Other copies are refunded, got ${fromV2.essenceByBody.LANCER.unspent - 40}`);
   const slots = Object.fromEntries(fromV2.blueprintsByBody.LANCER.organs.map((o) => [o.nodeId, o.organId]));
   assert(
     slots.weapon === "RECOIL_SPITTER" && slots.mobility1 === "GRAPPLE" && slots.mobility2 === "JET_FLAGELLA" && slots.ability1 === "INK_CLOAK",
@@ -314,8 +323,15 @@ function checkMigration(): void {
     firstClears: ["CARAPACE_TYRANT:NORMAL"],
   });
   assert(fromV3.blueprintsByBody.LANCER.organs.length === 2, "A second Jet Flagella must leave the build");
-  assert(fromV3.blueprintsByBody.LANCER.organs[0].rank === 3 && fromV3.essence === 5 + value(1, 1), "v3 organs keep their rank and refund duplicates");
-  assert(fromV3.essenceInvested.damage === 300 && getActiveSkills(fromV3, "LANCER").length === 0, "Invested Essence stays, old skill picks do not");
+  assert(fromV3.blueprintsByBody.LANCER.organs[0].rank === 3 && fromV3.essenceByBody.LANCER.unspent === 5 + value(1, 1), "v3 organs keep their rank and refund duplicates");
+  assert(fromV3.essenceByBody.LANCER.invested.damage === 300 && getActiveSkills(fromV3, "LANCER").length === 0, "Invested Essence stays, old skill picks do not");
+
+  const { essenceByBody: _purses, ...sharedEra } = JSON.parse(JSON.stringify(getGearProfile("LANCER", "ABYSSAL_ANGLER", "HARD", "EXPECTED")));
+  const fromV6 = migratePlayerProfile({ ...sharedEra, schemaVersion: 6, essence: 70, essenceInvested: { coreHp: 120, thrust: 30 } });
+  for (const body of ["LANCER", "BASTION"] as const) {
+    const { unspent, invested } = fromV6.essenceByBody[body];
+    assert(unspent === 70 && invested.coreHp === 120 && invested.thrust === 30 && invested.damage === 0, `${body} must keep the shared v6 Essence`);
+  }
 
   const fromV4 = migratePlayerProfile({
     ...JSON.parse(JSON.stringify(getGearProfile("LANCER", "ABYSSAL_ANGLER", "HARD", "EXPECTED"))),
@@ -325,7 +341,7 @@ function checkMigration(): void {
   assert(fromV4.clearsByBody.BASTION.length === 5 && fromV4.clearsByBody.LANCER.length === 5, "Shared v4 clears must count for both classes");
   assert(Object.keys(fromV4.skills.LANCER).length === 3, "v4 skill picks must survive");
 
-  for (const profile of [fromV1, fromV2, fromV3, fromV4, getGearProfile("BASTION", "ABYSSAL_ANGLER", "NIGHTMARE", "EXPECTED")]) {
+  for (const profile of [fromV1, fromV2, fromV3, fromV4, fromV6, getGearProfile("BASTION", "ABYSSAL_ANGLER", "NIGHTMARE", "EXPECTED")]) {
     assert(
       JSON.stringify(migratePlayerProfile(JSON.parse(JSON.stringify(profile)))) === JSON.stringify(profile),
       "Loading a current save must not change it"

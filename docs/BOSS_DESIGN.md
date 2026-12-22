@@ -155,7 +155,7 @@ Checked by `sim:contract` or `sim:balance`:
 |---|---|
 | Do wind-ups differ in length? | Longest at least 1.4 times the shortest, per tier |
 | Does one parry rhythm beat every attack? | Parryable wind-ups more than 11 ticks apart, per tier |
-| Can Bastion escape what it cannot parry? | Step window of 8 ticks, 6 for a wave |
+| Can Bastion escape what it cannot parry? | Step window of 8 ticks, 6 for a wave. A wave must also leave 6 to a Bastion that swims straight away from it |
 | Is the step back for the second hit of a combo? | 90 ticks between unparryable hits |
 | Do warnings stand out from the floor? | 1.25:1, filled 1.7:1 |
 | Does a lone hunter get the right warning for co-op moves? | `MOVE_OUT` |

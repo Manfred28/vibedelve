@@ -182,6 +182,64 @@ function drawGuardGlow(ctx: CanvasRenderingContext2D, r: number, meterFrac: numb
   ctx.restore();
 }
 
+/** Ground the crab covers in one full step of a leg, and the share of it the foot stays planted. */
+const STEP_CYCLE_PX = 84;
+const PLANTED_FRAC = 0.62;
+/** `locomotionPhase` per pixel walked, from the boss controller. */
+const LOCO_PHASE_PER_PX = 0.055;
+
+interface CrabGait {
+  /** Steps taken so far. */
+  cycle: number;
+  /** 0..1: how much the crab is walking at all. */
+  effort: number;
+  /** Motion per tick in the crab's own frame. */
+  forward: number;
+  side: number;
+  turn: number;
+  /** Pixels per tick that drive the step cycle, walking and turning together. */
+  pace: number;
+}
+
+function getCrabGait(bossState: BossRuntimeState | null, r: number): CrabGait {
+  const { forward, side, turn } = bossState?.gait ?? { forward: 0, side: 0, turn: 0 };
+  const pace = Math.hypot(forward, side) + Math.abs(turn) * r * 0.85;
+  return {
+    cycle: (bossState?.locomotionPhase ?? 0) / (LOCO_PHASE_PER_PX * STEP_CYCLE_PX),
+    effort: pace < 0.05 ? 0 : Math.min(1, pace / 0.9),
+    forward,
+    side,
+    turn,
+    pace,
+  };
+}
+
+/**
+ * Where one foot is in its step. A planted foot moves against the crab's motion, so it stays put on the
+ * sea floor while the body passes over it. Then it lifts and reaches ahead. Neighbouring legs alternate.
+ */
+function getLegStep(
+  gait: CrabGait,
+  leg: number,
+  side: number,
+  footX: number,
+  footY: number
+): { x: number; y: number; lift: number; dust: number } {
+  const offset = ((leg + (side > 0 ? 1 : 0)) % 2) * 0.5 + leg * 0.07;
+  const t = (((gait.cycle + offset) % 1) + 1) % 1;
+  const isPlanted = t < PLANTED_FRAC;
+  const swing = isPlanted ? 0 : (t - PLANTED_FRAC) / (1 - PLANTED_FRAC);
+  const along = isPlanted ? 1 - (2 * t) / PLANTED_FRAC : -Math.cos(swing * Math.PI);
+  const reach = ((STEP_CYCLE_PX * PLANTED_FRAC) / 2) * gait.effort * along;
+  const pace = Math.max(0.05, gait.pace);
+  return {
+    x: ((gait.forward - gait.turn * footY) / pace) * reach,
+    y: ((gait.side + gait.turn * footX) / pace) * reach,
+    lift: Math.sin(swing * Math.PI) * gait.effort,
+    dust: isPlanted ? Math.max(0, 1 - t / 0.4) * gait.effort : 0,
+  };
+}
+
 /**
  * Dedicated procedural renderer for Boss 1: Carapace Tyrant (Armored Abyssal Dredger Crab).
  * Encodes distinct per-move body tells, speed-driven leg animation, submerged burrow state,
@@ -208,7 +266,6 @@ export function drawCarapaceTyrantBoss(
   const isSubmerged = Boolean(bossState?.burrowSubmerged);
   const isCrashRecovery = isRecovery && Boolean(bossState?.burrowCrashRecovery);
   const platesShed = Boolean(bossState?.phase2PlatesShed) || bossState?.phase === 2;
-  const locoPhase = bossState?.locomotionPhase ?? 0;
 
   const stageProgress =
     bossState && bossState.stageTotalTicks > 0
@@ -363,8 +420,17 @@ export function drawCarapaceTyrantBoss(
     bodyScaleY = isCrashRecovery ? 1.06 : 1.03;
   }
 
+  // Walking: the shell leans where the crab goes and surges once per step, so it drags its weight along
+  const gait = getCrabGait(bossState, r);
+  if (!isTell && !isActive && !isStaggered && gait.effort > 0) {
+    const surge = 1.4 + 0.5 * Math.sin(gait.cycle * Math.PI * 4);
+    bodyOffsetX += Math.max(-7, Math.min(7, gait.forward * surge));
+    bodyOffsetY += Math.max(-7, Math.min(7, gait.side * surge));
+  }
+
   ctx.save();
   ctx.translate(bodyOffsetX, bodyOffsetY);
+  if (!isTell && !isActive && !isStaggered) ctx.rotate(Math.sin(gait.cycle * Math.PI * 2) * 0.045 * gait.effort);
   ctx.scale(bodyScaleX, bodyScaleY);
 
   // Submerged burrow sediment mound & opacity fade
@@ -405,14 +471,15 @@ export function drawCarapaceTyrantBoss(
   ctx.save();
   ctx.globalAlpha = burrowAlpha;
 
-  // 6 Articulated Dredger Crab Legs (speed-driven via locomotionPhase, helplessly waving when flipped!)
+  // 6 Articulated Dredger Crab Legs (planted steps while it walks, helplessly waving when flipped!)
+  const isWalking = !isStaggered && !isSubmerged && gait.effort > 0 && !(isTell && (isBurrowCharge || isShellQuake));
   ctx.strokeStyle = isStaggered ? "#a16207" : "#78350f";
   ctx.lineWidth = isStaggered ? 7 : 8;
   ctx.lineCap = "round";
   for (const side of [-1, 1]) {
     for (let k = 0; k < 3; k++) {
       const baseAng = side * (1.05 + k * 0.44);
-      let stride = Math.sin(locoPhase * 1.35 + k * 2.1 + side * 1.1) * 0.22;
+      let stride = 0;
       let reachMid = 1.38;
       let reachTip = 1.56;
 
@@ -441,15 +508,38 @@ export function drawCarapaceTyrantBoss(
       const a1 = baseAng + stride;
       const x1 = Math.cos(a1) * (r * 0.82);
       const y1 = Math.sin(a1) * (r * 0.82);
-      const x2 = Math.cos(a1 + side * 0.2) * (r * reachMid);
-      const y2 = Math.sin(a1 + side * 0.2) * (r * reachMid);
-      const x3 = Math.cos(a1 - side * (isStaggered ? 0.42 : 0.15)) * (r * reachTip);
-      const y3 = Math.sin(a1 - side * (isStaggered ? 0.42 : 0.15)) * (r * reachTip);
+      let x2 = Math.cos(a1 + side * 0.2) * (r * reachMid);
+      let y2 = Math.sin(a1 + side * 0.2) * (r * reachMid);
+      let x3 = Math.cos(a1 - side * (isStaggered ? 0.42 : 0.15)) * (r * reachTip);
+      let y3 = Math.sin(a1 - side * (isStaggered ? 0.42 : 0.15)) * (r * reachTip);
+      if (isWalking) {
+        const step = getLegStep(gait, k, side, x3, y3);
+        if (step.dust > 0) {
+          ctx.fillStyle = `rgba(214, 196, 160, ${0.6 * step.dust})`;
+          ctx.beginPath();
+          ctx.arc(x3 + step.x, y3 + step.y, 9 + (1 - step.dust) * 17, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // A lifted leg folds: its knee rises outward and its foot comes in
+        x2 = x2 * (1 + step.lift * 0.1) + step.x * 0.45;
+        y2 = y2 * (1 + step.lift * 0.1) + step.y * 0.45;
+        x3 = x3 * (1.1 - step.lift * 0.2) + step.x;
+        y3 = y3 * (1.1 - step.lift * 0.2) + step.y;
+      }
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.lineTo(x2, y2);
       ctx.lineTo(x3, y3);
       ctx.stroke();
+      // Pale claw tip: the part of the leg that shows where it stands
+      ctx.save();
+      ctx.strokeStyle = isStaggered ? "#ca8a04" : "#d6a06a";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(x2 + (x3 - x2) * 0.55, y2 + (y3 - y2) * 0.55);
+      ctx.lineTo(x3, y3);
+      ctx.stroke();
+      ctx.restore();
     }
   }
 

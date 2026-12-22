@@ -366,3 +366,12 @@ Measured with the realistic bot on crab Normal, ten tuning seeds: Bastion swam a
 - **New gates:** a parked Bastion with perfect parries may win at most 2 of 10 against the crab and must leave it at least 12% HP; the crab may stand still for at most 78% of a fight, 80% on Nightmare. Both are printed for every boss.
 - Result on crab Normal: Bastion swims at 150 px/s, ripostes are 34% of its damage (38% Hard, 39% Nightmare), and the crab stands still 72% of the time. The aim was 60%: wind-ups and recoveries are planted by design and fill most of that.
 - **Merged with phase 8:** Siphon `maxHp` `3050` there and `3400` here became `3400`. Bone Spike is what shortened its fights, and starting at the den does not change that. Remeasured with both: 111–117s on Normal, 156–222s on Hard, 175–242s on Nightmare. Full gate passes.
+
+### After V2 — A wave Bastion can step through, and Essence per class
+- **Crab Shell Quake:** `activeTicks` `32` → `44` (683 → 496 px/s), `ringWidth` `54` → `30`. Players found it nearly impossible to dodge as Bastion. Next to the crab and swimming straight away, the old wave gained so slowly that its band covered Bastion for 17 ticks, against 12 protected by the step.
+  - Ticks in which a step works for that Bastion, Normal / Hard / Nightmare: `12 / 2 / 2` → `97 / 39 / 18`. Swimming sideways: `48 / 20 / 7` → `88 / 45 / 25`. Standing still: `11` before and after.
+  - Tried: `52` ticks, which left a fleeing Nightmare Bastion 1 tick with either band, because a slower wave stays with it for longer. `60` ticks gave 10–11 there, still under `44`.
+  - The design check only looked at the best direction and passed all along. It now also tests swimming straight away. The waves of the Siphon and the Angler already pass (14 ticks or more), so they are unchanged.
+- **Crab circling** eases in over `18` ticks (was instant). Top speed is still `190`.
+- **Essence** was shared by both classes and is now earned and spent per class. The first-clear bonus is paid once per class. The ceiling still counts clears of either class. Old saves (v6) give both classes everything saved and spent so far.
+- Result on the crab: realistic bots win 9–10 of 10 on every tier with both classes, in 156–177s on Normal, 189–272s on Hard and 225–241s on Nightmare.

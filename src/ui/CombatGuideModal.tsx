@@ -172,7 +172,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     summary: `Only a kill pays materials: shards, plus one for every part you broke. ${ECONOMY_CONFIG.breaksForRare} breaks of one part in a hunt guarantee its rare material. Craft organs and rank them up in the hub: a higher rank changes what an organ does. Harder tiers give stronger materials.`,
     lookFor: "Left: Rank 1. Right: Apex, the final form, with the trait of the boss it came from.",
     howToUse:
-      "Spend Essence on stats. Each first clear raises the limit. A Normal clear also opens a skill for each class, and Hard and Nightmare let you modify it.",
+      "Each class earns its own Essence and spends it on its own stats. Clearing all three bosses of a tier raises the limit. A Normal clear also opens a skill for each class, and Hard and Nightmare let you modify it.",
     stats: "Slots: left-click, right-click, Q and E",
   },
 ];

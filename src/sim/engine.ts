@@ -253,6 +253,8 @@ export class ArenaSimulation {
   /** @internal */ bossProwlSide = 1;
   /** @internal Side a skittering boss circles to between two attacks (0 = not chosen yet). */
   bossCircleSide = 0;
+  /** 0..1 of full circling speed. The boss gets going over a few steps. */
+  bossCirclePace = 0;
   /** @internal */ bossSlide: BossSlide | null = null;
   /** @internal Open riposte windows by player. CreatureEntity.riposteTicks times them. */
   readonly pendingRipostes = new Map<number, PendingRiposte>();
