@@ -426,3 +426,13 @@ The arena is now a choice in `BOSS_DESIGN.md`, from Backdrop to Central. The cra
 - **Watch:** Entry gear on Nightmare over 45 seeds: Lancer 36 → 29 wins, Bastion 28 → 25. Both stay above the goal of half.
 - **Checks:** the wave check for a Bastion that swims straight away now runs without rocks, because it measures the wave. With them, a Bastion that flees into the 60px shell is pinned: the step window on Nightmare falls to 1 tick. The check that some direction gets away still runs with the rocks in place. The skitter check also moved to open water.
 - Bug found by the new rock check: circling led the crab back the way it came, so it stayed on one side of a rock for good.
+
+### After V2 — Burrow Charge can be led into walls
+Asked for by the designer: a longer wind-up, and an aim that follows the player, so that baiting works reliably.
+
+- **Aim:** locked after `22%` of the wind-up → follows the target until the floor marker shows (`tracksUntilMarker`). The lane then stays fixed for the last `36 / 33 / 30` ticks, as before.
+- **Wind-up:** `60 / 52 / 42` → `84 / 74 / 64` ticks (Normal runs 10% longer).
+- **Damage:** `27%` → `35%`. On Normal it now winds up like a heavy attack, and those cost at least 35%. The value is shared by all tiers.
+- **Baiting:** a script that leads the aim toward the nearest shell and sidesteps once the lane shows, 52 starting points per cell. Crashes, Normal / Hard / Nightmare: Lancer `13 / 10 / 10` → `49 / 36 / 29`, Bastion `10 / 10 / 10` → `34 / 23 / 18`. Hits taken by a Nightmare Bastion: `41` → `1`.
+- **Result, realistic bots:** 10 of 10 on every tier, tuning and holdout, at 113–166s. The bots do not bait into shells on purpose.
+- **Entry gear on Nightmare**, 45 seeds, old and new charge on the same seeds: Lancer 26 → 27 wins, Bastion 28 → 31.

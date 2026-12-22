@@ -271,15 +271,16 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       sideRequirement: "ANY",
       weight: 3.4,
       cooldownTicks: 600,     // Capped to once per 10.0s so ranged fights mix Rubble Spit & Grab!
-      tellTicks: 60,          // 1000ms
-      hardTellTicks: 52,      // 867ms
-      nightmareTellTicks: 42, // 700ms
+      tellTicks: 84,          // 1400ms: long enough to lead its aim onto a shell or the rim
+      hardTellTicks: 74,      // 1233ms
+      nightmareTellTicks: 64, // 1067ms
+      tracksUntilMarker: true,
       activeTicks: 24,        // 24 ticks * (1100 / 60) = 440px EXACT travel matching radius!
       recoveryTicks: 58,      // 967ms normal recovery (extends to 132 ticks / 2.2s on rock/rim crash!)
       shape: "LINE",
       radius: 440,
       width: 112,             // Exact ±56px hitbox matching drawn dirt lane
-      damageFrac: 0.27,
+      damageFrac: 0.35,        // A heavy wind-up costs at least this much
       knockbackSpeed: 390,
       staggerOnPerfectParry: 46,
       targetFarthest: true,
