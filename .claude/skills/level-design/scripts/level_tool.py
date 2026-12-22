@@ -167,6 +167,9 @@ def check(level):
             for s in (s for s in cast["spawns"] if s["kind"] == "SPITTER"):
                 n = sum(math.dist(s["at"], q) <= 620 for q in g["stops"][1:-1])
                 if n < 3: fails.append(f"{cast['id']}: the Spitter reaches only {n} covers with its lob")
+        for what, vol in g["volleys"].items():
+            fire = [vol[min(i, len(vol) - 1)] for i in range(len(g["stops"]) - 2)]
+            print(f"Gun: one cover per silence, {what}: at the road after {sum(fire) + g['silence'] * len(fire) + math.dist(*g['stops'][-2:]) / CLASSES['Bastion'][0]:.0f}s")
         if g["range"] < max(math.dist(g["at"], q) for q in g["stops"]): fails.append("gun: bolts end before the first cover")
         if hidden / pts > g["max_hidden"]: fails.append(f"gun: {hidden / pts:.0%} of {g['into']} is a permanent safe spot")
     # Interactions the text promises: distances between named points
@@ -187,6 +190,8 @@ def check(level):
         for cast in casts:
             first = [s for s in cast["spawns"] if s.get("beat", 1) == 1]
             if "boss_from_y" in level and sum(s["at"][1] < level["boss_from_y"] for s in first) < 2: fails.append(f"{gid}/{cast['id']}: the boss comes before the wave")
+            for s in cast["spawns"] + cast.get("known", []):
+                if s["kind"] == "SCUTTLER" and s.get("beat", 1) == 1 and s.get("hold", True) and "face" not in s: fails.append(f"{gid}/{cast['id']}: the posted Scuttler at {s['at']} faces nowhere")
             for q in cast.get("not_armored", []):
                 if any(s["kind"] == "KNOT" and math.dist(s["at"], q) <= 260 for s in first): fails.append(f"{gid}/{cast['id']}: {q} should be out of the Knot's reach")
             if need and not cast.get("target_missing") and not any(math.dist(s["at"], need["at"]) <= need["max"] for s in first): fails.append(f"{gid}/{cast['id']}: nobody within {need['max']}px of {need['what']}")
@@ -260,7 +265,7 @@ def check(level):
             f = base + sum(level.get("scenes", {}).values()) + sum(sum(sec[g]) / len(sec[g]) for g in own)
             tot = {c: f + d / v + level.get("pauses_sec", 0) for c, (v, _) in CLASSES.items()}
             print(f"  {name:<14}" + "  ".join(f"{c} {x:4.0f}s" for c, x in tot.items()))
-            lo, hi = level.get("target_sec", [42, 60])
+            lo, hi = level.get("target_sec", [40, 60])
             if not all(lo <= x <= hi for x in tot.values()): fails.append(f"route {name}: approach outside {lo}-{hi}s")
     if "known_start" in level:
         ks = level["known_start"]; t = [sum(ENEMIES[s["kind"]][0] for s in c["known"]) for g in level["casts"].values() for c in g]

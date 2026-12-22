@@ -31,7 +31,7 @@ Built today: Scuttler, Spitter, Eel. The Scuttler changes: it is faster, closes 
 
 ## Behavior
 
-- **Scuttler:** keeps its front toward the nearest hunter, turning at 2.5 rad/s, but not while it attacks: it stops turning when its tell locks and starts again after its recovery. A Lancer circling at 150px turns faster than that (3.3) and gets behind it; a Bastion does not (2.2) and parries instead. A perfect parry throws it 200px and flips it for 2s.
+- **Scuttler:** once awake, keeps its front toward the nearest hunter, turning at 2.5 rad/s, but not while it attacks: it stops turning when its tell locks and starts again after its recovery. A Lancer circling at 150px turns faster than that (3.3) and gets behind it; a Bastion does not (2.2) and parries instead. A perfect parry throws it 200px and flips it for 2s.
 - **Tick:** hops one after another, never more than two in the air. Dies to any hit, or to two under a Knot's strand.
 - **Knot:** sits on terrain. A visible strand runs to each escort it armors. A Scuttler thrown into it breaks it.
 - **Spitter:** keeps 300px away. In the open it lobs at where you are; along a lane it leads you by 0.8s, so a straight run gets hit. Fires from its post as soon as someone is within 620px: the lob flies over solids, so cover does not help.

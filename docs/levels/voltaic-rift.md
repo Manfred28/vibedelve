@@ -29,7 +29,7 @@ A shaft, 1000px wide and 2500px deep: you sink through it instead of crossing it
 
 | | Left of the wreck | Right of the wreck |
 |---|---|---|
-| Water | A current, 160px/s straight down | Still |
+| Water | A current, 160px/s straight down, that ends with the upper half | Still |
 | Light | One light at the far end | Lights all the way, true and false |
 | Danger | Eels ride the current and you arrive fast | Gulpers, and a rock that narrows the way to 280px |
 | Favors | Lancer: speed is damage | Bastion: parry the snap |
@@ -66,8 +66,8 @@ The Angler leaves after 40s, 25s on known ground, whatever is still lit.
 
 **How the Angler behaves**
 
-1. It circles its target at 300px, with only its lure showing. Near a wall the circle flattens against it. Circling, it glides over everything: wreck, pylons, cables.
-2. It acts in this order: **lunge, feint, lunge, harpoon.** One act starts every 3.5s, the first 1.5s after it arrives. While Eels are still alive, its first two acts are feints.
+1. **It is faster than you.** Its light streaks down past the wreck and stops 300px above the higher hunter. Whenever its target is more than 380px away it closes in at 560px/s; from there it circles at 300px and 200px/s, with only its lure showing. It begins no attack from further than 340px. So nobody outswims it: sinking wins you light, not distance. Near a wall the circle flattens against it. Circling, it glides over everything: wreck, pylons, cables.
+2. It has three acts: **lunge, feint, harpoon.** On the first visit the order is lunge, feint, lunge, harpoon. Later the seed picks that one, or feint, lunge, harpoon, lunge, or harpoon, feint, lunge, lunge. One act starts every 3.5s, the first 1.5s after it arrives. While Eels are still alive it only circles, for up to 15s.
 3. **Lunge:** Maw Lunge, full normal tell. The lure flares and a line shows. It travels 381px and stops about 80px past where you stood. A miss beaches it for 1.4s; if it hits the wreck, a pylon or the wreckage in the Nave, for 2.2s.
 4. **Feint:** the lure flares and there is **no line**. For 2.0s it hangs perfectly still, waiting for you to dodge, and its own light shows all of it, tail included. Its tail is 430px of swimming away: 0.9s for Lancer, 1.3s for Bastion. Swim into its face instead, within 160px of the lure, and it lunges at once with its normal tell.
 5. **Harpoon:** Abyssal Harpoon, normal tell; the lure flares here too.
@@ -155,7 +155,7 @@ Until the Angler's first stage change:
   {"id": "wreckage", "circle": [-1930, -400, 45]}
  ],
  "hazards": [
-  {"id": "upper", "kind": "current", "lane": [-2360, -3600, -2360, -2000, 260]},
+  {"id": "upper", "kind": "current", "lane": [-2360, -3600, -2360, -2650, 260]},
   {"id": "cable_up", "kind": "live", "lane": [-2150, -1140, -2150, -160, 18]},
   {"id": "cable_low_l", "kind": "live", "lane": [-1750, -1160, -1710, -800, 18]},
   {"id": "cable_low_r", "kind": "live", "lane": [-1760, -492, -1860, -130, 18]}
@@ -200,7 +200,8 @@ Until the Angler's first stage change:
  "known_start": [-2050, -3450],
  "mirror": "x = -2050, Drift only",
  "dark": {"starts_above": 500, "speed": 220, "max_behind": 700, "nave_lamps_at_sec": [6, 12, 18]},
- "boss_from_y": -2450
+ "boss_from_y": -2450,
+ "pursuit": {"arrives_above": 300, "closes_beyond": 380, "closing_speed": 560, "circle": 300, "circle_speed": 200, "attack_within": 340}
 }
 ```
 
