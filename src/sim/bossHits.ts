@@ -1,5 +1,6 @@
 /** Resolves boss moves against players: hit shapes, parries and dodges, grabs and their escapes. */
 import { CORE_BODY_PLANS, SIM_CONFIG } from "../config.ts";
+import { getBossDamageMult } from "./bosses/tiers.ts";
 import { ARENA_MAPS } from "./maps.ts";
 import { evaluateGuard, getGuardParams } from "./guard.ts";
 import { findFacingPart } from "./organs.ts";
@@ -47,7 +48,7 @@ export function resolveBossMoveHits(
   const weakened = isMoveWeakenedByBreakable(sim, move.id);
   const effRadius = move.radius * (weakened ? 0.86 : 1);
   const dmgScale =
-    SIM_CONFIG.difficultyScaling[sim.difficulty].damageMult *
+    getBossDamageMult(sim.bossId, sim.difficulty) *
     (weakened ? 0.68 : 1.0) *
     (sim.bossState?.enraged ? 1.3 : 1.0);
 
@@ -324,7 +325,7 @@ export function stepBossGrabTethers(sim: ArenaSimulation, inputsByCreatureId: Ma
   if (sim.bossGrabTethers.length === 0) return;
   const next: BossGrabTether[] = [];
   const dmgScale =
-    SIM_CONFIG.difficultyScaling[sim.difficulty].damageMult *
+    getBossDamageMult(sim.bossId, sim.difficulty) *
     (sim.bossState?.enraged ? 1.3 : 1.0);
   const mapSpec = ARENA_MAPS[sim.mapId] ?? ARENA_MAPS.TRAINING_BASIN;
 

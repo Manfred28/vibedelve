@@ -135,6 +135,8 @@ Each hunt draws from its seed: one of three **casts**, one of three **moods** of
 
 ## Is it worth a farmer's time?
 
+> Written before Normal fights were cut to about 60s. The Normal rows no longer match and need working out again.
+
 Materials per minute against "Straight to the den", with 5.1 breaks and 15s in the hub. Approach times come from the checker: about 47s with two wounds on a first visit; on known ground about 32s for Lancer and 35s for Bastion. An elite is worth 0.4 materials per hunt on average and costs about 6s when it is there. Leaving after one wound saves about 6s. Each wound shortens the fight by about 4s, a guess to measure.
 
 | | Straight to the den, per minute | One part | Both parts | One part, known ground (Lancer / Bastion) | Both parts, known ground (Lancer / Bastion) |

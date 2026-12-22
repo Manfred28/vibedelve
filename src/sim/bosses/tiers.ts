@@ -1,4 +1,5 @@
 /** Resolves what a boss is at a given tier and phase, and in the form of its modifier. Tiers stack: Nightmare builds on Hard. */
+import { SIM_CONFIG } from "../../config.ts";
 import type { BossDifficulty, BossGuardSpec, BossId, BossRuntimeState, BossSpec, BossTierPatch } from "../types.ts";
 import { BOSS_SPECS } from "./registry.ts";
 
@@ -47,6 +48,11 @@ export function getBossSpec(
   if (mod && modifier?.isActive) spec = applyPatch(spec, mod.form.changes);
   cache.set(key, spec);
   return spec;
+}
+
+/** What its attacks are multiplied by at a tier. */
+export function getBossDamageMult(bossId: BossId, difficulty: BossDifficulty): number {
+  return BOSS_SPECS[bossId].difficultyDamageMult?.[difficulty] ?? SIM_CONFIG.difficultyScaling[difficulty].damageMult;
 }
 
 /** What the boss of a running fight is right now. */

@@ -72,7 +72,7 @@ function checkSameOnEveryTier(): void {
     const hpOf = (difficulty: BossDifficulty, id?: string) => fight(bossId, id, difficulty).getBoss()!.maxHp;
     for (const difficulty of DIFFICULTIES) {
       const ratio = hpOf(difficulty, spec.id) / hpOf(difficulty);
-      assert(Math.abs(ratio - spec.hpMult) < 0.01, `${spec.id} on ${difficulty} changes health by ${ratio.toFixed(2)}, expected ${spec.hpMult}`);
+      assert(Math.abs(ratio - spec.hpMult[difficulty]) < 0.01, `${spec.id} on ${difficulty} changes health by ${ratio.toFixed(2)}, expected ${spec.hpMult[difficulty]}`);
     }
     assert(spec.hint.length > 0 && spec.hint.length <= 100, `${spec.id}: the hint must fit on one line`);
   }

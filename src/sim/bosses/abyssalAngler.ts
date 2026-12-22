@@ -21,8 +21,10 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   subtitle: "Hadal Voltaic Predator",
   color: "#6366f1",
   mapId: "ANGLER_RIFT",
-  maxHp: 4200,
-  difficultyHpMultOverride: { HARD: 1.3, NIGHTMARE: 1.77 },
+  maxHp: 2310,
+  difficultyHpMultOverride: { HARD: 2.3636, NIGHTMARE: 3.2182 },
+  // Its short Normal fight would otherwise be won by parrying from one spot
+  difficultyDamageMult: { NORMAL: 1.5 },
   coreRadius: 68,
   moveSpeed: 0, // It prowls instead
   prowl: PROWL,
@@ -34,7 +36,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   maxStagger: 220,
   idlePauseTicks: 32,
   phase2HpFrac: 0.55,
-  targetDurationSec: { NORMAL: 135, HARD: 135, NIGHTMARE: 135 },
+  targetDurationSec: { NORMAL: 75, HARD: 135, NIGHTMARE: 135 },
   coopHpMultByDifficulty: {
     NORMAL: 2.4,
     HARD: 1.85,

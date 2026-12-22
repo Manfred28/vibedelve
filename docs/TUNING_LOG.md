@@ -463,3 +463,16 @@ Asked for by the designer: a longer wind-up, and an aim that follows the player,
 - **Baiting:** a script that leads the aim toward the nearest shell and sidesteps once the lane shows, 52 starting points per cell. Crashes, Normal / Hard / Nightmare: Lancer `13 / 10 / 10` → `49 / 36 / 29`, Bastion `10 / 10 / 10` → `34 / 23 / 18`. Hits taken by a Nightmare Bastion: `41` → `1`.
 - **Result, realistic bots,** after merging with the crab modifiers: solo 10 of 10 on every tier, tuning and holdout, at 113–164s; duo 9–10 of 10. The bots do not bait into shells on purpose. All modifier gates pass with their values unchanged.
 - **Entry gear on Nightmare**, 45 seeds, old and new charge on the same seeds: Lancer 26 → 27 wins, Bastion 28 → 31.
+
+### After V2 — Normal in about a minute
+Asked for by the designer: Normal fights overstayed their welcome. Aim: about 75s on a first meeting, 60s in expected gear. Hard and Nightmare stay at 120–150s.
+
+- **HP on Normal, ×0.55:** crab `4300` → `2365`, Siphon `3400` → `1870`, Angler `4200` → `2310`. The Hard and Nightmare multipliers grew to match (`1.3 / 1.75` → `2.3637 / 3.1818`, `1.75 / 2.15` → `3.1818 / 3.9091`, `1.3 / 1.77` → `2.3636 / 3.2182`), so those tiers have the health they had. A flat 60s on a first meeting (×0.45) left farmed fights at 25–36s.
+- **Crab guard meter** `230` → `149.55`. It scales with health, so this keeps Hard and Nightmare as they were and gives Normal a meter that fits its health.
+- **Damage on Normal ×1.5** for the crab and the Angler (new `difficultyDamageMult`). At ×1, a Bastion parrying from one spot beat the shorter crab 18 of 40 times (0 of 40 before); at ×1.5, 5 of 40. Weaker ripostes, fewer strings or a smaller opening alone left it at 10 or more, or slowed honest Bastions.
+- **Submerged** starts at `50%` health instead of after `70s`, and once per fight. On the clock it no longer came up on Normal. `hpMult` on Normal `0.94` → `0.85`.
+- **Cast Off** `hpMult` on Normal `1` → `0.92`. `hpMult` is now written per tier.
+- **Soft enrage on Normal** follows the target (`targetDurationSec` `135` → `75`), so it starts at 150s.
+- **Gate:** length window on Normal `100–180s` → `45–100s`.
+- **Result, realistic bots:** Normal 10 of 10 wins with both classes on every boss, 53–93s; duo 72–81s. Hard and Nightmare results are identical to before, except with Submerged.
+- **Open:** a parked Bastion beats the Normal Angler in expected gear 7 of 10 times (3 before); at damage ×2 it would be about 3 of 30, but every hit would then cost twice as much. Normal hits now cost more than the same hits on Hard. Crab materials per minute rise by about half; costs were left alone.

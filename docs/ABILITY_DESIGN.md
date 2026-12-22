@@ -42,7 +42,7 @@ The warning color tells the player, so there is nothing to memorize.
 
 ## Cooldown and impact
 
-Cooldown is a guideline. What matters is that rarer buttons do more. A fight lasts 120–150s.
+Cooldown is a guideline. What matters is that rarer buttons do more. A fight lasts about 60s on Normal and 120–150s above it. Uses per fight below are for the long ones.
 
 | Band | Cooldown | Uses per fight | What one use should feel like |
 |---|---|---|---|

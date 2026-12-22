@@ -104,11 +104,11 @@ Measured with bots after fights were shortened, ten fights each, solo at Expecte
 
 | | Lancer | Bastion |
 |---|---|---|
-| Normal | 10 and 10 wins, 111s and 112s | 10 and 10 wins, 111s and 111s |
+| Normal | 10 and 10 wins, 57s and 56s | 10 and 10 wins, 56s and 53s |
 | Hard | 10 and 10 wins, 113s and 109s | 10 and 10 wins, 144s and 148s |
 | Nightmare | 10 and 10 wins, 106s and 107s | 10 and 10 wins, 154s and 154s |
 
-Open: Normal is about 10s shorter than the target. Its HP was left alone, because players found fights too long. Entry gear wins 8 to 10 of 10 on Hard and Nightmare. Overgeared Lancer finishes Normal and Nightmare in 58s, under half the target.
+On a first meeting (Entry gear) Normal takes 77–80s. Entry gear wins 8 to 10 of 10 on Hard and Nightmare. Overgeared Lancer finishes Normal in 31s and Nightmare in 59s; on Nightmare that is under half the target.
 
 ## 11. Risks and tuning history
 

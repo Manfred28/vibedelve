@@ -91,11 +91,13 @@ Measured with bots after fights were shortened, ten fights each, solo at Expecte
 
 | | Lancer | Bastion |
 |---|---|---|
-| Normal | 10 and 10 wins, 174s and 153s | 10 and 10 wins, 115s and 115s |
+| Normal | 10 and 10 wins, 93s and 80s | 10 and 10 wins, 58s and 57s |
 | Hard | 10 and 10 wins, 127s and 133s | 10 and 10 wins, 132s and 138s |
 | Nightmare | 10 and 10 wins, 144s and 136s | 10 and 10 wins, 129s and 125s |
 
-Open: Lancer takes up to 1.5× as long as Bastion on Normal, at the edge of the class spread. On Nightmare a realistic Bastion wins in starter gear (5 of 5, about 295s), so the tier no longer asks that class for gear. A Bastion that only parries from one spot wins 5 of 10 there.
+On a first meeting (Entry gear) Normal takes 77–82s. Its attacks cost 1.5 times their written share on Normal (`difficultyDamageMult`).
+
+Open: Lancer takes up to 1.6× as long as Bastion on Normal, over the 1.5× limit. A Bastion that only parries from one spot wins 7 of 10 on Normal in Expected gear. On Nightmare a realistic Bastion wins in starter gear (5 of 5, about 295s), so the tier no longer asks that class for gear. A Bastion that only parries from one spot wins 5 of 10 there.
 
 ## 11. Risks and tuning history
 

@@ -49,10 +49,11 @@ interface Cell {
 }
 
 /**
- * How long the boss phase may take, on every tier. The aim is 120-150s, averaged over both classes at the
- * gear expected for the tier. One class alone may be further off, but never by more than this.
+ * How long the boss phase may take. The aim is about 60s on Normal (75s on the first boss, in starter gear)
+ * and 120-150s above it, averaged over both classes at the gear expected for the tier. One class alone may
+ * be further off, but never by more than this.
  */
-const BOSS_SEC = [100, 180] as const;
+const BOSS_SEC = { NORMAL: [45, 100], HARD: [100, 180], NIGHTMARE: [100, 180] } as const satisfies Record<BossDifficulty, readonly [number, number]>;
 
 /** Tiers rebuilt for V2. The rest is report-only. */
 const TUNED_TIERS: ReadonlyArray<{
@@ -99,7 +100,7 @@ function buildCells(): Cell[] {
             params: { ...base, mode: "SOLO", body, realisticDelayTicks: delay },
             seeds,
             // Holdout gets one win and 5 points of pick share as slack for ten-seed noise. Experts may finish early.
-            gate: { minWins: set === "holdout" ? 6 : 7, bossSec: delay > 0 ? BOSS_SEC : undefined, maxPickShare: delay > 0 ? MAX_PICK_SHARE + (set === "holdout" ? 0.05 : 0) : undefined, maxStillShare: delay > 0 ? maxStillShare : undefined },
+            gate: { minWins: set === "holdout" ? 6 : 7, bossSec: delay > 0 ? BOSS_SEC[difficulty] : undefined, maxPickShare: delay > 0 ? MAX_PICK_SHARE + (set === "holdout" ? 0.05 : 0) : undefined, maxStillShare: delay > 0 ? maxStillShare : undefined },
           });
         }
       }
@@ -135,7 +136,7 @@ function buildCells(): Cell[] {
               label: `${difficulty} +${mod.id}${suffix} ${body} (${set})`,
               params: { ...base, body, modifierId: mod.id, shellChoice },
               seeds,
-              gate: { minWins: set === "holdout" ? 6 : 7, bossSec: BOSS_SEC, maxStillShare },
+              gate: { minWins: set === "holdout" ? 6 : 7, bossSec: BOSS_SEC[difficulty], maxStillShare },
             });
           }
         }
@@ -145,7 +146,7 @@ function buildCells(): Cell[] {
           label: `${difficulty} +${mod.id} DUO ${body}`,
           params: { ...base, mode: "DUO", body, modifierId: mod.id },
           seeds: TUNING_SEEDS,
-          gate: { minWins: 7, bossSec: BOSS_SEC, maxStillShare },
+          gate: { minWins: 7, bossSec: BOSS_SEC[difficulty], maxStillShare },
         });
       }
       cells.push({
@@ -208,7 +209,7 @@ function buildCells(): Cell[] {
     for (const body of CLASSES) {
       cells.push({
         label: `${bossId} NIGHTMARE ${body} in starter gear`,
-        params: { bossId, difficulty: "NIGHTMARE", mode: "SOLO", gear: "STARTER", body, maxSec: BOSS_SEC[1] },
+        params: { bossId, difficulty: "NIGHTMARE", mode: "SOLO", gear: "STARTER", body, maxSec: BOSS_SEC.NIGHTMARE[1] },
         seeds: TUNING_SEEDS.slice(0, 3),
         gate: { maxWins: 0 },
       });

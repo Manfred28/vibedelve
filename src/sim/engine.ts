@@ -550,7 +550,7 @@ export class ArenaSimulation {
     const diffScale = SIM_CONFIG.difficultyScaling[this.difficulty];
     const tierHpMult = spec.difficultyHpMultOverride?.[this.difficulty] ?? diffScale.hpMult;
     const coopHpMult = isCoop ? (spec.coopHpMultByDifficulty?.[this.difficulty] ?? 2.6) : 1.0;
-    const hpScale = isTraining ? 1.0 : tierHpMult * coopHpMult * (this.modifier?.hpMult ?? 1);
+    const hpScale = isTraining ? 1.0 : tierHpMult * coopHpMult * (this.modifier?.hpMult[this.difficulty] ?? 1);
     const stagScale = isTraining
       ? 1.0
       : diffScale.staggerMult * (isCoop ? 2.1 : 1.0);

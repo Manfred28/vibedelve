@@ -478,7 +478,7 @@ export interface BossModifierSpec {
   /** What to do about it, in one line. */
   hint: string;
   /** Keeps the fight as long as it is without the modifier. */
-  hpMult: number;
+  hpMult: Record<BossDifficulty, number>;
   /** When the boss enters its form. Whichever comes first. */
   starts: {
     afterTicks?: number;
@@ -552,6 +552,8 @@ export interface BossSpec {
   signatureMoveInterval?: number;
   targetDurationSec: Record<BossDifficulty, number>;
   difficultyHpMultOverride?: Partial<Record<BossDifficulty, number>>;
+  /** Damage of its attacks per tier. Tiers it leaves out use `SIM_CONFIG.difficultyScaling`. */
+  difficultyDamageMult?: Partial<Record<BossDifficulty, number>>;
   coopHpMultByDifficulty?: Partial<Record<BossDifficulty, number>>;
   breakables: readonly BossBreakableSpec[];
   moves: readonly BossMoveSpec[];

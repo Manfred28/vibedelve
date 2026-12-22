@@ -1,5 +1,6 @@
 /** Volleys: a boss sprays bolts along an aim that turns slower than a hunter can circle. */
 import { SIM_CONFIG } from "../config.ts";
+import { getBossDamageMult } from "./bosses/tiers.ts";
 import { wrapAngleRad } from "./physics.ts";
 import type { BossVolleySpec, CreatureEntity } from "./types.ts";
 import type { ArenaSimulation } from "./engine.ts";
@@ -38,7 +39,7 @@ export function stepVolley(
       angle: sim.bossLockedAngle + wobble + (i - (volley.barrels - 1) / 2) * volley.barrelSpreadRad,
       speed: volley.speed,
       radius: volley.radius,
-      damageFrac: volley.damageFrac * SIM_CONFIG.difficultyScaling[sim.difficulty].damageMult,
+      damageFrac: volley.damageFrac * getBossDamageMult(sim.bossId, sim.difficulty),
       ticks: Math.round((volley.rangePx / volley.speed) * SIM_CONFIG.tickRate),
     });
   }

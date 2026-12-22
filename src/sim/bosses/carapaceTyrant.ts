@@ -17,7 +17,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   subtitle: "Armored Abyssal Dredger",
   color: "#d97706",
   mapId: "CARAPACE_TRENCH",
-  maxHp: 4300,
+  maxHp: 2365,
   coreRadius: 72,
   moveSpeed: 132,
   turnSpeed: 3.4,
@@ -31,7 +31,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     openTicks: 240,
     parryOpenTicks: 80,
     brokenDamageMult: 0.8,
-    meterMax: 230,
+    meterMax: 149.55,
     maxFillFracPerHit: 0.4,
     partDamageFillMult: 0.7,
   },
@@ -45,11 +45,13 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   idlePauseTicks: 54,
   phase2HpFrac: 0.55,
   signatureMoveInterval: 3,
-  targetDurationSec: { NORMAL: 135, HARD: 135, NIGHTMARE: 135 },
+  targetDurationSec: { NORMAL: 75, HARD: 135, NIGHTMARE: 135 },
   difficultyHpMultOverride: {
-    HARD: 1.3,
-    NIGHTMARE: 1.75,
+    HARD: 2.3637,
+    NIGHTMARE: 3.1818,
   },
+  // Its short Normal fight would otherwise be won by parrying from one spot
+  difficultyDamageMult: { NORMAL: 1.5 },
   coopHpMultByDifficulty: {
     NORMAL: 1.9,
     HARD: 2.3,
@@ -429,7 +431,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       id: "rage",
       name: "Rage",
       hint: "It drops its guard and hardly pauses. Hit it from any side.",
-      hpMult: 1.04,
+      hpMult: { NORMAL: 1.04, HARD: 1.04, NIGHTMARE: 1.04 },
       starts: { onToppleBelowHpFrac: 1, afterTicks: 2400, againAfterTicks: 2400 },
       form: {
         ticks: 840,
@@ -448,7 +450,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       id: "boulder",
       name: "Boulder",
       hint: "It carries a rock and throws it in the end. Break the rock to bring its guard down.",
-      hpMult: 1,
+      hpMult: { NORMAL: 1, HARD: 1, NIGHTMARE: 1 },
       starts: { afterTicks: 720, againAfterTicks: 1800 },
       form: { ticks: 720, startLabel: "IT PICKS UP A BOULDER!", changes: {}, endMoveId: "carapace_boulder_throw" },
       carries: {
@@ -490,9 +492,9 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       id: "submerged",
       name: "Submerged",
       hint: "It dives while elites attack. Kill them, or bait it into a rock, to bring it up.",
-      hpMult: 0.94,
-      // Late enough that hardly any fight sees a second dive
-      starts: { afterTicks: 4200, againAfterTicks: 7200 },
+      hpMult: { NORMAL: 0.85, HARD: 0.94, NIGHTMARE: 0.94 },
+      // By health, not by the clock, so that it comes halfway through on every tier
+      starts: { atHpFrac: 0.5 },
       form: {
         ticks: 900,
         startLabel: "IT DIVES! ELITES!",
@@ -530,7 +532,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       id: "cast_off",
       name: "Cast Off",
       hint: "It leaves its shell and turns soft and fast. Break the shell, and it stays that way.",
-      hpMult: 1,
+      hpMult: { NORMAL: 0.92, HARD: 1, NIGHTMARE: 1 },
       starts: { onToppleBelowHpFrac: 0.6, atHpFrac: 0.45 },
       form: {
         ticks: 720,

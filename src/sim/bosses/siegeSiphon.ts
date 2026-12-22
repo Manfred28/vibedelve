@@ -27,8 +27,8 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   subtitle: "Thermal Caldera Artillery",
   color: "#ef4444",
   mapId: "SIPHON_CALDERA",
-  maxHp: 3400,
-  difficultyHpMultOverride: { HARD: 1.75, NIGHTMARE: 2.15 },
+  maxHp: 1870,
+  difficultyHpMultOverride: { HARD: 3.1818, NIGHTMARE: 3.9091 },
   coreRadius: 70,
   moveSpeed: 0, // Planted by design; Pylon Relocate is its only movement
   turnSpeed: 3.4,
@@ -39,7 +39,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   maxStagger: 240,
   idlePauseTicks: 34,
   phase2HpFrac: 0.55,
-  targetDurationSec: { NORMAL: 135, HARD: 135, NIGHTMARE: 135 },
+  targetDurationSec: { NORMAL: 75, HARD: 135, NIGHTMARE: 135 },
   coopHpMultByDifficulty: {
     NORMAL: 2.8,
     HARD: 2.6,

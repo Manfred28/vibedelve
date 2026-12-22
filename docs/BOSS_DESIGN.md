@@ -134,11 +134,12 @@ Tells may shorten within the minimums, and numbers scale. Readability never drop
 
 | Tier | Fight length, expected gear | Win rate, each class, realistic bot |
 |---|---|---|
-| Normal | 120–150s | 70% or more |
+| Normal | about 60s; about 75s on a first meeting | 70% or more |
 | Hard | 120–150s | 70% or more |
 | Nightmare | 120–150s | 70% or more; 50% or more at Entry gear; starting gear loses |
 
-- 120–150s is a working value and may still be tuned. The length is the boss phase, averaged over both classes. `sim:balance` allows one class 100–180s. A harder tier asks more in the same time; it is not a longer fight.
+- These are working values and may still be tuned. The length is the boss phase, averaged over both classes. `sim:balance` allows one class 45–100s on Normal and 100–180s above it. Normal is short: enough to see every move, not enough to overstay. Hard and Nightmare ask more in the same time as each other.
+- A short fight can be won by parrying from one spot. `difficultyDamageMult` on the boss raises its damage on that tier to stop it. Normal attacks of the crab and the Angler therefore cost 1.5 times their written share, more than the same attacks on Hard.
 - A named check that is a health bar (a vent) keeps its own HP when boss HP changes.
 - Soft enrage starts at twice the target. A boss file may replace it with its own enrage if it declares it.
 - Each boss file sets a floor for overgeared fights, about half the target.
@@ -156,7 +157,7 @@ A modifier is one announced change to a boss for one hunt, so the tenth kill doe
 6. **It comes and goes.** The boss enters a *form* for a while, with a callout and a silhouette of its own, then returns to the fight you know. Causing it (a topple) beats a timer.
 7. **Both classes have an answer,** and hunters can do something to end the form early or profit from it.
 8. **All move rules still hold** inside a form: wind-ups, escapes, colors, poses.
-9. **Same fight length.** `hpMult` corrects the boss's health so that the hunt stays in the target window. Rewards do not change.
+9. **Same fight length.** `hpMult` corrects the boss's health on each tier so that the hunt stays in the target window. Rewards do not change.
 
 ## Co-op
 
