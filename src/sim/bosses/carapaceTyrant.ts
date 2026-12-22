@@ -437,8 +437,8 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
         changes: {
           guard: null,
           bareFrontMult: 0.8,
-          idlePauseTicks: 40,
-          stringShare: 1,
+          idlePauseTicks: 50,
+          stringShare: 0.5,       // More strings would make it a parry exercise
           skitter: { speed: 320, turnRateRad: 2.6, phase2Mult: 1.1, circle: { speed: 330, withinPx: 400 } },
         },
       },
@@ -489,9 +489,9 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       id: "submerged",
       name: "Submerged",
       hint: "It dives while elites attack. Kill them, or bait it into a rock, to bring it up.",
-      hpMult: 0.93,
-      // Late enough that only a slow kill sees a second dive
-      starts: { afterTicks: 4200, againAfterTicks: 3600 },
+      hpMult: 0.94,
+      // Late enough that hardly any fight sees a second dive
+      starts: { afterTicks: 4200, againAfterTicks: 7200 },
       form: {
         ticks: 900,
         startLabel: "IT DIVES! ELITES!",
@@ -538,7 +538,8 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
         endMoveId: "carapace_homecoming",
         changes: {
           guard: null,
-          bareFrontMult: 0.9,
+          bareFrontMult: 0.8,
+          stringShare: 0.3,       // Strings can all be parried, so more of them pay whoever stands still
           isRearArmored: false,
           moveSpeed: 210,
           idlePauseTicks: 34,
@@ -553,7 +554,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
             "carapace_shell_fortress",
           ],
           // It darts at whoever stands still, and a parry does not stop that
-          moveChanges: { carapace_burrow_charge: { rangeBand: "ANY", cooldownTicks: 300 } },
+          moveChanges: { carapace_burrow_charge: { rangeBand: "ANY", cooldownTicks: 160 } },
           strings: [
             {
               id: "snip_snip_sweep",
@@ -577,7 +578,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
           ],
         },
       },
-      castsShell: { kind: "CAST_SHELL", hpFrac: 0.07, coopHpMult: 1.7, slipPx: 260 },
+      castsShell: { kind: "CAST_SHELL", hpFrac: 0.12, coopHpMult: 1.7, slipPx: 260 },
       moves: [
         {
           id: "carapace_homecoming",

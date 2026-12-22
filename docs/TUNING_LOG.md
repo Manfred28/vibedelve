@@ -442,3 +442,14 @@ No values changed. Cast Off's slip now stops at rocks, like every other movement
 - **Four modifier gates fail after the merge,** though both branches passed alone: Normal Rage Bastion stands still for just over 78% (tuning and holdout), and a parked Bastion wins 3 of 10 on Hard Boulder and 5 of 10 on Nightmare Cast Off (limit 2).
 - **They sit on their limits; the merge did not move them.** Over 100 other seeds, modifiers branch → merged: Rage stands still `77.7%` → `77.7%`, parked wins on Boulder `8` → `10`, on Cast Off `34` → `34`.
 - **Open:** Nightmare Cast Off is too easy for a parked Bastion (34% against 9% without a modifier). The ten tuning seeds hid it before the merge.
+
+### Crab modifiers, second pass
+Swept on 80–160 seeds of their own, then confirmed on the gate. This closes the failures and the open point above.
+
+- **Cause:** a parked Bastion won because Rage and Cast Off were mostly strings of parryable claws, and because breaking the cast-off shell takes Shell Fortress away on Nightmare. It won every fight in which the shell broke.
+- **Cast Off:** shell health `0.07` → `0.12` of the boss's, `stringShare` `0.75` → `0.3`, Burrow Charge every `300` → `160` ticks, front damage `0.9` → `0.8`. Parked wins on Nightmare: `34%` → about `11%` (9% without a modifier). Lancer breaking the shell on Nightmare: `103s` → `123s`.
+- **Rage:** `stringShare` `1` → `0.5`, pause `40` → `50` ticks. It circles during pauses, so it stands still less: Normal Bastion `78%` → `76%`. Parked wins on Hard: `17%` → about `7%`.
+- **Submerged:** `hpMult` `0.93` → `0.94`, next dive after `60s` → `120s`. Parked wins on Hard went from 9 to 8 of 40. More health pushed Lancer on Hard past 180s.
+- **Boulder:** unchanged. More health did not lower parked wins and made duo Lancer on Hard too slow.
+- **Gate:** the parked cells of modifiers run 40 seeds instead of 10, with the same limit of 20% (8 of 40). With ten seeds, luck decided.
+- **Watch:** Boulder and Submerged on Hard sit exactly at 8 of 40. The crab without a modifier on Hard also loses to a parked Bastion about 20% of the time (40 of 180); its own gate still uses ten seeds and passes at 2.
