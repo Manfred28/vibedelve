@@ -15,7 +15,7 @@
 
 The den is a place, not a creature. We do not live inside a host.
 
-A [playable sketch](https://claude.ai/artifact/AcSQCXs5PEofETKrKJvmRt) (private to its owner) shows the den, the crab's gate, the carcass and the body view.
+A [playable sketch](https://claude.ai/artifact/AcSQCXs5PEofETKrKJvmRt) (private to its owner) shows all of it: the den, the crab's gate, the real crab fight with its state drawn on the bodies, the carcass, the body view and the inside of the body.
 
 ## The trap: menus you walk to
 
@@ -57,7 +57,7 @@ A new feature joins an existing thing before it gets its own. The den holds **at
 | Swim close | Look, wake it up | A gate's boss stirs |
 | Dash through | Go, commit to a place | Enter a hunt |
 | Strike | Try, break, take | Hit the dummy, tear a carcass |
-| Hold | Give or spend, release to stop | Feed a gland, build or upgrade an organ |
+| Hold | Give or spend, release to stop | Feed a gland, build or upgrade an organ, melt a heap |
 | Drag | Attach, swap | Put an organ in its socket |
 
 3. **One verb, one meaning, everywhere.** If dash means "go" at a gate, it never means "buy" somewhere else.
@@ -111,6 +111,38 @@ A new feature joins an existing thing before it gets its own. The den holds **at
 23. **The interface never decides an outcome.** Rewards are rolled before the carcass appears. Movement in the den goes through `src/sim/physics.ts` like everywhere else.
 24. **Numbers and names come from config,** never typed into a scene.
 
+## The fight view
+
+No panels and no words. Everything sits on the two bodies.
+
+**On you**
+
+| What | How it is shown |
+|---|---|
+| Health | A thin pale line under your body. It never turns with you, so left is always empty and right is always full |
+| Low health | Below a mark at 30% the line beats and you hear a heartbeat |
+| Lost health | What you just lost stays pale for half a second, then drains. Wounds open on your body at 75%, 50% and 30% |
+| Health you can win back (Bastion) | The same line, dashed |
+| Dashes | Fins under the line, one for each charge. An empty one fills up as it grows back |
+| Organs | Dim with a closing ring while they recover, a ring outward when they are ready |
+| Guard | The arc in front of Bastion, as the game draws it today |
+
+**On the boss**
+
+| What | How it is shown |
+|---|---|
+| Health | A violet line over its body, cut into tenths, with a mark where it changes phase |
+| Toppling | Beads inside that line. They fill up, tremble when nearly full, and blink while it is down |
+| Parts | Damage on the part itself. A break shows three diamonds for 2s: how many breaks its rare material still needs |
+
+- Your line is whole and pale, the boss's is violet and cut. They stay apart when the two bodies overlap.
+- The boss's line moves to its other side when you swim where it would cover you.
+- Neither line uses a telegraph color or lies on the seabed.
+- **Each key sits next to its organ until you have used it once.** That is the whole control lesson.
+- Names of moves are not shown. The pose and the floor say it. Names, numbers and keys are in inspect.
+- **A friend** has the same line, thinner and without fins.
+- **Defeat** takes you back to the gate you came through, within 3s and without a screen in between.
+
 ## The carcass
 
 **You cannot leave the boss's den before the loot is collected.** Tearing it out is the reward, so it is the one thing we do not automate.
@@ -157,7 +189,30 @@ The one place for everything you own and everything you can become. `Tab` opens 
 | Level | The organ, with cracked pieces that only harder bosses give | One more dot |
 | Apex, instead of Rank at Rank 3 | The organ with its halo and the boss's trait | The halo |
 
-**Keyboard and gamepad:** directions jump to the nearest thing that way, and an opened organ's buds come first. The strike button attaches or takes off an organ, and holding it builds or upgrades.
+### Inside
+
+Strike your own body in the body view and you dive one step deeper. `Space` or the wheel goes back out. The three depths are all organs, your body, inside.
+
+Light stirs in your body when something inside is waiting for you: Essence you can use, or a scar that has not healed.
+
+**Essence is the light in the middle.** Around it are six glands in three pairs: body (health, swimming), force (damage, stagger) and rhythm (dashes, organs).
+
+- Hold on a gland to feed it. After 0.6s the light flows, slowly at first. Let go to stop.
+- How full a gland looks is how far it is toward today's ceiling. At the ceiling its wall turns thick, and near text says which bosses raise it.
+- Each class has its own light. Becoming the other class shows the other one.
+
+**Skills are scars.** Every boss leaves one on the class that beat it.
+
+- An open scar has two ends, the two ways it can heal. Strike one and it closes on that side. Strike the other to change your mind, at any time and for free.
+- Two knots beside the chosen end are its modifiers. Beating that boss on Hard and on Nightmare each lets you tie one.
+- A boss you have not beaten is a faint dotted line in smooth skin.
+
+**Melting spare materials** happens at the heaps in the close view, not inside.
+
+- Hold on a heap and pieces melt into Essence for the class you are in, those from the easiest tier first.
+- What you melted stays beside the heap as hollow pieces. Strike the heap to take it all back, until you close the body view, change class or spend that Essence.
+
+**Keyboard and gamepad:** directions jump to the nearest thing that way, and an opened organ's buds come first. The strike button attaches or takes off an organ, and holding it builds, upgrades, feeds or melts.
 
 ## Look, sound and words
 
@@ -260,14 +315,28 @@ Half points for the middle column, full points for the right one.
 
 **Ship at 75 or more, with every gate passed and no criterion at zero.** Criteria 4 and 5 must also beat the current build.
 
+## Buttons
+
+| | Keyboard and mouse | Gamepad |
+|---|---|---|
+| Swim, or jump between things | `WASD` or arrows | Left stick |
+| Aim | Mouse | Right stick |
+| Dash, and one step out in the body view | `Space` | A |
+| Strike, attach, hold | `J` or left click | Right trigger |
+| Guard (Bastion), ability (Lancer) | `K` or right click | Left trigger |
+| The other two organs | `Q`, `E` | LB, RB |
+| Body view | `Tab` | Y |
+| Inspect | `F`, held | X, held |
+
+The gamepad column is a decision, not a finding: nobody has played with it yet.
+
 ## Open questions
 
-Settle these in the sketches, then move the answer into the rules.
+These need people, not more sketching:
 
-- Gamepad buttons. The sketch uses A dash, X strike and hold, Y body view, LB inspect. Nobody has tried them.
-- A new player has to find out that the body view can pull back. The sketch shows the key until it is used once.
-- Turning spare materials into Essence, and where Essence and skills sit in the body view.
-- How health, dashes and ready organs are shown in a fight.
+- Do new players find the pulled-back view and the inside by themselves? The sketch shows the key until it is used once.
+- Can players read health, dashes and ready organs from a 1-second clip? That is point 7 of the whole-game score. If not, rule 20 applies and we use plain bars.
+- Does the gamepad layout feel right?
 
 ## What the code does today
 
