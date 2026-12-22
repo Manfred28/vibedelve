@@ -218,7 +218,7 @@ export function resolveBossMoveHits(
     if (guardParams && guardResult === "GOOD") {
       guardDamageMult = 1 - guardParams.goodDamageReduction;
       guardKnockbackMult = 0;
-      announceGoodParry(sim, target, boss);
+      announceGoodParry(sim, target, boss, move);
     } else if (guardParams) {
       guardDamageMult = 1 - guardParams.heldDamageReduction;
       guardKnockbackMult = 0.5;
@@ -468,7 +468,7 @@ export function stepBossGrabTethers(sim: ArenaSimulation, inputsByCreatureId: Ma
           if (parry === "PERFECT") {
             resolvePerfectParry(sim, target, boss, { staggerOnPerfectParry: GRAB_ESCAPE_STAGGER });
           } else {
-            announceGoodParry(sim, target, boss);
+            announceGoodParry(sim, target, boss, {});
           }
           applyImpulseAtWorldPoint(
             target,

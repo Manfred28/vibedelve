@@ -251,6 +251,8 @@ export interface BossGuardSpec {
   openDamageMult: number;
   openStaggerMult: number;
   openTicks: number;
+  /** A parry that opens the guard only opens it this long: enough for the riposte it earned. */
+  parryOpenTicks?: number;
   /** Front damage multiplier while the part is broken. */
   brokenDamageMult: number;
   meterMax: number;
@@ -273,6 +275,8 @@ export interface BossSkitterSpec {
   phase2Mult: number;
   /** Past this distance from the middle it also drifts back, so fights do not end up at the rim. */
   homeRadiusPx?: number;
+  /** Once its front is on a target this close, it circles for the target's open side instead of stopping. */
+  circle?: { speed: number; withinPx: number };
 }
 
 /** A boss that circles its target between attacks, and more slowly while it recovers. */
@@ -413,6 +417,13 @@ export interface BossMoveSpec {
   volley?: BossVolleySpec;
   /** Always comes right after this move, on every tier, unless a broken part disables it. */
   nextMoveId?: string;
+  /**
+   * Its momentum carries the boss around the target after the strike, still facing the way it struck,
+   * so its rear ends up toward the target. A perfect parry stops it.
+   */
+  carry?: { arcRad: number; ticks: number };
+  /** A perfect parry throws the boss back this far. */
+  parryKnockbackPx?: number;
 }
 
 /** What a tier changes. Tiers stack, so Nightmare also gets every Hard change. */
@@ -627,6 +638,7 @@ export interface CreatureEntity {
   guardWasPressed: boolean;     // Edge-trigger latch for the guard button
   rallyHp: number;              // Lost HP that dealing damage wins back
   rallyTicks: number;           // Time left to win it back
+  riposteTicks: number;         // After a perfect parry: time left to land the weapon's riposte
   // Ink Cloak and Piercing Lunge
   cloakTicks: number;           // The next hit within this time is negated
   lungeChargeTicks: number;     // Piercing Lunge hold time (0 = not charging)

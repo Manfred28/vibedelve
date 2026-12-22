@@ -138,8 +138,8 @@ export interface SnapshotMeta {
 // [cooldownTicks, maxCooldownTicks, disabledTicks, flashTicks, tipSpeed, charge, actionTicks]
 export type PackedOrganTuple = [number, number, number, number, number, number, number];
 
-// [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks, surge, speedTicks, lastBreathUses, dashBoostTicks], or 0 when all are zero
-export type PackedStatusTuple = [number, number, number, number, number, number, number, number, number];
+// [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks, surge, speedTicks, lastBreathUses, dashBoostTicks, riposteTicks], or 0 when all are zero
+export type PackedStatusTuple = [number, number, number, number, number, number, number, number, number, number];
 
 // [id, x, y, vx, vy, angle, angularVelocity, hp, flags, hitFlashTicks, wobblePhase, wobbleAmp, dashCharges, dashActiveTicks, iframeTicks, guardTicks, tailAngleOffset, organsCompact, status]
 export type PackedCreatureTuple = [
@@ -275,6 +275,7 @@ export class SnapshotPacker {
         c.skillState.speedTicks,
         c.skillState.lastBreathUses,
         c.dashBoostTicks,
+        c.riposteTicks,
       ];
 
       return [
@@ -474,8 +475,8 @@ export class SnapshotUnpacker {
         };
       });
 
-      const [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks, surge, speedTicks, lastBreathUses, dashBoostTicks] =
-        packedStatus || [0, 0, 0, 0, 0, 0, 0, 0, 0];
+      const [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks, surge, speedTicks, lastBreathUses, dashBoostTicks, riposteTicks] =
+        packedStatus || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
       const skills = cm.skills ?? [];
       const rvEntry = packed.rv?.find((r) => r[0] === id);
       creatures.push({
@@ -536,6 +537,7 @@ export class SnapshotUnpacker {
         guardWasPressed: false,
         rallyHp,
         rallyTicks,
+        riposteTicks,
         cloakTicks,
         lungeChargeTicks,
         lungeActive: (flags & FLAG_LUNGE_ACTIVE) !== 0,

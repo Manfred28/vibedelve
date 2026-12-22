@@ -21,8 +21,8 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   subtitle: "Hadal Voltaic Predator",
   color: "#6366f1",
   mapId: "ANGLER_RIFT",
-  maxHp: 2900,
-  difficultyHpMultOverride: { HARD: 1.9, NIGHTMARE: 3.0 },
+  maxHp: 4600,
+  difficultyHpMultOverride: { HARD: 1.65, NIGHTMARE: 2.8 },
   coreRadius: 68,
   moveSpeed: 0, // It prowls instead
   prowl: PROWL,

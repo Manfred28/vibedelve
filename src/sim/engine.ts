@@ -34,7 +34,14 @@ import { SeededPRNG } from "./prng.ts";
 import { addRally, evaluateGuard, stepCreatureGuard, stepRally } from "./guard.ts";
 import { isSlotHeld } from "./loadout.ts";
 import { getBreakerMult, getEffectiveOrganPowerMult, hasApexTrait } from "./organPower.ts";
-import { noteGuardPress, resolvePerfectParry, resolveProjectileGuard, type ParriedMove } from "./parry.ts";
+import {
+  noteGuardPress,
+  resolvePerfectParry,
+  resolveProjectileGuard,
+  tryRiposte,
+  type ParriedMove,
+  type PendingRiposte,
+} from "./parry.ts";
 import { SKILL_CONFIG } from "./skills.ts";
 import {
   canSlipFree,
@@ -55,6 +62,7 @@ import {
   trySlipstream,
 } from "./skillEffects.ts";
 import { startBossMove, stepBossAI } from "./bossController.ts";
+import type { BossSlide } from "./bossMovement.ts";
 import { stepBossGrabTethers } from "./bossHits.ts";
 import { stepBossPull } from "./bossMovement.ts";
 import { stepMinorEnemiesAI } from "./minorEnemyController.ts";
@@ -246,6 +254,11 @@ export class ArenaSimulation {
   /** @internal The HP-triggered move that follows its opening move whatever the combo rules say. */
   bossForcedFollowUpId: string | null = null;
   /** @internal */ bossProwlSide = 1;
+  /** @internal Side a skittering boss circles to between two attacks (0 = not chosen yet). */
+  bossCircleSide = 0;
+  /** @internal */ bossSlide: BossSlide | null = null;
+  /** @internal Open riposte windows by player. CreatureEntity.riposteTicks times them. */
+  readonly pendingRipostes = new Map<number, PendingRiposte>();
   /** @internal */ bossProwlTurnTicks = 120;
   /** @internal */ bossComboCooldownTicks = 0;
   /** @internal */ queuedBossMoveId: string | null = null;
@@ -253,7 +266,7 @@ export class ArenaSimulation {
   /** @internal */ threatStickyTargetId: number | null = null;
   /** @internal */ threatStickyTicks = 0;
   /** @internal Set while a weapon counters a perfect parry. */
-  counterHit: { partId?: string; partDamageMult: number } | null = null;
+  counterHit: Pick<PendingRiposte, "partId" | "partDamageMult"> | null = null;
   private playerModifiers?: PlayerModifiers;
   /** @internal */ hazardCooldownByPlayerId = new Map<number, number>();
   /** @internal The player whose hit on the guard the boss is about to answer. */
@@ -1262,13 +1275,17 @@ export class ArenaSimulation {
     if (bs.guardMeter >= bs.guardMeterMax) this.openBossGuard(boss, attacker);
   }
 
-  /** @internal */ openBossGuard(boss: CreatureEntity, attacker?: CreatureEntity): void {
+  /** @internal */ openBossGuard(
+    boss: CreatureEntity,
+    attacker?: CreatureEntity,
+    ticks = this.getActiveBossSpec().guard?.openTicks ?? 0
+  ): void {
     const bs = this.bossState;
     const guard = this.getActiveBossSpec().guard;
     if (!bs || !guard || bs.guardOpenTicks > 0) return;
     if (getGuardBrokenFrac(bs, guard) >= 1) return;
-    bs.guardMeter = 0;
-    bs.guardOpenTicks = guard.openTicks;
+    if (bs.guardMeter >= bs.guardMeterMax) bs.guardMeter = 0;
+    bs.guardOpenTicks = ticks;
     bs.guardRaised = false;
     this.hitStopTicks = Math.max(this.hitStopTicks, 3);
     this.emitCue(
@@ -2112,6 +2129,7 @@ export class ArenaSimulation {
       if (c.recentBlastHitTicks > 0) c.recentBlastHitTicks--;
       if (c.cloakTicks > 0) c.cloakTicks--;
       stepRally(c);
+      if (c.riposteTicks > 0) c.riposteTicks--;
       c.wobblePhase += 0.14;
 
       const plan = CORE_BODY_PLANS[c.coreBodyPlan];
@@ -2177,11 +2195,18 @@ export class ArenaSimulation {
       if (c.isPlayer && !c.downed) {
         for (const org of c.organs) {
           const slotIsWeapon = ORGAN_SPECS[org.node.organId].slot === "WEAPON";
+          const isDown = isSlotHeld(c.coreBodyPlan, org.node.nodeId, input);
           const held =
-            isSlotHeld(c.coreBodyPlan, org.node.nodeId, input) && !(slotIsWeapon && c.guardTicks > 0);
-          const trigger = { held, pressed: held && !org.triggerHeld };
-          org.triggerHeld = held;
+            isDown && !(slotIsWeapon && c.guardTicks > 0);
+          const trigger = {
+            held,
+            pressed: held && !org.triggerHeld,
+            released: !isDown && org.triggerHeld,
+          };
+          org.triggerHeld = isDown;
           if (org.disabledTicks > 0) continue;
+          // Pressing or letting go both count as the strike, so a charge held through the parry lands it
+          if (slotIsWeapon && c.guardTicks === 0 && (trigger.pressed || trigger.released) && tryRiposte(this, c, org)) continue;
           ORGAN_PLUGINS[org.node.organId]?.onTickActive?.(hookCtx, c, org, trigger, input);
         }
       }

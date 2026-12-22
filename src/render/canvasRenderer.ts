@@ -1719,6 +1719,28 @@ function drawCreature(
     ctx.restore();
   }
 
+  // An earned riposte: two blades close in on the front as the window runs out
+  if (creature.riposteTicks > 0) {
+    const left = Math.min(1, creature.riposteTicks / SIM_CONFIG.riposteWindowTicks);
+    const spread = 0.16 + left * 0.75;
+    ctx.save();
+    ctx.lineJoin = "round";
+    for (const side of [-1, 1]) {
+      const at = side * spread;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(at) * (r + 58), Math.sin(at) * (r + 58));
+      ctx.lineTo(Math.cos(at + side * 0.24) * (r + 26), Math.sin(at + side * 0.24) * (r + 26));
+      ctx.lineTo(Math.cos(at - side * 0.06) * (r + 32), Math.sin(at - side * 0.06) * (r + 32));
+      ctx.closePath();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = "rgba(103, 232, 249, 0.55)";
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   // Piercing Lunge: the lance grows with the charge, and leads the lunge itself
   if (creature.lungeChargeTicks > 0 || creature.lungeActive) {
     const charge = creature.lungeActive
@@ -2064,6 +2086,23 @@ function drawMountedOrgan(
       // Fluted ivory predator lance with ossified root cuff
       const idleBreath = 1 + Math.sin(timeSec * 5 + index) * 0.03;
       ctx.scale(idleBreath, 1);
+
+      // Drawn back while it charges, then shot forward
+      const charge = (organ.charge ?? 0) / 100;
+      const sinceThrust = SIM_CONFIG.spikeThrustCooldownTicks - organ.actionTicks;
+      const isThrusting = organ.actionTicks > 0 && sinceThrust < SIM_CONFIG.spikeThrustAnimTicks;
+      if (isThrusting) {
+        ctx.translate(20 * (1 - sinceThrust / SIM_CONFIG.spikeThrustAnimTicks), 0);
+        ctx.scale(1.25, 1);
+      } else if (charge > 0) {
+        const tremble = charge >= 1 ? Math.sin(timeSec * 60) * 0.9 : 0;
+        ctx.translate(-9 * charge, tremble);
+        ctx.strokeStyle = charge >= 1 ? "#ffffff" : "rgba(103, 232, 249, 0.75)";
+        ctx.lineWidth = charge >= 1 ? 3.5 : 2.2;
+        ctx.beginPath();
+        ctx.arc(2, 0, r * 1.5, -Math.PI * charge, Math.PI * charge);
+        ctx.stroke();
+      }
 
       // Ossified cartilage socket cuff
       ctx.fillStyle = "#334155";
@@ -2951,6 +2990,7 @@ export function renderBlueprintPreviewCanvas(
     guardWasPressed: false,
     rallyHp: 0,
     rallyTicks: 0,
+    riposteTicks: 0,
     cloakTicks: 0,
     lungeChargeTicks: 0,
     lungeActive: false,

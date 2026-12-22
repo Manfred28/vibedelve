@@ -1,5 +1,5 @@
 /** Headless player bots, their gear profiles, and the single-fight trial runner. */
-import { CORE_BODY_PLANS } from "../config.ts";
+import { CORE_BODY_PLANS, ORGAN_SPECS } from "../config.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import type { Loadout } from "../sim/loadout.ts";
 import { wrapAngleRad } from "../sim/physics.ts";
@@ -145,6 +145,10 @@ function planBossFight(
   }
   if (bs.stage === "STAGGERED" || bs.shellCrackedTicks > 0 || (spec.isRearArmored && bs.burrowCrashRecovery)) return { ...body, style: "RUSH" };
   if (flanks && !spec.isRearArmored) return { ...body, style: "FLANK" };
+  // It swung past and shows its back: hit that instead of walking around to the front
+  const bearing = Math.atan2(p.y - boss.y, p.x - boss.x);
+  const isBehind = Math.abs(wrapAngleRad(bearing - rearAngle)) < bs.rearWeakArcRad * 0.5;
+  if (isBehind && !spec.isRearArmored && bs.stage === "RECOVERY") return { ...body, style: "RUSH" };
 
   if (spec.isRearArmored) {
     // Bait its charge into the rim: stay on the outer side
@@ -254,8 +258,13 @@ function useSlots(
   const isCharging = p.lungeChargeTicks > 0;
   const maul = p.organs.find((o) => o.node.organId === "CRUSHER_MAUL");
   const isMaulReady = (maul?.charge ?? 0) >= 100 && dist - targetRadius < 80;
+  const spike = p.organs.find((o) => o.node.organId === "BONE_SPIKE");
+  const isSpikeReady = (spike?.charge ?? 0) >= 100 && dist - targetRadius < 115;
+  const weapon = p.organs.find((o) => ORGAN_SPECS[o.node.organId].slot === "WEAPON");
+  // Taps the button until the riposte lands
+  const riposteTap = p.riposteTicks > 0 && dist - targetRadius < 170 ? !weapon?.triggerHeld : null;
   return {
-    firePrimary: maul ? !isMaulReady : dist - targetRadius < 85,
+    firePrimary: riposteTap ?? (maul ? !isMaulReady : spike ? !isSpikeReady : dist - targetRadius < 85),
     altFire: isGuardian ? wantGuard : wantAbility,
     slotQ: isGuardian && wantAbility,
     slotE: isGuardian ? wantAbility : isCharging ? p.lungeChargeTicks < 38 : isSafe && dist < 320,
@@ -906,6 +915,26 @@ export function computeRealisticHunterBotInput(
   });
 }
 
+/** Stands in front of the boss, parries everything perfectly and hits back, but never dodges or walks around it. */
+function computeParkedBotInput(snap: SimSnapshot, p: CreatureEntity, input: ControlInput): ControlInput {
+  const boss = snap.creatures.find((c) => c.isBoss);
+  if (!boss) return input;
+  const dx = boss.x - p.x;
+  const dy = boss.y - p.y;
+  const d = Math.max(1, Math.hypot(dx, dy));
+  const isClose = d - boss.coreRadius - p.coreRadius < 45;
+  return {
+    ...input,
+    dash: false,
+    altFire: snap.telegraphs.some((tg) => tg.parryWindowOpen) && p.guardTicks === 0,
+    moveX: isClose ? 0 : dx / d,
+    moveY: isClose ? 0 : dy / d,
+    aimWorldX: boss.x,
+    aimWorldY: boss.y,
+    hasAimTarget: true,
+  };
+}
+
 export interface BotTrialParams {
   bossId: BossId;
   difficulty: BossDifficulty;
@@ -919,6 +948,8 @@ export interface BotTrialParams {
   maxSec?: number;
   /** 0 = expert bot (perfect information). 15 = realistic bot (~250ms reaction delay). */
   realisticDelayTicks?: number;
+  /** The parry-only bot: shows whether a boss can be beaten standing still. */
+  parked?: boolean;
 }
 
 export interface BotTrialResult {
@@ -935,6 +966,8 @@ export interface BotTrialResult {
   guardOpens: number;
   /** Share of the boss fight spent in recovery, 0..1. */
   recoveryFrac: number;
+  /** Share of the boss fight in which the boss did not move, 0..1. */
+  stillFrac: number;
   /** Moves the boss picked freely, by id. Combo steps are not picks. */
   picks: Record<string, number>;
   perfectParries: number;
@@ -963,6 +996,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
   let phase2StartTick = -1;
   let guardOpens = 0;
   let recoveryTicks = 0;
+  let stillTicks = 0;
   const picks: Record<string, number> = {};
 
   for (let t = 0; t < maxTicks; t++) {
@@ -987,8 +1021,13 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
       in1 = computeHunterBotInput(snap, p1, p2, t, 1);
     }
     const in2 = p2 ? computeHunterBotInput(snap, p2, p1, t, -1) : undefined;
+    if (params.parked) in1 = computeParkedBotInput(snap, p1, in1);
     const stageBefore = snap.boss?.stage;
+    const bossBefore = snap.creatures.find((c) => c.isBoss);
+    const [beforeX, beforeY] = [bossBefore?.x ?? 0, bossBefore?.y ?? 0];
     snap = sim.step(in1, in2);
+    const bossAfter = snap.creatures.find((c) => c.isBoss);
+    if (bossBefore && bossAfter && Math.hypot(bossAfter.x - beforeX, bossAfter.y - beforeY) < 0.25) stillTicks++;
     const pickedId = stageBefore === "IDLE" && snap.boss?.stage === "TELL" ? snap.boss.activeMoveId : null;
     if (pickedId) picks[pickedId] = (picks[pickedId] ?? 0) + 1;
     if (delayTicks > 0) {
@@ -1018,6 +1057,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     guardOpens,
     picks,
     recoveryFrac: bossSec > 0 ? recoveryTicks / 60 / bossSec : 0,
+    stillFrac: bossSec > 0 ? stillTicks / 60 / bossSec : 0,
     perfectParries: p1Stats?.perfectParries ?? 0,
     goodParries: p1Stats?.goodParries ?? 0,
   };

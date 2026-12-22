@@ -25,6 +25,7 @@ import type {
   SimEventCueKind,
   SimSnapshot,
 } from "../sim/types.ts";
+import { wrapAngleRad } from "../sim/angles.ts";
 import { assert, makeInput, runCheck } from "./harness.ts";
 
 const BASTION = createStarterBlueprint("BASTION");
@@ -81,7 +82,7 @@ interface HitRun {
   tick: number;
   hpLost: number;
   rallyHp: number;
-  bossHpLost: number;
+  riposteTicks: number;
   staggerGained: number;
   result: "PERFECT" | "GOOD" | "HIT" | "NONE";
 }
@@ -93,7 +94,6 @@ function runMove(bossId: BossId, move: BossMoveSpec, pressAt: number | null, gap
   s.sim.triggerBossMove(move.id);
   const hp = s.sim.getPlayer().hp;
   for (let t = 0; t < getTellTicks(move, "NORMAL") + move.activeTicks + 30; t++) {
-    const bossHp = s.sim.getBoss()!.hp;
     const stagger = s.sim.getBossState()!.stagger;
     const snap = s.step({ altFire: t === pressAt });
     const p = snap.creatures[0];
@@ -103,12 +103,12 @@ function runMove(bossId: BossId, move: BossMoveSpec, pressAt: number | null, gap
       tick: t,
       hpLost: hp - p.hp,
       rallyHp: p.rallyHp,
-      bossHpLost: bossHp - s.sim.getBoss()!.hp,
+      riposteTicks: p.riposteTicks,
       staggerGained: s.sim.getBossState()!.stagger - stagger,
       result,
     };
   }
-  return { tick: -1, hpLost: 0, rallyHp: 0, bossHpLost: 0, staggerGained: 0, result: "NONE" };
+  return { tick: -1, hpLost: 0, rallyHp: 0, riposteTicks: 0, staggerGained: 0, result: "NONE" };
 }
 
 /** The closest gap at which a move hits a hunter who stands still. */
@@ -147,7 +147,7 @@ function checkParryWindows(): void {
         const r = parry(ticksUp);
         assert(r.result === "PERFECT", `${move.id}: press ${ticksUp} ticks ahead gave ${r.result}, expected PERFECT`);
         assert(r.hpLost === 0, `${move.id}: a perfect parry must negate the hit`);
-        assert(r.bossHpLost > 0, `${move.id}: a perfect parry must trigger the weapon counter`);
+        assert(r.riposteTicks > 0 === !move.nextMoveId, `${move.id}: a perfect parry must open the riposte window, unless another beat follows`);
         assert(
           r.staggerGained >= move.staggerOnPerfectParry * 0.9,
           `${move.id}: perfect parry staggered ${r.staggerGained}, expected ~${move.staggerOnPerfectParry}`
@@ -250,7 +250,7 @@ function checkRally(): void {
   for (let t = 0; t < SIM_CONFIG.rallyWindowTicks; t++) {
     const p = fighting.sim.getPlayer();
     const d = Math.hypot(p.x, p.y);
-    fighting.step({ moveX: -p.x / d, moveY: -p.y / d, firePrimary: true });
+    fighting.step({ moveX: -p.x / d, moveY: -p.y / d, firePrimary: t % 20 < 10 });
   }
   assert(fighting.sim.getPlayer().hp > before + 5, "Dealing damage must win rally HP back");
 }
@@ -266,9 +266,20 @@ function checkCounters(): void {
       const hp = s.sim.getBoss()!.hp;
       const armor = bs.guardMeter;
       const snap = s.step({ altFire: bs.stage === "TELL" && bs.stageTicksRemaining === 5 });
-      if (has(snap, "PARRY_PERFECT")) {
-        return { damage: hp - s.sim.getBoss()!.hp, armor: s.sim.getBossState()!.guardMeter - armor };
+      if (!has(snap, "PARRY_PERFECT")) continue;
+      // Without a weapon the counter lands by itself. With one it waits for the hunter.
+      if (loadout.weapon) {
+        assert(s.sim.getBoss()!.hp === hp, `${loadout.weapon}: a parry alone must not deal damage`);
+        const near = (): boolean => {
+          const [b, p] = [s.sim.getBoss()!, s.sim.getPlayer()];
+          return Math.hypot(b.x - p.x, b.y - p.y) < 210;
+        };
+        for (let i = 0; i < SIM_CONFIG.riposteWindowTicks && s.sim.getPlayer().riposteTicks > 0; i++) {
+          s.step({ moveX: near() ? 0 : 1, firePrimary: near() && i % 2 === 0 });
+        }
+        assert(s.sim.getBoss()!.hp < hp, `${loadout.weapon}: a strike inside the window must land the riposte`);
       }
+      return { damage: hp - s.sim.getBoss()!.hp, armor: s.sim.getBossState()!.guardMeter - armor };
     }
     throw new Error("ASSERTION FAILED: Setup: the sweep was not parried");
   };
@@ -281,6 +292,97 @@ function checkCounters(): void {
     "Bone Spike must have the hardest-hitting riposte"
   );
   assert(maw.armor > spike.armor + 30, `Grinder Maw's counter must fill the guard meter (${maw.armor} vs ${spike.armor})`);
+}
+
+/** A good parry earns a smaller riposte than a perfect one, and an unused one runs out. */
+function checkRiposteWindow(): void {
+  const earn = (pressTicksLeft: number): { s: Scene; mult: number } => {
+    const s = scene(BASTION, { bossId: "CARAPACE_TYRANT" });
+    approach(s, 60);
+    s.sim.triggerBossMove("carapace_claw_sweep");
+    for (let t = 0; t < 120 && s.sim.getPlayer().riposteTicks === 0; t++) {
+      const bs = s.sim.getBossState()!;
+      s.step({ altFire: bs.stage === "TELL" && bs.stageTicksRemaining === pressTicksLeft });
+    }
+    return { s, mult: s.sim.pendingRipostes.get(s.sim.getPlayer().id)?.powerMult ?? 0 };
+  };
+  const perfect = earn(5);
+  const good = earn(GUARD.perfectTicks + 6);
+  assert(
+    Math.abs(good.mult - perfect.mult * SIM_CONFIG.goodRiposteMult) < 0.001 && good.mult > 0,
+    `A good parry must earn ${SIM_CONFIG.goodRiposteMult} of a riposte (${good.mult} of ${perfect.mult})`
+  );
+  for (let t = 0; t < SIM_CONFIG.riposteWindowTicks + 30; t++) perfect.s.step();
+  assert(perfect.s.sim.getPlayer().riposteTicks === 0, "An unused riposte must run out");
+}
+
+/** The crab does not settle in front of a hunter: it circles, swings past, and is thrown back by a parry. */
+function checkCrabMovement(): void {
+  const start = (): Scene => {
+    const s = scene(BASTION, { bossId: "CARAPACE_TYRANT" });
+    approach(s, 60);
+    return s;
+  };
+  const gap = (s: Scene): number => {
+    const [b, p] = [s.sim.getBoss()!, s.sim.getPlayer()];
+    return Math.hypot(b.x - p.x, b.y - p.y);
+  };
+  const bearing = (s: Scene): number => {
+    const [b, p] = [s.sim.getBoss()!, s.sim.getPlayer()];
+    return Math.atan2(p.y - b.y, p.x - b.x);
+  };
+
+  const idle = start();
+  let moved = 0;
+  for (let t = 0; t < 60; t++) {
+    const { x, y } = idle.sim.getBoss()!;
+    idle.step();
+    moved += Math.hypot(idle.sim.getBoss()!.x - x, idle.sim.getBoss()!.y - y);
+  }
+  assert(moved > 100, `The crab must circle a hunter who stands still (moved ${moved.toFixed(0)}px in 1s)`);
+
+  const sweep = (parries: boolean): Scene => {
+    const s = start();
+    s.sim.triggerBossMove("carapace_claw_sweep");
+    for (let t = 0; t < 120; t++) {
+      const bs = s.sim.getBossState()!;
+      s.step({ altFire: parries && bs.stage === "TELL" && bs.stageTicksRemaining === 5 });
+      if (bs.stage === "RECOVERY" && bs.stageTicksRemaining <= 26) break;
+    }
+    return s;
+  };
+  const carried = sweep(false);
+  const off = Math.abs(wrapAngleRad(bearing(carried) - carried.sim.getBoss()!.angle));
+  assert(off > Math.PI / 2, `A Claw Sweep must carry the crab past, with its back to the hunter (front is ${off.toFixed(2)} rad away)`);
+
+  const before = gap(start());
+  const reeled = sweep(true);
+  assert(gap(reeled) > before + 60, `A perfect parry must throw the crab back (${before.toFixed(0)} -> ${gap(reeled).toFixed(0)}px)`);
+}
+
+/** The horn hits as hard for the slow class as for the fast one, and only a charge or real speed makes it hit hard. */
+function checkSpike(): void {
+  const thrust = (body: "LANCER" | "BASTION", holdTicks: number): number => {
+    const s = scene(buildLoadoutBlueprint(body, { weapon: "BONE_SPIKE" }));
+    approach(s, 25);
+    const hp = s.sim.getBoss()!.hp;
+    for (let t = 0; t < holdTicks; t++) s.step({ firePrimary: true });
+    s.step({});
+    return (hp - s.sim.getBoss()!.hp) / CORE_BODY_PLANS[body].meleeDamageMult;
+  };
+  for (const body of ["LANCER", "BASTION"] as const) {
+    const [tap, full] = [thrust(body, 1), thrust(body, SIM_CONFIG.spikeChargeTicks)];
+    assert(tap > 0 && full > tap * 2, `${body}: a charged thrust must hit much harder than a tap (${tap.toFixed(1)} -> ${full.toFixed(1)})`);
+  }
+  const [lancer, bastion] = [thrust("LANCER", SIM_CONFIG.spikeChargeTicks), thrust("BASTION", SIM_CONFIG.spikeChargeTicks)];
+  assert(Math.abs(lancer - bastion) < 0.1 * bastion, `A charged thrust must not depend on the class's speed (${lancer.toFixed(1)} vs ${bastion.toFixed(1)})`);
+
+  const lean = scene(buildLoadoutBlueprint("BASTION", { weapon: "BONE_SPIKE" }));
+  approach(lean, 0);
+  for (let t = 0; t < 40; t++) lean.step({ moveX: 1 });
+  const hp = lean.sim.getBoss()!.hp;
+  for (let t = 0; t < 60; t++) lean.step({ moveX: 1 });
+  assert(lean.sim.getBoss()!.hp === hp, "Leaning the horn on a boss must do nothing");
 }
 
 function checkGrabEscape(): void {
@@ -506,7 +608,10 @@ export function runHunterChecks(): void {
   runCheck("Parry: perfect and good windows, damage, stagger and rally on every parryable move", checkParryWindows);
   runCheck("Guard: whiff lockout, held block, front arc and move speed", checkGuardTimers);
   runCheck("Rally: expires unused and heals through damage dealt", checkRally);
-  runCheck("Counters: each weapon answers a perfect parry in its own way", checkCounters);
+  runCheck("Ripostes: a perfect parry opens a window, and each weapon spends it in its own way", checkCounters);
+  runCheck("Ripostes: good parries earn a smaller one, and an unused one runs out", checkRiposteWindow);
+  runCheck("Carapace Tyrant: circles, swings past and is thrown back by a parry", checkCrabMovement);
+  runCheck("Bone Spike: charging replaces speed for every class, and leaning does nothing", checkSpike);
   runCheck("Grabs: parrying a crush tick breaks free", checkGrabEscape);
   runCheck("Organs: Ink Cloak, Piercing Lunge, Grapple and Voltaic Node", checkOrgans);
   runCheck("Netcode: new hunter state survives the snapshot codec", checkSnapshotRoundTrip);

@@ -46,6 +46,16 @@ function arena(body: CoreBodyPlanId, skills: SkillId[], bossId: BossId = "CARAPA
   };
 }
 
+/** Lands the riposte a perfect parry has earned. */
+function riposte(a: Arena): void {
+  for (let t = 0; t < SIM_CONFIG.riposteWindowTicks && a.p.riposteTicks > 0; t++) {
+    const d = Math.hypot(a.boss.x - a.p.x, a.boss.y - a.p.y);
+    const go = d > 170 ? 1 / d : 0;
+    a.step({ moveX: (a.boss.x - a.p.x) * go, moveY: (a.boss.y - a.p.y) * go, firePrimary: t % 2 === 0 });
+  }
+  assert(!a.sim.pendingRipostes.has(a.p.id), "Setup: the riposte did not land");
+}
+
 /** Damage the boss takes from a flat hit at its rear weak point. */
 function rearHit(a: Arena): number {
   return a.sim.applyDamage(a.boss, 20, CORE, a.boss.x + a.boss.coreRadius, a.boss.y, a.p, false, "BONE_SPIKE");
@@ -192,6 +202,7 @@ function checkBastion(): void {
   const part = shatter.sim.getBossState()!.breakables[1];
   const partHp = part.hp;
   parry(shatter, part.id);
+  riposte(shatter);
   assert(part.hp < partHp, "Shatter A must land the counter on the attacking part");
   assert(shatter.sim.getBossState()!.stagger > plain.sim.getBossState()!.stagger * 1.3, "Shatter must add stagger");
   shatter.sim.applyBossStagger(shatter.boss, 9999, 0, 0);
@@ -233,6 +244,7 @@ function checkBastion(): void {
   const dealt = (a: Arena): number => {
     const before = a.boss.hp;
     parry(a);
+    riposte(a);
     return before - a.boss.hp;
   };
   // The boss turns while the guard is held, so the comparison hunter holds it too

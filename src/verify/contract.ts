@@ -241,8 +241,8 @@ runCheck("Invariant 1: Organ specs and plugins", () => {
     // Guard organs act through getGuardParams instead of a plugin
     assert(spec.slot === "GUARD" || ORGAN_PLUGINS[id], `Missing ORGAN_PLUGINS[${id}]`);
     assert(
-      spec.slot !== "WEAPON" || ORGAN_PLUGINS[id]?.onPerfectParry,
-      `${id}: every weapon needs a parry counter`
+      spec.slot !== "WEAPON" || ORGAN_PLUGINS[id]?.onRiposte,
+      `${id}: every weapon needs a riposte`
     );
   }
 });
@@ -1514,10 +1514,11 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
   let sawFrontMoveWhileBehind = false;
   let sawSnapReface = false;
 
-  for (let t = 0; t < 480; t++) {
+  for (let t = 0; t < 640; t++) {
     const b = rearSim.getBoss()!;
     const p = rearSim.getPlayer();
     const bs = rearSim.getBossState()!;
+    p.hp = p.maxHp; // A downed hunter is no target, and this is about aiming
     // Orbit at +50° off dead-rear (inside ±57.5° weak point — previously a blind-spot gap!)
     const targetAng = b.angle + Math.PI + (50 * Math.PI) / 180;
     const tx = b.x + Math.cos(targetAng) * 105;

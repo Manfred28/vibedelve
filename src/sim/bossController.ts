@@ -16,7 +16,7 @@ import { DIFFICULTY_ORDER } from "./bosses/registry.ts";
 import { leavePools, leaveTrench } from "./arenaHazards.ts";
 import { getMuzzle, stepVolley } from "./bossFire.ts";
 import { getTellTicks } from "./moveTiming.ts";
-import { prowlAroundTarget, skitterToTarget } from "./bossMovement.ts";
+import { prowlAroundTarget, skitterToTarget, startBossCarry, stepBossSlide } from "./bossMovement.ts";
 import { closeFortressVents, startFortress } from "./bossFortress.ts";
 import { getGuardBrokenFrac } from "./bossGuard.ts";
 import type { ArenaSimulation } from "./engine.ts";
@@ -292,6 +292,8 @@ export function startBossMove(sim: ArenaSimulation, move: BossMoveSpec, forcedTa
   const boss = sim.getBoss();
   if (!boss || !sim.bossState) return;
   sim.bossForcedTargetId = forcedTargetId;
+  sim.bossSlide = null;
+  sim.bossCircleSide = 0;
   const target = selectBossTarget(sim, boss, Boolean(move.targetFarthest));
   const tellTicks = getTellTicks(move, sim.difficulty);
   sim.moveParryStaggerAwarded = 0;
@@ -1130,6 +1132,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
       const tierScale = SIM_CONFIG.difficultyScaling[sim.difficulty];
       if (activeMove.isChargeDash) leaveTrench(sim, boss, activeMove);
       leavePools(sim, activeMove);
+      if (activeMove.carry && target.creatureId !== null) startBossCarry(sim, boss, activeMove.carry, target);
       bs.burrowSubmerged = false;
       bs.burrowCrashRecovery = false;
       bs.stage = "RECOVERY";
@@ -1171,6 +1174,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
   }
 
   if (bs.stage === "RECOVERY") {
+    stepBossSlide(sim, boss);
     if (spec.prowl && !activeMove.isChargeDash && !activeMove.pullAccel && target.creatureId !== null) {
       prowlAroundTarget(sim, boss, spec.prowl, target, spec.prowl.recoveryMult);
     }

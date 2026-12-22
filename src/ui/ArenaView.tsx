@@ -151,8 +151,9 @@ function getSlotReadyFrac(p: CreatureEntity, slotId: string): number {
   return organ.maxCooldownTicks > 0 ? 1 - organ.cooldownTicks / organ.maxCooldownTicks : 1;
 }
 
-/** Skill state worth showing between fights' other prompts. */
+/** A riposte waiting to be used, or else skill state worth showing. */
 function getSkillNote(p: CreatureEntity): string | null {
+  if (p.riposteTicks > 0) return "RIPOSTE: STRIKE NOW";
   const s = p.skillState;
   if (isSurgeReady(p)) return "SURGE READY";
   if (s.surge > 0) return `SURGE ${s.surge}/${SKILL_CONFIG.surgeHits}`;

@@ -233,6 +233,7 @@ export function createCreatureEntity(params: {
     guardWasPressed: false,
     rallyHp: 0,
     rallyTicks: 0,
+    riposteTicks: 0,
     cloakTicks: 0,
     lungeChargeTicks: 0,
     lungeActive: false,

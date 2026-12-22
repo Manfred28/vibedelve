@@ -175,7 +175,7 @@ export function stepMinorEnemiesAI(sim: ArenaSimulation): void {
         let guardDamageMult = 1;
         if (guard && guardResult === "GOOD") {
           guardDamageMult = 1 - guard.goodDamageReduction;
-          announceGoodParry(sim, p, enemy);
+          announceGoodParry(sim, p, enemy, move);
         } else if (guard) {
           guardDamageMult = 1 - guard.heldDamageReduction;
           announceHeldGuard(sim, p, enemy);

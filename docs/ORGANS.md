@@ -24,9 +24,9 @@ One entry per organ, kept current with the code. Numbers live in `ORGAN_SPECS` a
 
 ### Weapons (both classes)
 
-| Organ | Identity | Source | Parry counter | Ranks change |
+| Organ | Identity | Source | Riposte | Ranks change |
 |---|---|---|---|---|
-| Bone Spike | Burst damage scaled by speed | Starter; crab materials | Riposte thrust | A longer spike |
+| Bone Spike | Tap to jab, hold and release for a lunging thrust. The charge makes the speed, so it hits as hard for both classes | Starter; crab materials | Thrust that pierces armor | A longer spike |
 | Crusher Maul | Slow overhead slam, charged on hold, which slows you; huge stagger | Crab | Ground-slam shockwave | Bigger head, wider slam |
 | Recoil Spitter | Cursor-aimed ranged attack, less damage than melee, +50% to breakable parts | Siphon | Point-blank blast | Bigger, piercing shots; then a twin shot |
 | Grinder Maw | Sustained damage while attached; cracks armor | Angler (placeholder) | Clamping bite that cracks armor | Wider jaws, faster chew |
@@ -44,7 +44,7 @@ One entry per organ, kept current with the code. Numbers live in `ORGAN_SPECS` a
 | Organ | Identity | Source | Ranks change |
 |---|---|---|---|
 | Chitin Plate | Baseline guard: wider good window, stronger reduction | Starter; crab materials | A better good parry |
-| Thorn Buckler | Narrower perfect window, much bigger counter | Crab and Siphon | Bigger counter |
+| Thorn Buckler | Narrower perfect window, much bigger riposte | Crab and Siphon | Bigger riposte |
 
 ### Ability (both classes)
 

@@ -178,11 +178,11 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
     const particles = new ParticlePool();
     const boss = sim.getBoss()!;
     const p = sim.getPlayer();
-    play(sim, particles, 110, () => {
+    play(sim, particles, 150, (t) => {
       const dx = boss.x - 175 - p.x;
       const dy = boss.y - p.y;
       const d = Math.hypot(dx, dy);
-      return { moveX: d > 12 ? dx / d : 0, moveY: d > 12 ? dy / d : 0, firePrimary: true, ...aimAt(boss.x, boss.y) };
+      return { moveX: d > 12 ? dx / d : 0, moveY: d > 12 ? dy / d : 0, firePrimary: t % 16 < 8, ...aimAt(boss.x, boss.y) };
     });
     draw(ctx, sim, particles, { x: boss.x - 50, y: boss.y + 10, zoom: 1.5 });
   },
@@ -202,7 +202,7 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
     sim.applyBossStagger(boss, sim.getBossState()!.maxStagger * 2, boss.x, boss.y);
     p.x = boss.x - Math.cos(boss.angle) * 150;
     p.y = boss.y - Math.sin(boss.angle) * 150;
-    play(sim, particles, 50, () => ({ firePrimary: true, ...aimAt(boss.x, boss.y) }));
+    play(sim, particles, 50, (t) => ({ firePrimary: t < 47, ...aimAt(boss.x, boss.y) }));
     draw(ctx, sim, particles, { x: boss.x, y: boss.y, zoom: 1.5 });
   },
 
