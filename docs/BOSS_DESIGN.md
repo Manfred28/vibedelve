@@ -15,7 +15,7 @@ Every change must respect these ten rules. Changing one is a design decision tha
 3. **Every move has an answer for every class.** Each move declares one canonical answer and the specific way each class executes it. A move that one class cannot answer does not ship.
 4. **Bosses move.** A boss is planted only by design and in its recovery punish windows. A planted boss says why in its boss file.
 5. **Difficulty remixes; it does not inflate.** Harder tiers change what the fight asks: new behaviors, terrain, combos, named checks. HP and damage scaling is secondary.
-6. **Gear makes farming easier, never sloppier.** Progression shortens fights and widens margins. It never removes the need to answer moves. Each tier is tuned to require some Essence farming.
+6. **Gear makes farming easier, never sloppier.** Progression shortens fights and widens margins. It never removes the need to answer moves. Harder tiers want a little crafting and Essence, never a farming wall: skill decides.
 7. **Every organ has one identity.** One verb, one slot, declared answers and matchups. An organ that duplicates another, or has no use, is cut.
 8. **Design against availability.** A boss tier may only rely on answers and counters the player can have before facing it.
 9. **Deterministic and data-driven.** Bosses, organs, tiers and economy live in config and data files; UI text derives from them. Seeded randomness only, no wall-clock time.
@@ -112,7 +112,7 @@ Tells may shorten within the minimums, and numbers scale. Readability never drop
 |---|---|---|
 | Normal | 120–150s | 70% or more |
 | Hard | 120–150s | 70% or more |
-| Nightmare | 120–150s | 70% or more; Entry gear 20–40% |
+| Nightmare | 120–150s | 70% or more; 50% or more at Entry gear; starting gear loses |
 
 - The length is the boss phase, averaged over both classes. `sim:balance` allows one class 100–180s. A harder tier asks more in the same time; it is not a longer fight.
 - A named check that is a health bar (a vent) keeps its own HP when boss HP changes.
@@ -181,6 +181,8 @@ Only your eyes can check these. Look at the frames without the telegraphs in min
 | Rule | Today | Closed in |
 |---|---|---|
 | Recovery about 25% of the fight | 30–37% on Normal, 34–43% on Hard and Nightmare. The Siphon fires and the Angler keeps gliding during most of it, so it is no longer idle time | Tuning after the playtest |
-| Hard at Entry gear, 20–40% wins for both classes | Uneven: Lancer does better than Bastion on every boss | Tuning after the playtest |
+| Nightmare at Entry gear, 50% wins or more | Met, except Lancer against the Angler (4 of 10) | Tuning after the playtest |
+| Starting gear loses on Nightmare | A realistic Bastion beats the Angler in it, in about 5 minutes. The crab holds. Not measured on the Siphon | Tuning after the playtest |
+| Strings to learn on every boss | Only the crab has them | Next, once the crab is playtested |
 
 Tests enforce the [design review](#design-review) limits, the timing minimums, the single answer, break and regrow behavior, determinism, and zero NaN or out-of-bounds (`npm run sim:contract`).

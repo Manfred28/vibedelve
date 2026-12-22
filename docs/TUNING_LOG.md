@@ -402,5 +402,11 @@ Playtest: fights felt slightly too long. The target was 2–3 minutes on Normal,
 - **Soft enrage** follows the target (`targetDurationSec` `135` on every tier, was 135–275), so it starts at 270s.
 - **Shell Fortress vent** `0.012` → `0.021` of boss HP. Its HP is a share of the boss's, so the cut had made the gear check about 40% easier. This keeps the vent where it was.
 - **Gates changed with the target:** the length window is `100–180s` for every tier (was up to 330s). The starter-gear check on Nightmare runs `180s` instead of `260s`. It was always a clock: without one, the old bosses also lost to a perfect Bastion in starter gear, 3 of 5 on the crab and 2 of 5 on the Angler.
-- **Cost: gear matters less.** Entry gear now wins 8–10 of 10 on Nightmare (the goal is 2–4), except Lancer against the Angler (4). A realistic Bastion in starter gear went from 1 to 5 wins of 5 against the Angler on Nightmare; against the crab it still wins none.
+- **Cost: gear matters less.** Entry gear now wins 8–10 of 10 on Nightmare (the goal was 2–4), except Lancer against the Angler (4). A realistic Bastion in starter gear went from 1 to 5 wins of 5 against the Angler on Nightmare; against the crab it still wins none.
 - Tried: Nightmare damage `×1.25–1.6` on the crab and the Angler. It hardly changed anything for perfect bots, which are rarely hit, so it was dropped. Realistic starter gear was not tested with it.
+
+### After V2 — How much gear Nightmare should ask for
+Decision by the designer: some gearing, but not a big deal. No values changed.
+
+- **Goal at Entry gear on Nightmare:** `20–40%` wins → `50%` or more. The current numbers fit, except Lancer against the Angler (4 of 10).
+- **Starting gear** should still lose. A realistic Bastion beats the Angler in it (5 of 5), which is open.

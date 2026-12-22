@@ -168,7 +168,7 @@ Realistic bot, solo, wins and average boss phase on tuning / holdout seeds:
 | Hard, Expected gear | 10 / 10, 160s / 153s | 10 / 10, 109s / 109s | 10, 161s / 133s |
 | Nightmare, Expected gear | 10 / 10, 128s / 134s | 10 / 10, 133s / 128s | 10, 153s / 138s |
 
-- **Other gear.** Entry gear wins 10 of 10 on Hard with both classes, and 8 (Lancer) and 9 (Bastion) on Nightmare, against a goal of 20–40%. Overgeared fights last 78–87s.
+- **Other gear.** Entry gear wins 10 of 10 on Hard with both classes, and 8 (Lancer) and 9 (Bastion) on Nightmare. Overgeared fights last 78–87s.
 - **Shell Fortress.** All six gated loadouts win Nightmare 10 of 10.
 - **Standing still.** The crab is motionless for 70–78% of the fight, mostly wind-ups and recoveries. The aim was 60%.
 - **Parked Bastion.** Perfect parries from one spot win at most 2 of 10.

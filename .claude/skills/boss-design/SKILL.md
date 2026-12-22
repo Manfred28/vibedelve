@@ -1,21 +1,45 @@
 ---
 name: boss-design
-description: Design, build, change or review a boss, minor enemy, boss move, arena hazard or telegraph in Abyssal Hunter. Use it for new bosses, new moves, wind-up timing, move weights and cooldowns, warning colors, body poses, boss sounds, and for questions such as "is this boss readable" or "why does this fight feel samey".
+description: Design, build, change or review a boss, minor enemy, boss move, arena hazard or telegraph in Abyssal Hunter. Use it for new bosses, new moves, wind-up timing, move weights and cooldowns, warning colors, body poses, boss sounds, and for questions such as "is this boss readable" or "why does this fight feel samey", "too long", "too easy" or "what is this boss missing".
 ---
 
 # Boss design
 
 [`docs/BOSS_DESIGN.md`](../../../docs/BOSS_DESIGN.md) holds every rule and limit. Read it in full first; this file only gives the order of work and the traps. If the two disagree, the doc wins.
 
+[`references/genre-lessons.md`](references/genre-lessons.md) compares us with popular boss games and lists what we still lack. Read it for a new boss, or when a fight feels flat.
+
+## What a good fight needs
+
+In this order. A later point does not make up for an earlier one.
+
+1. **A question** with two or three answers, one that suits each class with any weapon. If a class only has one verb here, the fight is dull for that class.
+2. **Phrases to learn.** Two or three beats, always in the same order (`strings`). Each opens with its own pose and ends in an opening. Leaving circles is not learning.
+3. **Uneven tempo.** Quick, normal and heavy, so that no single rhythm answers everything. Heavy hits are held visibly and cost the most.
+4. **Body first, floor second.** The pose names the attack. The floor marker confirms where (`markerTicks`).
+5. **A reason to move.** The boss moves, or its attacks move you. Standing in front and parrying must lose.
+6. **A payoff.** Every answered phrase gives a moment to hit back, larger after a harder answer.
+7. **An arc.** Phase 2 changes the answer, not only the speed. Parts, terrain and the boss's body show that the fight has moved on.
+8. **The right length.** 120–150s on every tier. Harder means more is asked in the same time.
+9. **Light gear needs.** Skill decides. Nightmare wants some crafting, but no farming wall.
+
 ## Order of work
 
-1. **Boss file first:** `docs/bosses/<boss>.md`, from the template in the doc. Fill in the move table before any code: answer per class, parryable, tell per tier, cooldown, pose, sound.
+1. **Boss file first:** `docs/bosses/<boss>.md`, from the template in the doc. Fill in the move table before any code: answer per class, parryable, tell per tier, cooldown, pose, sound. Then write the strings as a table: opening pose, beats, what to learn.
 2. **Check the table on paper** against the traps below.
 3. **Data** in `src/sim/bosses/<boss>.ts`, **art** in `src/render/bosses/<boss>.ts` with a pose per move, then the arena.
 4. `npm run sim:contract`. The boss design checks pick up every registered boss.
-5. `npm run sim:balance -- --only=<BOSS_ID>` while tuning, then the full `npm run sim:balance`.
+5. `npm run sim:balance -- --only=<BOSS_ID>` while tuning on the tuning seeds, then the full `npm run sim:balance`.
 6. **Render and look:** every move at 25%, at 85% and on impact, over its own arena, alone and in the middle of a real fight with hazards on the floor. Go through the design review in the doc.
 7. Update the boss file, `docs/TUNING_LOG.md` and, when a warning changed, the Combat Guide.
+
+## What bots can and cannot tell you
+
+- They measure length, class gaps, share of picks, standing still, and whether parrying from one spot wins.
+- They cannot tell you if a fight is fun or learnable. The realistic bot reacts to floor markers only, so it plays like someone who has learnt nothing. Ten wins in ten does not mean easy for a person.
+- Perfect bots are rarely hit, so raising damage barely changes their results. Judge damage with the realistic bot.
+- When a class collapses, count damage per move and beat before tuning. Once it was the bot, which guarded against hits that had already landed.
+- Say after each change what a player should notice, and ask for a playtest of that.
 
 ## Traps the first three bosses fell into
 
@@ -23,6 +47,12 @@ description: Design, build, change or review a boss, minor enemy, boss move, are
 |---|---|---|
 | Same tempo everywhere | Wind-ups sat within 0.2s of each other. One parry rhythm beat every Angler attack | Decide quick, medium or slow per move first, then the ticks |
 | One move fills the fight | Tail Slam was 47% of the crab's attacks against Lancer, which lives behind it | Ask what each class sees from where it stands. Give side-only moves long cooldowns |
+| Nothing to learn | The crab picked single moves at random, so players only left circles | Use strings, and let the last beat pay |
+| Parry, parry, parry | Bastion beat a motionless crab from one spot | Attacks that cannot be parried, movement, and a riposte that needs a step in |
+| Weapon built for one class | Bone Spike lived off speed, which Bastion lacks | Each weapon makes its own damage in either body |
+| Too many small payoffs | Two jabs per string opened the guard twice, and Bastion fights ended 20–60s early | Opening and riposte on the last beat only. Light hits pay less (`riposteMult`) |
+| A fast, wide wave | It ran along with a fleeing Bastion for longer than a step protects | Slower and narrower. Test swimming straight away, which is what people do first |
+| HP cut weakens the gear check | Vent HP is a share of boss HP, so it shrank as well | Scale `vent.maxHpFrac` back up |
 | Slow class, big circle | Bastion cannot swim out of most zones | Plan the timed step as the answer, and leave 90 ticks between two of them |
 | One class has no opening | The Siphon had little to parry up close. Bastion dealt half of Lancer's damage there and took 1.6 to 1.8 times as long | Give each class an opening. A perfect parry can open the boss: `parryOpensGuard`, `parryCracksShellTicks` |
 | Co-op warning for one player | Thermal Vent told a lone hunter to stand in it | Use `coopMechanic`. Shared code then shows `MOVE_OUT` to a lone hunter |
