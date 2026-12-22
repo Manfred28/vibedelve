@@ -213,7 +213,7 @@ def check(level):
             if clearance(level, *b) < 40: fails.append(f"{gid}: burrow {b} is not in open water")
         for i, a in enumerate(casts):  # The version farmers repeat must not repeat itself
             for b in casts[i + 1:]:
-                same = [s for s in a.get("known", []) if any(s["kind"] == o["kind"] and math.dist(s["at"], o["at"]) < 60 for o in b.get("known", []))]
+                same = [s for s in a.get("known", []) if not s.get("optional") and any(s["kind"] == o["kind"] and math.dist(s["at"], o["at"]) < 60 for o in b.get("known", []))]
                 if len(same) > 1: fails.append(f"{gid}: known {a['id']} and {b['id']} share {len(same)} enemies")
         for cast in casts:
             first = [s for s in cast["spawns"] if s.get("beat", 1) == 1]
@@ -238,7 +238,7 @@ def check(level):
             if need and not cast.get("target_missing") and any(s["kind"] in ("SCUTTLER", "TICK") for s in known) and not any(math.dist(s["at"], need["at"]) <= need["max"] for s in known): fails.append(f"{gid}/{cast['id']}: on known ground nobody is within {need['max']}px of {need['what']}")
             for s in known:
                 if clearance(level, *s["at"]) < 24: fails.append(f"{gid}/{cast['id']}: known {s['kind']} at {s['at']} is in a wall")
-                if "boss_from_y" in level and s["kind"] != "KNOT" and s["at"][1] > level["boss_from_y"]: fails.append(f"{gid}/{cast['id']}: known {s['kind']} waits behind the line where the boss comes")
+                if "boss_from_y" in level and s["kind"] != "KNOT" and not s.get("optional") and s["at"][1] > level["boss_from_y"]: fails.append(f"{gid}/{cast['id']}: known {s['kind']} waits behind the line where the boss comes")
                 if s["kind"] == "KNOT" and not any(o is not s and math.dist(o["at"], s["at"]) <= KNOT_RANGE for o in known): fails.append(f"{gid}/{cast['id']}: the known Knot reaches nobody")
             # Every arrangement of lures: anchors exist, no trap goes off on its own side, the thrown Scuttler can reach it
             for st in cast.get("sets", []):
@@ -271,13 +271,14 @@ def check(level):
         for cast in casts:
             t = 0; kinds = collections.Counter(); beats = collections.defaultdict(int)
             for sp in cast["spawns"]:
-                k, at = sp["kind"], sp["at"]; t += ENEMIES[k][0]; kinds[k] += 1; beats[sp.get("beat", 1)] += 1
+                k, at = sp["kind"], sp["at"]; kinds[k] += 1
+                if not sp.get("optional"): t += ENEMIES[k][0]; beats[sp.get("beat", 1)] += 1
                 if not reach(*at) or clearance(level, *at) < 24: fails.append(f"{gid}/{cast['id']}: {k} at {at} is in a wall")
                 if max(depth_in(spaces[a], *at) for a in g.get("area", [gid])) < 0: fails.append(f"{gid}/{cast['id']}: {k} at {at} is outside its ground")
                 for e in entries:
                     if sp.get("beat", 1) == 1 and math.dist(e, at) < MIN_SPAWN_DIST: fails.append(f"{gid}/{cast['id']}: {k} at {at} is {math.dist(e, at):.0f}px from the way in")
             for b in beats:
-                if len({ROLE[s["kind"]] for s in cast["spawns"] if s.get("beat", 1) == b and s["kind"] != "GULPER"}) > 2: fails.append(f"{gid}/{cast['id']}: more than two roles in beat {b}")
+                if len({ROLE[s["kind"]] for s in cast["spawns"] if s.get("beat", 1) == b and s["kind"] != "GULPER" and not s.get("optional")}) > 2: fails.append(f"{gid}/{cast['id']}: more than two roles in beat {b}")
                 near = [s for s in cast["spawns"] if s.get("beat", 1) <= b]
                 for kn in (s for s in near if s["kind"] == "KNOT"):
                     if not any(s is not kn and s["kind"] != "KNOT" and math.dist(s["at"], kn["at"]) <= KNOT_RANGE for s in near): fails.append(f"{gid}/{cast['id']}: the Knot at {kn['at']} reaches nobody")
@@ -296,7 +297,7 @@ def check(level):
             lo, hi = level.get("target_sec", [40, 60])
             if not all(lo <= x <= hi for x in tot.values()): fails.append(f"route {name}: approach outside {lo}-{hi}s")
     if "known_start" in level:
-        ks = level["known_start"]; t = [sum(ENEMIES[s["kind"]][0] for s in c["known"]) for g in level["casts"].values() for c in g]
+        ks = level["known_start"]; t = [sum(ENEMIES[s["kind"]][0] for s in c["known"] if not s.get("optional")) for g in level["casts"].values() for c in g]
         rest = []
         for pts in level["paths"].values():
             i = min(range(len(pts)), key=lambda i: math.dist(pts[i], ks)); i += 1 if i < len(pts) - 1 else 0

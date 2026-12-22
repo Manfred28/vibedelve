@@ -60,7 +60,7 @@ The rules, all of them:
 | Two hunters far apart | The first to cross a line starts what the line starts, for both |
 | A hunter in still water before the boss has left | No heal. The boss cannot see them, and nothing done from there wounds it |
 | The boss has no target | It holds its facing and its rhythm |
-| How it fights here | Its aim locks at 30% of a tell and it turns again when recovery begins. 0.9s between two attacks, as in the den |
+| How it fights here | Its aim locks at 30% of a tell and it turns again when recovery begins. Between two attacks it rests as long as in the den, unless the level says otherwise |
 | A boss would appear on top of a hunter | 0.7s of warning, then a push of 200px without damage |
 | Known ground | The camera does not lead; still water takes 1s instead of 4s |
 
@@ -89,7 +89,8 @@ The choice of what to farm is made by playing, not on a sign: want Pincer Blades
 4. At most two roles per beat on Normal, three above. Planted lures do not count: they only act on whoever comes to them.
 5. **Attack tokens** limit simultaneous wind-ups: 2 on Normal, 3 on Hard, 4 on Nightmare, +1 in co-op. At most one zone attack (Spitter lob, Eel ring) winds up at a time on Normal, two above. A token is held from tell to the end of the attack, not for what it leaves behind. At most two hot trails lie at once on Normal, three above. Two Eel rings are at least 1.6s apart.
 6. Enemies of the second beat enter from burrows drawn on the floor, with 0.7s of warning: the open burrow nearest to their spawn point, or with `"beat2_side": "opposite"` the nearest one on the side of the terrain where fewer hunters are. Burrows within 260px of a hunter stay shut; if all are, the enemy waits. Planted enemies are there from the start.
-7. **Nothing is locked.** You can swim past a wave. Whatever can swim follows (wound rule 3). Still water shuts them out.
+7. A spawn marked `optional` guards a way you need not take. It does not count for the beats, and it stays at its post when the meeting starts.
+8. **Nothing is locked.** You can swim past a wave. Whatever can swim follows (wound rule 3). Still water shuts them out.
 
 ### Variety
 

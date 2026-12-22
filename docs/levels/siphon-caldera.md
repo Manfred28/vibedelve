@@ -25,17 +25,18 @@ A gallery of 1350 × 500, open at the far end to the gate and the gun behind it.
 | Speed of the fire across the gallery | 310px/s at the first block, 125 at the gate. Both classes can keep up with it, Lancer easily |
 | Swimming on without looking | 1 or 2 bolts for a Lancer, 3 for a Bastion, 5 at worst |
 | Reading it | A Lancer gets through clean by swimming alone. A Bastion needs one parry or one step on the way |
-| Parry | Every third bolt glows. A perfect parry of a glowing one, with the guard raised at most 6 ticks before, swallows the next two as well |
+| Muzzle | In the whole level it fires from the center of the boss, so shadows and lanes are where they look |
+| Parry | Every bolt can be parried. Every third one glows, the one that flies down the middle (`shot % 3 == 2`). A perfect parry of a glowing one, with the guard raised at most 6 ticks before, swallows the next two as well |
 
 The clock starts when a hunter comes to the corner, x -4400. On the first visit the sweep starts at the wall you come from, so it moves away from you and shows you the way. Later it starts at either wall.
 
 **Four blocks of slag** stand staggered in the Trough and the gate, each a shadow in the sweep. A block falls after the fifth sweep, 13s in, all four at about the same time. So the level goes from cover, to less cover, to none, and by then you know that you never needed it.
 
-**The Drain.** From the lower wall a tube, 240px wide, sinks under the gallery and comes up into the road from below. No fire, no room, and somebody lives there. It is as long as the Trough. Its exit lies a quarter turn away from the gate: whoever comes up there meets the gun from the side, whoever comes through the gate meets it head-on.
+**The Drain.** From the lower wall a tube, 240px wide, sinks under the gallery and comes up into the road from below. No fire, no room, and somebody lives there: a Scuttler that fills it from wall to wall, or a Knot at its mouth. It is as long as the Trough. The gun hears whoever comes up out of it: its first volley starts on them, as it does on whoever comes through the gate.
 
 ## 3. Casts
 
-The gun is part of every cast. An enemy's tell decides where you may stand, the sweep decides when.
+The gun is part of every cast. An enemy's tell decides where you may stand, the sweep decides when. In the first two casts a Scuttler guards the Drain (`optional`): in a tube its front is all there is, so parry it, or spend a dash to get behind it.
 
 | Cast | Beat 1 | Beat 2 | Asks |
 |---|---|---|---|
@@ -49,7 +50,7 @@ The gun is part of every cast. An enemy's tell decides where you may stand, the 
 
 Behind the gate the Trough opens into a round road, 240px wide and 420px from the center, all of it on one screen. The Siphon sits on a chimney in the middle. A low parapet stops hunters but not shots. Two ramps cross it, one at the top and one at the bottom. The way out is on the right and always open.
 
-**Now it aims.** Same gun, normal bolts: it fires at the nearest hunter for 4.2s, and rests for 1.4s. The aim follows at 26°/s, and from here that is slower than you. The sweep you followed through the gallery now follows you.
+**Now it aims.** Same gun, normal bolts: it fires at the nearest hunter for 4.2s, rests for 1.4s, and then gives its normal tell, 0.7s. The first tell starts as the first hunter arrives. The aim follows at 26°/s, and from here that is slower than you. The sweep you followed through the gallery now follows you.
 
 **Four slag screens** stand on the parapet, one in each quarter. They stop shots, not hunters. Each shades a 44° sector of the road.
 
@@ -64,8 +65,8 @@ Behind the gate the Trough opens into a round road, 240px wide and 420px from th
 | Way | A wound is | Lancer | Bastion | Two hunters |
 |---|---|---|---|---|
 | Slip past → Anchor Clamp | A hit on the rear intake, from a ramp or the chimney | Round the road ahead of the aim to the far ramp: 3–4s | Hug the parapet to the far ramp: 5–6s | One draws the aim, the other takes the ramp behind it |
-| Stand up to it → Mortar Battery | 4 points, kept until used. A perfect parry of a glowing bolt gives 1, as in the Trough. A weapon hit of at least 15 damage before armor, from outside its rear arc, gives 1 in the pause, at most 2 per pause | Two pauses, two hits in each, and out before Blister Pop | Stand in the lane and parry: every third bolt glows, one every 0.55s | Bastion parries, Lancer strikes |
-| Use the place → Shell | Make it shoot down its own screen: 12 bolts on one screen in one volley, whoever they were meant for, and that volley does not hit you | The aim needs 1.7s to cross a shade, 8 or 9 bolts. Swim on and the screen holds. Slow down in the shade, or turn back once, and be gone before it falls | The same, or walk through the shade: at its pace the aim stays on the screen long enough | The one it aims at stays in the shade, the other is free |
+| Stand up to it → Mortar Battery | 4 points, kept until used. A perfect parry of a glowing bolt gives 1, and so does a dash through one, at most 2 dashes per volley. A weapon hit of at least 15 damage before armor, from outside its rear arc, gives 1 in the pause, at most 2 per pause | Two dashes through the glow, then in for two hits in the pause: about 5s | Stand in the lane and parry: every third bolt glows, one every 0.55s | Bastion parries, Lancer strikes |
+| Use the place → Shell | Make it shoot down its own screen **behind your back**: the screen takes 12 bolts in one volley and falls when nobody stands in its shade any more | Swim on and it takes 8 or 9 bolts: it holds. Wait until it falls and you get nothing but the next bolt. Stop in the shade, count the cracks, leave at the tenth: the aim is slower than you and finishes the job | The same, one crack earlier | The bait counts cracks, the other is free |
 
 Wounded behind, it whips round in 0.6s and fires. Wounded in front or on the shell, it goes on with its next volley. After the second wound it leaps over the rim toward the den.
 
@@ -77,7 +78,7 @@ Wounded behind, it whips round in 0.6s and fires. Wounded in front or on the she
 |---|---|---|---|
 | On watch (first visit) | As above | Slip past and the screens | Suppressing Volley |
 | Ranging | On the road it uses Siege Barrage every second pause, which then lasts 2.0s: three zones on the road | The battery, in the pauses without a Barrage | Siege Barrage |
-| Overheated | On the road volleys last 3s, pauses 1.0s, and no bolt glows in the first two volleys. A screen falls to 9 bolts | The screens and slip past | Blister Pop if you are close, otherwise a volley |
+| Overheated | On the road volleys last 3s, pauses 1.0s, and no bolt glows in the first two volleys | The screens and slip past | Blister Pop if you are close, otherwise a volley |
 
 ## 5. What the den keeps
 
@@ -94,7 +95,7 @@ Until the Siphon's first stage change:
 | | The Trough | The Gun Road |
 |---|---|---|
 | Hard | The sweep turns at 10°/s, and its third pass goes only halfway and turns back | Aim 28°/s. Every fifth bolt that hits the outer wall leaves a heat pool, 45px, for 6s, at most five at once |
-| Nightmare | Each cast's `nightmare` spawns. Two barrels sweep against each other and cross in the middle | Two barrels. After the last wound it fires one more volley down the way out before it leaps. Weave through it, or parry it |
+| Nightmare | Each cast's `nightmare` spawns. Two barrels sweep against each other and cross in the middle: one dash or one parry gets anybody through | Two barrels. After the last wound it fires one more volley down the way out before it leaps. Weave through it, or parry it |
 
 ## 7. Sound and signs
 
@@ -157,9 +158,9 @@ Until the Siphon's first stage change:
  ],
  "props": [],
  "casts": {"trough": [
-  {"id": "two-batteries", "spawns": [{"kind": "SKATE", "at": [-3820, 170], "hold": false}, {"kind": "SPITTER", "at": [-3180, -110]}, {"kind": "SCUTTLER", "at": [-3820, 380], "beat": 2}], "known": [{"kind": "SKATE", "at": [-3820, 170], "hold": false}, {"kind": "SPITTER", "at": [-3180, -110]}], "duo": [{"kind": "SKATE", "at": [-3800, -170]}, {"kind": "SCUTTLER", "at": [-3500, 480], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3170, -10]}]},
-  {"id": "hot-trails", "spawns": [{"kind": "SKATE", "at": [-3820, 260], "hold": false}, {"kind": "SKATE", "at": [-3640, -150]}, {"kind": "SCUTTLER", "at": [-3100, -110], "beat": 2}], "known": [{"kind": "SKATE", "at": [-3640, -150], "hold": false}, {"kind": "SKATE", "at": [-3300, 170]}], "duo": [{"kind": "SPITTER", "at": [-3250, 170]}, {"kind": "SKATE", "at": [-3640, 190], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3640, -80]}]},
-  {"id": "the-stoker", "spawns": [{"kind": "KNOT", "at": [-3700, 430]}, {"kind": "SCUTTLER", "at": [-3820, 360], "face": [-3820, 200]}, {"kind": "TICK", "at": [-3640, 190], "beat": 2}, {"kind": "TICK", "at": [-3580, 170], "beat": 2}, {"kind": "TICK", "at": [-3640, -150], "beat": 2}], "known": [{"kind": "KNOT", "at": [-3700, 430]}, {"kind": "SCUTTLER", "at": [-3820, 360], "face": [-3820, 200]}, {"kind": "TICK", "at": [-3600, -60], "hold": false}], "duo": [{"kind": "SPITTER", "at": [-3150, 130]}, {"kind": "SCUTTLER", "at": [-3100, -110], "beat": 2}], "nightmare": [{"kind": "SKATE", "at": [-3400, -150]}]}
+  {"id": "two-batteries", "spawns": [{"kind": "SKATE", "at": [-3820, 170], "hold": false}, {"kind": "SPITTER", "at": [-3180, -110]}, {"kind": "SCUTTLER", "at": [-3820, 380], "beat": 2}, {"kind": "SCUTTLER", "at": [-3000, 605], "face": [-3400, 510], "optional": true}], "known": [{"kind": "SKATE", "at": [-3820, 170], "hold": false}, {"kind": "SPITTER", "at": [-3180, -110]}, {"kind": "SCUTTLER", "at": [-3000, 605], "face": [-3400, 510], "optional": true}], "duo": [{"kind": "SKATE", "at": [-3800, -170]}, {"kind": "SCUTTLER", "at": [-3500, 480], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3170, -10]}]},
+  {"id": "hot-trails", "spawns": [{"kind": "SKATE", "at": [-3820, 260], "hold": false}, {"kind": "SKATE", "at": [-3640, -150]}, {"kind": "SCUTTLER", "at": [-3100, -110], "beat": 2}, {"kind": "SCUTTLER", "at": [-3000, 605], "face": [-3400, 510], "optional": true}], "known": [{"kind": "SKATE", "at": [-3640, -150], "hold": false}, {"kind": "SKATE", "at": [-3300, 170]}, {"kind": "SCUTTLER", "at": [-3000, 605], "face": [-3400, 510], "optional": true}], "duo": [{"kind": "SPITTER", "at": [-3250, 170]}, {"kind": "SKATE", "at": [-3640, 190], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3640, -80]}]},
+  {"id": "the-stoker", "spawns": [{"kind": "KNOT", "at": [-3860, 395]}, {"kind": "SCUTTLER", "at": [-3820, 205], "face": [-3900, 0]}, {"kind": "TICK", "at": [-3640, 190], "beat": 2}, {"kind": "TICK", "at": [-3580, 170], "beat": 2}, {"kind": "TICK", "at": [-3640, -150], "beat": 2}], "known": [{"kind": "KNOT", "at": [-3860, 395]}, {"kind": "SCUTTLER", "at": [-3820, 205], "face": [-3900, 0]}, {"kind": "TICK", "at": [-3600, -60], "hold": false}], "duo": [{"kind": "SPITTER", "at": [-3150, 130]}, {"kind": "SCUTTLER", "at": [-3100, -110], "beat": 2}], "nightmare": [{"kind": "SKATE", "at": [-3400, -150]}]}
  ]},
  "views": [
   {"what": "the Siphon from the bottom of the road", "from": [-2150, 420], "to": [-2150, 0]},
