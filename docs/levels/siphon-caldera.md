@@ -8,29 +8,29 @@
 
 A crater with one gate. The Siphon has fired out through that gate for so long that the basalt before it has melted into a smooth, glowing trough. Black rock, orange light from the gun, ash that drifts away from it.
 
-**The moment:** you look round the first corner and a line of fire as long as the world goes past. At the far end, small and bright, something turns toward you. Half a minute later you are standing beside it.
+**The moment:** you come round the first corner. The camera runs ahead of you for 1.2s, down a trough as long as the world, to something small and bright at the far end. It turns. A line of fire goes past. Half a minute later you are standing beside it.
 
-**Signs of the boss:** the Siphon itself. Whenever it takes aim, the camera leads 500px toward it, and its aim line is drawn over its full length.
+**Signs of the boss:** the Siphon itself. While you are in the Trough the camera leads 500px toward it, and its aim line is always drawn over its full length.
 
 ## 2. The ground: the Trough
 
-A gallery of 1350 × 500, open at the far end to the gate and the gun behind it. In it stand three blocks of slag, staggered. Above it runs the Flue, a side channel 240px wide that the gun cannot see into until its last bend.
+A gallery of 1350 × 500, open at the far end to the gate and the gun behind it. You come in round a corner from below. In the Trough and the gate stand four blocks of slag, staggered. Two pockets, 240px wide and 280px deep, one below and one above, lie out of the gun's sight.
 
-**The gun** uses its normal Suppressing Volley, with the reach of the whole Trough: full tell, 4.2s of fire, 1.4s pause. It aims at the nearest hunter it can see. This far away nobody outruns the aim; you use the pause.
+**The gun** uses the pattern of its Suppressing Volley with siege bolts: full tell, 4.2s of fire, 1.4s pause.
 
 | | Value |
 |---|---|
-| Time to move between two volleys | 2.1s, pause and tell together: 1050px for Lancer, 715px for Bastion |
-| From cover to cover | At most 430px |
-| A block | Stops one whole volley aimed at someone behind it, 22 bolts, then falls. Bolts that find nobody behind it do no harm |
-| A bolt | 8% to a hunter, 40 to an escort. Bastion can parry it |
+| Siege bolts, used only into the Trough | 1800px/s and a wobble of 1°, instead of 440px/s and 3°. They arrive within 1s, so the silence you hear is the silence you swim in |
+| Silence between two volleys | 2.1s, pause and tell together |
+| From cover to cover | At most 410px: 1.2s for Bastion, 0.8s for Lancer |
+| Target | The nearest hunter it can see. If it sees nobody it keeps its rhythm and holds its last aim. This far away nobody outruns the aim; you use the silence |
+| A block | Stops one whole volley aimed at someone behind it, then falls. Other bolts do it no harm |
+| A bolt | 8% to a hunter, 40 to an escort. Bastion can parry it: one every 0.18s |
+| A pocket | Safe from the volley. Whoever stays longer than 4s gets one Siege Barrage zone on their head, normal tell |
 
-| Way | Costs | Favors |
-|---|---|---|
-| The Trough, block to block | Cover that ends. Three blocks, three volleys, one enemy wave in between | Bastion, who can also walk the last stretch parrying; Lancer in one pause from block two to the gate |
-| The Flue | Something always lives there or fires into it, and there is no room to turn | Whoever wants to fight one enemy at a time |
+So there is one way in and three speeds: block to block and fight as you go; two blocks at a time in one silence, if you leave on the last bolt; or, for a Bastion, straight down the middle behind perfect parries.
 
-You can change your mind only at the ends. The two ways meet just before the gate, in full sight of the gun. Without cover, no part of the Trough is safe.
+The pockets are not a way round. Something lives in each, and each is worth a visit for a reason: see the casts.
 
 ## 3. Casts
 
@@ -38,11 +38,11 @@ The gun is part of every cast: escorts ruin your cover, the gun punishes you for
 
 | Cast | Beat 1 | Beat 2 | Asks |
 |---|---|---|---|
-| Two batteries (first visit) | A Spitter behind the last block, a Skate beside the second | A Scuttler from the Flue and one from the gate | The Spitter burns the place you hide in. Leave now, or in the pause? |
-| Hot trails | Two Skates that cut across between the blocks | A Spitter where the ways meet, a third Skate | Trails close the ground between two blocks. Which gap is still open when the gun stops? |
-| The stoker | A Knot in the Flue, armoring a Spitter in the Trough on the other side of the wall | Two Scuttlers, one in each way | Break the Knot in the quiet of the Flue, or take the armored Spitter under fire and save the time? |
+| Two batteries (first visit) | A Spitter behind the third block, a Skate beside the second | A Scuttler out of the lower pocket, behind you | The Spitter burns the place you hide in. Leave now, or in the silence? |
+| Hot trails | Two Skates, one out of each pocket, that cut across between the blocks | A Spitter beside the gate | Trails close the ground between two blocks. Which gap is still open when the gun stops? |
+| The stoker | A Knot in the upper pocket, armoring a Spitter at its mouth | A Scuttler out of the lower pocket | Break the Knot in the quiet of the pocket, with 4s before the Barrage? Or take the armored Spitter under fire? |
 
-**Known ground:** the Spitter and a Scuttler from the Flue; two Skates; the Knot and its Spitter.
+**Known ground:** the Spitter and the Scuttler of the lower pocket; the two Skates; the Knot and its Spitter.
 
 ## 4. The meeting: the Gun Road
 
@@ -50,7 +50,7 @@ Behind the gate the Trough opens into a round road, 240px wide and 420px from th
 
 **Four slag screens** stand on the parapet, one in each quarter. Each shades a 44° sector of the road, with 340px of open road between two shades. A screen stops 7 bolts aimed at someone in its shade, 1.3s of fire, and falls. Bolts that find nobody there do no harm.
 
-Same gun, same rhythm, but now you are close: here the aim, at 26°/s, can be outrun.
+Same gun, same rhythm, but now you are close: it fires its normal bolts, and the aim, at 26°/s, can be outrun.
 
 **How the Siphon behaves**
 
@@ -63,7 +63,7 @@ Same gun, same rhythm, but now you are close: here the aim, at 26°/s, can be ou
 | Way | A wound is | Lancer | Bastion | Two hunters |
 |---|---|---|---|---|
 | Slip past → Anchor Clamp | A hit on the rear intake, from a ramp or the chimney | Run round in the light: the third ramp for free, the second for both dashes. About 4s | Hug the parapet, in by the third ramp. About 6s | One draws the aim, the other takes the ramp behind it |
-| Stand up to it → Mortar Battery | 3 points, kept until used. A perfect parry of a glowing bolt or of Blister Pop gives 1. Weapon hits give 1 per 25 damage, double in the pause, at most 1 per 0.3s | One pause of hits from a ramp, or two | Stand in the lane and parry: every third bolt glows, one every 0.55s | Bastion parries, Lancer strikes |
+| Stand up to it → Mortar Battery | 3 points, kept until used. A perfect parry of a glowing bolt gives 1 if the guard went up at most 6 ticks before it: mashing does not work. Weapon hits give 1 per 25 damage, double in the pause, at most 1 per 0.3s | One pause of hits from a ramp, or two | Stand in the lane and parry: every third bolt glows, one every 0.55s | Bastion parries, Lancer strikes |
 | Use the place → Shell | It shoots down a screen with a hunter in its shade, and that hunter reaches another shade within 1.5s without being hit | Leave as it falls: 0.7s | Leave as it falls: 1.0s | The one it aims at is the bait; the other is free |
 
 Wounded behind, it whips round in 0.6s and fires. Wounded in front or on the shell, it goes on with its next volley. After the second wound it leaps over the rim toward the den.
@@ -75,7 +75,7 @@ Wounded behind, it whips round in 0.6s and fires. Wounded in front or on the she
 | Mood | What is different | Easy pair |
 |---|---|---|
 | On watch (first visit) | As above | Slip past and the screens |
-| Ranging | It fires at its own pack in the Trough first: the first volley sweeps the gallery from bottom to top, whoever is in it. On the road it uses Siege Barrage every second pause: three zones on the road | The battery, in the pauses without a Barrage |
+| Ranging | It fires at its own pack in the Trough first: the first volley sweeps the gallery at 10°/s from bottom to top and back, whoever is in it. On the road it uses Siege Barrage every second pause: three zones on the road | The battery, in the pauses without a Barrage |
 | Overheated | Volleys last 3s, pauses 1.0s, and every pause vents a heat ring 110px around the chimney | The screens and slip past; the pauses are too short for the battery |
 
 ## 5. What the den keeps
@@ -92,8 +92,8 @@ Until the Siphon's first stage change:
 
 | | The Trough | The Gun Road |
 |---|---|---|
-| Hard | Aim 28°/s. Bolts that hit a block splash 60px to its sides | Aim 28°/s. Bolts that hit the outer wall leave a heat pool for 6s |
-| Nightmare | Each cast's `nightmare` spawns. Two barrels: a block lasts half a volley, so you change cover while it fires | Two barrels. After the last wound it fires one more volley down the way out before it leaps. Weave through it, or parry it |
+| Hard | Aim 28°/s and 25 bolts, which is also what a block stops. Bolts that hit a block splash 60px to its sides | Aim 28°/s. Bolts that hit the outer wall leave a heat pool for 6s |
+| Nightmare | Each cast's `nightmare` spawns. Two parallel barrels, 40px apart: a block lasts half a volley, so you change cover while it fires | Two barrels. After the last wound it fires one more volley down the way out before it leaps. Weave through it, or parry it |
 
 ## 7. Sound and signs
 
@@ -108,17 +108,16 @@ Until the Siphon's first stage change:
 ```json layout
 {
  "id": "SIPHON_CALDERA",
- "start": [-4960, 0],
+ "start": [-4780, 690],
  "den_entry": [-820, 0],
  "pauses_sec": 4,
  "palette": {"water": "#2a1a12", "rim": "#7c4a32", "rock": "#4a2f24", "void": "#080403"},
  "water": [
-  {"id": "ash_shelf", "name": "Ash Shelf", "circle": [-4870, 0, 230]},
-  {"id": "l1", "lane": [-4870, 0, -4150, 0, 260]},
-  {"id": "trough", "name": "The Trough", "lane": [-4150, 0, -3300, 0, 500], "entry": [-4640, 0], "area": ["trough", "flue1", "flue2", "flue3"]},
-  {"id": "flue1", "lane": [-4270, -100, -4000, -455, 240]},
-  {"id": "flue2", "name": "The Flue", "lane": [-4000, -455, -3400, -455, 240]},
-  {"id": "flue3", "lane": [-3400, -455, -3040, -40, 240]},
+  {"id": "ash_shelf", "name": "Ash Shelf", "circle": [-4720, 620, 220]},
+  {"id": "l1", "lane": [-4720, 620, -4260, 60, 260]},
+  {"id": "trough", "name": "The Trough", "lane": [-4150, 0, -3300, 0, 500], "entry": [-4420, 270], "area": ["trough", "pocket_low", "pocket_high", "gate"]},
+  {"id": "pocket_low", "name": "Pocket", "lane": [-3820, 150, -3820, 410, 240]},
+  {"id": "pocket_high", "lane": [-3480, -150, -3480, -410, 240]},
   {"id": "gate", "name": "Gate", "lane": [-3300, 0, -2570, 0, 360]},
   {"id": "gun_road", "name": "Gun Road", "ring": [-2150, 0, 420, 240]},
   {"id": "chimney", "circle": [-2150, 0, 200]},
@@ -134,6 +133,7 @@ Until the Siphon's first stage change:
   {"id": "block_1", "circle": [-4000, -55, 75]},
   {"id": "block_2", "circle": [-3640, 60, 75]},
   {"id": "block_3", "circle": [-3300, -55, 75]},
+  {"id": "block_4", "circle": [-2960, 110, 75]},
   {"id": "siphon", "circle": [-2150, 0, 70], "in_the_way": true},
   {"id": "p1", "circle": [-360, -320, 34]},
   {"id": "p2", "circle": [360, -320, 34]},
@@ -147,33 +147,30 @@ Until the Siphon's first stage change:
   {"id": "screen_sw", "kind": "shade", "lane": [-2369, 112, -2262, 219, 34]},
   {"id": "screen_se", "kind": "shade", "lane": [-1931, 112, -2038, 219, 34]}
  ],
- "paths": {"trough": [[-4960, 0], [-4300, 40], [-4120, 60], [-3900, 60], [-3760, -60], [-3560, -60], [-3420, 70], [-3200, 70], [-2900, 0], [-2570, 0], [-2447, -297], [-2150, -420], [-1853, -297], [-1730, 0], [-820, 0]], "flue": [[-4960, 0], [-4300, -60], [-4000, -455], [-3400, -455], [-3040, -40], [-2900, 0], [-2570, 0], [-2447, 297], [-2150, 420], [-1853, 297], [-1730, 0], [-820, 0]]},
+ "paths": {"over the top": [[-4780, 690], [-4260, 60], [-4120, 60], [-3900, 60], [-3760, -60], [-3560, -60], [-3420, 70], [-3200, 70], [-3100, -30], [-2900, -30], [-2570, 0], [-2447, -297], [-2150, -420], [-1853, -297], [-1730, 0], [-820, 0]], "under": [[-4780, 690], [-4260, 60], [-4120, 60], [-3900, 60], [-3760, -60], [-3560, -60], [-3420, 70], [-3200, 70], [-3100, -30], [-2900, -30], [-2570, 0], [-2447, 297], [-2150, 420], [-1853, 297], [-1730, 0], [-820, 0]]},
  "scenes": {"gun_road": 14},
- "burrows": {"trough": [[-3500, -455], [-3000, 0], [-3110, -120], [-3640, -150], [-3820, 160], [-3900, -455]]},
+ "burrows": {"trough": [[-3820, 380], [-3480, -380], [-3100, -110], [-3640, -150], [-3640, 190]]},
  "reach": [
-  {"what": "a hit from the end of a ramp reaches the Siphon", "from": [-1970, 0], "to": [-2150, 0], "max": 185},
-  {"what": "way in to the shelter of block 1, one pause for Bastion", "from": [-4520, 0], "to": [-4120, -55], "max": 715},
-  {"what": "block 1 to block 2", "from": [-4120, -55], "to": [-3760, 60], "max": 715},
-  {"what": "block 2 to block 3", "from": [-3760, 60], "to": [-3420, -55], "max": 715},
-  {"what": "block 3 to the first shade of the road", "from": [-3420, -55], "to": [-2690, 0], "max": 745}
+  {"what": "a hit from the end of a ramp reaches the Siphon", "from": [-1970, 0], "to": [-2150, 0], "max": 185}
  ],
  "props": [],
  "casts": {"trough": [
-  {"id": "two-batteries", "spawns": [{"kind": "SPITTER", "at": [-3170, -130]}, {"kind": "SKATE", "at": [-3640, 190]}, {"kind": "SCUTTLER", "at": [-3500, -455], "beat": 2}, {"kind": "SCUTTLER", "at": [-3000, 0], "beat": 2}], "known": [{"kind": "SPITTER", "at": [-3170, -130]}, {"kind": "SCUTTLER", "at": [-3700, -455]}], "duo": [{"kind": "SKATE", "at": [-3800, -170]}, {"kind": "SCUTTLER", "at": [-3300, 150], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3320, -385]}]},
-  {"id": "hot-trails", "spawns": [{"kind": "SKATE", "at": [-3820, -170]}, {"kind": "SKATE", "at": [-3480, 190]}, {"kind": "SPITTER", "at": [-3110, -120], "beat": 2}, {"kind": "SKATE", "at": [-3640, -150], "beat": 2}], "known": [{"kind": "SKATE", "at": [-3820, -170]}, {"kind": "SKATE", "at": [-3480, 190]}], "duo": [{"kind": "SPITTER", "at": [-3900, -455]}, {"kind": "SKATE", "at": [-3200, 150], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3180, -10], "beat": 2}]},
-  {"id": "the-stoker", "spawns": [{"kind": "KNOT", "at": [-3430, -385]}, {"kind": "SPITTER", "at": [-3390, -200]}, {"kind": "SCUTTLER", "at": [-3820, 160], "beat": 2}, {"kind": "SCUTTLER", "at": [-3900, -455], "beat": 2}], "known": [{"kind": "KNOT", "at": [-3430, -385]}, {"kind": "SPITTER", "at": [-3390, -200]}], "duo": [{"kind": "SPITTER", "at": [-3150, 130]}, {"kind": "SCUTTLER", "at": [-3000, 0], "beat": 2}], "nightmare": [{"kind": "SKATE", "at": [-3640, 190]}]}
+  {"id": "two-batteries", "spawns": [{"kind": "SPITTER", "at": [-3180, -110]}, {"kind": "SKATE", "at": [-3640, 190]}, {"kind": "SCUTTLER", "at": [-3820, 380], "beat": 2}], "known": [{"kind": "SPITTER", "at": [-3180, -110]}, {"kind": "SCUTTLER", "at": [-3820, 380]}], "duo": [{"kind": "SKATE", "at": [-3800, -170]}, {"kind": "SCUTTLER", "at": [-3480, -380], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3170, -10]}]},
+  {"id": "hot-trails", "spawns": [{"kind": "SKATE", "at": [-3820, 300]}, {"kind": "SKATE", "at": [-3480, -300]}, {"kind": "SPITTER", "at": [-3100, -110], "beat": 2}], "known": [{"kind": "SKATE", "at": [-3820, 300]}, {"kind": "SKATE", "at": [-3480, -300]}], "duo": [{"kind": "SPITTER", "at": [-3250, 170]}, {"kind": "SKATE", "at": [-3640, -150], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3480, -400]}]},
+  {"id": "the-stoker", "spawns": [{"kind": "KNOT", "at": [-3490, -350]}, {"kind": "SPITTER", "at": [-3400, -190]}, {"kind": "SCUTTLER", "at": [-3820, 380], "beat": 2}], "known": [{"kind": "KNOT", "at": [-3490, -350]}, {"kind": "SPITTER", "at": [-3400, -190]}], "duo": [{"kind": "SPITTER", "at": [-3150, 130]}, {"kind": "SCUTTLER", "at": [-3640, 190], "beat": 2}], "nightmare": [{"kind": "SKATE", "at": [-3640, 190]}]}
  ]},
  "views": [
   {"what": "the Siphon from the bottom of the road", "from": [-2150, 420], "to": [-2150, 0]},
-  {"what": "the gate from block 1, camera leading 500px", "from": [-3620, 0], "to": [-2690, 0]}
+  {"what": "the Siphon from the corner, while the camera runs ahead 1500px", "from": [-2800, 0], "to": [-2150, 0]}
  ],
  "meeting_starts": "a hunter crosses x -2690. The Siphon can be wounded only from here on",
- "known_start": [-4450, 0],
- "gun": {"at": [-2150, 0], "into": "trough", "ignores": ["block", "siphon"], "over": 420, "max_hidden": 0.05}
+ "known_start": [-4340, 150],
+ "gun": {"at": [-2150, 0], "into": "trough", "ignores": ["block", "siphon"], "over": 420, "max_hidden": 0.05, "bolt_speed": 1800, "bolt_radius": 15, "wobble_deg": 1, "silence": 2.1, "stops": [[-4300, 100], [-4120, -55], [-3760, 60], [-3420, -55], [-3080, 112], [-2690, 0]]},
+ "mirror": "y = 0, Trough, pockets and shelf"
 }
 ```
 
 ## 9. Risks
 
 - **A gun from off screen.** The aim line and the camera lead must make every volley readable. If players are hit by bolts they did not expect more than once per run, shorten the Trough by one block.
-- **Hiding too long.** Three blocks last 17s of fire. After that the only cover is the Flue, so nobody camps.
+- **Hiding too long.** Four blocks last 22s of fire, the wave about 15s. Whoever is slower ends in the pockets, 4s at a time.

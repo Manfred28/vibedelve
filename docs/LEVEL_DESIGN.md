@@ -37,14 +37,14 @@ At the meeting the boss takes no HP damage, but it can be **wounded**, in three 
 | A wound on | On the kill | In the fight, until the boss's first stage change |
 |---|---|---|
 | A part | Its first break needs 30% less damage and gives 1 extra material | The part does its job badly. Each level says how |
-| The first wounded part | The fight's one guaranteed rare moves to it and comes at its second break instead of the third | |
+| The first wounded part | On top of that, a 50% chance of a second extra material. The fight's one guaranteed rare moves to it and comes at its second break instead of the third | |
 | The shell | 2 extra shards | The terrain you used stands in the den |
 
 The rules, all of them:
 
 1. One opening pays one way.
-2. A wound by hitting must come from within 160px. A wound by parrying needs a perfect parry.
-3. While escorts that can swim are alive, nothing wounds the boss and no terrain breaks. They follow you: they burrow, and come up near you 2s later. Planted ones stay behind.
+2. A wound by hitting must come from within 160px of the boss's hull. A wound by parrying needs a perfect parry.
+3. While escorts that can swim are alive, nothing wounds the boss and none of the meeting's terrain breaks. They follow you: they burrow, and come up near you 2s later. Planted ones stay behind.
 4. The boss only uses moves it already has, with their normal tells and damage.
 5. Every way stays possible until it has been used.
 6. The way out is open once the boss has left, or as the level file says. You may leave with one wound, or none. After 40s (25s on known ground) the boss leaves by itself.
@@ -73,14 +73,14 @@ The choice of what to farm is made by playing, not on a sign: want Pincer Blades
 1. A cast asks one thing in one sentence.
 2. **Escorts hold their post.** Each stays within 90px of its spawn (`leash` in the layout overrides this) until a hunter comes within 260px with a clear line, hits it, or 6s have passed since it first saw one. Only then does it hunt. This is what makes the terrain matter. Spitters fire from their post at anyone they can see within 450px, and a spawn marked `"hold": false` hunts at once.
 3. A wave has one or two beats. The second enters when one enemy of the first is left, when a hunter has passed them all, or after 9s.
-4. At most two roles per beat on Normal, three above.
+4. At most two roles per beat on Normal, three above. Planted lures do not count: they only act on whoever comes to them.
 5. **Attack tokens** limit simultaneous wind-ups: 2 on Normal, 3 on Hard, 4 on Nightmare, +1 in co-op. At most one zone attack (Spitter lob, Eel ring) winds up at a time on Normal, two above. A token is held from tell to the end of the attack, not for what it leaves behind. At most two hot trails lie at once on Normal, three above. Two Eel rings are at least 1.6s apart.
 6. Enemies of the second beat enter from burrows drawn on the floor, with 0.7s of warning: the open burrow nearest to their spawn point, or with `"beat2_side": "opposite"` the nearest one on the side of the terrain where fewer hunters are. Burrows within 260px of a hunter stay shut; if all are, the enemy waits. Planted enemies are there from the start.
 7. **Nothing is locked.** You can swim past a wave. Whatever can swim follows (wound rule 3). Still water shuts them out.
 
 ### Variety
 
-Each hunt draws from its seed: one of three **casts**, one of three **moods** of the boss (40 / 30 / 30%), and whether the ground is mirrored. The meeting and the den are never mirrored.
+Each hunt draws from its seed: one of three **casts**, one of three **moods** of the boss (40 / 30 / 30%), and whether the ground is mirrored. The meeting and the den are never mirrored. `mirror` in the layout names the axis; everything on the ground flips with it, hazards and tier events included.
 
 - That is nine different starts, each in two mirrorings. No cast or mood comes twice in a row.
 - A mood changes where the boss is and how it begins, so a different pair of wounds is the easy one. No mood gives a wound away.
@@ -104,18 +104,18 @@ Each hunt draws from its seed: one of three **casts**, one of three **moods** of
 
 ### Co-op
 
-- Each cast lists its extra enemies for two (`duo` in the layout) and for Nightmare (`nightmare`), with positions. Same token limit +1.
+- Each cast lists its extra enemies for two (`duo` in the layout) and for Nightmare (`nightmare`), with positions. On known ground only their first-beat entries apply. Same token limit +1.
 - At the meeting the boss faces whoever hit it last, or the nearest. Every way past has a two-hunter version: one holds its eyes.
 
 ## Is it worth a farmer's time?
 
-Materials per minute against "Straight to the den", with 5.1 breaks and 15s in the hub. Approach times come from the checker: about 49s with two wounds on a first visit; on known ground about 36s for Lancer and 40s for Bastion. Leaving after one wound saves about 6s. Each wound shortens the fight by about 4s, a guess to measure.
+Materials per minute against "Straight to the den", with 5.1 breaks and 15s in the hub. Approach times come from the checker: about 48s with two wounds on a first visit; on known ground about 36s for Lancer and 40s for Bastion. Leaving after one wound saves about 6s. Each wound shortens the fight by about 4s, a guess to measure.
 
 | | Straight to the den, per minute | One part | Both parts | One part, known ground (Lancer / Bastion) | Both parts, known ground (Lancer / Bastion) |
 |---|---|---|---|---|---|
-| Slow Normal fight, 169s | 1.66 | -1% | +14% | +5% / +3% | +21% / +19% |
-| Normal fight, 118s | 2.30 | -8% | +6% | +0% / -2% | +15% / +12% |
-| Strong gear, 82s | 3.15 | -15% | -2% | -6% / -9% | +8% / +5% |
+| Slow Normal fight, 169s | 1.66 | +7% | +22% | +13% / +11% | +29% / +27% |
+| Normal fight, 118s | 2.30 | +1% | +15% | +8% / +6% | +23% / +20% |
+| Strong gear, 82s | 3.15 | -7% | +6% | +2% / -1% | +16% / +12% |
 
 - The shell in place of a second part gives 2 shards more instead of 1 material, 40% more shards for the kill.
 - Never more than one guaranteed rare per fight. The first wound chooses its part and makes it come one break sooner. No other choice does that, at any gear level.

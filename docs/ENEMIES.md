@@ -20,7 +20,7 @@ A role is the problem an enemy poses. Good casts pair two.
 | Enemy | HP | Speed | Move | Tell | Recovery | Damage | Answer | Parryable |
 |---|---|---|---|---|---|---|---|---|
 | Reef Scuttler | 115 | 200 | Pincer Snap: 160px, 90° cone, started within 190px | 46/42/30 | 54 | 12% | `MOVE_OUT` | Yes |
-| Brood Tick | 20 | 240 | Hop: 140 × 50 line | 40/38/28 | 50 | 4% | `MOVE_OUT` | Yes |
+| Brood Tick | 15 | 240 | Hop: 140 × 50 line | 40/38/28 | 50 | 4% | `MOVE_OUT` | Yes |
 | Barnacle Knot | 90 | 0 | None. Escorts within 260px take 40% less damage | — | — | — | Kill it | — |
 | Vent Spitter | 130 | 145 | Magma Lob: 94px zone, up to 450px away | 48/44/32 | 54 | 15% | `MOVE_OUT` | No |
 | Cinder Skate | 90 | 260 | Skim: 380 × 60 line; leaves a hot trail for 4s | 44/40/30 | 60 | 10% | `MOVE_OUT` | Yes |
@@ -32,7 +32,7 @@ Built today: Scuttler, Spitter, Eel. The Scuttler changes: it is faster, closes 
 ## Behavior
 
 - **Scuttler:** keeps its front toward the nearest hunter, turning at 2.5 rad/s. A Lancer circling at 150px turns faster than that (3.3) and gets behind it; a Bastion does not (2.2) and parries instead. A perfect parry throws it 200px and flips it for 2s.
-- **Tick:** hops one after another, never more than two in the air. Dies to any hit.
+- **Tick:** hops one after another, never more than two in the air. Dies to any hit, or to two under a Knot's strand.
 - **Knot:** sits on terrain. A visible strand runs to each escort it armors. A Scuttler thrown into it breaks it.
 - **Spitter:** keeps 300px away. In the open it lobs at where you are; along a lane it leads you by 0.8s, so a straight run gets hit. Fires from its post as soon as it sees someone within 450px.
 - **Skate:** lines up across your path, not at you. Its trail is what matters.

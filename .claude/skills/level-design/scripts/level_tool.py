@@ -150,6 +150,19 @@ def check(level):
             for y in range(int(b[1]), int(b[3]), 25):
                 if depth_in(s, x, y) >= 35: pts += 1; hidden += not sees(x, y)
         print(f"Gun: {hidden / pts:.0%} of {g['into']} is out of its sight without cover")
+        # From cover to cover while the gun is silent, bolts already in the air and the next ones included
+        r_b, sp = g["bolt_radius"], g["bolt_speed"]
+        for a, b in zip(g["stops"], g["stops"][1:]):
+            da, db = math.dist(g["at"], a), math.dist(g["at"], b)
+            for c, (v, _) in CLASSES.items():
+                # Leaves as the last bolt passes; the next volley must not reach the far cover first
+                spare = g["silence"] + (db - da) / sp - math.dist(a, b) / v
+                if spare < 0: fails.append(f"gun: {c} cannot get from {a} to {b} in the silence ({spare:.1f}s)")
+                print(f"Gun: {a} to {b}, {c}: {spare:.1f}s to spare")
+        for s in solids:
+            if s["id"].startswith("block"):
+                off = math.tan(math.radians(g["wobble_deg"])) * math.dist(g["at"], s["circle"][:2]) + r_b
+                if off > s["circle"][2]: fails.append(f"gun: bolts can miss {s['id']} by wobble ({off:.0f}px)")
         if hidden / pts > g["max_hidden"]: fails.append(f"gun: {hidden / pts:.0%} of {g['into']} is a permanent safe spot")
     # Interactions the text promises: distances between named points
     for r in level.get("reach", []):
@@ -222,7 +235,7 @@ def check(level):
                 for e in entries:
                     if sp.get("beat", 1) == 1 and math.dist(e, at) < MIN_SPAWN_DIST: fails.append(f"{gid}/{cast['id']}: {k} at {at} is {math.dist(e, at):.0f}px from the way in")
             for b in beats:
-                if len({ROLE[s["kind"]] for s in cast["spawns"] if s.get("beat", 1) == b}) > 2: fails.append(f"{gid}/{cast['id']}: more than two roles in beat {b}")
+                if len({ROLE[s["kind"]] for s in cast["spawns"] if s.get("beat", 1) == b and s["kind"] != "GULPER"}) > 2: fails.append(f"{gid}/{cast['id']}: more than two roles in beat {b}")
                 near = [s for s in cast["spawns"] if s.get("beat", 1) <= b]
                 for kn in (s for s in near if s["kind"] == "KNOT"):
                     if not any(s is not kn and s["kind"] != "KNOT" and math.dist(s["at"], kn["at"]) <= KNOT_RANGE for s in near): fails.append(f"{gid}/{cast['id']}: the Knot at {kn['at']} reaches nobody")
