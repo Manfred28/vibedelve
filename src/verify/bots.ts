@@ -4,7 +4,7 @@ import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import type { Loadout } from "../sim/loadout.ts";
 import { wrapAngleRad } from "../sim/physics.ts";
 import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
-import { getCurrentBossSpec } from "../sim/bosses/tiers.ts";
+import { getBossSpec, getCurrentBossSpec } from "../sim/bosses/tiers.ts";
 import { getTellTicks } from "../sim/moveTiming.ts";
 import { getHazardExit, getRimHazards, isOnSeabedHazard } from "../sim/arenaHazards.ts";
 import { computePlayerModifiers } from "../sim/progression.ts";
@@ -961,6 +961,8 @@ export interface BotTrialParams {
   parked?: boolean;
   modifierId?: string;
   shellChoice?: ShellChoice;
+  /** Filled with one line per attack, opening and hit, for reading a fight. */
+  log?: string[];
 }
 
 export interface BotTrialResult {
@@ -984,6 +986,18 @@ export interface BotTrialResult {
   goodParries: number;
   /** Seconds into the fight at which the boss entered each form. */
   formsAt: number[];
+  /** Attacks the boss started, and how many of them belong to a fixed phrase. */
+  attacks: number;
+  phraseAttacks: number;
+  /** Boss health lost and ticks spent while it was open to this hit (weak point, open guard, topple), and the rest. */
+  openingDamage: number;
+  openingTicks: number;
+  otherDamage: number;
+}
+
+/** Moves that always lead into another one, and that other one. Beats of strings are known from the running fight. */
+function getFixedFollowUps(bossId: BossId, difficulty: BossDifficulty): Map<string, string> {
+  return new Map(getBossSpec(bossId, difficulty).moves.flatMap((m) => (m.nextMoveId ? [[m.id, m.nextMoveId] as const] : [])));
 }
 
 export function runBotTrial(params: BotTrialParams): BotTrialResult {
@@ -1012,6 +1026,14 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
   let stillTicks = 0;
   const picks: Record<string, number> = {};
   const formsAt: number[] = [];
+  const followUps = getFixedFollowUps(params.bossId, params.difficulty);
+  let lastAttackId = "";
+  let attacks = 0;
+  let phraseAttacks = 0;
+  let openingDamage = 0;
+  let openingTicks = 0;
+  let otherDamage = 0;
+  let sinceOpeningHit = Infinity;
 
   for (let t = 0; t < maxTicks; t++) {
     if (bossStartTick < 0 && snap.runPhase === "BOSS") {
@@ -1026,6 +1048,8 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
       if (c.kind === "BOSS_GUARD_OPEN") guardOpens++;
     }
 
+    let bossAfter = snap.creatures.find((c) => c.isBoss);
+    const at = (): string => `${((snap.tick - Math.max(0, bossStartTick)) / 60).toFixed(1).padStart(6)}s ${(((bossAfter?.hp ?? 0) / (bossAfter?.maxHp ?? 1)) * 100).toFixed(0).padStart(3)}%`;
     const p1 = snap.creatures[0];
     const p2 = params.mode === "DUO" ? snap.creatures[1] : undefined;
     let in1: ControlInput;
@@ -1040,11 +1064,40 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     const stageBefore = snap.boss?.stage;
     const bossBefore = snap.creatures.find((c) => c.isBoss);
     const [beforeX, beforeY] = [bossBefore?.x ?? 0, bossBefore?.y ?? 0];
+    const hpBefore = bossBefore?.hp ?? 0;
+    const ticksLeftBefore = snap.boss?.stageTicksRemaining ?? 0;
     snap = sim.step(in1, in2);
-    const bossAfter = snap.creatures.find((c) => c.isBoss);
+    bossAfter = snap.creatures.find((c) => c.isBoss);
     if (bossBefore && bossAfter && Math.hypot(bossAfter.x - beforeX, bossAfter.y - beforeY) < 0.25) stillTicks++;
     const pickedId = stageBefore === "IDLE" && snap.boss?.stage === "TELL" ? snap.boss.activeMoveId : null;
     if (pickedId) picks[pickedId] = (picks[pickedId] ?? 0) + 1;
+    const bs = snap.boss;
+    if (bs?.stage === "TELL" && (stageBefore !== "TELL" || bs.stageTicksRemaining > ticksLeftBefore)) {
+      attacks++;
+      const id = bs.activeMoveId ?? "";
+      const isFollowUp = stageBefore === "RECOVERY" && followUps.get(lastAttackId) === id;
+      if (sim.bossBeat || followUps.has(id) || isFollowUp) phraseAttacks++;
+      lastAttackId = id;
+      if (params.log) {
+        const dist = Math.hypot((bossAfter?.x ?? 0) - p1.x, (bossAfter?.y ?? 0) - p1.y);
+        const phrase = sim.bossBeat ? `  [${sim.bossBeat.string.name} ${sim.bossBeat.index + 1}/${sim.bossBeat.string.beats.length}]` : isFollowUp ? "  [follows]" : "";
+        params.log.push(`${at()}  ${bs.activeMoveName}${phrase}, hunter ${dist.toFixed(0)}px away`);
+      }
+    }
+    const lost = Math.max(0, hpBefore - (bossAfter?.hp ?? 0));
+    const isOpeningHit = stageBefore === "STAGGERED" || snap.cues.some((c) => c.kind === "WEAK_POINT_HIT");
+    // An opening lasts as long as it is used: a second between two hits still counts as the same one
+    sinceOpeningHit = isOpeningHit ? 0 : sinceOpeningHit + 1;
+    if (stageBefore === "STAGGERED" || sinceOpeningHit < 60) openingTicks++;
+    if (isOpeningHit) openingDamage += lost;
+    else otherDamage += lost;
+    if (params.log) {
+      const hurt = p1.hp - (snap.creatures[0]?.hp ?? 0);
+      if (hurt > 0.5) params.log.push(`${at()}      hunter loses ${((hurt / p1.maxHp) * 100).toFixed(0)}% (${bs?.activeMoveName ?? "bolt"})`);
+      for (const c of snap.cues) {
+        if (["CALLOUT", "BOSS_GUARD_OPEN", "BOSS_PART_BREAK", "BOSS_STAGGER_BREAK", "PARRY_PERFECT"].includes(c.kind)) params.log.push(`${at()}      ${c.label ?? c.kind}`);
+      }
+    }
     if (delayTicks > 0) {
       snapQueue.push(snap);
       if (snapQueue.length > delayTicks + 4) snapQueue.shift();
@@ -1074,5 +1127,10 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     perfectParries: p1Stats?.perfectParries ?? 0,
     goodParries: p1Stats?.goodParries ?? 0,
     formsAt,
+    attacks,
+    phraseAttacks,
+    openingDamage,
+    openingTicks,
+    otherDamage,
   };
 }
