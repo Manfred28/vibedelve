@@ -45,7 +45,8 @@ How they add up:
 | A blow of the third way | Replaces the older crack |
 | A wound lands | Only the wound counts, cracks are gone. The meeting is over |
 | A shell wound | The guaranteed rare stays with the usual rule: third break of one part |
-| Going down | Takes back the newest blow |
+| Going down | Takes back the newest blow. A crack it had replaced does not return |
+| The mood's extra shard | Once per hunt, if you leave with that way's crack or wound |
 | Two hunters | One shared set of cracks and one shared wound. Rewards are rolled for each, as always |
 
 **The blow contract**, the same for every boss:
@@ -55,6 +56,9 @@ How they add up:
 3. Blows by hitting it must come from within 160px of the spot. Blows by parrying need a perfect parry.
 4. **No blow counts while its pack is with it.** Escorts that can swim follow you: they burrow, and come up at the meeting's entrance 2s after you cross the line. Beat them there or on the ground. Planted ones stay behind.
 5. The boss only uses moves it already has, with their normal tells and damage.
+6. Where standing up to it is quick, the second blow needs a **different attack** than the first. No way may be best at both speed and safety.
+
+**How a new player learns it:** each time a way is open, its part pulses with two pips, ○○. The first blow fills one, ●○, and the pips stay. On the first meeting ever, one line under the boss bar: "Twice in the same place."
 
 **When it ends**
 
@@ -95,8 +99,8 @@ The meeting then twists it. No two spaces in a row ask for the same movement.
 2. **Escorts hold their post.** Each stays within 90px of its spawn until a hunter comes within 260px with a clear line, hits it, or 6s have passed since it first saw one. Only then does it hunt. This is what makes the terrain matter. Two exceptions: Spitters fire from their post at anyone they can see within 450px, and a spawn marked `"hold": false` hunts at once.
 3. Two beats. The second enters when one enemy of the first is left, when a hunter has passed them all, or after 9s.
 4. At most two roles per beat on Normal, three above.
-5. **Attack tokens** limit simultaneous wind-ups: 2 on Normal, 3 on Hard, 4 on Nightmare, +1 in co-op. At most one zone attack at a time on Normal, two above.
-6. Enemies of the second beat enter from burrows drawn on the floor, with 0.7s of warning. Each uses the open burrow nearest to its spawn point, or, when a cast says `"beat2_side": "opposite"`, the nearest one on the side of the terrain where fewer hunters are. Burrows within 260px of a hunter stay shut.
+5. **Attack tokens** limit simultaneous wind-ups: 2 on Normal, 3 on Hard, 4 on Nightmare, +1 in co-op. At most one zone attack at a time on Normal, two above: Spitter lobs, Eel rings and Skate trails. Two Eel rings are always at least 1.6s apart, so one step recovers.
+6. Enemies of the second beat enter from burrows drawn on the floor, with 0.7s of warning. Each uses the open burrow nearest to its spawn point, or, when a cast says `"beat2_side": "opposite"`, the nearest one on the side of the terrain where fewer hunters are. Burrows within 260px of a hunter stay shut; if all are, the enemy waits until one opens. Planted enemies do not enter: those of the second beat are there from the start.
 7. **Nothing is locked.** You can swim past a wave. Whatever can swim follows, a second beat that has not entered included, and guards the boss (see the blow contract). Still water shuts them out.
 
 ### Variety
@@ -108,7 +112,7 @@ Each hunt draws from its seed: one of three **casts**, one of three **moods** fo
 - **Every mood makes one way harder, and that way pays 1 extra shard.** It is never the way whose first blow the mood gives away. So the best plan changes from hunt to hunt. The marked part glows faintly when the boss comes into view.
 - The draw is fixed until the boss dies, so leaving and coming back changes nothing.
 - The very first hunt on a level is always the first cast and the first mood. They are the teaching versions.
-- **Known ground:** after three clears of a boss on a tier, you start at the ground's edge and each cast shrinks to a single beat of two or three enemies, about 9s. It is written by hand for every cast and keeps the pair that makes the cast what it is. This is the version farmers play most, so it is designed first.
+- **Known ground:** after three clears of a boss on a tier, you start further in (`known_start` in the layout) and each cast shrinks to a single beat of two or three enemies, about 9s. It is written by hand for every cast and keeps the pair that makes the cast what it is. This is the version farmers play most, so it is designed first.
 
 ### Retry and skip
 
@@ -132,16 +136,16 @@ Each hunt draws from its seed: one of three **casts**, one of three **moods** fo
 
 ## Is it worth a farmer's time?
 
-Materials per minute against "Straight to the den", with 5.1 breaks and 15s in the hub. The first visits take about 40s with a crack and 50s with a wound; known ground takes 27s and 38s. A wound shortens the fight by about 8s, a guess to measure.
+Materials per minute against "Straight to the den", with 5.1 breaks and 15s in the hub. Approach times come from the checker: about 48s with a wound on a first visit; on known ground about 35s for Lancer and 39s for Bastion. Leaving with a crack saves 8s. A wound also shortens the fight by about 8s, a guess to measure.
 
-| | Straight to the den, per minute | Crack | Wounded part | Crack, known ground | Wounded part, known ground |
+| | Straight to the den, per minute | Crack | Wounded part | Crack, known ground (Lancer / Bastion) | Wounded part, known ground (Lancer / Bastion) |
 |---|---|---|---|---|---|
-| Slow Normal fight, 169s | 1.66 | -2% | +13% | +4% | +20% |
-| Normal fight, 118s | 2.30 | -8% | +6% | -1% | +14% |
-| Strong gear, 82s | 3.15 | -15% | -3% | -6% | +6% |
+| Slow Normal fight, 169s | 1.66 | -2% | +13% | +4% / +2% | +21% / +19% |
+| Normal fight, 118s | 2.30 | -8% | +6% | -1% / -3% | +16% / +13% |
+| Strong gear, 82s | 3.15 | -15% | -3% | -6% / -9% | +9% / +5% |
 
 - A crack also pays 1 shard on top of 5.
-- A wounded shell gives +29%, +20% and +9% shards per minute for the three rows, on known ground +36%, +28% and +19%.
+- A wounded shell on known ground gives +37%, +30% and +21% shards per minute for the three rows.
 - Never more than one guaranteed rare per fight. The wound chooses the part and makes it come sooner, which no other choice does.
 
 So the approach is the better choice whenever you want one particular part, and never required. Skipping is right for someone who overpowers a boss and takes anything.

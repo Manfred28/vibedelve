@@ -9,3 +9,4 @@ Each version is scored by two reviewers who start fresh and never see earlier sc
 | 2 | 6.3 and 6.0 | Act zero: one ground, then a scene with the boss itself, and a wound that carries into the den. All three levels |
 | 3 | 6.7 and 6.9 | Two blows per wound, a cover puzzle on the Gun Road, structure in the Rift. Held back by moves that did not reach their targets and by loose blow rules |
 | 4 | 6.8 and 7.0 | The blow contract, distances checked by the tool, the Rift turned into a descent. Held back by the shrunken waves that farmers repeat, vague rules after a blow, and circles everywhere in the Caldera |
+| 5 | 7.4 and 7.0 | Hand-written waves for repeat visits, wounds that last a whole stage, three different spaces in the Caldera, a breath before each boss. Held back by parry points that cost too much health, pairings that did not work at the written numbers, and undefined starts |

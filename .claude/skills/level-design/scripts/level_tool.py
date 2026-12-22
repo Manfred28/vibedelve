@@ -160,9 +160,18 @@ def check(level):
             known = cast.get("known", [])
             if not 2 <= len(known) <= 3: fails.append(f"{gid}/{cast['id']}: the known-ground version needs 2-3 enemies, has {len(known)}")
             if first and not {s["kind"] for s in known} & {s["kind"] for s in cast["spawns"]}: fails.append(f"{gid}/{cast['id']}: the known-ground version shares nothing with the cast")
-            for table in cast.get("lights", []):
-                for n in table:
-                    if str(n) not in level["anchors"]: fails.append(f"{gid}/{cast['id']}: no anchor {n}")
+            if need and any(s["kind"] in ("SCUTTLER", "TICK") for s in known) and not any(math.dist(s["at"], need["at"]) <= need["max"] for s in known): fails.append(f"{gid}/{cast['id']}: on known ground nobody is within {need['max']}px of {need['what']}")
+            for s in known:
+                if clearance(level, *s["at"]) < 24: fails.append(f"{gid}/{cast['id']}: known {s['kind']} at {s['at']} is in a wall")
+                if s["kind"] == "KNOT" and not any(o is not s and math.dist(o["at"], s["at"]) <= KNOT_RANGE for o in known): fails.append(f"{gid}/{cast['id']}: the known Knot reaches nobody")
+            # Every arrangement of lures: anchors exist, no trap goes off on its own side, the thrown Scuttler can reach it
+            for st in cast.get("sets", []):
+                for n in st["lures"]:
+                    if str(n) not in level["anchors"]: fails.append(f"{gid}/{cast['id']}: no anchor {n}"); continue
+                    at = level["anchors"][str(n)]
+                    for s in [x for x in cast["spawns"] if x["kind"] != "GULPER"] + ([{"kind": "SCUTTLER", "at": st["scuttler"]}] if "scuttler" in st else []):
+                        if math.dist(s["at"], at) < 125 and s["kind"] != "KNOT": fails.append(f"{gid}/{cast['id']}: {s['kind']} at {s['at']} sets off the lure at anchor {n}")
+                if "scuttler" in st and math.dist(st["scuttler"], level["anchors"][str(st["lures"][-1])]) > 290: fails.append(f"{gid}/{cast['id']}: set {st['lures']}: the Scuttler cannot be thrown into the lure")
     # Every route must get a Bastion from start to den with the other routes shut
     for rid, r in (routes or {"only": {"spaces": []}}).items():
         shut = {x for k, o in routes.items() if k != rid for x in o["spaces"] if x not in r["spaces"]}
@@ -210,6 +219,14 @@ def check(level):
             print(f"  {name:<14}" + "  ".join(f"{c} {x:4.0f}s" for c, x in tot.items()))
             lo, hi = level.get("target_sec", [42, 60])
             if not all(lo <= x <= hi for x in tot.values()): fails.append(f"route {name}: approach outside {lo}-{hi}s")
+    if "known_start" in level:
+        ks = level["known_start"]; t = [sum(ENEMIES[s["kind"]][0] for s in c["known"]) for g in level["casts"].values() for c in g]
+        rest = []
+        for pts in level["paths"].values():
+            i = min(range(len(pts)), key=lambda i: math.dist(pts[i], ks)); i += 1 if i < len(pts) - 1 else 0
+            rest.append(math.dist(ks, pts[i]) + sum(math.dist(a, b) for a, b in zip(pts[i:], pts[i + 1:])))
+        for c, (v, _) in CLASSES.items():
+            print(f"Known ground, {c}: {sum(t) / len(t) + min(rest) / v + sum(level['scenes'].values()) + level.get('pauses_sec', 0):.0f}s with a wound")
     for v in level.get("views", []):
         dx, dy = abs(v["to"][0] - v["from"][0]), abs(v["to"][1] - v["from"][1])
         ok = dx <= VIEW[0] and dy <= VIEW[1]

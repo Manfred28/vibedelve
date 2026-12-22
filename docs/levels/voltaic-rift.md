@@ -36,7 +36,7 @@ A shaft, 1000px wide and 2000px deep, and the only ground you sink through inste
 
 **Lamps and lures.** A lamp swings on its line, 40px each way every 3s. A Gulper's light hangs perfectly still. In a place where everything moves, the thing that does not is the trap.
 
-- Six anchors, numbered in the layout. Each cast lists sets of anchors that may be false; the seed picks one. Its first number is the Gulper of beat 1, the last that of beat 2. Every other anchor holds a lamp, and one more true lamp always hangs at the way out. The layout shows the first set.
+- Six anchors, numbered in the layout. Each cast lists two or three sets of lures; the seed picks one, and every other anchor holds a lamp. All lures hang there from the start. One more true lamp always hangs at the way out. The first visit always uses the first set, where a lure hangs right beside a lamp and another in the way out: nobody misses the lesson, whichever side they take.
 - On Normal a lure has no line, so there are two tells. From Hard on it has one, and stillness is the only tell.
 - When a Gulper has snapped, its mouth stays shut for 1.5s and it takes double damage. **It missed, now hit it.** The boss works the same way.
 - One Tick swims ahead of you from the start. The harpoon takes it. It belongs to no beat.
@@ -45,8 +45,8 @@ A shaft, 1000px wide and 2000px deep, and the only ground you sink through inste
 
 | Cast | Beat 1 | Beat 2 | Asks |
 |---|---|---|---|
-| Three lights (first visit) | A Gulper right beside a lamp in the narrows, an Eel in the current | A Gulper in the way out, and a Scuttler that comes for you there | Which light is safe to fight under? Knock the Scuttler into the other |
-| River of eels | Two Eels in the current | A Gulper where the current ends, or in the way out; two Ticks | Save the dash for the ring, or for what the current carries you into? |
+| Three lights (first visit) | A Gulper right beside a lamp in the narrows, an Eel in the current | A Gulper in the way out, and a Scuttler that comes for you there | Which light is safe to fight under? Knock the Scuttler into the last one: it always comes up within one parry of a lure |
+| River of eels | Two Eels in the current, a lure on the quiet side | A Gulper where the current ends, or in the way out; two Ticks | Save the dash for the ring, or for what the current carries you into? |
 | The lamplighter | A Knot under the lamp in the narrows, armoring an Eel that patrols a hole in the hull | A Scuttler and a Gulper at the lower right | Take the Eel's rings and wear it down, or cross over and find the Knot? |
 
 **Known ground:** the Scuttler and the Gulper at the way out; one Eel and the Gulper where the current ends; the Knot and its Eel.
@@ -59,25 +59,29 @@ Below the Drift, 350px of black water under the ship's stern, without a lamp. Th
 - **The right cable** is broken in the middle by a 240px gap between two pylons. Each half tears on its own.
 - One piece of wreckage in the middle band stops lunges, like a wall.
 - Touching a cable costs 5.5%, like the live wires of the boss fight. A dash or step passes it safely.
-- Three lamps, one in each band. They go out after 12, 24 and 36s, left band first.
+- Three lamps, one in each band. They go out after 12, 24 and 36s, on known ground after 7, 14 and 21s, left band first.
 - The way out is at the lower right, always open.
 
 **How the Angler behaves**
 
-1. It circles its target at 300px, just outside what you see, with only its lure showing. Near a wall the circle flattens against it; both mouths of the hall count as wall. While circling it glides over cables and nothing happens.
-2. Every 3.5s it lunges, the first time when the pack is dead or after 6s: Maw Lunge with the full normal tell of 0.83s. It travels 381px and so stops about 80px past where you stood, its tail beside you. The lure flares when the tell starts and goes dark as it lunges. A miss beaches it for 1.4s.
-3. 1.8s after each lunge the lure flares once without a tell line. A feint: the line is the truth, the light is not.
-4. After two lunges it uses Abyssal Harpoon once.
-5. After 40s, 4s after the last lamp, it leaves.
+1. It circles its target at 300px, just outside what you see, with only its lure showing. Near a wall the circle flattens against it; both mouths of the hall count as wall. While circling it glides over cables, pylons and wreckage, and nothing happens.
+2. It acts every 3.5s, the first time when the pack is dead or after 6s, always in the same order: **lunge, feint, lunge, harpoon.**
+3. **Lunge:** Maw Lunge with the full normal tell of 0.83s. The lure flares, a line shows. It travels 381px and stops about 80px past where you stood. A miss beaches it for 1.4s.
+4. **Feint:** the lure flares and there is **no line**. For 1.6s it hangs perfectly still, waiting for you to dodge. That is the moment to go around it.
+5. **Harpoon:** Abyssal Harpoon with its normal tell; the lure flares here too.
+6. After 40s, on known ground after 25s, it leaves.
+
+On the ground the still light was the trap. Here the still light is the chance, for whoever sees that the line is missing.
 
 **The blows.** One lunge pays one way: if a cable wraps it, only the shell counts.
 
 | Way | One blow is | Its answer | Blows count again |
 |---|---|---|---|
-| Slip past → Harpoon Tendril | A hit on its tail while it is beached. The tail lashes for the first 0.5s; hits only count after that | It circles the other way round | At the next lunge, 1s sooner than usual |
-| Stand up to it → Voltaic Lure | A perfect parry of the lunge or the harpoon, or a hit on the flaring lure from within 160px during the lunge's tell | Another lunge at once | With that lunge |
-| Use the place → Shell | It lunges across a cable that was between you and it when the tell locked. The cable wraps it for 2s and tears | Abyssal Harpoon as it comes free | After the harpoon |
+| Slip past → Harpoon Tendril | A hit on its tail while it hangs still in a feint, or while it is beached after a lunge. One of each makes the wound | It whips round and circles the other way | At its next lunge or feint |
+| Stand up to it → Voltaic Lure | A perfect parry, or a hit on the flaring lure from within 160px during the tell. One blow must come from a lunge, the other from the harpoon | It lunges at once if you parried the harpoon, and goes on in its order otherwise | At its next attack |
+| Use the place → Shell | It lunges across a cable that was between you and it when the tell locked. The cable wraps it for 2s and tears. That lunge pays nothing else | Abyssal Harpoon as it comes free | After the harpoon |
 
+- From in front of it to its tail is about 430px: 0.9s for Lancer, 1.3s for Bastion. A feint lasts 1.6s.
 - A hit on the lure during the tell is the Lancer's way to stand up to it: 0.83s to dash into its mouth, strike the light, and be gone.
 - Using a cable means reading where the lure is and moving to the other side in time. Standing next to a cable and hoping works about four times in ten.
 
@@ -85,9 +89,9 @@ Below the Drift, 350px of black water under the ship's stern, without a lamp. Th
 
 | | Lancer | Bastion |
 |---|---|---|
-| Slip past | 5s, 10s | 5s, 11s |
-| Stand up to it | 5s, 13s | 5s, 9s |
-| Use the place | 7s, 15s | 7s, 16s |
+| Slip past | 5s, 8s | 5s, 9s; the feint is tight |
+| Stand up to it | 5s, 14s | 5s, 14s |
+| Use the place | 7s, 14s | 7s, 15s |
 
 **Moods**
 
@@ -95,7 +99,7 @@ Below the Drift, 350px of black water under the ship's stern, without a lamp. Th
 |---|---|---|
 | Hunting (first visit) | As above | Shell: you have to bring it to the cables |
 | Feeding | It lies on the carcass behind the left cable, tail toward you. Cross the cable with a dash or step and hit the tail: the first blow. Touch the cable and it wakes. The left cable is torn from its thrashing once it wakes, so one is left | Voltaic Lure: it answers every blow with the harpoon first |
-| Fourth lamp | One more lamp swings near the way out, against all the others. It lunges when a hunter comes within 250px. Strike it first: the first blow against the Lure. After that it circles with its lure dark, and only the sound tells you where | Harpoon Tendril: you must hear where it will land |
+| Fourth lamp | One more lamp swings near the way out, against all the others. It lunges when a hunter comes within 250px. Strike it first: the first blow against the Lure. After that its lure stays dark except in a tell or feint, and only the sound tells you where it circles | Harpoon Tendril: you must find its back in the dark |
 
 On the ground you learned that lights which hold still are false. The boss knows that you know.
 
@@ -114,7 +118,7 @@ Until the Angler's first stage change:
 | | Lancer | Bastion | Two hunters |
 |---|---|---|---|
 | Lamp Drift | Ride the current, dash the rings, drop through a hole behind the Eel | On the right, parrying snaps | One on each side, meeting at the holes. The one on the right calls the lights |
-| Slip past | Sidestep, wait out the lash, strike | Step aside late, strike | The one it does not chase waits where the line ends |
+| Slip past | Sidestep and strike; in the feint, swim round | The same; keep the step for the last stretch | In the feint it faces one of you. The other is already behind it |
 | Stand up to it | Strike the lure in the tell | Parry | Bastion stands in front, Lancer strikes the lure beside them |
 | Use the place | Cross the cable with a dash as it circles round | Pass through the gap, the cable is behind you | The far hunter is the bait |
 
@@ -191,9 +195,9 @@ Until the Angler's first stage change:
   {"id": "stern lamp", "at": [-2200, -1700], "r": 18}
  ],
  "casts": {"lamp_drift": [
-  {"id": "three-lights", "lights": [[3, 6], [2, 4], [3, 5]], "spawns": [{"kind": "GULPER", "at": [-1980, -2400]}, {"kind": "EEL", "at": [-2360, -2350]}, {"kind": "GULPER", "at": [-2030, -1630], "beat": 2}, {"kind": "SCUTTLER", "at": [-2130, -1850], "beat": 2}], "known": [{"kind": "GULPER", "at": [-2030, -1630]}, {"kind": "SCUTTLER", "at": [-2130, -1850]}]},
-  {"id": "river-of-eels", "lights": [[5], [6]], "spawns": [{"kind": "EEL", "at": [-2360, -2650]}, {"kind": "EEL", "at": [-2360, -2250]}, {"kind": "GULPER", "at": [-2420, -2050], "beat": 2}, {"kind": "TICK", "at": [-1850, -1800], "beat": 2}, {"kind": "TICK", "at": [-2250, -1800], "beat": 2}], "known": [{"kind": "EEL", "at": [-2360, -2250]}, {"kind": "GULPER", "at": [-2420, -2050]}]},
-  {"id": "the-lamplighter", "lights": [[4], [6]], "spawns": [{"kind": "KNOT", "at": [-1980, -2590]}, {"kind": "EEL", "at": [-2130, -2680]}, {"kind": "SCUTTLER", "at": [-2030, -1700], "beat": 2}, {"kind": "GULPER", "at": [-1800, -2050], "beat": 2}], "known": [{"kind": "KNOT", "at": [-1980, -2590]}, {"kind": "EEL", "at": [-2130, -2680]}]}
+  {"id": "three-lights", "spawns": [{"kind": "GULPER", "at": [-1980, -2400]}, {"kind": "EEL", "at": [-2360, -2350]}, {"kind": "GULPER", "at": [-2030, -1630], "beat": 2}, {"kind": "SCUTTLER", "at": [-2200, -1800], "beat": 2}], "known": [{"kind": "GULPER", "at": [-2030, -1630]}, {"kind": "SCUTTLER", "at": [-2200, -1800]}], "sets": [{"lures": [3, 6], "scuttler": [-2200, -1800]}, {"lures": [2, 5], "scuttler": [-2250, -1900]}, {"lures": [4, 6], "scuttler": [-2200, -1800]}]},
+  {"id": "river-of-eels", "spawns": [{"kind": "EEL", "at": [-2360, -2650]}, {"kind": "EEL", "at": [-2360, -2250]}, {"kind": "GULPER", "at": [-1900, -2570]}, {"kind": "GULPER", "at": [-2420, -2050], "beat": 2}, {"kind": "TICK", "at": [-1850, -1800], "beat": 2}, {"kind": "TICK", "at": [-2250, -1800], "beat": 2}], "known": [{"kind": "EEL", "at": [-2360, -2250]}, {"kind": "GULPER", "at": [-2420, -2050]}], "sets": [{"lures": [2, 5]}, {"lures": [4, 6]}]},
+  {"id": "the-lamplighter", "spawns": [{"kind": "KNOT", "at": [-1980, -2590]}, {"kind": "EEL", "at": [-2130, -2680]}, {"kind": "SCUTTLER", "at": [-1950, -1900], "beat": 2}, {"kind": "GULPER", "at": [-1800, -2050], "beat": 2}], "known": [{"kind": "KNOT", "at": [-1980, -2590]}, {"kind": "EEL", "at": [-2130, -2680]}], "sets": [{"lures": [4], "scuttler": [-1950, -1900]}, {"lures": [6], "scuttler": [-2200, -1800]}]}
  ]},
  "views": [
   {"what": "the whole nave from its middle", "from": [-1950, -660], "to": [-2490, -660]}
@@ -208,7 +212,8 @@ Until the Angler's first stage change:
   {"what": "stern lamp and lure 6 seen together", "from": [-2200, -1700], "to": [-2030, -1630], "max": 240},
   {"what": "black water before the Nave", "from": [-2050, -1550], "to": [-2050, -1200], "min": 340}
  ],
- "meeting_starts": "a hunter crosses y -1200"
+ "meeting_starts": "a hunter crosses y -1200",
+ "known_start": [-2050, -2950]
 }
 ```
 

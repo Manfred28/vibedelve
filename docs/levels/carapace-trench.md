@@ -26,7 +26,7 @@ A gallery of 2000 × 1000 with a standing wall across it. Three ways through, to
 - Hits do not pass through the wall, for either side.
 - Escorts hold their posts behind it, so you decide who is fought first. The one beside the plug does not move at all until it sees you.
 
-**Known ground:** the Scuttler beside the plug and the one in the broad gap; the armored Scuttler and its Knot; two Ticks that rush the gap and the Scuttler beside the plug.
+**Known ground:** two Ticks rush out through the slit while the Scuttler beside the plug waits behind it; the armored Scuttler and its Knot, with the Scuttler beside the plug; two Ticks that rush the gap, and that Scuttler again.
 
 ## 3. Casts
 
@@ -51,9 +51,9 @@ A hall of 1520 × 720 inside the empty shell. The crab plugs the 240px way out a
 
 | Way | One blow is | Its answer | Blows count again |
 |---|---|---|---|
-| Slip past → Crusher Claw | A hit on its rear. Once per charge and once per stay at its post | Tail Slam, then it turns to you. The Gill now works from both ends | When the Tail Slam is over |
-| Stand up to it → Pincer | Half its guard meter. A perfect parry of the jab fills exactly half; ordinary frontal hits fill it as in the fight | Claw Sweep. The next jab is held back 12 ticks longer | When the sweep is over |
-| Use the place → Shell | It crashes into a rib that was farther from it than you were as the tell locked. The rib breaks. Any other crash only cracks the rib, and a second one breaks it | It shakes loose for 1.5s and walks home | When it is back at its post |
+| Slip past → Crusher Claw | A hit on its rear. Once per charge and once per stay at its post | Tail Slam, then it turns to you. It now listens at the Gill: the second blow comes off a charge | When the Tail Slam is over |
+| Stand up to it → Pincer | Half its guard meter. A perfect parry of the jab fills exactly half; ordinary frontal hits fill it as in the fight | Claw Sweep, then a charge. The jab after that is held back 12 ticks longer | When it is back at its post |
+| Use the place → Shell | It crashes into a rib that was farther from it than you were as the tell locked. The rib breaks. Any other crash only cracks the rib, and a second one breaks it | It shakes loose for 1.5s and walks home. A crash pays only this way, whatever you hit meanwhile | When it is back at its post |
 
 When a wound lands, the crab burrows away and its trench points to the den. The shell folds shut from the left behind you, slower than you swim and harmless: 200px/s.
 
@@ -61,8 +61,8 @@ When a wound lands, the crab burrows away and its trench points to the den. The 
 
 | | Lancer | Bastion |
 |---|---|---|
-| Slip past | 6s, 14s | 8s, 18s |
-| Stand up to it | 10s, 20s, by hitting the guard | 4s, 9s, two jabs parried |
+| Slip past | 6s, 13s | 8s, 16s |
+| Stand up to it | 10s, 20s, by hitting the guard | 4s, 14s, two jabs and a charge between them |
 | Use the place | 6s, 15s | 6s, 15s |
 
 **Moods**
@@ -70,7 +70,7 @@ When a wound lands, the crab burrows away and its trench points to the den. The 
 | Mood | What is different | Pays 1 shard more |
 |---|---|---|
 | Guarding (first visit) | As above | Crusher Claw: it knows the Gill is there |
-| Hungry | The hall is empty and the door open. When a hunter crosses x -1900 it bursts up at (-2180, -700), facing right, and charges at once: both ribs stand behind you, and the Gill's mouth beside it. It then takes its post as usual. It answers every blow with another charge | Pincer: there is hardly a quiet moment in front of it |
+| Hungry | The hall is empty and the door open. The camera finds nobody. When a hunter in the hall crosses x -1900 it bursts up at (-2130, -700), facing right, and charges at once. (Through the Gill does not count: then it rises at its post.) So both ribs stand behind you, and the Gill's mouth beside it. It then takes its post as usual. It answers every blow with another charge | Pincer: there is hardly a quiet moment in front of it |
 | Asleep | It lies at (-1900, -700), facing left, closed. The first blow is yours: a hit on the Pincer or on the rear counts for that way. It wakes, charges once and takes its post. The Crusher and the back are thick: hits there only wake it | Shell: only the charges after it woke count |
 
 ## 5. What the den keeps
@@ -81,7 +81,7 @@ Until the crab's first stage change:
 |---|---|---|
 | Crusher Claw | Crusher Grab hits but cannot hold: no lifted hunter, no slam | — |
 | Pincer | It raises its guard 0.5s later after every attack | — |
-| Shell | — | Two ribs stand at (-420, 330) and (560, 230) as extra rocks. A charge into one dazes it like any rock and breaks the rib |
+| Shell | — | Two ribs stand at (-420, 330) and (560, 230) as extra rocks. A charge into one dazes it like any rock, knocks its guard down for the usual 4s and breaks the rib. The extra rocks are not more of the same: they are the one place where a charge opens the front |
 
 ## 6. Classes and co-op
 
@@ -134,7 +134,7 @@ Until the crab's first stage change:
   {"id": "wall_mid", "lane": [-4060, -930, -4060, -880, 80]},
   {"id": "wall_low", "lane": [-4060, -670, -4060, -570, 80]},
   {"id": "rib_n", "circle": [-1700, -890, 55]},
-  {"id": "rib_s", "circle": [-1700, -560, 55]},
+  {"id": "rib_s", "circle": [-1640, -560, 55]},
   {"id": "rock1", "circle": [-330, -230, 48]},
   {"id": "rock2", "circle": [350, -190, 48]},
   {"id": "rock3", "circle": [10, 340, 48]}
@@ -148,12 +148,13 @@ Until the crab's first stage change:
  "burrows": {"broken_wall": [[-3300, -700], [-3380, -900], [-3380, -500], [-3700, -330], [-3700, -1050], [-4750, -700], [-4600, -950], [-4600, -450]]},
  "near_in_every_cast": {"broken_wall": {"what": "the plug, for its burst", "at": [-4060, -1045], "max": 170}},
  "reach": [
-  {"what": "charge from the post reaches the upper rib (440 travel + 121 contact)", "from": [-1190, -755], "to": [-1700, -890], "max": 546},
-  {"what": "charge from the post reaches the lower rib", "from": [-1190, -755], "to": [-1700, -560], "max": 548},
+  {"what": "charge from the post reaches the upper rib (440 travel + 121 contact)", "from": [-1190, -755], "to": [-1700, -890], "max": 530},
+  {"what": "charge from the post reaches the lower rib", "from": [-1190, -755], "to": [-1640, -560], "max": 530},
   {"what": "bait spot before the upper rib is outside the 320px that stops a charge", "from": [-1190, -755], "to": [-1605, -865], "min": 330},
-  {"what": "Hungry: charge reaches the upper rib", "from": [-2180, -700], "to": [-1700, -890], "max": 546},
-  {"what": "Hungry: charge reaches the lower rib", "from": [-2180, -700], "to": [-1700, -560], "max": 546},
-  {"what": "breath between the wall's ground and the hall", "from": [-3100, -700], "to": [-2710, -700], "min": 340}
+  {"what": "Hungry: charge reaches the upper rib", "from": [-2130, -700], "to": [-1700, -890], "max": 530},
+  {"what": "Hungry: charge reaches the lower rib", "from": [-2130, -700], "to": [-1640, -560], "max": 530},
+  {"what": "breath between the wall's ground and the hall", "from": [-3100, -700], "to": [-2710, -700], "min": 340},
+  {"what": "bait spot before the lower rib", "from": [-1190, -755], "to": [-1565, -590], "min": 335}
  ],
  "props": [
   {"id": "plug", "at": [-4060, -1045], "r": 70},
@@ -162,15 +163,16 @@ Until the crab's first stage change:
   {"id": "rib in den ", "at": [560, 230], "r": 55}
  ],
  "casts": {"broken_wall": [
-  {"id": "two-at-the-wall", "spawns": [{"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}, {"kind": "SCUTTLER", "at": [-3900, -365]}, {"kind": "SCUTTLER", "at": [-3300, -700], "beat": 2}, {"kind": "TICK", "at": [-3380, -900], "beat": 2}, {"kind": "TICK", "at": [-3380, -500], "beat": 2}], "beat2_side": "opposite", "known": [{"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}, {"kind": "SCUTTLER", "at": [-3900, -365]}]},
-  {"id": "armored-door", "spawns": [{"kind": "SCUTTLER", "at": [-4040, -400]}, {"kind": "KNOT", "at": [-3970, -570]}, {"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}, {"kind": "TICK", "at": [-3700, -330], "beat": 2}, {"kind": "TICK", "at": [-3700, -1050], "beat": 2}], "known": [{"kind": "SCUTTLER", "at": [-4040, -400]}, {"kind": "KNOT", "at": [-3970, -570]}]},
+  {"id": "two-at-the-wall", "spawns": [{"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}, {"kind": "SCUTTLER", "at": [-3900, -365]}, {"kind": "SCUTTLER", "at": [-3300, -700], "beat": 2}, {"kind": "TICK", "at": [-3380, -900], "beat": 2}, {"kind": "TICK", "at": [-3380, -500], "beat": 2}], "beat2_side": "opposite", "known": [{"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}, {"kind": "TICK", "at": [-3800, -700], "hold": false}, {"kind": "TICK", "at": [-3760, -800], "hold": false}]},
+  {"id": "armored-door", "spawns": [{"kind": "SCUTTLER", "at": [-4040, -400]}, {"kind": "KNOT", "at": [-3970, -570]}, {"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}, {"kind": "TICK", "at": [-3700, -330], "beat": 2}, {"kind": "TICK", "at": [-3700, -1050], "beat": 2}], "known": [{"kind": "SCUTTLER", "at": [-4040, -400]}, {"kind": "KNOT", "at": [-3970, -570]}, {"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}]},
   {"id": "spilling-brood", "spawns": [{"kind": "TICK", "at": [-3900, -420], "hold": false}, {"kind": "TICK", "at": [-3840, -340], "hold": false}, {"kind": "TICK", "at": [-3820, -470], "hold": false}, {"kind": "TICK", "at": [-3950, -960], "leash": 0}, {"kind": "TICK", "at": [-3960, -1080]}, {"kind": "SCUTTLER", "at": [-3700, -330], "beat": 2}, {"kind": "SCUTTLER", "at": [-3700, -1050], "beat": 2}], "known": [{"kind": "TICK", "at": [-3900, -420], "hold": false}, {"kind": "TICK", "at": [-3840, -340], "hold": false}, {"kind": "SCUTTLER", "at": [-3940, -940], "leash": 0}]}
  ]},
  "views": [
   {"what": "all three ways through, from the left", "from": [-4600, -700], "to": [-4060, -1045]},
   {"what": "the crab from the line, camera leading 700px", "from": [-2010, -700], "to": [-1190, -755]}
  ],
- "meeting_starts": "a hunter crosses x -2710"
+ "meeting_starts": "a hunter crosses x -2710",
+ "known_start": [-4700, -700]
 }
 ```
 
