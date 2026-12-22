@@ -17,7 +17,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   subtitle: "Armored Abyssal Dredger",
   color: "#d97706",
   mapId: "CARAPACE_TRENCH",
-  maxHp: 4600,
+  maxHp: 4300,
   coreRadius: 72,
   moveSpeed: 132,
   turnSpeed: 3.4,
@@ -45,19 +45,15 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   idlePauseTicks: 54,
   phase2HpFrac: 0.55,
   signatureMoveInterval: 3,
-  targetDurationSec: {
-    NORMAL: 135,
-    HARD: 195,
-    NIGHTMARE: 255,
-  },
+  targetDurationSec: { NORMAL: 135, HARD: 135, NIGHTMARE: 135 },
   difficultyHpMultOverride: {
-    HARD: 1.9,
-    NIGHTMARE: 2.85,
+    HARD: 1.3,
+    NIGHTMARE: 1.75,
   },
   coopHpMultByDifficulty: {
-    NORMAL: 2.20,
+    NORMAL: 1.9,
     HARD: 2.3,
-    NIGHTMARE: 2.5,
+    NIGHTMARE: 2.25,
   },
   breakables: [
     {
@@ -347,7 +343,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
           localX: -62,
           localY: 0,
           radius: 44,
-          maxHpFrac: 0.012,
+          maxHpFrac: 0.021,
           staggerOnBreak: 0,
           regrowTicks: 0,
         },

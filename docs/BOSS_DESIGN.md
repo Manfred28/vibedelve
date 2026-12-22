@@ -110,10 +110,12 @@ Tells may shorten within the minimums, and numbers scale. Readability never drop
 
 | Tier | Fight length, expected gear | Win rate, each class, realistic bot |
 |---|---|---|
-| Normal | 2–3 min | 70% or more |
-| Hard | 3–4 min | 70% or more |
-| Nightmare | 4–5 min | 70% or more; Entry gear 20–40% |
+| Normal | 120–150s | 70% or more |
+| Hard | 120–150s | 70% or more |
+| Nightmare | 120–150s | 70% or more; Entry gear 20–40% |
 
+- The length is the boss phase, averaged over both classes. `sim:balance` allows one class 100–180s. A harder tier asks more in the same time; it is not a longer fight.
+- A named check that is a health bar (a vent) keeps its own HP when boss HP changes.
 - Soft enrage starts at twice the target. A boss file may replace it with its own enrage if it declares it.
 - Each boss file sets a floor for overgeared fights, about half the target.
 - Clear times stay within 1.5 times between classes at the same tier.

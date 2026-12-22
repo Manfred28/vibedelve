@@ -45,24 +45,29 @@ interface Cell {
   gate?: Gate;
 }
 
-/** Tiers rebuilt for V2, with the boss-phase length they aim for. The rest is report-only. */
+/**
+ * How long the boss phase may take, on every tier. The aim is 120-150s, averaged over both classes at the
+ * gear expected for the tier. One class alone may be further off, but never by more than this.
+ */
+const BOSS_SEC = [100, 180] as const;
+
+/** Tiers rebuilt for V2. The rest is report-only. */
 const TUNED_TIERS: ReadonlyArray<{
   bossId: BossId;
   difficulty: BossDifficulty;
   gear: GearLevel;
-  bossSec: readonly [number, number];
   /** Set when a boss has been rebuilt to keep moving. The others are measured only. */
   maxStillShare?: number;
 }> = [
-  { bossId: "CARAPACE_TYRANT", difficulty: "NORMAL", gear: "STARTER", bossSec: [100, 200], maxStillShare: 0.78 },
-  { bossId: "CARAPACE_TYRANT", difficulty: "HARD", gear: "EXPECTED", bossSec: [170, 300], maxStillShare: 0.78 },
-  { bossId: "CARAPACE_TYRANT", difficulty: "NIGHTMARE", gear: "EXPECTED", bossSec: [220, 330], maxStillShare: 0.8 },
-  { bossId: "SIEGE_SIPHON", difficulty: "NORMAL", gear: "EXPECTED", bossSec: [100, 200] },
-  { bossId: "SIEGE_SIPHON", difficulty: "HARD", gear: "EXPECTED", bossSec: [150, 300] },
-  { bossId: "SIEGE_SIPHON", difficulty: "NIGHTMARE", gear: "EXPECTED", bossSec: [170, 330] },
-  { bossId: "ABYSSAL_ANGLER", difficulty: "NORMAL", gear: "EXPECTED", bossSec: [100, 200] },
-  { bossId: "ABYSSAL_ANGLER", difficulty: "HARD", gear: "EXPECTED", bossSec: [150, 300] },
-  { bossId: "ABYSSAL_ANGLER", difficulty: "NIGHTMARE", gear: "EXPECTED", bossSec: [170, 330] },
+  { bossId: "CARAPACE_TYRANT", difficulty: "NORMAL", gear: "STARTER", maxStillShare: 0.78 },
+  { bossId: "CARAPACE_TYRANT", difficulty: "HARD", gear: "EXPECTED", maxStillShare: 0.78 },
+  { bossId: "CARAPACE_TYRANT", difficulty: "NIGHTMARE", gear: "EXPECTED", maxStillShare: 0.8 },
+  { bossId: "SIEGE_SIPHON", difficulty: "NORMAL", gear: "EXPECTED" },
+  { bossId: "SIEGE_SIPHON", difficulty: "HARD", gear: "EXPECTED" },
+  { bossId: "SIEGE_SIPHON", difficulty: "NIGHTMARE", gear: "EXPECTED" },
+  { bossId: "ABYSSAL_ANGLER", difficulty: "NORMAL", gear: "EXPECTED" },
+  { bossId: "ABYSSAL_ANGLER", difficulty: "HARD", gear: "EXPECTED" },
+  { bossId: "ABYSSAL_ANGLER", difficulty: "NIGHTMARE", gear: "EXPECTED" },
 ];
 
 /** The named check must not ask for one build: three full loadouts per class have to pass it. */
@@ -81,7 +86,7 @@ const FORTRESS_LOADOUTS: Record<(typeof CLASSES)[number], readonly Loadout[]> = 
 
 function buildCells(): Cell[] {
   const cells: Cell[] = [];
-  for (const { bossId, difficulty, gear, bossSec, maxStillShare } of TUNED_TIERS) {
+  for (const { bossId, difficulty, gear, maxStillShare } of TUNED_TIERS) {
     const base = { bossId, difficulty, gear, maxSec: MAX_FIGHT_SEC[difficulty] };
     for (const [set, seeds] of [["tuning", TUNING_SEEDS], ["holdout", HOLDOUT_SEEDS]] as const) {
       for (const [bot, delay] of [["realistic", REALISTIC_DELAY_TICKS], ["expert", 0]] as const) {
@@ -91,7 +96,7 @@ function buildCells(): Cell[] {
             params: { ...base, mode: "SOLO", body, realisticDelayTicks: delay },
             seeds,
             // Holdout gets one win and 5 points of pick share as slack for ten-seed noise. Experts may finish early.
-            gate: { minWins: set === "holdout" ? 6 : 7, bossSec: delay > 0 ? bossSec : undefined, maxPickShare: delay > 0 ? MAX_PICK_SHARE + (set === "holdout" ? 0.05 : 0) : undefined, maxStillShare: delay > 0 ? maxStillShare : undefined },
+            gate: { minWins: set === "holdout" ? 6 : 7, bossSec: delay > 0 ? BOSS_SEC : undefined, maxPickShare: delay > 0 ? MAX_PICK_SHARE + (set === "holdout" ? 0.05 : 0) : undefined, maxStillShare: delay > 0 ? maxStillShare : undefined },
           });
         }
       }
@@ -162,10 +167,11 @@ function buildCells(): Cell[] {
         });
       }
     }
+    // A perfect player may outlast the boss, but not within the time a geared fight takes
     for (const body of CLASSES) {
       cells.push({
         label: `${bossId} NIGHTMARE ${body} in starter gear`,
-        params: { bossId, difficulty: "NIGHTMARE", mode: "SOLO", gear: "STARTER", body, maxSec: 260 },
+        params: { bossId, difficulty: "NIGHTMARE", mode: "SOLO", gear: "STARTER", body, maxSec: BOSS_SEC[1] },
         seeds: TUNING_SEEDS.slice(0, 3),
         gate: { maxWins: 0 },
       });

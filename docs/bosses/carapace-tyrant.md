@@ -160,20 +160,19 @@ None may be mandatory on Normal. On Nightmare burst helps, but stays one route a
 
 The tier targets in `BOSS_DESIGN.md` apply unchanged.
 
-Realistic bot, solo, wins and average length on tuning / holdout seeds:
+Realistic bot, solo, wins and average boss phase on tuning / holdout seeds:
 
-| | Lancer | Bastion | Duo (either host) |
+| | Lancer | Bastion | Duo (Lancer / Bastion host) |
 |---|---|---|---|
-| Normal, starting gear | 10 / 10, 152s / 155s | 10 / 10, 172s / 180s | 10, 173–184s |
-| Hard, Expected gear | 10 / 10, 280s / 263s | 10 / 10, 206s / 213s | 10, 197–232s |
-| Nightmare, Expected gear | 10 / 10, 234s / 236s | 10 / 9, 247s / 257s | 10, 246–268s |
+| Normal, starting gear | 10 / 10, 132s / 131s | 10 / 10, 138s / 141s | 10, 148s / 135s |
+| Hard, Expected gear | 10 / 10, 160s / 153s | 10 / 10, 109s / 109s | 10, 161s / 133s |
+| Nightmare, Expected gear | 10 / 10, 128s / 134s | 10 / 10, 133s / 128s | 10, 153s / 138s |
 
-- **Other gear.** Entry gear wins Hard 8 times in 10 as Lancer and 5 as Bastion; on Nightmare it is 1 and 4. Overgeared fights last 121–157s.
-
-- **Shell Fortress.** At least four full loadouts per class win Nightmare at least 7 times in 10. The weak ones are Recoil Spitter on Lancer (2) and Thorn Buckler on Bastion (3).
-- **Standing still.** The crab is motionless for about 70% of Normal and 76% of Nightmare, down from 87% against Bastion. The aim was 60%.
-- **Parked Bastion.** Perfect parries from one spot win at most 2 of 10 and leave about 30% of its HP on average.
-- **Missed target.** Recovery takes 30% of the fight on Normal and 36–40% above, against a 25% goal. The crash recoveries and combo pauses are part of it.
+- **Other gear.** Entry gear wins 10 of 10 on Hard with both classes, and 8 (Lancer) and 9 (Bastion) on Nightmare, against a goal of 20–40%. Overgeared fights last 78–87s.
+- **Shell Fortress.** All six gated loadouts win Nightmare 10 of 10.
+- **Standing still.** The crab is motionless for 70–78% of the fight, mostly wind-ups and recoveries. The aim was 60%.
+- **Parked Bastion.** Perfect parries from one spot win at most 2 of 10.
+- **Class gap.** On Hard, Lancer takes 1.4–1.5 times as long as Bastion, at the edge of the limit.
 
 ## 11. Risks and tuning history
 

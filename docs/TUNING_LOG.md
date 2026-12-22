@@ -388,3 +388,19 @@ Playtest: all wind-ups felt alike and there was no pattern to learn, only circle
 - **The bot changed too.** The realistic Bastion pressed guard for a hit that had already landed, because it still saw it coming in its delayed view. That locked its guard for the next beat, and it won 1 of 10 on Normal. It now knows when it was hit. This applies to every boss, so Bastion results before and after are not directly comparable.
 - **Contract:** the rear-arc check runs `1800` ticks instead of `640`, because the hunter in it is now held in front by strings for longer. What it asserts is unchanged.
 - Result, realistic bots: 10 of 10 wins with both classes on every tier, tuning and holdout.
+
+### After V2 — Every fight in 120–150 seconds
+Playtest: fights felt slightly too long. The target was 2–3 minutes on Normal, 3–4 on Hard and 4–5 on Nightmare. It is now 120–150s on every tier, averaged over both classes.
+
+| | HP | Hard × | Nightmare × | Co-op × N / H / NM |
+|---|---|---|---|---|
+| Crab | `4600` → `4300` | `1.9` → `1.3` | `2.85` → `1.75` | `2.2 / 2.3 / 2.5` → `1.9 / 2.3 / 2.25` |
+| Siphon | `3400` | `2.3` → `1.75` | `3.35` → `2.15` | `2.8 / 3.1 / 2.95` → `2.8 / 2.6 / 2.7` |
+| Angler | `4600` → `4200` | `1.65` → `1.3` | `2.8` → `1.77` | `2.4 / 2.1 / 2.0` → `2.4 / 1.85 / 1.9` |
+
+- **Average of both classes, tuning seeds, Normal / Hard / Nightmare:** crab `146 / 220 / 240s` → `135 / 135 / 131s`; Siphon `111 / 179 / 216s` → `111 / 129 / 130s`; Angler `158 / 187 / 235s` → `145 / 130 / 137s`. Every realistic cell wins 10 of 10, tuning and holdout.
+- **Soft enrage** follows the target (`targetDurationSec` `135` on every tier, was 135–275), so it starts at 270s.
+- **Shell Fortress vent** `0.012` → `0.021` of boss HP. Its HP is a share of the boss's, so the cut had made the gear check about 40% easier. This keeps the vent where it was.
+- **Gates changed with the target:** the length window is `100–180s` for every tier (was up to 330s). The starter-gear check on Nightmare runs `180s` instead of `260s`. It was always a clock: without one, the old bosses also lost to a perfect Bastion in starter gear, 3 of 5 on the crab and 2 of 5 on the Angler.
+- **Cost: gear matters less.** Entry gear now wins 8–10 of 10 on Nightmare (the goal is 2–4), except Lancer against the Angler (4). A realistic Bastion in starter gear went from 1 to 5 wins of 5 against the Angler on Nightmare; against the crab it still wins none.
+- Tried: Nightmare damage `×1.25–1.6` on the crab and the Angler. It hardly changed anything for perfect bots, which are rarely hit, so it was dropped. Realistic starter gear was not tested with it.

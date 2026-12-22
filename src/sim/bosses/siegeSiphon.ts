@@ -28,7 +28,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   color: "#ef4444",
   mapId: "SIPHON_CALDERA",
   maxHp: 3400,
-  difficultyHpMultOverride: { HARD: 2.3, NIGHTMARE: 3.35 },
+  difficultyHpMultOverride: { HARD: 1.75, NIGHTMARE: 2.15 },
   coreRadius: 70,
   moveSpeed: 0, // Planted by design; Pylon Relocate is its only movement
   turnSpeed: 3.4,
@@ -39,15 +39,11 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   maxStagger: 240,
   idlePauseTicks: 34,
   phase2HpFrac: 0.55,
-  targetDurationSec: {
-    NORMAL: 145,
-    HARD: 205,
-    NIGHTMARE: 265,
-  },
+  targetDurationSec: { NORMAL: 135, HARD: 135, NIGHTMARE: 135 },
   coopHpMultByDifficulty: {
     NORMAL: 2.8,
-    HARD: 3.10,
-    NIGHTMARE: 2.95,
+    HARD: 2.6,
+    NIGHTMARE: 2.7,
   },
   breakables: [
     {

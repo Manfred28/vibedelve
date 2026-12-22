@@ -100,15 +100,15 @@ None may be mandatory. On Normal only the starting organs, Bumper Sac and Crushe
 
 The tier targets in `BOSS_DESIGN.md` apply unchanged.
 
-Measured with bots after the Bastion speed change, ten fights each, solo at Expected gear. Wins and boss-phase seconds, tuning then holdout:
+Measured with bots after fights were shortened, ten fights each, solo at Expected gear. Wins and boss-phase seconds, tuning then holdout:
 
 | | Lancer | Bastion |
 |---|---|---|
-| Normal | 10 and 10 wins, 113s and 111s | 10 and 10 wins, 111s and 106s |
-| Hard | 10 and 10 wins, 153s and 152s | 10 and 10 wins, 194s and 203s |
-| Nightmare | 10 and 10 wins, 178s and 172s | 10 and 10 wins, 229s and 233s |
+| Normal | 10 and 10 wins, 111s and 112s | 10 and 10 wins, 111s and 111s |
+| Hard | 10 and 10 wins, 113s and 109s | 10 and 10 wins, 144s and 148s |
+| Nightmare | 10 and 10 wins, 106s and 107s | 10 and 10 wins, 154s and 154s |
 
-Open: Bastion wins 0 of 10 on Hard and 1 of 10 on Nightmare at Entry gear. Overgeared Lancer finishes Nightmare in about 80s, under half the target.
+Open: Normal is about 10s shorter than the target. Its HP was left alone, because players found fights too long. Entry gear wins 8 to 10 of 10 on Hard and Nightmare. Overgeared Lancer finishes Normal and Nightmare in 58s, under half the target.
 
 ## 11. Risks and tuning history
 
