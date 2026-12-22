@@ -13,7 +13,8 @@ import { updateParryWindow } from "./parry.ts";
 import { SKILL_CONFIG } from "./skills.ts";
 import { DIFFICULTY_ORDER } from "./bosses/registry.ts";
 import { leavePools, leaveTrench } from "./arenaHazards.ts";
-import { primeCoveringFire, stepCoveringFire } from "./bossFire.ts";
+import { getMuzzle, stepVolley } from "./bossFire.ts";
+import { getTellTicks } from "./moveTiming.ts";
 import { prowlAroundTarget, skitterToTarget } from "./bossMovement.ts";
 import { closeFortressVents, startFortress } from "./bossFortress.ts";
 import { getGuardBrokenFrac } from "./bossGuard.ts";
@@ -276,14 +277,7 @@ export function startBossMove(sim: ArenaSimulation, move: BossMoveSpec, forcedTa
   if (!boss || !sim.bossState) return;
   sim.bossForcedTargetId = forcedTargetId;
   const target = selectBossTarget(sim, boss, Boolean(move.targetFarthest));
-  const tellTicks =
-    sim.difficulty === "NIGHTMARE"
-      ? move.nightmareTellTicks ??
-        Math.max(SIM_CONFIG.bossMinTellNightmareTicks, Math.round(move.tellTicks * 0.72))
-      : sim.difficulty === "HARD"
-      ? move.hardTellTicks ??
-        Math.max(SIM_CONFIG.bossMinTellNormalTicks, Math.round(move.tellTicks * 0.88))
-      : move.tellTicks;
+  const tellTicks = getTellTicks(move, sim.difficulty);
   sim.moveParryStaggerAwarded = 0;
 
   if (move.id === sim.bossLastMoveId) {
@@ -543,6 +537,31 @@ function buildBossTelegraphs(
     }));
   }
 
+  // The lane a volley sprays, from its muzzle
+  if (move.volley) {
+    const muzzle = getMuzzle(sim, boss, move.volley);
+    return [
+      {
+        id: `${boss.id}_${move.id}_lane`,
+        bossCreatureId: boss.id,
+        moveId: move.id,
+        moveName: move.name,
+        answer: move.answer,
+        parryable: move.parryable,
+        stage,
+        progress,
+        shape: "LINE",
+        x: muzzle.x,
+        y: muzzle.y,
+        angle: sim.bossLockedAngle,
+        radius: move.radius,
+        width: move.width,
+        length: move.radius,
+        isFiringLane: true,
+      },
+    ];
+  }
+
   // Standard single telegraph (CONE / RING / CIRCLE / LINE / TARGET_ZONE)
   const isZone = move.shape === "TARGET_ZONE";
   const isBurrow = Boolean(move.isBurrowCharge);
@@ -644,7 +663,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
       b.regrowTicksRemaining = Math.max(0, b.regrowTicksRemaining - 1);
       if (b.regrowTicksRemaining <= 0) {
         b.broken = false;
-        b.hp = Math.round(b.maxHp * 0.8);
+        b.hp = b.maxHp;
         sim.emitCue(
           "BOSS_PART_REGROW",
           b.worldX,
@@ -799,7 +818,6 @@ export function stepBossAI(sim: ArenaSimulation): void {
   }
 
   stepCrowding(sim, boss);
-  stepCoveringFire(sim, boss, target, activeMove);
 
   if (bs.stage === "IDLE") {
     bs.burrowSubmerged = false;
@@ -1052,7 +1070,11 @@ export function stepBossAI(sim: ArenaSimulation): void {
     const tgs = buildBossTelegraphs(sim, boss, activeMove, "ACTIVE", progress, currentRadius);
     for (const tg of tgs) sim.telegraphs.push({ ...tg, parryWindowOpen });
 
-    resolveBossMoveHits(sim, boss, activeMove, currentRadius);
+    if (!activeMove.volley) {
+      resolveBossMoveHits(sim, boss, activeMove, currentRadius);
+    } else if (!stepVolley(sim, boss, activeMove.volley, target, elapsed)) {
+      bs.stageTicksRemaining = 1;
+    }
 
     if (burrowCrashed) {
       leaveTrench(sim, boss, activeMove);
@@ -1085,7 +1107,6 @@ export function stepBossAI(sim: ArenaSimulation): void {
       const tierScale = SIM_CONFIG.difficultyScaling[sim.difficulty];
       if (activeMove.isChargeDash) leaveTrench(sim, boss, activeMove);
       leavePools(sim, activeMove);
-      if (activeMove.isPylonRelocate) primeCoveringFire(sim);
       bs.burrowSubmerged = false;
       bs.burrowCrashRecovery = false;
       bs.stage = "RECOVERY";
@@ -1103,6 +1124,10 @@ export function stepBossAI(sim: ArenaSimulation): void {
       if (sim.bossForcedFollowUpId) {
         sim.bossComboFollowUpId = sim.bossForcedFollowUpId;
         sim.bossForcedFollowUpId = null;
+      } else if (activeMove.nextMoveId && !isMoveDisabledByBreakable(sim, activeMove.nextMoveId)) {
+        sim.bossComboFollowUpId = activeMove.nextMoveId;
+        bs.stageTicksRemaining = activeMove.comboRecoveryTicks ?? bs.stageTicksRemaining;
+        bs.stageTotalTicks = bs.stageTicksRemaining;
       } else if (
         activeMove.comboFollowUpMoveId &&
         sim.bossComboCooldownTicks <= 0 &&
@@ -1133,7 +1158,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
       if (sim.bossComboFollowUpId) {
         let followId: string | undefined = sim.bossComboFollowUpId;
         sim.bossComboFollowUpId = null;
-        if (++sim.bossComboSteps >= (spec.maxComboFollowUps ?? 1)) endCombo(sim);
+        if (!activeMove.nextMoveId && ++sim.bossComboSteps >= (spec.maxComboFollowUps ?? 1)) endCombo(sim);
         // The target slipped behind: use the rear follow-up instead of whiffing a front one
         const rearFollowId = activeMove.comboFollowUpMoveIdIfBehind;
         if (rearFollowId && isBehind && !isMoveDisabledByBreakable(sim, rearFollowId)) {

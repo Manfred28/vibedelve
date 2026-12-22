@@ -1,62 +1,47 @@
-/** Covering fire: bolts a boss shoots at a distant target between and after its moves. */
+/** Volleys: a boss sprays bolts along an aim that turns slower than a hunter can circle. */
 import { SIM_CONFIG } from "../config.ts";
-import type { BossMoveSpec, CreatureEntity } from "./types.ts";
+import { wrapAngleRad } from "./physics.ts";
+import type { BossVolleySpec, CreatureEntity } from "./types.ts";
 import type { ArenaSimulation } from "./engine.ts";
 
-export function stepCoveringFire(
+function isGunBroken(sim: ArenaSimulation, volley: BossVolleySpec): boolean {
+  return sim.bossState!.breakables.some((b) => b.id === volley.partId && b.broken);
+}
+
+export function getMuzzle(sim: ArenaSimulation, boss: CreatureEntity, volley: BossVolleySpec): { x: number; y: number } {
+  const part = sim.bossState!.breakables.find((b) => b.id === volley.partId);
+  return part ? { x: part.worldX, y: part.worldY } : { x: boss.x, y: boss.y };
+}
+
+/** One active tick of a volley. Returns false once its gun is broken, which ends the move. */
+export function stepVolley(
   sim: ArenaSimulation,
   boss: CreatureEntity,
-  target: { x: number; y: number; creatureId: number | null },
-  activeMove: BossMoveSpec | null
-): void {
-  const bs = sim.bossState!;
-  const fire = sim.getActiveBossSpec().coveringFire;
-  if (!fire || !bs.autoCycleMoves) return;
+  volley: BossVolleySpec,
+  target: { x: number; y: number },
+  elapsedTicks: number
+): boolean {
+  if (isGunBroken(sim, volley)) return false;
+  const { x, y } = getMuzzle(sim, boss, volley);
+  const maxTurn = volley.turnRadPerSec * SIM_CONFIG.dt;
+  const err = wrapAngleRad(Math.atan2(target.y - boss.y, target.x - boss.x) - sim.bossLockedAngle);
+  sim.bossLockedAngle = wrapAngleRad(sim.bossLockedAngle + Math.max(-maxTurn, Math.min(maxTurn, err)));
 
-  const canFireNow =
-    bs.stage === "IDLE" || bs.stage === "RECOVERY" || (bs.stage === "TELL" && activeMove?.safeRadius !== undefined);
-  const isSilenced = bs.breakables.some((b) => b.id === fire.partId && b.broken);
-  const dx = target.x - boss.x;
-  const dy = target.y - boss.y;
-  if (!canFireNow || isSilenced || target.creatureId === null || Math.hypot(dx, dy) < fire.minRangePx) {
-    bs.fireWindupTicks = 0;
-    return;
-  }
-
-  if (sim.bossFireCooldownTicks > 0) {
-    sim.bossFireCooldownTicks--;
-    return;
-  }
-  if (++bs.fireWindupTicks < fire.windupTicks) return;
-  bs.fireWindupTicks = 0;
-  if (sim.bossArrivalBurstsLeft > 0) sim.bossArrivalBurstsLeft--;
-  sim.bossFireCooldownTicks = sim.bossArrivalBurstsLeft > 0 ? fire.arrivalBursts.everyTicks : fire.everyTicks;
-
-  const muzzle = bs.breakables.find((b) => b.id === fire.partId);
-  const x = muzzle?.worldX ?? boss.x;
-  const y = muzzle?.worldY ?? boss.y;
-  const mark = sim.creatures.find((c) => c.id === target.creatureId);
-  const flightSec = Math.hypot(target.x - x, target.y - y) / fire.speed;
-  const lead = fire.leadsTarget && mark ? flightSec * 0.8 : 0;
-  const aim = Math.atan2(target.y + (mark?.vy ?? 0) * lead - y, target.x + (mark?.vx ?? 0) * lead - x);
-  for (let i = 0; i < fire.shots; i++) {
+  if (elapsedTicks % volley.everyTicks !== 0) return true;
+  const shot = elapsedTicks / volley.everyTicks;
+  // Consecutive shots wobble across the lane, so standing just beside the aim line is not safe
+  const wobble = ((shot % 3) - 1) * volley.wobbleRad;
+  for (let i = 0; i < volley.barrels; i++) {
     sim.spawnEnemyBolt(boss, {
       x,
       y,
-      angle: aim + (i - (fire.shots - 1) / 2) * fire.spreadRad,
-      speed: fire.speed,
-      radius: fire.radius,
-      damageFrac: fire.damageFrac * SIM_CONFIG.difficultyScaling[sim.difficulty].damageMult,
-      ticks: Math.round((fire.rangePx / fire.speed) * SIM_CONFIG.tickRate),
+      angle: sim.bossLockedAngle + wobble + (i - (volley.barrels - 1) / 2) * volley.barrelSpreadRad,
+      speed: volley.speed,
+      radius: volley.radius,
+      damageFrac: volley.damageFrac * SIM_CONFIG.difficultyScaling[sim.difficulty].damageMult,
+      ticks: Math.round((volley.rangePx / volley.speed) * SIM_CONFIG.tickRate),
     });
   }
-  sim.emitCue("SPITTER_FIRE", x, y, 0.8, 40, "#fb923c", undefined, boss.id);
-}
-
-/** Readies the guns the moment the boss lands somewhere new. */
-export function primeCoveringFire(sim: ArenaSimulation): void {
-  const fire = sim.getActiveBossSpec().coveringFire;
-  if (!fire) return;
-  sim.bossFireCooldownTicks = 0;
-  sim.bossArrivalBurstsLeft = fire.arrivalBursts.count;
+  sim.emitCue("SPITTER_FIRE", x, y, 0.6, 32, "#fb923c", undefined, boss.id);
+  return true;
 }

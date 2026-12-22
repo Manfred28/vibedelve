@@ -202,7 +202,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       {/* Quiet Bottom Controls Bar */}
       <div className="absolute bottom-5 inset-x-0 z-10 flex justify-center px-4 pointer-events-none">
         <div className="text-[11px] font-mono text-slate-400 tracking-wide">
-          WASD Swim · Space / Shift Dash · LMB Primary · RMB Utility · Q / E Spin
+          WASD Swim · Space / Shift Dash · LMB Weapon · RMB / R Guard or ability · Q / E Organs
         </div>
       </div>
     </div>

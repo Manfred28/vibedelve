@@ -30,7 +30,7 @@ import {
   migratePlayerProfile,
   sanitizePeerModifiers,
 } from "../sim/progression.ts";
-import { SKILL_NODES, SKILL_ROWS, getActiveSkills, getSkillRow, selectSkillNode, toggleSkillMod } from "../sim/skills.ts";
+import { SKILL_NODES, SKILL_ROWS, countUnspentSkills, getActiveSkills, getSkillRow, selectSkillNode, toggleSkillMod } from "../sim/skills.ts";
 import type { CreatureBlueprint, EssenceStatId, HuntResult, MaterialId, OrganId, OwnedOrgan, PlayerProfile } from "../sim/types.ts";
 import { getGearProfile } from "./gearProfiles.ts";
 import { assert, createRangedTestCreature, makeInput, runCheck } from "./harness.ts";
@@ -48,7 +48,8 @@ function rollCrab(over: Partial<Parameters<typeof rollHuntRewards>[0]> = {}): Hu
     victory: true,
     breaksByPart: {},
     durationSec: 125,
-    firstClears: [],
+    body: "LANCER",
+    clears: { firstClears: [], clearsByBody: { LANCER: [], BASTION: [] } },
     ...over,
   });
 }
@@ -86,8 +87,7 @@ function checkRewards(): void {
   assert(JSON.stringify(rollCrab()) === JSON.stringify(rollCrab()), "Rewards must be deterministic");
 
   const wipe = rollCrab({ victory: false, breaksByPart: { [part]: 3 } });
-  assert(wipe.essenceEarned > 0 && countOf(wipe, "PINCER_BLADE") === 3, "A wipe keeps broken parts and some Essence");
-  assert(countOf(wipe, "CARAPACE_SHARD") === 0 && countOf(wipe, "PRISTINE_PINCER") === 0, "A wipe pays no shards or rares");
+  assert(wipe.essenceEarned > 0 && wipe.materials.length === 0, "A wipe pays Essence and no materials");
   const nightmare = rollCrab({ difficulty: "NIGHTMARE" });
   assert(nightmare.materials.some((m) => MATERIAL_SPECS[m.id].kind === "RARE" && m.tier === 3), "A Nightmare kill always pays a rare");
 
@@ -97,7 +97,11 @@ function checkRewards(): void {
   assert(prof.progressionStep === 0 && prof.firstClears.length === 0, "A wipe unlocks nothing");
   prof = applyHuntResult(prof, plain);
   assert(isHuntUnlocked(prof.progressionStep, "SIEGE_SIPHON", "NORMAL"), "A clear unlocks the next hunt");
-  assert(!rollCrab({ firstClears: prof.firstClears }).isFirstClear, "A first clear counts once");
+  assert(!rollCrab({ clears: prof }).isFirstClear, "A first clear counts once");
+  const other = rollCrab({ clears: prof, body: "BASTION" });
+  assert(!other.isFirstClear && other.isFirstClearForBody, "The other class still has its own first clear to earn");
+  assert(countUnspentSkills(prof, "LANCER") === 1 && countUnspentSkills(prof, "BASTION") === 0, "A clear opens a skill row only for the class that fought");
+  assert(countUnspentSkills(applyHuntResult(prof, other), "BASTION") === 1, "Clearing it with the other class opens that class's row");
 }
 
 /** Every recipe must be payable from bosses met no later than the organ's own. */
@@ -167,11 +171,15 @@ function checkEssence(): void {
   const d2 = evaluateEssenceBonus(stat, 200) - d1;
   assert(d1 > d2 && d2 > 0, "Essence must have diminishing returns");
   const ceiling = (clears: number): number => Math.round(getEssenceCeilingFrac(ALL_CLEARS.slice(0, clears)) * 100);
-  assert(ceiling(3) === 40 && ceiling(6) === 70 && ceiling(9) === 100, `Ceilings are ${ceiling(3)}/${ceiling(6)}/${ceiling(9)}%`);
+  const [start, ...rest] = ECONOMY_CONFIG.essenceCeilingByTiersCleared.map((frac) => Math.round(frac * 100));
+  for (let clears = 0; clears <= 9; clears++) {
+    const want = clears < 3 ? start : rest[Math.floor(clears / 3) - 1];
+    assert(ceiling(clears) === want, `Ceiling after ${clears} clears is ${ceiling(clears)}%, not ${want}%`);
+  }
   for (const id of Object.keys(ESSENCE_CURVE_CONFIG) as EssenceStatId[]) {
     const rich = investEssence(profileWith({ essence: 1e6, firstClears: ALL_CLEARS.slice(0, 3) }), id, 1e6);
-    const cap = ESSENCE_CURVE_CONFIG[id].cap * 0.4;
-    assert(Math.abs(getEssenceBonus(rich, id) - cap) < 0.002, `${id} must reach 40% of its cap after Normal`);
+    const cap = ESSENCE_CURVE_CONFIG[id].cap * ECONOMY_CONFIG.essenceCeilingByTiersCleared[1];
+    assert(Math.abs(getEssenceBonus(rich, id) - cap) < 0.002, `${id} must reach its ceiling after Normal`);
     assert(rich.essence > 0 && investEssence(rich, id, 1000) === rich, `${id}: no Essence can go in past the ceiling`);
   }
 }
@@ -184,18 +192,22 @@ function checkSkillSelection(): void {
   const row = "CARAPACE_TYRANT" as const;
   let prof = createDefaultProfile();
   assert(selectSkillNode(prof, "LANCER", row, "third_wind") === prof, "A row stays shut before its Normal clear");
-  prof = profileWith({ firstClears: ["CARAPACE_TYRANT:NORMAL"] });
+  const earned = (...clears: string[]) => ({ clearsByBody: { LANCER: clears, BASTION: [] } });
+  prof = profileWith(earned("CARAPACE_TYRANT:NORMAL"));
+  assert(selectSkillNode(prof, "BASTION", row, "shatter") === prof, "A row stays shut for a class that has not cleared the boss");
   assert(selectSkillNode(prof, "LANCER", row, "shatter") === prof, "A class cannot take the other class's node");
   prof = selectSkillNode(prof, "LANCER", row, "third_wind");
   assert(toggleSkillMod(prof, "LANCER", row, "A") === prof, "Modifiers need a Hard clear");
-  prof = { ...prof, firstClears: [...prof.firstClears, "CARAPACE_TYRANT:HARD"] };
+  prof = { ...prof, ...earned("CARAPACE_TYRANT:NORMAL", "CARAPACE_TYRANT:HARD") };
+  assert(countUnspentSkills(prof, "LANCER") === 1, "A free modifier slot counts as unspent");
   prof = toggleSkillMod(toggleSkillMod(prof, "LANCER", row, "A"), "LANCER", row, "B");
   assert(getActiveSkills(prof, "LANCER").join() === "third_wind,third_wind:B", "One slot holds one modifier, freely swapped");
-  prof = { ...prof, firstClears: [...prof.firstClears, "CARAPACE_TYRANT:NIGHTMARE"] };
+  prof = { ...prof, ...earned("CARAPACE_TYRANT:NORMAL", "CARAPACE_TYRANT:HARD", "CARAPACE_TYRANT:NIGHTMARE") };
   prof = toggleSkillMod(prof, "LANCER", row, "A");
   assert(getActiveSkills(prof, "LANCER").length === 3, "A Nightmare clear opens the second modifier");
   prof = selectSkillNode(prof, "LANCER", row, "flankers_edge");
   assert(getActiveSkills(prof, "LANCER").join() === "flankers_edge,flankers_edge:A,flankers_edge:B", "Swapping nodes is free and keeps the slots");
+  assert(countUnspentSkills(prof, "LANCER") === 0, "Nothing is left to pick");
 
   const evil = sanitizePeerModifiers({ damageMult: 99, hpMult: NaN, extraDashCharges: 50, skills: ["shatter", "hack", 4] });
   assert(evil.damageMult === 1.4 && evil.hpMult === 1 && evil.extraDashCharges === 0 && evil.skills.join() === "shatter", "Partner modifiers must be held to what a profile can reach");
@@ -305,7 +317,15 @@ function checkMigration(): void {
   assert(fromV3.blueprintsByBody.LANCER.organs[0].rank === 3 && fromV3.essence === 5 + value(1, 1), "v3 organs keep their rank and refund duplicates");
   assert(fromV3.essenceInvested.damage === 300 && getActiveSkills(fromV3, "LANCER").length === 0, "Invested Essence stays, old skill picks do not");
 
-  for (const profile of [fromV1, fromV2, fromV3, getGearProfile("BASTION", "ABYSSAL_ANGLER", "NIGHTMARE", "EXPECTED")]) {
+  const fromV4 = migratePlayerProfile({
+    ...JSON.parse(JSON.stringify(getGearProfile("LANCER", "ABYSSAL_ANGLER", "HARD", "EXPECTED"))),
+    schemaVersion: 4,
+    clearsByBody: undefined,
+  });
+  assert(fromV4.clearsByBody.BASTION.length === 5 && fromV4.clearsByBody.LANCER.length === 5, "Shared v4 clears must count for both classes");
+  assert(Object.keys(fromV4.skills.LANCER).length === 3, "v4 skill picks must survive");
+
+  for (const profile of [fromV1, fromV2, fromV3, fromV4, getGearProfile("BASTION", "ABYSSAL_ANGLER", "NIGHTMARE", "EXPECTED")]) {
     assert(
       JSON.stringify(migratePlayerProfile(JSON.parse(JSON.stringify(profile)))) === JSON.stringify(profile),
       "Loading a current save must not change it"
@@ -318,8 +338,8 @@ export function runEconomyChecks(): void {
   runCheck("Economy: shards per kill, parts per break, the 3-break rare, wipes and unlocks", checkRewards);
   runCheck("Economy: recipes, rank costs, and counters craftable before they are needed", checkRecipes);
   runCheck("Economy: crafting spends the right materials and surplus becomes Essence", checkCrafting);
-  runCheck("Economy: Essence curves and the 40/70/100% ceilings", checkEssence);
+  runCheck("Economy: Essence curves and the ceiling per tier", checkEssence);
   runCheck("Economy: skill rows, free respec, modifier slots and partner modifiers", checkSkillSelection);
   runCheck("Economy: rank upgrades and Apex traits work", checkRanksAndApex);
-  runCheck("Economy: saves migrate from v1, v2 and v3", checkMigration);
+  runCheck("Economy: saves migrate from v1 to v4", checkMigration);
 }

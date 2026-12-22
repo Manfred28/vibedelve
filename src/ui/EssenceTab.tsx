@@ -1,7 +1,7 @@
 import React from "react";
 import { soundEngine } from "../audio/soundEngine.ts";
-import { ESSENCE_CURVE_CONFIG, evaluateEssenceBonus } from "../config.ts";
-import { getEssenceBonus, getEssenceCeilingFrac, getEssenceInvestLimit, investEssence } from "../sim/economy.ts";
+import { ECONOMY_CONFIG, ESSENCE_CURVE_CONFIG, evaluateEssenceBonus } from "../config.ts";
+import { countTiersCleared, getEssenceBonus, getEssenceCeilingFrac, getEssenceInvestLimit, investEssence } from "../sim/economy.ts";
 import type { EssenceStatId, PlayerProfile } from "../sim/types.ts";
 
 interface EssenceTabProps {
@@ -14,6 +14,9 @@ const STEPS = [25, 100] as const;
 
 export const EssenceTab: React.FC<EssenceTabProps> = ({ profile, onUpdateProfile }) => {
   const ceiling = getEssenceCeilingFrac(profile.firstClears);
+  const tiersCleared = countTiersCleared(profile.firstClears);
+  const nextTier: string | undefined = (["Normal", "Hard", "Nightmare"] as const)[tiersCleared];
+  const nextCeiling = ECONOMY_CONFIG.essenceCeilingByTiersCleared[tiersCleared + 1] ?? 1;
   return (
     <div className="flex-1 overflow-y-auto p-6">
       <div className="max-w-4xl mx-auto flex flex-col gap-6">
@@ -21,9 +24,9 @@ export const EssenceTab: React.FC<EssenceTabProps> = ({ profile, onUpdateProfile
           <div className="max-w-xl">
             <h2 className="font-display font-bold text-2xl text-slate-50">Essence</h2>
             <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-              Permanent stats for both classes. The first points give the most. Your clears let each stat reach{" "}
-              <strong className="text-slate-100">{Math.round(ceiling * 100)}%</strong> of its maximum
-              {ceiling < 1 ? "; every new hunt you clear raises that." : "."}
+              Permanent stats for both classes. The first points in a stat give the most. Each stat can now reach{" "}
+              <strong className="text-slate-100">{Math.round(ceiling * 100)}%</strong> of its maximum.
+              {nextTier && ` Clear all three bosses on ${nextTier} to raise that to ${Math.round(nextCeiling * 100)}%.`}
             </p>
           </div>
           <div className="text-right">
@@ -38,18 +41,15 @@ export const EssenceTab: React.FC<EssenceTabProps> = ({ profile, onUpdateProfile
             const invested = profile.essenceInvested[statId];
             const bonus = getEssenceBonus(profile, statId);
             const isAtCeiling = invested >= getEssenceInvestLimit(statId, ceiling);
-            const next = Math.min(cfg.cap * ceiling, evaluateEssenceBonus(cfg, invested + 25)) - bonus;
+            const after = (step: number): number =>
+              Math.min(cfg.cap * ceiling, evaluateEssenceBonus(cfg, invested + step));
             const sign = cfg.isReduction ? "-" : "+";
             return (
               <section key={statId} className="p-4 rounded-2xl bg-[#071522] border border-slate-800 flex flex-col gap-3">
                 <div className="flex items-baseline justify-between">
                   <div>
                     <h3 className="font-display font-bold text-base text-slate-100">{cfg.label}</h3>
-                    <p className="text-[11px] text-slate-400 tabular-nums">
-                      {invested} invested, limit now {sign}
-                      {(cfg.cap * ceiling * 100).toFixed(0)}%, maximum {sign}
-                      {Math.round(cfg.cap * 100)}%
-                    </p>
+                    <p className="text-xs text-slate-300">{cfg.description}</p>
                   </div>
                   <span className="font-mono font-bold text-lg tabular-nums text-cyan-200">
                     {sign}
@@ -65,14 +65,15 @@ export const EssenceTab: React.FC<EssenceTabProps> = ({ profile, onUpdateProfile
                   )}
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-slate-300 tabular-nums">
-                    {isAtCeiling
-                      ? ceiling < 1
-                        ? "At your limit. Clear a new hunt to raise it"
-                        : "At its maximum"
-                      : `Next 25: ${sign}${(next * 100).toFixed(1)}%`}
-                  </span>
+                <p className="text-[11px] text-slate-400 tabular-nums">
+                  {invested} Essence invested.{" "}
+                  {isAtCeiling && ceiling < 1 && "At your limit. "}
+                  {ceiling < 1 && `Limit now ${sign}${(cfg.cap * ceiling * 100).toFixed(0)}%. `}
+                  Maximum {sign}
+                  {Math.round(cfg.cap * 100)}%.
+                </p>
+
+                <div className="flex items-center justify-end gap-2">
                   <div className="flex items-center gap-1.5">
                     {STEPS.map((step) => {
                       const enabled = !isAtCeiling && profile.essence >= step;
@@ -91,7 +92,8 @@ export const EssenceTab: React.FC<EssenceTabProps> = ({ profile, onUpdateProfile
                               : "bg-slate-900 text-slate-500 cursor-not-allowed"
                           }`}
                         >
-                          +{step}
+                          Spend {step}
+                          {!isAtCeiling && `: ${sign}${(after(step) * 100).toFixed(1)}%`}
                         </button>
                       );
                     })}

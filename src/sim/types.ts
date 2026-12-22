@@ -286,22 +286,20 @@ export interface BossProwlSpec {
   reverseTicks: readonly [min: number, max: number];
 }
 
-/** Bolts fired at a target outside `minRangePx` while the boss idles or recovers. */
-export interface BossCoveringFireSpec {
-  /** The part the bolts come from. Breaking it silences the guns. */
+/** A long spray of bolts along an aim that turns slowly, so hunters circle it instead of rushing in. */
+export interface BossVolleySpec {
+  /** The part the bolts come from. Breaking it ends the volley. */
   partId: string;
   everyTicks: number;
-  windupTicks: number;
-  shots: number;
-  spreadRad: number;
-  minRangePx: number;
-  rangePx: number;
+  turnRadPerSec: number;
+  barrels: number;
+  barrelSpreadRad: number;
+  /** Consecutive shots alternate by this much around the aim. */
+  wobbleRad: number;
   speed: number;
   radius: number;
+  rangePx: number;
   damageFrac: number;
-  leadsTarget: boolean;
-  /** Quicker bursts right after the boss has relocated, to cover its new position. */
-  arrivalBursts: { count: number; everyTicks: number };
 }
 
 /** A charge that only ends early when its vent breaks. See `bossFortress.ts`. */
@@ -410,6 +408,9 @@ export interface BossMoveSpec {
   /** Dashes, steps and guards do not avoid it. Only for named checks. */
   isUnavoidable?: boolean;
   fortress?: BossFortressSpec;
+  volley?: BossVolleySpec;
+  /** Always comes right after this move, on every tier, unless a broken part disables it. */
+  nextMoveId?: string;
 }
 
 /** What a tier changes. Tiers stack, so Nightmare also gets every Hard change. */
@@ -434,7 +435,6 @@ export interface BossSpec {
   turnSpeed: number;
   skitter?: BossSkitterSpec;
   prowl?: BossProwlSpec;
-  coveringFire?: BossCoveringFireSpec;
   guard?: BossGuardSpec;
   phase2ShellDamageMult?: number;
   nightmarePhase2ShellDamageMult?: number;
@@ -508,6 +508,7 @@ export interface BossTelegraph {
   tensionFrac?: number;      // 0..1 for BREAK_LINE tether visual
   safeRadius?: number;       // Standing this close to the boss is safe
   isPulling?: boolean;       // Hunters are being dragged in
+  isFiringLane?: boolean;    // The lane itself is harmless; bolts fly along it
   isBurrowTrail?: boolean;   // True for Carapace Tyrant submerged dirt trail
 }
 
@@ -558,8 +559,6 @@ export interface BossRuntimeState {
   relocateTargetX?: number;
   relocateTargetY?: number;
   seabedHazards: SeabedHazard[];
-  /** How long the covering-fire barrels have been glowing. 0 = not about to fire. */
-  fireWindupTicks: number;
   /** How close the boss is to breaking away from hunters who stay near it, 0–1. */
   crowdedFrac: number;
   rimCreepPx: number;
@@ -668,6 +667,8 @@ export interface SkillState {
   dashedAtBoss: boolean;
   dashedFromFront: boolean;
   fullMomentumTicks: number;
+  /** Slipstream A: this dash can still send a projectile back. */
+  slipstreamReady: boolean;
   slipFreeCooldown: number;
   lastBreathUses: number;
   lastBreathRecharge: number;
@@ -904,8 +905,10 @@ export interface PlayerProfile {
   essenceInvested: Record<EssenceStatId, number>;
   /** 0..9 linear boss-difficulty clears unlocked (0 = Carapace Normal unlocked, 9 = all cleared) */
   progressionStep: number;
-  /** Keys like "CARAPACE_TYRANT:NORMAL". They open skill rows and raise the Essence ceiling. */
+  /** Keys like "CARAPACE_TYRANT:NORMAL", from either class. A tier cleared in full raises the Essence ceiling. */
   firstClears: string[];
+  /** The same keys per class. They open that class's skill rows and modifier slots. */
+  clearsByBody: Record<CoreBodyPlanId, string[]>;
   skills: Record<CoreBodyPlanId, SkillRows>;
   selectedBossId: BossId;
   selectedDifficulty: BossDifficulty;
@@ -920,7 +923,11 @@ export interface HuntResult {
   durationSec: number;
   breaksAchieved: number;
   essenceEarned: number;
+  /** The class that fought. */
+  body: CoreBodyPlanId;
   isFirstClear: boolean;
+  /** First clear of this hunt with this class. */
+  isFirstClearForBody: boolean;
   materials: Array<{ id: MaterialId; tier: OrganIlvl; count: number; note?: string }>;
 }
 

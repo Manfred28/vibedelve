@@ -21,6 +21,7 @@ import { BOSS_SPECS, REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { getDifficultyIlvl } from "../sim/economy.ts";
 import { MATERIAL_SPECS, getPartMaterial } from "../sim/materials.ts";
 import { isHuntUnlocked } from "../sim/progression.ts";
+import { countUnspentSkills } from "../sim/skills.ts";
 import type {
   BossDifficulty,
   BossId,
@@ -80,6 +81,7 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
   onEnterTrainingArena,
 }) => {
   const blueprint = profile.blueprintsByBody[profile.activeBody];
+  const unspentSkills = countUnspentSkills(profile, profile.activeBody);
 
   const [activeTab, setActiveTab] = useState<HubTab>("BUILD");
   const [testDriveMode, setTestDriveMode] = useState<boolean>(false);
@@ -111,6 +113,7 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
           <nav className="flex items-center gap-1 bg-slate-950/70 p-1 rounded-xl border border-slate-800/90">
             {tabs.map((tab) => {
               const active = activeTab === tab.id;
+              const badge = tab.id === "SKILLS" ? unspentSkills : 0;
               return (
                 <button
                   key={tab.id}
@@ -123,11 +126,21 @@ export const CreatureLab: React.FC<CreatureLabProps> = ({
                   className={`h-8 px-3 rounded-lg text-xs font-display font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                     active
                       ? "bg-cyan-500/20 text-cyan-100 border border-cyan-400/50"
+                      : badge > 0
+                      ? "bg-amber-400/15 text-amber-100 border border-amber-300/70"
                       : "text-slate-400 hover:text-slate-200 border border-transparent"
                   }`}
                 >
                   {tab.icon}
                   <span className="hidden lg:inline">{tab.label}</span>
+                  {badge > 0 && (
+                    <span
+                      title={`${badge} skill ${badge === 1 ? "choice" : "choices"} to make`}
+                      className="min-w-4 h-4 px-1 rounded-full bg-amber-300 text-slate-950 text-[10px] font-bold flex items-center justify-center"
+                    >
+                      {badge}
+                    </span>
+                  )}
                 </button>
               );
             })}

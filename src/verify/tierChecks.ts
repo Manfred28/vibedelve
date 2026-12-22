@@ -3,6 +3,7 @@ import { SIM_CONFIG } from "../config.ts";
 import { getRimHazards } from "../sim/arenaHazards.ts";
 import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
+import { getTellTicks } from "../sim/moveTiming.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
 import { buildLoadoutBlueprint, createStarterBlueprint } from "../sim/loadout.ts";
 import { getBaseMaxHp } from "../sim/physics.ts";
@@ -91,12 +92,7 @@ function checkTimingFloors(): void {
         const ids = new Set(spec.moves.map((m) => m.id));
         const checkRef = (id: string | undefined, from: string) =>
           assert(id === undefined || ids.has(id), `${bossId} ${difficulty}: ${from} points at unknown move ${id}`);
-        const tellOf = (m: BossMoveSpec) =>
-          difficulty === "NORMAL"
-            ? m.tellTicks
-            : difficulty === "HARD"
-              ? (m.hardTellTicks ?? m.tellTicks)
-              : (m.nightmareTellTicks ?? m.tellTicks);
+        const tellOf = (m: BossMoveSpec) => getTellTicks(m, difficulty);
         for (const m of spec.moves) {
           const min = difficulty === "NIGHTMARE" ? 27 : 36;
           assert(tellOf(m) >= min, `${bossId} ${difficulty} P${phase} ${m.id}: tell ${tellOf(m)} < ${min}`);

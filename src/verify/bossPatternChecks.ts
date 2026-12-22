@@ -1,8 +1,9 @@
 /** Contract checks for the mechanics of the Siege Siphon and the Abyssal Angler. */
+import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
 import { createStarterBlueprint } from "../sim/loadout.ts";
-import { getBaseMaxHp } from "../sim/physics.ts";
+import { getBaseMaxHp, wrapAngleRad } from "../sim/physics.ts";
 import type { BossDifficulty, BossId, CreatureEntity } from "../sim/types.ts";
 import { assert, makeInput, runCheck } from "./harness.ts";
 
@@ -36,23 +37,67 @@ function run(sim: ArenaSimulation, ticks: number, dist: number | null, onTick: (
   }
 }
 
-function checkCoveringFire(): void {
-  const { coveringFire: fire } = getBossSpec("SIEGE_SIPHON", "NORMAL");
-  const shots = (dist: number, isBroken = false): number => {
-    const sim = fight("SIEGE_SIPHON", "NORMAL", true);
+function checkVolley(): void {
+  const move = getBossSpec("SIEGE_SIPHON", "NORMAL").moves.find((m) => m.volley)!;
+  const fire = (orbitPxPerSec: number, breakAt = -1) => {
+    const sim = fight("SIEGE_SIPHON", "NORMAL");
+    const boss = sim.getBoss()!;
+    const p = sim.getPlayer();
+    const battery = sim.getBossState()!.breakables.find((b) => b.id === move.volley!.partId)!;
     const seen = new Set<number>();
-    run(sim, 240, dist, (p) => {
+    let hits = 0;
+    let angle = boss.angle;
+    const range = 260;
+    sim.triggerBossMove(move.id);
+    let ticks = 0;
+    for (; ticks < 600; ticks++) {
+      const bs = sim.getBossState()!;
+      if (bs.stage === "RECOVERY") break;
+      if (bs.stage === "ACTIVE") angle += orbitPxPerSec / range / 60;
+      p.x = boss.x + Math.cos(angle) * range;
+      p.y = boss.y + Math.sin(angle) * range;
+      p.vx = p.vy = 0;
       p.hp = p.maxHp;
-      const battery = sim.getBossState()!.breakables.find((b) => b.id === fire!.partId)!;
-      battery.broken = isBroken;
-      battery.regrowTicksRemaining = isBroken ? 999 : 0;
-      for (const b of sim.getSnapshot().projectiles) if (b.kind === "BOSS_BOLT") seen.add(b.id);
-    });
-    return seen.size;
+      if (ticks === breakAt) {
+        battery.broken = true;
+        battery.regrowTicksRemaining = 999;
+      }
+      const snap = sim.step(makeInput());
+      for (const b of snap.projectiles) if (b.kind === "BOSS_BOLT") seen.add(b.id);
+      if (p.hp < p.maxHp) hits++;
+    }
+    const off = Math.abs(wrapAngleRad(angle - boss.angle));
+    return { shots: seen.size, hits, ticks, off };
   };
-  assert(shots(560) > 0, "The guns must fire at a distant hunter");
-  assert(shots(fire!.minRangePx - 60) === 0, "The guns must not fire inside their minimum range");
-  assert(shots(560, true) === 0, "A broken battery must silence the guns");
+  const still = fire(0);
+  assert(still.shots >= 15 && still.hits >= 5, `A volley must punish standing in its lane (${still.shots} shots, ${still.hits} hits)`);
+  const circling = fire(230);
+  assert(circling.hits <= 2, `Circling must get out of the lane, got ${circling.hits} hits`);
+  assert(circling.off > Math.PI / 2, "Circling must outrun the aim and reach the side or rear");
+  assert(fire(0, 120).ticks < still.ticks - 60, "Breaking the battery must end the volley");
+  const relocate = getBossSpec("SIEGE_SIPHON", "NORMAL").moves.find((m) => m.whenCrowded)!;
+  assert(relocate.nextMoveId === move.id, "Relocating must lead into a volley");
+}
+
+/** Nobody may stand in a charge's lane and walk away unhurt. */
+function checkChargesHit(): void {
+  for (const bossId of REAL_BOSS_IDS) {
+    for (const move of getBossSpec(bossId, "NORMAL").moves.filter((m) => m.isChargeDash)) {
+      for (const body of ["LANCER", "BASTION"] as const) {
+        for (const frac of [0.35, 0.6, 0.8]) {
+          const sim = new ArenaSimulation({
+            seed: 777, playerBlueprint: createStarterBlueprint(body), bossId, skipWaves: true, autoCycleBossMoves: false,
+          });
+          const p = sim.getPlayer();
+          sim.triggerBossMove(move.id);
+          for (let t = 0; t < 300 && sim.getBossState()!.stage !== "RECOVERY"; t++) {
+            run(sim, 1, sim.getBossState()!.stage === "TELL" ? move.radius * frac : null);
+          }
+          assert(p.hp < p.maxHp, `${move.name} must hit a ${body} standing at ${frac * 100}% of its lane`);
+        }
+      }
+    }
+  }
 }
 
 function checkBreakaway(): void {
@@ -75,7 +120,7 @@ function checkBreakaway(): void {
     }
     if (left < 0) return null;
     const shots = new Set<number>();
-    run(sim, move.activeTicks + 90, null, () => {
+    run(sim, move.activeTicks + 170, null, () => {
       p.hp = p.maxHp;
       for (const b of sim.getSnapshot().projectiles) if (b.kind === "BOSS_BOLT") shots.add(b.id);
     });
@@ -84,8 +129,8 @@ function checkBreakaway(): void {
   };
   const away = breakAway(150);
   assert(away !== null && away.left >= ticks, "The Siphon must break away, and only after its full wind-up");
-  assert(away!.gap > spec.coveringFire!.minRangePx, `Breaking away must open a gap the guns can use, got ${away!.gap.toFixed(0)}px`);
-  assert(away!.shots >= 2, `The guns must cover the new position, got ${away!.shots} shots`);
+  assert(away!.gap > 300, `Breaking away must open a gap worth crossing, got ${away!.gap.toFixed(0)}px`);
+  assert(away!.shots >= 5, `A volley must cover the new position, got ${away!.shots} shots`);
   assert(breakAway(radiusPx + 200) === null, "The Siphon must not flee from hunters who stay away");
   assert(breakAway(150, true) === null, "A broken clamp must stop the breakaway");
 }
@@ -249,7 +294,8 @@ function checkGrabsPull(): void {
 }
 
 export function runBossPatternChecks(): void {
-  runCheck("Covering fire: only at range, and silenced with the battery", checkCoveringFire);
+  runCheck("Charges hit whoever stands in their lane", checkChargesHit);
+  runCheck("Volley: hits rushers, loses circlers, and stops with the battery", checkVolley);
   runCheck("Siphon breaks away from a crowd, covers its arrival, and a broken clamp stops it", checkBreakaway);
   runCheck("Thermal pools: only from Hard, they hurt, and they cool down", checkPools);
   runCheck("Caldera Eruption: the cool ring is safe, thresholds fire once", checkEruption);

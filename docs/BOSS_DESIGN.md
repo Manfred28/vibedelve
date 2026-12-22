@@ -45,13 +45,13 @@ Each boss asks one main question with two or three valid answers, and teaches it
 ## Moves
 
 1. **Count.** 3–4 signature moves on Normal, plus at most one new move per phase. Most moves belong to the body. A move tied to a part is one that a break disables or weakens.
-2. **Tell, active, recovery.** All three are data. Minimum tell: 600ms (36 ticks) on Normal and Hard, 450ms (27 ticks) on Nightmare. Minimum recovery: 800ms (48 ticks) on every tier. Tells show on the floor and on the boss body.
+2. **Tell, active, recovery.** All three are data. Minimum tell: 600ms (36 ticks) on Normal and Hard (Normal then runs 10% longer than written), 450ms (27 ticks) on Nightmare. Minimum recovery: 800ms (48 ticks) on every tier. Tells show on the floor and on the boss body.
 3. **One canonical answer:** `MOVE_OUT`, `DASH_THROUGH`, `GET_BEHIND`, `GET_CLOSE`, `BREAK_LINE`, `BREAK_ORGAN`, `SPREAD` or `STACK`.
 4. **A class answer for each class.** The boss file states how Lancer and how Bastion answer each move. A `MOVE_OUT` zone must be escapable at Bastion speed, or be parryable.
 5. **Parryable flag.** Every move declares `parryable: true | false`. Its telegraph style is derived from that flag, never chosen by hand.
 6. **Damage.** A clean hit deals 20–35% of an expected-gear player's HP. One-shots only for named checks with a tell of at least 1.2s.
 7. **Selection.** Weighted by range band, by which side the target is on, and by cooldowns. Seeded randomness. No move more than twice in a row. Signature moves get a guaranteed slot; frequent moves get cooldown caps so none dominates.
-8. **No contradictory overlaps** except a signalled combo. Combos appear on Hard and above only.
+8. **No contradictory overlaps** except a signalled combo. Combos appear on Hard and above only. The exception is a move that always leads into one fixed follow-up (`nextMoveId`), such as the Siphon's relocation into its volley: it is one pattern, not a combo.
 9. **Grabs and tethers** always break by sustained pull-away, a dash, a timed parry press (Bastion) or an ally's hit. Their tension thins from white to red before they snap.
 
 No boss or move ids in shared code. Express boss-specific behavior as fields on `BossSpec` or `BossMoveSpec` so any boss can use it. `TRAINING_DUMMY` is the only exception.
@@ -79,6 +79,8 @@ Colors are Okabe-Ito. Every cue also has a distinct shape or pattern, so color i
 
 - Yellow means "you may parry this" and nothing else: never on unparryable moves, effects or particles.
 - Telegraphs render above water, particles and organs.
+- A travelling ring shows its full reach from the start, and its fill grows to that edge.
+- A volley shows its firing lane for as long as it fires. The aim must turn slower than a hunter can circle.
 - **Audio cues are required:** a short rising tone when a perfect window opens, in sync with the flash, and a distinct crunch for every part break.
 
 ## Tiers

@@ -1,6 +1,6 @@
 /**
- * Class skill trees. One row per boss: its first Normal clear opens the row, which holds one of two
- * nodes. The boss's Hard and Nightmare clears each unlock one of the node's two modifiers.
+ * Class skill trees. One row per boss: clearing it on Normal with a class opens that class's row, which
+ * holds one of two nodes. The class's Hard and Nightmare clears each unlock one of the node's two modifiers.
  * What the nodes do lives in skillEffects.ts; descriptions here are built from the same numbers.
  */
 import { SIM_CONFIG } from "../config.ts";
@@ -24,7 +24,8 @@ export const SKILL_CONFIG = {
   // Slipstream
   deflectRadiusPx: 34,
   deflectDamage: 26,
-  slipstreamMomentumTicks: 3 * SEC,
+  slipstreamMomentumTicks: 2 * SEC,
+  slipstreamLongTicks: 4 * SEC,
   // Hunter's Line
   lineDistance: 0.25,
   lineConeCos: Math.cos((50 * Math.PI) / 180),
@@ -130,10 +131,10 @@ export const SKILL_NODES: readonly SkillNode[] = [
     body: "LANCER",
     bossId: "SIEGE_SIPHON",
     name: "Slipstream",
-    description: "Dashes knock aside projectiles in their path.",
+    description: `Dodging an attack with a dash fills your momentum bonus for ${sec(C.slipstreamMomentumTicks)}.`,
     mods: {
-      A: "Knocked-aside projectiles fly back and hit the boss.",
-      B: `Knocking one aside fills your momentum bonus for ${sec(C.slipstreamMomentumTicks)}.`,
+      A: "The first projectile you pass in each dash flies back at the boss.",
+      B: `The bonus lasts ${sec(C.slipstreamLongTicks)} instead.`,
     },
   },
   {
@@ -246,13 +247,13 @@ export function getSkillRow(body: CoreBodyPlanId, bossId: HuntBossId): readonly 
   return SKILL_NODES.filter((n) => n.body === body && n.bossId === bossId);
 }
 
-export function isSkillRowOpen(firstClears: readonly string[], bossId: HuntBossId): boolean {
-  return firstClears.includes(`${bossId}:NORMAL`);
+export function isSkillRowOpen(classClears: readonly string[], bossId: HuntBossId): boolean {
+  return classClears.includes(`${bossId}:NORMAL`);
 }
 
 /** Modifiers a row may have active: one per Hard and Nightmare clear of its boss. */
-export function getSkillModSlots(firstClears: readonly string[], bossId: HuntBossId): number {
-  return (["HARD", "NIGHTMARE"] as const).filter((d) => firstClears.includes(`${bossId}:${d}`)).length;
+export function getSkillModSlots(classClears: readonly string[], bossId: HuntBossId): number {
+  return (["HARD", "NIGHTMARE"] as const).filter((d) => classClears.includes(`${bossId}:${d}`)).length;
 }
 
 /** A pick reduced to what the clears allow, or null. */
@@ -260,14 +261,14 @@ export function normalizeSkillPick(
   raw: SkillPick | undefined,
   body: CoreBodyPlanId,
   bossId: HuntBossId,
-  firstClears: readonly string[]
+  classClears: readonly string[]
 ): SkillPick | null {
-  if (!raw || !isSkillRowOpen(firstClears, bossId)) return null;
+  if (!raw || !isSkillRowOpen(classClears, bossId)) return null;
   if (!getSkillRow(body, bossId).some((n) => n.id === raw.nodeId)) return null;
   const wanted = Array.isArray(raw.mods) ? raw.mods : [];
   const mods = SKILL_MOD_IDS.filter((m) => wanted.includes(m)).slice(
     0,
-    getSkillModSlots(firstClears, bossId)
+    getSkillModSlots(classClears, bossId)
   );
   return { nodeId: raw.nodeId, mods };
 }
@@ -281,7 +282,7 @@ export function selectSkillNode(
 ): PlayerProfile {
   const row = { ...profile.skills[body] };
   const pick = nodeId
-    ? normalizeSkillPick({ nodeId, mods: row[bossId]?.mods ?? [] }, body, bossId, profile.firstClears)
+    ? normalizeSkillPick({ nodeId, mods: row[bossId]?.mods ?? [] }, body, bossId, profile.clearsByBody[body])
     : null;
   if (nodeId && !pick) return profile;
   if (pick) row[bossId] = pick;
@@ -297,7 +298,7 @@ export function toggleSkillMod(
   mod: SkillModId
 ): PlayerProfile {
   const pick = profile.skills[body][bossId];
-  const slots = getSkillModSlots(profile.firstClears, bossId);
+  const slots = getSkillModSlots(profile.clearsByBody[body], bossId);
   if (!pick || slots === 0) return profile;
   const mods = pick.mods.includes(mod)
     ? pick.mods.filter((m) => m !== mod)
@@ -313,7 +314,7 @@ export function toggleSkillMod(
 /** Active skill ids for a class: nodes, plus `node:A` / `node:B` for modifiers. */
 export function getActiveSkills(profile: PlayerProfile, body: CoreBodyPlanId): SkillId[] {
   return SKILL_ROWS.flatMap((bossId): SkillId[] => {
-    const pick = normalizeSkillPick(profile.skills[body][bossId], body, bossId, profile.firstClears);
+    const pick = normalizeSkillPick(profile.skills[body][bossId], body, bossId, profile.clearsByBody[body]);
     return pick ? [pick.nodeId, ...pick.mods.map((m): SkillId => `${pick.nodeId}:${m}`)] : [];
   });
 }
@@ -326,4 +327,14 @@ export function isSkillId(raw: unknown): raw is SkillId {
     Object.hasOwn(SKILL_NODE_BY_ID, nodeId) &&
     (mod === undefined || mod === "A" || mod === "B")
   );
+}
+
+/** Skill rows with no pick, plus free modifier slots, for one class. */
+export function countUnspentSkills(profile: PlayerProfile, body: CoreBodyPlanId): number {
+  const clears = profile.clearsByBody[body];
+  return SKILL_ROWS.reduce((total, bossId) => {
+    if (!isSkillRowOpen(clears, bossId)) return total;
+    const pick = profile.skills[body][bossId];
+    return total + (pick ? getSkillModSlots(clears, bossId) - pick.mods.length : 1);
+  }, 0);
 }

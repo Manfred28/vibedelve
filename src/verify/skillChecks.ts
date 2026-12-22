@@ -107,21 +107,25 @@ function checkLancer(): void {
   assert(windB.p.skillState.speedTicks > 0, "Dodging with the last charge must give speed");
 
   // Slipstream
-  for (const [skills, expectOwner] of [[["slipstream", "slipstream:B"], null], [["slipstream", "slipstream:A"], "player"]] as const) {
-    const s = arena("LANCER", [...skills]);
+  for (const mod of ["A", "B"] as const) {
+    const s = arena("LANCER", ["slipstream", `slipstream:${mod}`]);
     bolt(s);
-    const snaps = [s.step({ dash: true, moveX: 1 })];
-    for (let t = 0; t < 8; t++) snaps.push(s.step());
-    assert(snaps.some((snap) => snap.cues.some((c) => c.kind === "PROJECTILE_DEFLECT")), "A dash must deflect projectiles");
-    const left = snaps.at(-1)!.projectiles;
-    if (expectOwner) {
-      assert(left.length === 1 && left[0].ownerCreatureId === s.p.id, "Slipstream A must send it back");
-      const hp = s.boss.hp;
-      for (let t = 0; t < 90; t++) s.step();
-      assert(s.boss.hp < hp, "A returned projectile must hit the boss");
-    } else {
-      assert(left.length === 0 && s.p.skillState.fullMomentumTicks > 0, "Slipstream B must fill momentum");
+    bolt(s);
+    let momentum = 0;
+    let snap = s.step({ dash: true, moveX: 1 });
+    for (let t = 0; t < 8; t++) {
+      snap = s.step();
+      momentum = Math.max(momentum, s.p.skillState.fullMomentumTicks);
     }
+    const returned = snap.projectiles.filter((p) => p.ownerCreatureId === s.p.id).length;
+    assert(snap.projectiles.length === 2, "Slipstream must not remove projectiles");
+    assert(returned === (mod === "A" ? 1 : 0), `Slipstream ${mod} sent ${returned} projectiles back`);
+    const full = mod === "B" ? C.slipstreamLongTicks : C.slipstreamMomentumTicks;
+    assert(momentum > full - 10 && momentum <= full, "Dodging with a dash must fill momentum");
+    if (mod === "B") continue;
+    const hp = s.boss.hp;
+    for (let t = 0; t < 90; t++) s.step();
+    assert(s.boss.hp < hp, "A returned projectile must hit the boss");
   }
 
   // Hunter's Line

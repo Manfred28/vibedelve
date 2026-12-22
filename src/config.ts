@@ -130,6 +130,8 @@ export interface OrganSpec {
   grinderClampImpulse?: number;
   grinderTickCooldown?: number;
   maulChargeTicks?: number;
+  /** Swim speed while the weapon is being charged. */
+  chargeMoveSpeedMult?: number;
   maulReachPx?: number;
   maulSlamRadius?: number;
   maulMinDamage?: number;
@@ -157,6 +159,7 @@ export interface OrganSpec {
 export interface EssenceStatConfig {
   id: "coreHp" | "damage" | "thrust" | "dashCooldown" | "staggerPower" | "organCooldown";
   label: string;
+  description: string;
   cap: number;              // Asymptotic cap (e.g. 0.60 = +60%)
   expectedEndgame: number;  // Value reached at reference endgame Essence
   k: number;                // Decay rate in cap * (1 - e^(-k * invested))
@@ -168,6 +171,7 @@ export const ESSENCE_CURVE_CONFIG: Record<EssenceStatConfig["id"], EssenceStatCo
   coreHp: {
     id: "coreHp",
     label: "Core Vitality",
+    description: "More health.",
     cap: 0.60,
     expectedEndgame: 0.48,
     k: 0.00161,
@@ -175,6 +179,7 @@ export const ESSENCE_CURVE_CONFIG: Record<EssenceStatConfig["id"], EssenceStatCo
   damage: {
     id: "damage",
     label: "Organ Power",
+    description: "More damage from every organ, on every hit.",
     cap: 0.40,
     expectedEndgame: 0.32,
     k: 0.00161,
@@ -182,6 +187,7 @@ export const ESSENCE_CURVE_CONFIG: Record<EssenceStatConfig["id"], EssenceStatCo
   thrust: {
     id: "thrust",
     label: "Hydro Thrust",
+    description: "Swim faster. Dashes are not affected.",
     cap: 0.20,
     expectedEndgame: 0.16,
     k: 0.00161,
@@ -189,6 +195,7 @@ export const ESSENCE_CURVE_CONFIG: Record<EssenceStatConfig["id"], EssenceStatCo
   dashCooldown: {
     id: "dashCooldown",
     label: "Dash Recovery",
+    description: "Dash and step charges come back sooner.",
     cap: 0.30,
     expectedEndgame: 0.24,
     k: 0.00161,
@@ -197,6 +204,7 @@ export const ESSENCE_CURVE_CONFIG: Record<EssenceStatConfig["id"], EssenceStatCo
   staggerPower: {
     id: "staggerPower",
     label: "Stagger Impact",
+    description: "Hits fill the boss's stagger bar faster. A full bar topples it.",
     cap: 0.40,
     expectedEndgame: 0.32,
     k: 0.00161,
@@ -204,6 +212,7 @@ export const ESSENCE_CURVE_CONFIG: Record<EssenceStatConfig["id"], EssenceStatCo
   organCooldown: {
     id: "organCooldown",
     label: "Organ Cadence",
+    description: "Organs recharge sooner, so you can use them more often.",
     cap: 0.25,
     expectedEndgame: 0.20,
     k: 0.00161,
@@ -289,7 +298,7 @@ export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
     dashMaxCharges: 1,
     dashDistancePx: 90,
     dashDurationTicks: 7,  // 0.117s
-    dashIframeTicks: 9,    // 0.150s
+    dashIframeTicks: 12,   // 0.200s
     dashCooldownTicks: 90, // 1.50s
     dashStrikeWindowTicks: 0,
     guard: {
@@ -376,15 +385,16 @@ export const SIM_CONFIG = {
   lungeArmorPierceFrac: 0.65,
 
   // Weapon counters after a perfect parry
-  counterSpikeDamage: 44,
+  counterSpikeDamage: 51,
   counterSpikeArmorPierceFrac: 0.65,
-  counterGrinderDamage: 30,
+  counterGrinderDamage: 35,
   counterGrinderGuardFill: 80,            // Added straight to a guard meter
-  counterMaulDamage: 34,
+  counterMaulDamage: 39,
   counterMaulStagger: 26,
   counterMaulRadius: 150,
-  counterSpitterDamage: 36,
+  counterSpitterDamage: 41,
   counterSpitterReachPx: 190,
+  boltParryStagger: 9,                    // A perfectly parried bolt, whatever the weapon
 
   // Positional slop correction (Baumgarte-style)
   positionSlop: 0.2,
@@ -407,6 +417,7 @@ export const SIM_CONFIG = {
 
   // Boss Design Rules Constants (enforced by sim:check)
   bossMinTellNormalTicks: 36,     // 600ms
+  normalTellMult: 1.1,            // Normal winds up slower than the written tellTicks
   bossMinTellNightmareTicks: 27,  // 450ms
   bossMinRecoveryTicks: 48,       // 800ms
   bossBreakableRegrowTicks: 20 * 60,
@@ -454,7 +465,7 @@ export const SIM_CONFIG = {
   rimHazardCooldownTicks: 45,
   rimHazardReboundSpeed: 310,
   /** HP of a part that regrows so hunters can break it to interrupt a move. */
-  interruptPartRegrowFrac: 0.5,
+  interruptPartRegrowFrac: 0.63,
 
   // Rank, Item Level, Apex & Netcode Constants
   ilvlPowerBonusPerStep: 0.12,
@@ -498,9 +509,9 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     recipeParts: ["PINCER_BLADE"],
     slot: "WEAPON",
     role: "Burst Melee",
-    keybindHint: "Contact · LMB thrust",
+    keybindHint: "Hits on contact · hold LMB to thrust",
     description:
-      "Calcified horn that hits harder the faster you move. Ram it in, or press the weapon button to thrust for extra reach. Perfect parry: a riposte thrust that pierces armor.",
+      "Calcified horn that hits by itself on contact, harder the faster you move. Holding the weapon button adds thrusts with extra reach. Perfect parry: a riposte thrust that pierces armor.",
     rankPhysicalDesc: [
       "R2: +18% longer spike",
       "R3: +36% longer spike & faster strikes",
@@ -522,7 +533,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     recipeParts: ["CRUSHER_CLAW"],
     slot: "GUARD",
     role: "Baseline Guard",
-    keybindHint: "RMB guard & parry",
+    keybindHint: "RMB or R: guard and parry",
     description:
       "Carapace guard that makes parrying forgiving: a longer good-parry window and more damage stopped by good parries and held guards.",
     rankPhysicalDesc: [
@@ -573,7 +584,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     role: "Guard Breaker",
     keybindHint: "Hold LMB, release to slam",
     description:
-      "A crab claw on a haft. Hold to raise it and release to slam the ground in front of you: slow, with huge stagger. Fills guard meters fastest. Perfect parry: a ground-slam shockwave.",
+      "A crab claw on a haft. Hold to raise it, which slows you down, and release to slam the marked circle: huge stagger. Fills guard meters fastest. Perfect parry: a ground-slam shockwave.",
     rankPhysicalDesc: ["R2: +14% wider slam", "R3: +28% wider slam & 15% faster wind-up"],
     accentColor: "#d97706",
     mass: 6.5,
@@ -582,6 +593,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     cooldownTicks: 40,
     guardFillMult: 1.8,
     maulChargeTicks: 42,
+    chargeMoveSpeedMult: 0.55,
     maulReachPx: 46,
     maulSlamRadius: 58,
     maulMinDamage: 16,
@@ -599,7 +611,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     recipeParts: ["CLAMP_TOOTH", "PINCER_BLADE"],
     slot: "GUARD",
     role: "Riposte Guard",
-    keybindHint: "RMB guard & parry",
+    keybindHint: "RMB or R: guard and parry",
     description:
       "A small barbed guard for exact timing: the perfect-parry window is shorter, but the counter it earns hits twice as hard.",
     rankPhysicalDesc: ["R2: counters deal 2.35x damage", "R3: counters deal 2.7x damage"],
@@ -863,6 +875,6 @@ export const ECONOMY_CONFIG = {
   essencePerBreakOnWipe: 10,
   essenceTierMult: [1, 1.6, 2.4],
   essencePerMaterial: { SHARD: 4, PART: 10, RARE: 40 },
-  essenceCeilingBase: 0.1,
-  essenceCeilingPerClear: 0.1,
+  /** Share of each stat's cap that can be reached after clearing 0, 1, 2 and 3 whole tiers. */
+  essenceCeilingByTiersCleared: [0.25, 0.5, 0.75, 1],
 } as const;

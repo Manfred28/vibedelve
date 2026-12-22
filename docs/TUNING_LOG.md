@@ -293,3 +293,23 @@ Pylon Relocate was a random pick, so the Siphon left at moments unrelated to wha
 - Blister Pop and Thermal Vent damage `24%` → `20%`. They caused most of Bastion's losses on Hard and Nightmare, and Lancer dodges both.
 - Gap after a jump: Normal Bastion `313` → `542` px, Lancer `434` → `684` px. Time to close: `0.7–1.1s` → `1.6–2.1s` on Normal, up to `4s` for Bastion on Hard.
 - Result: `8–10` wins of 10 for each class on every tier, tuning and holdout. Full gate passes.
+
+### After V2 — First playtest
+Changes from the first human playtest. Each line gives the reason, then old → new.
+
+- **Wind-ups too short on Normal:** `normalTellMult` `1.0` → `1.1` for every boss and escort. Hard and Nightmare unchanged.
+- **First part break too slow:** part HP `-20%` (crab `13% / 10%` → `10.4% / 8%`, Siphon and Angler `11%` → `8.8%`). Regrown parts used to come back at 80% HP and now come back full, so only the first break changes. The Lure's HP during Abyssal Maw is kept by raising `interruptPartRegrowFrac` `0.5` → `0.63`.
+- **Burrow Charge hit nobody in its path (bug):** the solid body reached hunters before the hitbox and pushed them along. Measured `0` hits in 210 placements, now every spot in the lane hits. The hitbox now starts at the crab's front edge and counts part of the hunter's radius, as other lanes do.
+- **Riposte:** weapon counters about `+15%`: spike `44` → `51`, grinder `30` → `35`, maul `34` → `39`, spitter `36` → `41`.
+- **Bastion step:** untouchable for `9` → `12` ticks (200ms).
+- **Crusher Maul:** `55%` swim speed while charging, and the slam circle is drawn on the floor.
+- **Essence ceiling:** `10%` per clear → `25 / 50 / 75 / 100%` after 0, 1, 2 and 3 full tiers.
+- **Wipes:** broken-part materials kept → lost. Essence on a wipe is unchanged.
+- **Slipstream:** cleared every projectile near a dash → fills momentum for `2s` after any dodge (B: `4s`); A returns only the first projectile per dash.
+- **Siphon:** covering fire is replaced by the Suppressing Volley, `250` ticks of bolts that always follow a relocation.
+  - Turn rate `34 / 40 / 44` → `26 / 28 / 30`°/s: at the first values a hunter circling at 260px gained only 70° over a whole volley.
+  - Bolt damage `8%` on every tier → `8 / 7 / 4.5%`. At `8%` with two barrels, volleys cost Bastion 1.8 health bars per Nightmare fight and it won `0/10`.
+  - Blister Pop weight `4.6` → `2.4`, cooldown `120` → `420`, damage `20%` → `18%`. Creeping Barrage weight `2.9` → `2.4`, cooldown `175` → `420`.
+  - Shell `24%` → `36%`, rear `1.5×` → `1.35×`, HP `2450` → `2850`: circling gave Lancer long free time on the rear (94s Normal) while Bastion needed 287s on Hard.
+  - Breakaway after `360 / 480 / 480` → `480 / 660 / 660` ticks. A perfectly parried bolt adds `9` stagger.
+- **Crab Nightmare HP** `2.75×` → `2.86×`: parts break sooner, and one Lancer cell ended 1s under its floor.

@@ -14,9 +14,11 @@ import {
   parseMaterialKey,
 } from "./materials.ts";
 import { SeededPRNG } from "./prng.ts";
+import { SKILL_ROWS } from "./skills.ts";
 import type {
   BossDifficulty,
   BossId,
+  CoreBodyPlanId,
   EssenceStatId,
   HuntResult,
   MaterialId,
@@ -27,6 +29,8 @@ import type {
   OwnedOrgan,
   PlayerProfile,
 } from "./types.ts";
+
+const DIFFICULTIES: readonly BossDifficulty[] = ["NORMAL", "HARD", "NIGHTMARE"];
 
 // ============================================================================
 // Hunt rewards
@@ -44,13 +48,14 @@ export function rollHuntRewards(options: {
   victory: boolean;
   breaksByPart: Readonly<Record<string, number>>;
   durationSec: number;
-  firstClears: readonly string[];
+  body: CoreBodyPlanId;
+  clears: Pick<PlayerProfile, "firstClears" | "clearsByBody">;
 }): HuntResult {
-  const { bossId, difficulty, victory, breaksByPart, durationSec } = options;
+  const { bossId, difficulty, victory, breaksByPart, durationSec, body, clears } = options;
   const breaksAchieved = Object.values(breaksByPart).reduce((a, b) => a + b, 0);
-  const base = { victory, bossId, difficulty, durationSec, breaksAchieved };
+  const base = { victory, bossId, difficulty, durationSec, breaksAchieved, body };
   if (bossId === "TRAINING_DUMMY") {
-    return { ...base, essenceEarned: 0, isFirstClear: false, materials: [] };
+    return { ...base, essenceEarned: 0, isFirstClear: false, isFirstClearForBody: false, materials: [] };
   }
 
   const cfg = ECONOMY_CONFIG;
@@ -61,12 +66,12 @@ export function rollHuntRewards(options: {
     if (count > 0) materials.push({ id, tier, count, note });
   };
 
+  // Materials need a kill. A wipe only pays Essence.
+  const parts = victory ? BOSS_SPECS[bossId].breakables : [];
   if (victory) add(getShardOf(bossId), cfg.shardsPerKill);
-  const parts = BOSS_SPECS[bossId].breakables;
   for (const part of parts) {
     const breaks = Math.max(0, Math.floor(breaksByPart[part.id] ?? 0));
     add(getPartMaterial(part.id, "PART")!, breaks);
-    if (!victory) continue;
     let lucky = 0;
     for (let i = 0; i < breaks; i++) {
       if (prng.next() < cfg.rareChancePerBreak) lucky++;
@@ -78,12 +83,13 @@ export function rollHuntRewards(options: {
       isGuaranteed ? `${cfg.breaksForRare} breaks` : "Lucky find"
     );
   }
-  if (victory && difficulty === "NIGHTMARE" && parts.length > 0) {
+  if (difficulty === "NIGHTMARE" && parts.length > 0) {
     const part = parts[prng.int(0, parts.length - 1)];
     add(getPartMaterial(part.id, "RARE")!, 1, "Nightmare trophy");
   }
 
-  const isFirstClear = victory && !options.firstClears.includes(`${bossId}:${difficulty}`);
+  const clearKey = `${bossId}:${difficulty}`;
+  const isFirstClear = victory && !clears.firstClears.includes(clearKey);
   const essence = victory
     ? cfg.essencePerKill + breaksAchieved * cfg.essencePerBreak + (isFirstClear ? cfg.essenceFirstClear : 0)
     : cfg.essencePerWipe + breaksAchieved * cfg.essencePerBreakOnWipe;
@@ -91,6 +97,7 @@ export function rollHuntRewards(options: {
     ...base,
     essenceEarned: Math.round(essence * cfg.essenceTierMult[tier - 1]),
     isFirstClear,
+    isFirstClearForBody: victory && !clears.clearsByBody[body].includes(clearKey),
     materials,
   };
 }
@@ -231,10 +238,14 @@ export function convertMaterial(profile: PlayerProfile, key: string, count: numb
 // Essence ceilings
 // ============================================================================
 
-/** Share of each stat's cap that can be reached. Every first clear raises it: 40% after Normal, 70% after Hard. */
+/** Tiers with every boss cleared, 0..3. */
+export function countTiersCleared(firstClears: readonly string[]): number {
+  return DIFFICULTIES.filter((d) => SKILL_ROWS.every((bossId) => firstClears.includes(`${bossId}:${d}`))).length;
+}
+
+/** Share of each stat's cap that can be reached. Clearing all bosses of a tier raises it. */
 export function getEssenceCeilingFrac(firstClears: readonly string[]): number {
-  const cfg = ECONOMY_CONFIG;
-  return Math.min(1, cfg.essenceCeilingBase + firstClears.length * cfg.essenceCeilingPerClear);
+  return ECONOMY_CONFIG.essenceCeilingByTiersCleared[countTiersCleared(firstClears)];
 }
 
 /** Essence at which a stat reaches its current ceiling. */

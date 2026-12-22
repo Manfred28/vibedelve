@@ -3,7 +3,7 @@ import type { OrganIlvl, SlotBinding } from "../sim/types.ts";
 /** How each slot button is written in the UI. */
 export const BINDING_LABELS: Readonly<Record<SlotBinding, string>> = {
   LMB: "LMB",
-  RMB: "RMB",
+  RMB: "RMB/R",
   Q: "Q",
   E: "E",
 };

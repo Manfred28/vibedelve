@@ -177,27 +177,43 @@ function drawRingTelegraph(
     ctx.arc(0, 0, Math.max(1, r), 0, Math.PI * 2);
   };
 
-  if (t.stage !== "ACTIVE") {
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.3)";
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([10, 12]);
-    circle(t.radius);
-    ctx.stroke();
-    ctx.setLineDash([]);
+  // The wave reaches this far, plus half its own width
+  const reach = t.radius + (t.ringWidth ?? 52) * 0.5;
+  ctx.strokeStyle = "rgba(4, 11, 18, 0.55)";
+  ctx.lineWidth = 8;
+  circle(reach);
+  ctx.stroke();
+  ctx.strokeStyle = style.color;
+  ctx.lineWidth = 3.6;
+  ctx.stroke();
+  ctx.lineWidth = 1.8;
+  circle(reach - 11);
+  ctx.stroke();
 
-    // The double ring marks where the wave starts, and the arc fills until it launches
-    ctx.strokeStyle = rgba(style.color, 0.55);
-    ctx.lineWidth = 2.6;
-    circle(launchRadius - 7);
+  if (t.stage !== "ACTIVE") {
+    ctx.fillStyle = rgba(style.color, 0.1);
+    circle(reach);
+    ctx.fill();
+    // The fill reaches the outer border exactly when the wave launches
+    ctx.fillStyle = rgba(style.color, 0.2);
+    circle(reach * progress);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+    ctx.lineWidth = 2.4;
     ctx.stroke();
-    circle(launchRadius + 7);
-    ctx.stroke();
+
+    // The bold ring marks where the wave starts, and the arrows which way it runs
     ctx.strokeStyle = progress > 0.82 ? "#ffffff" : style.color;
-    ctx.lineWidth = 7;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.arc(0, 0, launchRadius, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
+    ctx.lineWidth = 6;
+    circle(launchRadius);
     ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const r = launchRadius + 24 + ((timeSec * 110) % 90);
+      drawChevron(ctx, Math.cos(a) * r, Math.sin(a) * r, a, 9);
+    }
   } else {
     const radius = t.currentRadius ?? t.radius * progress;
     const half = (t.ringWidth ?? 52) * 0.5;
@@ -235,6 +251,73 @@ function drawRingTelegraph(
       ctx.restore();
     }
   }
+}
+
+/** The lane a boss sprays with bolts. Kept faint: the bolts do the damage, not the lane. */
+function drawFiringLane(ctx: CanvasRenderingContext2D, t: BossTelegraph, style: TelegraphStyle, timeSec: number): void {
+  const length = t.length ?? t.radius;
+  const half = (t.width ?? 72) * 0.5;
+  const isTell = t.stage !== "ACTIVE";
+  ctx.save();
+  ctx.rotate(t.angle);
+  const fade = ctx.createLinearGradient(0, 0, length, 0);
+  fade.addColorStop(0, rgba(style.color, 0.26));
+  fade.addColorStop(1, rgba(style.color, 0.03));
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, -half, length, half * 2);
+  if (isTell) {
+    ctx.fillStyle = rgba(style.color, 0.22);
+    ctx.fillRect(0, -half, length * t.progress, half * 2);
+  }
+  ctx.strokeStyle = rgba(style.color, 0.85);
+  ctx.lineWidth = 3;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(0, side * half);
+    ctx.lineTo(length, side * half);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = "round";
+  for (let x = (timeSec * (isTell ? 120 : 320)) % 90; x < length - 20; x += 90) drawChevron(ctx, x, 0, 0, half * 0.3);
+  ctx.restore();
+  // How much of the volley is left
+  if (!isTell) {
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 40, -Math.PI / 2, -Math.PI / 2 + (1 - t.progress) * Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.save();
+  ctx.translate(Math.cos(t.angle) * 190, Math.sin(t.angle) * 190);
+  drawShieldGlyph(ctx, 18, style.color);
+  ctx.restore();
+}
+
+/** Where a player's charged slam will land, filling up with the charge. */
+export function drawSlamMark(
+  ctx: CanvasRenderingContext2D,
+  area: { x: number; y: number; radius: number },
+  chargeFrac: number
+): void {
+  const isFull = chargeFrac >= 1;
+  ctx.save();
+  ctx.translate(area.x, area.y);
+  ctx.fillStyle = `rgba(226, 232, 240, ${isFull ? 0.3 : 0.18})`;
+  ctx.beginPath();
+  ctx.arc(0, 0, area.radius * chargeFrac, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(4, 11, 18, 0.5)";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(0, 0, area.radius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = isFull ? "#ffffff" : "rgba(226, 232, 240, 0.8)";
+  ctx.lineWidth = isFull ? 3.4 : 2;
+  if (!isFull) ctx.setLineDash([7, 6]);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawGrabTether(ctx: CanvasRenderingContext2D, t: BossTelegraph, timeSec: number): void {
@@ -372,7 +455,8 @@ export function drawBossTelegraphs(
     ctx.save();
     ctx.translate(t.x, t.y);
     if (t.isPulling) drawPull(ctx, t, timeSec);
-    if (t.shape === "TETHER") drawGrabTether(ctx, t, timeSec);
+    if (t.isFiringLane) drawFiringLane(ctx, t, style, timeSec);
+    else if (t.shape === "TETHER") drawGrabTether(ctx, t, timeSec);
     else if (t.answer === "BREAK_ORGAN") drawArenaCharge(ctx, t, style, timeSec);
     else if (t.safeRadius !== undefined) drawSafeRingBlast(ctx, t, style, timeSec);
     else if (t.shape === "RING") drawRingTelegraph(ctx, t, style, timeSec);

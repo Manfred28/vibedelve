@@ -65,6 +65,14 @@ export function getCreatureThrustMultiplier(body: CreatureEntity): number {
   return mult;
 }
 
+/** Raising a heavy weapon slows its owner. */
+function getWeaponChargeMoveMult(body: CreatureEntity): number {
+  const charging = body.organs.find(
+    (o) => o.charge && ORGAN_SPECS[o.node.organId].chargeMoveSpeedMult !== undefined
+  );
+  return charging ? ORGAN_SPECS[charging.node.organId].chargeMoveSpeedMult! : 1;
+}
+
 export function computeEffectiveDashParams(body: CreatureEntity): {
   distancePx: number;
   durationTicks: number;
@@ -744,7 +752,7 @@ export function applyCoreControlForces(
       ? (getGuardParams(body)?.moveSpeedMult ?? 1)
       : body.lungeChargeTicks > 0
       ? SIM_CONFIG.lungeChargeMoveSpeedMult
-      : 1.0;
+      : getWeaponChargeMoveMult(body);
 
   if (scheme === "TANK") {
     const throttle = Math.max(-1, Math.min(1, input.throttle));

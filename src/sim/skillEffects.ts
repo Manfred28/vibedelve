@@ -34,6 +34,7 @@ export function createSkillState(skills: readonly SkillId[]): SkillState {
     dashedAtBoss: false,
     dashedFromFront: false,
     fullMomentumTicks: 0,
+    slipstreamReady: false,
     slipFreeCooldown: 0,
     lastBreathUses: skills.includes("last_breath") ? 1 : 0,
     lastBreathRecharge: 0,
@@ -136,6 +137,7 @@ export function noteDashStarted(
   const s = body.skillState;
   const boss = sim.getBoss();
   s.ticksSinceDash = 0;
+  s.slipstreamReady = hasSkill(body, "slipstream:A");
   s.dashedAtBoss = Boolean(boss?.alive && isDashTowards(body, input, boss));
   s.dashedFromFront = Boolean(boss?.alive && !isBehindBoss(body, boss));
   if (s.dashedAtBoss && hasSkill(body, "hunters_line:A")) {
@@ -192,6 +194,10 @@ export function noteEvade(sim: ArenaSimulation, body: CreatureEntity, attacker?:
   const stats = sim.matchStats.get(body.id);
   if (stats) stats.perfectDodges++;
   sim.emitCue("DASH_EVADE", body.x, body.y, 1.15, body.coreRadius + 24, "#38bdf8", "EVADED!", body.id, attacker?.id);
+  if (hasSkill(body, "slipstream")) {
+    const ticks = hasSkill(body, "slipstream:B") ? C.slipstreamLongTicks : C.slipstreamMomentumTicks;
+    body.skillState.fullMomentumTicks = Math.max(body.skillState.fullMomentumTicks, ticks);
+  }
   if (body.dashCharges <= 0 && hasSkill(body, "third_wind:B")) {
     body.skillState.speedTicks = C.thirdWindSpeedTicks;
   }
@@ -324,17 +330,11 @@ export function reflectProjectile(
   sim.emitCue("PROJECTILE_DEFLECT", p.x, p.y, 1.1, p.radius + 20, SKILL_COLOR, "REFLECTED!", by.id);
 }
 
-/** Slipstream: a dashing player clears projectiles near them. Returns true if it is gone. */
+/** Slipstream A: the first projectile a dashing player passes flies back at the boss. */
 export function trySlipstream(sim: ArenaSimulation, body: CreatureEntity, p: ProjectileEntity): boolean {
-  if (body.dashActiveTicks <= 0 || !hasSkill(body, "slipstream")) return false;
+  if (body.dashActiveTicks <= 0 || !body.skillState.slipstreamReady) return false;
   if (Math.hypot(p.x - body.x, p.y - body.y) > body.coreRadius + p.radius + C.deflectRadiusPx) return false;
-  if (hasSkill(body, "slipstream:B")) {
-    body.skillState.fullMomentumTicks = C.slipstreamMomentumTicks;
-  }
-  if (hasSkill(body, "slipstream:A")) {
-    reflectProjectile(sim, p, body);
-    return false;
-  }
-  sim.emitCue("PROJECTILE_DEFLECT", p.x, p.y, 0.9, p.radius + 14, SKILL_COLOR, undefined, body.id);
+  body.skillState.slipstreamReady = false;
+  reflectProjectile(sim, p, body);
   return true;
 }

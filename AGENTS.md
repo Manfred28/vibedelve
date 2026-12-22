@@ -24,7 +24,7 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 
 1. **Boss file first.** Each boss has `docs/bosses/<boss>.md`, written before its code and updated with it. [`carapace-tyrant.md`](docs/bosses/carapace-tyrant.md) is the reference example.
 2. **Where things live.** Data in `src/sim/bosses/<boss>.ts`, art in `src/render/bosses/<boss>.ts`. Shared logic in `src/sim/bossController.ts` (targeting, move selection, stage machine) and `src/sim/bossHits.ts` (hit shapes, defense, grabs). Escorts in `src/sim/minorEnemyController.ts`.
-3. **No boss or move ids in shared code.** Express boss-specific behavior as fields on `BossSpec` / `BossMoveSpec` (e.g. `guard`, `skitter`, `isSignature`, `comboFollowUpMoveIdIfBehind`) so any boss can use it. What Hard and Nightmare change goes in `BossSpec.tiers`; read a boss through `getBossSpec(id, difficulty, phase)`. `TRAINING_DUMMY` is the only exception.
+3. **No boss or move ids in shared code.** Express boss-specific behavior as fields on `BossSpec` / `BossMoveSpec` (e.g. `guard`, `skitter`, `isSignature`, `comboFollowUpMoveIdIfBehind`) so any boss can use it. What Hard and Nightmare change goes in `BossSpec.tiers`; read a boss through `getBossSpec(id, difficulty, phase)`, and a wind-up through `getTellTicks(move, difficulty)`: Normal is 1.1× the written `tellTicks`. `TRAINING_DUMMY` is the only exception.
 4. **Design against availability.** A tier may only rely on organs the ledger in [`docs/ORGANS.md`](docs/ORGANS.md) says the player can have.
 5. **Determinism.** Move weights, cooldowns, targeting and loot use `SeededPRNG`. Never `Math.random()` or `Date.now()` in `src/sim/`.
 
@@ -42,13 +42,13 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
    - Every `OrganId` must document its explicit PvE role in `ORGAN_SPECS[id].description`.
    - New profiles own `BONE_SPIKE`, `JET_FLAGELLA` and `CHITIN_PLATE`. The hub only equips crafted organs. A profile holds at most one of each organ.
 4. **Crafting** (`src/sim/economy.ts`, costs in `ECONOMY_CONFIG`, materials in `src/sim/materials.ts`):
-   - A kill gives shards, every part break gives that part's material, and three breaks of one part in a fight guarantee its rare. Rewards are rolled per player from shared break counts.
+   - Materials need a kill; a wipe only pays Essence. A kill gives shards, every part break gives that part's material, and three breaks of one part in a fight guarantee its rare. Rewards are rolled per player from shared break counts.
    - **Rank (1–3)** changes how an organ works, not just its numbers. **Item level (1–3)** is the tier its materials came from, `+12%` per level. **Apex** needs Rank 3 and rares, and adds the boss's trait (`APEX_TRAITS`).
-   - Essence stats stop at a ceiling set by first clears: 40% after Normal, 70% after Hard, 100% after Nightmare.
+   - Essence stats stop at a ceiling set by first clears: 25% at the start, then 50%, 75% and 100% once every boss of Normal, Hard and Nightmare is beaten.
    - Bot gear comes from `src/verify/gearProfiles.ts`, which replays hunts through these rules. Never type gear in by hand.
 5. **Parry:** every damaging boss and minor-enemy move declares `parryable`, and its telegraph style is derived from it (`src/sim/telegraphStyle.ts`). Yellow `#F0E442` means parryable and is used for nothing else. Timing lives in `CORE_BODY_PLANS.BASTION.guard`; read it through `getGuardParams`.
 6. **Persistence, Skills & Migrations:** Player profile lives in `localStorage` under a versioned schema with pure migration functions tested for every historical version. When an organ or body is cut, migration refunds it instead of silently dropping it.
-7. **Skills:** one row per boss and class, opened by its Normal clear, holding one of two nodes. Hard and Nightmare clears each allow one of the node's two modifiers. Data and text in `src/sim/skills.ts`, behavior in `src/sim/skillEffects.ts`, one check per node in `src/verify/skillChecks.ts`.
+7. **Skills:** one row per boss and class, opened by that class's own Normal clear (`clearsByBody`), holding one of two nodes. Hard and Nightmare clears each allow one of the node's two modifiers. Data and text in `src/sim/skills.ts`, behavior in `src/sim/skillEffects.ts`, one check per node in `src/verify/skillChecks.ts`.
 
 ---
 

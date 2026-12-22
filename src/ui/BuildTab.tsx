@@ -138,7 +138,7 @@ const HunterPreview: React.FC<{
         const ly = y + Math.sin(out) * (radius + 20);
         ctx.fillStyle = "rgba(4, 11, 18, 0.85)";
         ctx.beginPath();
-        ctx.roundRect(lx - 19, ly - 11, 38, 22, 6);
+        ctx.roundRect(lx - 24, ly - 11, 48, 22, 6);
         ctx.fill();
         ctx.fillStyle = selected ? "#cffafe" : "#cbd5e1";
         ctx.font = '700 12px "JetBrains Mono", monospace';
@@ -384,7 +384,7 @@ export const BuildTab: React.FC<BuildTabProps> = ({
                     : "bg-[#091826]/70 border-slate-800 hover:border-slate-600"
                 }`}
               >
-                <span className="w-10 h-8 rounded-lg bg-slate-950 border border-slate-700 flex items-center justify-center font-mono text-[11px] font-bold text-slate-200 shrink-0">
+                <span className="w-12 h-8 rounded-lg bg-slate-950 border border-slate-700 flex items-center justify-center font-mono text-[11px] font-bold text-slate-200 shrink-0">
                   {BINDING_LABELS[h.binding]}
                 </span>
                 <span className="min-w-0 flex-1">

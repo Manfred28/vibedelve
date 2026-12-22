@@ -24,6 +24,7 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
         weight: 1,
         cooldownTicks: 120,
         tellTicks: 42,          // 700ms (>=600ms)
+        hardTellTicks: 42,
         nightmareTellTicks: 30, // 500ms (>=450ms)
         activeTicks: 8,
         recoveryTicks: 54,      // 900ms (>=800ms)
@@ -55,6 +56,7 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
         weight: 1,
         cooldownTicks: 125,
         tellTicks: 44,          // 733ms
+        hardTellTicks: 44,
         nightmareTellTicks: 32, // 533ms
         activeTicks: 10,
         recoveryTicks: 54,      // 900ms
@@ -85,6 +87,7 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
         weight: 1,
         cooldownTicks: 135,
         tellTicks: 42,          // 700ms
+        hardTellTicks: 42,
         nightmareTellTicks: 30, // 500ms
         activeTicks: 22,
         recoveryTicks: 52,      // 867ms

@@ -245,8 +245,6 @@ export class ArenaSimulation {
   bossForcedFollowUpId: string | null = null;
   /** @internal */ bossProwlSide = 1;
   /** @internal */ bossProwlTurnTicks = 120;
-  /** @internal */ bossFireCooldownTicks = 60;
-  /** @internal */ bossArrivalBurstsLeft = 0;
   /** @internal */ bossComboCooldownTicks = 0;
   /** @internal */ queuedBossMoveId: string | null = null;
   /** @internal */ threatByPlayerId = new Map<number, number>();
@@ -600,7 +598,6 @@ export class ArenaSimulation {
       challengerId: null,
       challengeTicks: 0,
       seabedHazards: [],
-      fireWindupTicks: 0,
       crowdedFrac: 0,
       rimCreepPx: 0,
     };
@@ -1826,8 +1823,7 @@ export class ArenaSimulation {
     if (!owner?.alive) return true;
     const players = this.creatures.filter((c) => c.isPlayer && c.alive && !c.downed);
     for (const target of players) {
-      if (trySlipstream(this, target, p)) return true;
-      if (p.ownerCreatureId === target.id) return false;
+      if (trySlipstream(this, target, p)) return false;
     }
     for (const target of players) {
       if (p.hitCreatureIds?.includes(target.id)) continue;

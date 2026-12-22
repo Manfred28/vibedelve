@@ -156,11 +156,14 @@ export function resolveBossMoveHits(
         const alongNow =
           (boss.x - sim.bossChargeOriginX) * dirX +
           (boss.y - sim.bossChargeOriginY) * dirY;
-        const halfLaneW = (move.width ?? 112) * 0.5;
+        // The body is solid and pushes hunters ahead of it, so its front edge has to be what hits
+        const hurtRadius = target.coreRadius * 0.55;
+        const halfLaneW = (move.width ?? 112) * 0.5 + hurtRadius;
+        const frontReach = boss.coreRadius + target.coreRadius + 8;
         if (
           perpTarget <= halfLaneW &&
           alongTarget >= Math.max(0, Math.min(alongPrev, alongNow) - 24) &&
-          alongTarget <= Math.min(effRadius, Math.max(alongPrev, alongNow) + 28)
+          alongTarget <= Math.min(effRadius + hurtRadius, Math.max(alongPrev, alongNow) + frontReach)
         ) {
           overlaps = true;
         }

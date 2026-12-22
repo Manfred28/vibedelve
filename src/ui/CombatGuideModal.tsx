@@ -34,6 +34,7 @@ const REGROW_SEC = sec(SIM_CONFIG.bossBreakableRegrowTicks);
 const TAIL_DWELL_SEC = sec(getMove(CARAPACE_TYRANT_SPEC, "carapace_tail_slam").minBehindTicks!, 1);
 const FORTRESS_SEC = sec(getBossSpec("CARAPACE_TYRANT", "NIGHTMARE", 2).moves.find((m) => m.fortress)!.nightmareTellTicks!);
 const ERUPTION_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_caldera_eruption").tellTicks, 1);
+const VOLLEY_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_suppressing_volley").activeTicks);
 const MAW_SEC = sec(getMove(ABYSSAL_ANGLER_SPEC, "angler_abyssal_maw").tellTicks, 1);
 const BOSSES = [CARAPACE_TYRANT_SPEC, SIEGE_SIPHON_SPEC, ABYSSAL_ANGLER_SPEC];
 const BEST_REAR_MULT = Math.max(...BOSSES.map((b) => b.weakPointDamageMult));
@@ -74,7 +75,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     title: "Lancer Flanks, Bastion Parries",
     category: "CLASSES",
     icon: Shield,
-    summary: `Lancer has a weapon, two mobility organs and one ability, and wins by being where the boss is not looking. Bastion has a weapon, a guard and two abilities, and stands its ground. Press right-click just before a yellow attack lands: up to ${ms(GUARD.perfectTicks)}ms early is perfect, and your weapon strikes back. Up to ${ms(GUARD.goodTicks)}ms early is good, and takes off ${pct(GUARD.goodDamageReduction)} of the damage.`,
+    summary: `Lancer has a weapon, two mobility organs and one ability, and wins by being where the boss is not looking. Bastion has a weapon, a guard and two abilities, and stands its ground. Press right-click or R just before a yellow attack lands: up to ${ms(GUARD.perfectTicks)}ms early is perfect, and your weapon strikes back. Up to ${ms(GUARD.goodTicks)}ms early is good, and takes off ${pct(GUARD.goodDamageReduction)} of the damage.`,
     lookFor: "The attacker flashes yellow when a perfect parry is possible. After a good parry, the health you lost turns grey.",
     howToUse: `Deal damage within ${sec(SIM_CONFIG.rallyWindowTicks)}s to win grey health back. A press that stops nothing locks your guard for ${sec(GUARD.whiffLockoutTicks, 1)}s. Holding the guard only blocks ${pct(GUARD.heldDamageReduction)}.`,
     stats: `Perfect ${ms(GUARD.perfectTicks)}ms · Good ${ms(GUARD.goodTicks)}ms`,
@@ -118,13 +119,12 @@ const GUIDE_ENTRIES: GuideEntry[] = [
   {
     id: "siphon",
     tab: "Siphon",
-    title: "Siege Siphon: Close In and Stay",
+    title: "Siege Siphon: Circle the Guns",
     category: "BOSS 2",
     icon: Flame,
-    summary:
-      "It stands still and shoots at anyone out of reach, even while it recovers from an attack. Next to it the guns are silent. When you stay close for long, it jumps to a far pylon and shoots as you chase it.",
-    lookFor: "The ring on its green clamp fills up before it jumps away: save a dash. The barrels glow white just before a burst. They fly to where you were, so swim sideways. On Nightmare they aim ahead of you, so turn.",
-    howToUse: "Bastion can parry the shots back. Breaking the clamp keeps it from leaving. Breaking the Mortar Battery silences the guns. Both regrow.",
+    summary: `When you stay close for long, it jumps to a far pylon and opens fire for ${VOLLEY_SEC}s. The spray follows you, but it turns slowly: circle it instead of rushing in, and you reach its soft rear while it is still firing at where you were.`,
+    lookFor: "The ring on its green clamp fills up before it jumps away. The yellow lane shows where the shots go, and the white ring at the barrels how long they last.",
+    howToUse: "Bastion can parry each shot, and perfect parries add stagger. Breaking the Mortar Battery stops a volley at once. Breaking the clamp keeps it from leaving. Both regrow.",
     stats: `Hard: barrages leave hot pools · Nightmare: reach the calm ring around it within ${ERUPTION_SEC}s`,
   },
   {

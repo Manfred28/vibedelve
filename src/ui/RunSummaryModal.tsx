@@ -1,10 +1,11 @@
 import React from "react";
 import { Award, RotateCcw, Sparkles, Trophy, Undo2 } from "lucide-react";
-import { ALL_ORGAN_IDS, ORGAN_SPECS } from "../config.ts";
+import { ALL_ORGAN_IDS, CORE_BODY_PLANS, ORGAN_SPECS } from "../config.ts";
 import { BOSS_SPECS } from "../sim/bosses/registry.ts";
 import { canAfford, getCraftRecipe } from "../sim/economy.ts";
 import { MATERIAL_SPECS } from "../sim/materials.ts";
 import { getNextHunt } from "../sim/progression.ts";
+import { SKILL_ROWS } from "../sim/skills.ts";
 import type { HuntResult, PlayerProfile } from "../sim/types.ts";
 import { MaterialIcon } from "./MaterialIcon.tsx";
 import { TIER_LABELS } from "./slotLabels.ts";
@@ -29,6 +30,9 @@ export const RunSummaryModal: React.FC<RunSummaryModalProps> = ({
   const timeStr = `${mins}:${secs.toString().padStart(2, "0")}`;
 
   const nextHunt = result.isFirstClear ? getNextHunt(result.bossId, result.difficulty) : undefined;
+  const bodyName = CORE_BODY_PLANS[result.body].name;
+  // Hunts unlock in order, so the last boss's first clear completes its tier
+  const isTierDone = result.isFirstClear && result.bossId === SKILL_ROWS[SKILL_ROWS.length - 1];
   const craftable = ALL_ORGAN_IDS.filter((id) => {
     const owned = profile.organs[id];
     return (owned ? (["RANK", "LEVEL", "APEX"] as const) : (["CRAFT"] as const)).some((action) => {
@@ -85,15 +89,18 @@ export const RunSummaryModal: React.FC<RunSummaryModalProps> = ({
             </span>
           </div>
 
-          {result.isFirstClear && (
+          {(result.isFirstClear || result.isFirstClearForBody) && (
             <div className="p-3 rounded-xl bg-amber-500/12 border border-amber-400/40 flex items-start gap-2.5">
               <Award className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
               <div className="text-xs text-amber-100 leading-relaxed">
-                <span className="font-semibold">First clear.</span>{" "}
-                {result.difficulty === "NORMAL"
-                  ? `The ${bossSpec.name} skill row is open`
-                  : "You can add another skill modifier"}
-                , and every stat's Essence limit went up.
+                <span className="font-semibold">
+                  First clear{result.isFirstClear ? "" : ` with ${bodyName}`}.
+                </span>{" "}
+                {result.isFirstClearForBody &&
+                  (result.difficulty === "NORMAL"
+                    ? `${bodyName} can pick a ${bossSpec.name} skill.`
+                    : `${bodyName} can add another ${bossSpec.name} modifier.`)}
+                {isTierDone && ` All bosses beaten on ${result.difficulty.toLowerCase()}: every stat's Essence limit went up.`}
                 {nextHunt ? ` Next hunt: ${BOSS_SPECS[nextHunt.bossId].name}, ${nextHunt.difficulty.toLowerCase()}.` : ""}
               </div>
             </div>
@@ -103,7 +110,7 @@ export const RunSummaryModal: React.FC<RunSummaryModalProps> = ({
             <span className="text-xs font-semibold text-slate-400">Materials</span>
             {result.materials.length === 0 && (
               <p className="text-xs text-slate-300">
-                None this time. Broken parts give their material even when the hunt fails.
+                None. Materials need a kill; a failed hunt only gives Essence.
               </p>
             )}
             {result.materials.map((m) => (

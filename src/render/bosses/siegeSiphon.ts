@@ -1,3 +1,4 @@
+import { SIEGE_SIPHON_SPEC } from "../../sim/bosses/siegeSiphon.ts";
 import type { BossRuntimeState, CreatureEntity } from "../../sim/types.ts";
 import { drawBossBreakableOrgan } from "./carapaceTyrant.ts";
 
@@ -149,8 +150,9 @@ export function drawSiegeSiphonBoss(
             c.fillRect(br * 0.15, offY - 4, br * 0.88, 8);
             c.strokeRect(br * 0.15, offY - 4, br * 0.88, 8);
           }
-          // The barrels heat up before covering fire
-          const heat = Math.min(1, (bossState.fireWindupTicks ?? 0) / 30);
+          // The barrels glow while a volley winds up and fires
+          const isVolley = SIEGE_SIPHON_SPEC.moves.some((m) => m.id === bossState.activeMoveId && m.volley);
+          const heat = !isVolley || b.broken ? 0 : isTell ? tellProgress : isActive ? 1 : 0;
           if (heat > 0) {
             c.fillStyle = `rgba(255, 247, 237, ${(heat * 0.95).toFixed(2)})`;
             for (const offY of [-10, 0, 10]) {

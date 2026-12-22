@@ -46,7 +46,7 @@ function makeEmptyInput(scheme: ControlScheme): ControlInput {
  * - W/A/S/D or arrows: swim (forward and turn in Tank mode)
  * - Space or Shift: dash or step
  * - Left-click / J / Z: weapon slot
- * - Right-click / K / X: guard and parry on Bastion, ability slot on Lancer
+ * - Right-click / R / K / X: guard and parry on Bastion, ability slot on Lancer
  * - Q, E: the class's other two active slots
  */
 export function useKeyboardInput(
@@ -84,7 +84,7 @@ export function useKeyboardInput(
     const slotQ = p.has("KeyQ");
     const slotE = p.has("KeyE");
     const dash = p.has("Space") || p.has("ShiftLeft") || p.has("ShiftRight");
-    const keyAlt = p.has("KeyK") || p.has("KeyX");
+    const keyAlt = p.has("KeyR") || p.has("KeyK") || p.has("KeyX");
     const keyFire = p.has("KeyJ") || p.has("KeyZ");
 
     const isTank = scheme === "TANK";
@@ -191,6 +191,7 @@ export function useKeyboardInput(
         "KeyD",
         "KeyQ",
         "KeyE",
+        "KeyR",
         "ArrowUp",
         "ArrowDown",
         "ArrowLeft",

@@ -165,7 +165,8 @@ export function getGearProfile(
             BOSS_SPECS[hunt.bossId].breakables.map((b) => [b.id, BREAKS_PER_PART])
           ),
           durationSec: 150,
-          firstClears: profile.firstClears,
+          body,
+          clears: profile,
         });
         profile = applyHuntResult(profile, result);
       }

@@ -139,7 +139,7 @@ export function announceGoodParry(
   sim.tagLastCueParryLead(leadMs);
 }
 
-/** Guarding an enemy projectile. A perfect parry destroys it; there is nothing in reach to counter. */
+/** Guarding an enemy projectile. A perfect parry destroys it and adds a little stagger; nothing is in reach to counter. */
 export function resolveProjectileGuard(
   sim: ArenaSimulation,
   target: CreatureEntity,
@@ -170,6 +170,9 @@ export function resolveProjectileGuard(
   echoParryIntoVent(sim);
   const stats = sim.matchStats.get(target.id);
   if (stats) stats.perfectParries++;
+  if (owner.isBoss) {
+    sim.applyBossStagger(owner, SIM_CONFIG.boltParryStagger * (target.staggerMult ?? 1), target.x, target.y);
+  }
   sim.emitCue("PARRY_PERFECT", p.x, p.y, 1.2, target.coreRadius + 34, PARRY_COLOR, withLead(sim, "PERFECT", leadMs), target.id, owner.id);
   sim.tagLastCueParryLead(leadMs);
   if (!hasSkill(target, "advancing_guard:B")) return "STOPPED";
@@ -253,7 +256,8 @@ export function updateParryWindow(
   ticksToActive: number,
   hitPlayerIds: ReadonlySet<number>
 ): boolean {
-  if (!move.parryable) return false;
+  // The bolts of a volley are parried one by one
+  if (!move.parryable || move.volley) return false;
   let open = false;
   for (const p of sim.creatures) {
     if (!p.isPlayer || !p.alive || p.downed || hitPlayerIds.has(p.id)) continue;

@@ -6,6 +6,7 @@ import { BOSS_SPECS } from "../sim/bosses/registry.ts";
 import {
   SKILL_MOD_IDS,
   SKILL_ROWS,
+  countUnspentSkills,
   getSkillModSlots,
   getSkillRow,
   isSkillRowOpen,
@@ -22,6 +23,7 @@ interface SkillsTabProps {
 
 export const SkillsTab: React.FC<SkillsTabProps> = ({ profile, onSelectBody, onUpdateProfile }) => {
   const body = profile.activeBody;
+  const clears = profile.clearsByBody[body];
   return (
     <div className="flex-1 overflow-y-auto p-6">
       <div className="max-w-4xl mx-auto flex flex-col gap-6">
@@ -29,8 +31,8 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({ profile, onSelectBody, onU
           <div className="max-w-xl">
             <h2 className="font-display font-bold text-2xl text-slate-50">{CORE_BODY_PLANS[body].name} skills</h2>
             <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-              Clear a boss on Normal to pick one skill from its row. Its Hard and Nightmare clears each let you add
-              one modifier. Change your picks here whenever you like.
+              Clear a boss on Normal with this class to pick one skill from its row. Clearing it on Hard and on
+              Nightmare each lets you add one modifier. Each class earns its own, and you can change picks at any time.
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -46,16 +48,20 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({ profile, onSelectBody, onU
                 }`}
               >
                 {CORE_BODY_PLANS[id].name}
+                {countUnspentSkills(profile, id) > 0 && (
+                  <span className="ml-1.5 text-amber-300">{countUnspentSkills(profile, id)}</span>
+                )}
               </button>
             ))}
           </div>
         </div>
 
         {SKILL_ROWS.map((bossId) => {
-          const isOpen = isSkillRowOpen(profile.firstClears, bossId);
-          const slots = getSkillModSlots(profile.firstClears, bossId);
+          const isOpen = isSkillRowOpen(clears, bossId);
+          const slots = getSkillModSlots(clears, bossId);
           const pick = profile.skills[body][bossId];
           const bossName = BOSS_SPECS[bossId].name;
+          const unspent = !isOpen ? null : !pick ? "Pick a skill" : pick.mods.length < slots ? "Pick a modifier" : null;
           return (
             <section key={bossId} className="flex flex-col gap-2">
               <h3 className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
@@ -70,6 +76,11 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({ profile, onSelectBody, onU
                         ? "One modifier. Clear Hard and Nightmare for both"
                         : "Clear it on Hard for a modifier"}
                 </span>
+                {unspent && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-300 text-slate-950 text-[10px] font-bold">
+                    {unspent}
+                  </span>
+                )}
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {getSkillRow(body, bossId).map((node) => {

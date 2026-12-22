@@ -591,7 +591,8 @@ export function App() {
         victory: payload.victory,
         breaksByPart: payload.breaksByPart,
         durationSec: payload.durationSec,
-        firstClears: cur.firstClears,
+        body: cur.activeBody,
+        clears: cur,
       });
       setProfile((prev) => applyHuntResult(prev, result));
       setRunSummary(result);

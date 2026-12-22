@@ -39,7 +39,7 @@ import type {
 } from "./types.ts";
 
 export const PROFILE_STORAGE_KEY = "abyssal_hunter_profile_v1";
-export const CURRENT_PROFILE_SCHEMA_VERSION = 4;
+export const CURRENT_PROFILE_SCHEMA_VERSION = 5;
 
 export interface HuntStepDef {
   stepIndex: number;
@@ -129,6 +129,7 @@ export function createDefaultProfile(): PlayerProfile {
     },
     progressionStep: 0,
     firstClears: [],
+    clearsByBody: { LANCER: [], BASTION: [] },
     skills: { LANCER: {}, BASTION: {} },
     selectedBossId: "CARAPACE_TYRANT",
     selectedDifficulty: "NORMAL",
@@ -150,11 +151,15 @@ export function applyHuntResult(profile: PlayerProfile, result: HuntResult): Pla
   const step = LINEAR_HUNT_STEPS.find(
     (s) => s.bossId === result.bossId && s.difficulty === result.difficulty
   );
+  const withClear = (clears: string[]): string[] =>
+    clears.includes(clearKey) ? clears : [...clears, clearKey];
   return {
     ...next,
-    firstClears: profile.firstClears.includes(clearKey)
-      ? profile.firstClears
-      : [...profile.firstClears, clearKey],
+    firstClears: withClear(profile.firstClears),
+    clearsByBody: {
+      ...profile.clearsByBody,
+      [result.body]: withClear(profile.clearsByBody[result.body]),
+    },
     progressionStep: Math.max(profile.progressionStep, step ? step.stepIndex + 1 : 0),
     totalHuntsCompleted: profile.totalHuntsCompleted + 1,
   };
@@ -313,7 +318,8 @@ function convertFreeformBlueprint(raw: CreatureBlueprint, body: CoreBodyPlanId):
 /**
  * Brings a profile saved by any earlier version up to date. Safe against partial or corrupted input.
  * v1 -> v2 cut Drifter and Calcified Spine, v2 -> v3 moved builds onto slots, v3 -> v4 replaced organ
- * drops and skill points with crafting and boss-gated skill rows (old picks are dropped; choosing is free).
+ * drops and skill points with crafting and boss-gated skill rows (old picks are dropped; choosing is free),
+ * v4 -> v5 counts clears per class (both classes keep the shared clears made so far).
  */
 export function migratePlayerProfile(raw: unknown): PlayerProfile {
   const defaults = createDefaultProfile();
@@ -346,13 +352,19 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
     if (parseMaterialKey(key) && count(value) > 0) materials[key] = count(value);
   }
 
-  const firstClears = LINEAR_HUNT_STEPS.map((s) => `${s.bossId}:${s.difficulty}`).filter(
-    (key) => Array.isArray(obj.firstClears) && obj.firstClears.includes(key)
-  );
+  const readClears = (saved: unknown): string[] =>
+    LINEAR_HUNT_STEPS.map((s) => `${s.bossId}:${s.difficulty}`).filter(
+      (key) => Array.isArray(saved) && saved.includes(key)
+    );
+  const firstClears = readClears(obj.firstClears);
+  const clearsByBody = {
+    LANCER: version >= 5 ? readClears(obj.clearsByBody?.LANCER) : firstClears,
+    BASTION: version >= 5 ? readClears(obj.clearsByBody?.BASTION) : firstClears,
+  };
   const readSkills = (body: CoreBodyPlanId): SkillRows => {
     const rows: SkillRows = {};
     for (const bossId of SKILL_ROWS) {
-      const pick = normalizeSkillPick(obj.skills?.[body]?.[bossId], body, bossId, firstClears);
+      const pick = normalizeSkillPick(obj.skills?.[body]?.[bossId], body, bossId, clearsByBody[body]);
       if (pick) rows[bossId] = pick;
     }
     return rows;
@@ -376,6 +388,7 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
     },
     progressionStep: Math.min(LINEAR_HUNT_STEPS.length, count(obj.progressionStep)),
     firstClears,
+    clearsByBody,
     skills: { LANCER: readSkills("LANCER"), BASTION: readSkills("BASTION") },
     selectedBossId:
       obj.selectedBossId === "TRAINING_DUMMY" ||

@@ -50,7 +50,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   },
   difficultyHpMultOverride: {
     HARD: 1.9,
-    NIGHTMARE: 2.75,
+    NIGHTMARE: 2.86,
   },
   coopHpMultByDifficulty: {
     NORMAL: 2.20,
@@ -66,7 +66,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       localX: 60,
       localY: -72,
       radius: 46, // ~2.2x Grinder Maw's 21px radius (brief target: 2–3x player organ scale)
-      maxHpFrac: 0.13,
+      maxHpFrac: 0.104,
       staggerOnBreak: 82,
       disablesMoveIds: ["carapace_crusher_grab"],
       weakensMoveIds: ["carapace_claw_sweep"],
@@ -78,7 +78,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       localX: 66,
       localY: 62,
       radius: 32,
-      maxHpFrac: 0.10,
+      maxHpFrac: 0.08,
       staggerOnBreak: 60,
       disablesMoveIds: ["carapace_pincer_jab"],
       regrowTicks: SIM_CONFIG.bossBreakableRegrowTicks,

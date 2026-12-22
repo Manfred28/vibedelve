@@ -2,6 +2,7 @@ import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { getGuardParams } from "../sim/guard.ts";
 import { getRimHazards } from "../sim/arenaHazards.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
+import { getMaulSlamArea } from "../sim/organs.ts";
 import { createSkillState } from "../sim/skillEffects.ts";
 import type {
   ArenaToyEntity,
@@ -20,7 +21,7 @@ import { drawSiegeSiphonBoss } from "./bosses/siegeSiphon.ts";
 import { drawTrainingDummyBoss } from "./bosses/trainingDummy.ts";
 import type { ParticlePool } from "./particles.ts";
 import { TELEGRAPH_STYLES } from "../sim/telegraphStyle.ts";
-import { drawBossTelegraphs, drawParryWindowFlash } from "./telegraphs.ts";
+import { drawBossTelegraphs, drawParryWindowFlash, drawSlamMark } from "./telegraphs.ts";
 
 export interface CameraState {
   x: number;
@@ -215,6 +216,15 @@ export function renderArenaSnapshot(
   // 6. Boss Ground Telegraphs (strictly ABOVE water/ink/smears and BELOW creatures so never occluded!)
   if (snapshot.telegraphs && snapshot.telegraphs.length > 0) {
     drawBossTelegraphs(ctx, snapshot.telegraphs, timeSec);
+  }
+
+  // 6a. Where charged slams will land
+  for (const c of snapshot.creatures) {
+    const maul = c.isPlayer && c.alive ? c.organs.find((o) => o.node.organId === "CRUSHER_MAUL" && o.charge) : undefined;
+    if (!maul) continue;
+    const isAimed = aimWorld && (localCreatureId === undefined || c.id === localCreatureId);
+    const aim = isAimed ? Math.atan2(aimWorld.y - c.y, aimWorld.x - c.x) : c.angle;
+    drawSlamMark(ctx, getMaulSlamArea(c, maul, aim), maul.charge! / 100);
   }
 
   // 6b. Boss Aggro Target Reticle (under targeted hunter)

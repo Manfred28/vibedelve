@@ -173,6 +173,21 @@ function organStaggerMult(creature: CreatureEntity, organ: MountedOrganState): n
   );
 }
 
+/** Where a Crusher Maul lands. Also drawn on the floor while it charges. */
+export function getMaulSlamArea(
+  creature: CreatureEntity,
+  organ: MountedOrganState,
+  aimAngle: number
+): { x: number; y: number; radius: number } {
+  const spec = ORGAN_SPECS.CRUSHER_MAUL;
+  const reach = creature.coreRadius + spec.maulReachPx!;
+  return {
+    x: creature.x + Math.cos(aimAngle) * reach,
+    y: creature.y + Math.sin(aimAngle) * reach,
+    radius: spec.maulSlamRadius! * getOrganRankRadiusMult("CRUSHER_MAUL", organ.node.rank),
+  };
+}
+
 export function scaleOrganCooldown(
   creature: CreatureEntity,
   organ: MountedOrganState,
@@ -673,11 +688,11 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
       organ.charge = 0;
       startCooldown(creature, organ, spec.cooldownTicks);
       organ.flashTicks = 14;
-      const aim = getAimAngle(creature, creature.x, creature.y, input);
-      const reach = creature.coreRadius + spec.maulReachPx!;
-      const x = creature.x + Math.cos(aim) * reach;
-      const y = creature.y + Math.sin(aim) * reach;
-      const radius = spec.maulSlamRadius! * getOrganRankRadiusMult("CRUSHER_MAUL", organ.node.rank);
+      const { x, y, radius } = getMaulSlamArea(
+        creature,
+        organ,
+        getAimAngle(creature, creature.x, creature.y, input)
+      );
       const damage =
         (spec.maulMinDamage! + (spec.maulMaxDamage! - spec.maulMinDamage!) * power * power) *
         CORE_BODY_PLANS[creature.coreBodyPlan].meleeDamageMult *

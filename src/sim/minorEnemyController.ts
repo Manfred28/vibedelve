@@ -1,4 +1,5 @@
 /** Escort enemies: movement stage machine, telegraphs and hits. */
+import { getTellTicks } from "./moveTiming.ts";
 import { SIM_CONFIG } from "../config.ts";
 import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
 import { evaluateGuard, getGuardParams } from "./guard.ts";
@@ -36,10 +37,7 @@ export function stepMinorEnemiesAI(sim: ArenaSimulation): void {
       rt.stageTicksRemaining--;
       if (rt.stageTicksRemaining <= 0 && bestDist <= spec.preferredRange + 150) {
         const move = spec.moves[0];
-        const tell =
-          sim.difficulty === "NIGHTMARE" && move.nightmareTellTicks
-            ? move.nightmareTellTicks
-            : move.tellTicks;
+        const tell = getTellTicks(move, sim.difficulty);
         rt.activeMove = move;
         rt.stage = "TELL";
         rt.stageTicksRemaining = tell;

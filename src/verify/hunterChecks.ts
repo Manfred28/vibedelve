@@ -6,6 +6,7 @@ import { ALL_BOSS_IDS, BOSS_SPECS } from "../sim/bosses/registry.ts";
 import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
 import { getGuardParams } from "../sim/guard.ts";
+import { getTellTicks } from "../sim/moveTiming.ts";
 import {
   buildLoadoutBlueprint,
   createStarterBlueprint,
@@ -91,7 +92,7 @@ function runMove(bossId: BossId, move: BossMoveSpec, pressAt: number | null, gap
   approach(s, gapPx);
   s.sim.triggerBossMove(move.id);
   const hp = s.sim.getPlayer().hp;
-  for (let t = 0; t < move.tellTicks + move.activeTicks + 30; t++) {
+  for (let t = 0; t < getTellTicks(move, "NORMAL") + move.activeTicks + 30; t++) {
     const bossHp = s.sim.getBoss()!.hp;
     const stagger = s.sim.getBossState()!.stagger;
     const snap = s.step({ altFire: t === pressAt });
@@ -122,6 +123,7 @@ function findHit(bossId: BossId, move: BossMoveSpec): { gap: number; hit: HitRun
 function checkParryWindows(): void {
   for (const bossId of ALL_BOSS_IDS) {
     for (const move of BOSS_SPECS[bossId].moves) {
+      if (move.volley) continue; // Its bolts are parried one by one
       const found = findHit(bossId, move);
       if (!move.parryable) {
         if (!found) continue; // Co-op answers and moves that need the player elsewhere
@@ -202,7 +204,7 @@ function checkGuardTimers(): void {
   for (let t = 0; t < 60; t++) back.step(away);
   back.sim.triggerBossMove(move.id);
   let parried = false;
-  for (let t = 0; t < move.tellTicks + 20; t++) {
+  for (let t = 0; t < getTellTicks(move, "NORMAL") + 20; t++) {
     const snap = back.step({ ...away, altFire: t === plain.hit.tick - 4 });
     if (has(snap, "PARRY_PERFECT") || has(snap, "PARRY_GOOD")) parried = true;
   }
@@ -259,7 +261,7 @@ function checkCounters(): void {
     const s = scene(buildLoadoutBlueprint("BASTION", loadout), { bossId: "CARAPACE_TYRANT" });
     approach(s, 40);
     s.sim.triggerBossMove(move.id);
-    for (let t = 0; t < move.tellTicks + 20; t++) {
+    for (let t = 0; t < getTellTicks(move, "NORMAL") + 20; t++) {
       const bs = s.sim.getBossState()!;
       const hp = s.sim.getBoss()!.hp;
       const armor = bs.guardMeter;
@@ -383,8 +385,8 @@ function checkOrgans(): void {
   approach(cloak, 40);
   cloak.sim.triggerBossMove(zone.id);
   let negated = false;
-  for (let t = 0; t < zone.tellTicks + 20; t++) {
-    if (has(cloak.step({ altFire: t === zone.tellTicks - 20 }), "CLOAK_NEGATE")) negated = true;
+  for (let t = 0; t < getTellTicks(zone, "NORMAL") + 20; t++) {
+    if (has(cloak.step({ altFire: t === getTellTicks(zone, "NORMAL") - 20 }), "CLOAK_NEGATE")) negated = true;
   }
   const cloaked = cloak.sim.getPlayer();
   assert(negated && cloaked.hp === cloaked.maxHp, "Ink Cloak must negate the hit");

@@ -24,8 +24,8 @@ From the ledger in `ORGANS.md`. Normal may assume Recoil Spitter, Volatile Blist
 |---|---|---|---|
 | Shell | 22% damage | — | Angler shard, on kill |
 | Tail glands (rear, 110°) | 1.55× | Weak point | — |
-| Voltaic Lure | 30px, 11% | Shrinks Lure Flash and Pylon Arc Wave; ends Abyssal Maw | Lure Filament |
-| Harpoon Tendril | 30px, 11% | No Abyssal Harpoon | Tendril Barb |
+| Voltaic Lure | 30px, 8.8% | Shrinks Lure Flash and Pylon Arc Wave; ends Abyssal Maw | Lure Filament |
+| Harpoon Tendril | 30px, 8.8% | No Abyssal Harpoon | Tendril Barb |
 
 ## 5. Locomotion identity
 

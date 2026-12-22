@@ -5,6 +5,7 @@ import type { Loadout } from "../sim/loadout.ts";
 import { wrapAngleRad } from "../sim/physics.ts";
 import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
+import { getTellTicks } from "../sim/moveTiming.ts";
 import { getHazardExit, getRimHazards, isOnSeabedHazard } from "../sim/arenaHazards.ts";
 import { computePlayerModifiers } from "../sim/progression.ts";
 import type {
@@ -84,6 +85,19 @@ function findIncomingBolt(
   return best;
 }
 
+/** Circling out of a volley's lane: around the boss, away from the aim, closing in a little. */
+function circleVolley(tg: BossTelegraph, boss: { x: number; y: number }, p: CreatureEntity): { x: number; y: number } | null {
+  const ang = Math.atan2(p.y - boss.y, p.x - boss.x);
+  const off = wrapAngleRad(ang - tg.angle);
+  if (Math.abs(off) > 2.3) return null;
+  const side = off >= 0 ? 1 : -1;
+  const inward = Math.hypot(p.x - boss.x, p.y - boss.y) > (Math.abs(off) < 0.8 ? 210 : 125) ? 0.5 : 0;
+  return {
+    x: -Math.sin(ang) * side - Math.cos(ang) * inward,
+    y: Math.cos(ang) * side - Math.sin(ang) * inward,
+  };
+}
+
 /** Escorts worth chasing. A charging named check comes first. */
 function getMinorTargets(snap: SimSnapshot): CreatureEntity[] {
   if (snap.telegraphs.some((tg) => tg.answer === "BREAK_ORGAN")) return [];
@@ -97,7 +111,7 @@ function getTellTicksLeft(snap: SimSnapshot, tg: BossTelegraph): number | null {
   const kind = snap.creatures.find((c) => c.id === tg.bossCreatureId)?.minorEnemyKind;
   const move = kind && MINOR_ENEMY_SPECS[kind].moves.find((m) => m.id === tg.moveId);
   if (!move) return null;
-  const tell = snap.difficulty === "NIGHTMARE" ? (move.nightmareTellTicks ?? move.tellTicks) : move.tellTicks;
+  const tell = getTellTicks(move, snap.difficulty);
   return Math.round(tell * (1 - tg.progress));
 }
 
@@ -441,6 +455,14 @@ export function computeHunterBotInput(
   }
   for (const tg of snap.telegraphs) {
     if (tg.answer === "BREAK_ORGAN") continue;
+    if (tg.isFiringLane) {
+      const around = boss && circleVolley(tg, boss, p);
+      if (around) {
+        moveX = around.x;
+        moveY = around.y;
+      }
+      continue;
+    }
     if (tg.safeRadius !== undefined) {
       // The whole arena is about to burn except the water next to the boss
       const d = Math.hypot(p.x - tg.x, p.y - tg.y);
@@ -740,6 +762,14 @@ export function computeRealisticHunterBotInput(
   }
   for (const tg of delayedSnap.telegraphs) {
     if (tg.answer === "BREAK_ORGAN") continue;
+    if (tg.isFiringLane) {
+      const around = boss && circleVolley(tg, boss, liveSelf);
+      if (around) {
+        moveX = around.x;
+        moveY = around.y;
+      }
+      continue;
+    }
     if (tg.safeRadius !== undefined) {
       // The whole arena is about to burn except the water next to the boss
       const d = Math.hypot(liveSelf.x - tg.x, liveSelf.y - tg.y);

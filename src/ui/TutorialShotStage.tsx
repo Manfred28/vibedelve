@@ -111,8 +111,8 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
     const particles = new ParticlePool();
     const boss = sim.getBoss()!;
     const p = sim.getPlayer();
-    p.x = boss.x - 330;
-    p.y = boss.y + 40;
+    p.x = boss.x - 40;
+    p.y = boss.y - 340;
     sim.triggerBossMove("dummy_ring_unparryable");
     let dashedAt = -1;
     play(
@@ -206,29 +206,32 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
     draw(ctx, sim, particles, { x: boss.x, y: boss.y, zoom: 1.5 });
   },
 
-  // Covering fire crossing thermal pools
+  // A volley trailing a Lancer who circles ahead of it
   siphon(ctx) {
     const sim = new ArenaSimulation({
       seed: 7110,
       playerBlueprint: createStarterBlueprint("LANCER"),
       bossId: "SIEGE_SIPHON",
-      difficulty: "HARD",
       skipWaves: true,
+      autoCycleBossMoves: false,
     });
     const particles = new ParticlePool();
     const boss = sim.getBoss()!;
     const p = sim.getPlayer();
-    p.x = boss.x - 480;
-    p.y = boss.y + 60;
+    p.x = boss.x - 40;
+    p.y = boss.y - 340;
+    sim.triggerBossMove("siphon_suppressing_volley");
     play(
       sim,
       particles,
-      900,
-      (t) => ({ moveY: t % 120 < 60 ? 0.8 : -0.8, ...aimAt(boss.x, boss.y) }),
-      (snap) => snap.projectiles.length > 0 && snap.boss!.seabedHazards.length > 0 && snap.boss!.stage !== "TELL"
+      200,
+      () => {
+        const out = Math.atan2(p.y - boss.y, p.x - boss.x);
+        return { moveX: Math.sin(out), moveY: -Math.cos(out), ...aimAt(boss.x, boss.y) };
+      },
+      (snap) => snap.boss!.stage === "ACTIVE" && snap.boss!.stageTicksRemaining < 200
     );
-    play(sim, particles, 14);
-    draw(ctx, sim, particles, { x: (p.x + boss.x) / 2, y: (p.y + boss.y) / 2, zoom: 1.05 });
+    draw(ctx, sim, particles, { x: (p.x + boss.x) / 2, y: (p.y + boss.y) / 2, zoom: 0.95 });
   },
 
   // An Angler beached at the end of its live wire
