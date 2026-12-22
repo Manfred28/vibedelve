@@ -11,11 +11,11 @@ This is the binding contract for every boss and minor enemy. It mirrors the "Aby
 Every change must respect these ten rules. Changing one is a design decision that is recorded in the design doc first, never a side effect of tuning.
 
 1. **Bosses are the game.** Every system earns its place by making boss fights better or farming them more rewarding. A feature that does neither is cut.
-2. **Readability is never traded away.** No difficulty, gear level or effect may hide a telegraph. Telegraph colors and shapes come from data, follow the color language, and always draw above particles and effects.
+2. **Readability is never traded away.** No difficulty, gear level or effect may hide a telegraph. The floor marker may come after the pose (`markerTicks`), never without one. Telegraph colors and shapes come from data, follow the color language, and always draw above particles and effects.
 3. **Every move has an answer for every class.** Each move declares one canonical answer and the specific way each class executes it. A move that one class cannot answer does not ship.
 4. **Bosses move.** A boss is planted only by design and in its recovery punish windows. A planted boss says why in its boss file.
 5. **Difficulty remixes; it does not inflate.** Harder tiers change what the fight asks: new behaviors, terrain, combos, named checks. HP and damage scaling is secondary.
-6. **Gear makes farming easier, never sloppier.** Progression shortens fights and widens margins. It never removes the need to answer moves. Each tier is tuned to require some Essence farming.
+6. **Gear makes farming easier, never sloppier.** Progression shortens fights and widens margins. It never removes the need to answer moves. Harder tiers want a little crafting and Essence, never a farming wall: skill decides.
 7. **Every organ has one identity.** One verb, one slot, declared answers and matchups. An organ that duplicates another, or has no use, is cut.
 8. **Design against availability.** A boss tier may only rely on answers and counters the player can have before facing it.
 9. **Deterministic and data-driven.** Bosses, organs, tiers and economy live in config and data files; UI text derives from them. Seeded randomness only, no wall-clock time.
@@ -29,7 +29,7 @@ Each boss asks one main question with two or three valid answers, and teaches it
 
 - **Own data, own art.** Data lives in `src/sim/bosses/<boss>.ts`, rendering in `src/render/bosses/<boss>.ts`. A boss never reuses a player body.
 - **Shell:** most of the hurtbox. Always hittable, takes about 15–25% damage. Chip only.
-- **Weak point:** exposed by position (rear, underside) or timing (recovery, after a break).
+- **Weak point:** exposed by position (rear, underside) or timing (after a move, after a break). An open rear is one option, not a requirement: a boss may show its weak point only after a certain move, or have none and rely on parts and topples. **(Not built:** every boss needs a `rearWeakArcRad` today, and nothing opens a weak point after a move except a crash or a perfect parry.)
 - **Breakable parts:** 1–3 per boss, drawn about 2–3 times player-organ size, each with its own HP bar. A break must:
   - disable or weaken a named move,
   - add a large chunk of stagger,
@@ -39,22 +39,24 @@ Each boss asks one main question with two or three valid answers, and teaches it
   Parts regrow after about 20s with a visible pulsing bud.
 - **Break pips:** each part shows its breaks this fight (●●○). Three breaks of one part in a fight guarantee its rare material. Three breaks should take more effort than killing the boss.
 - **Stagger meter:** filled by weak-point hits, breaks, perfect parries and heavy impacts. Decays after about 3s without input and grows after each stagger break.
-- **Stagger break:** at a full meter the boss is helpless for about 3s and takes heavily increased damage. How it looks (a topple, a collapse, a stun) is boss-specific.
+- **Stagger break:** at a full meter the boss is helpless for about 3s and takes **about twice the damage** (`staggeredDamageMult` 2). A boss without a weak point may pay more. How it looks (a topple, a collapse, a stun) is boss-specific.
 - **Contact:** touching a boss separates the player gently and deals no damage.
 
 ## Moves
 
-1. **Count.** 3–4 signature moves on Normal, plus at most one new move per phase. Most moves belong to the body. A move tied to a part is one that a break disables or weakens.
-2. **Tell, active, recovery.** All three are data. Minimum tell: 600ms (36 ticks) on Normal and Hard (Normal then runs 10% longer than written), 450ms (27 ticks) on Nightmare. Minimum recovery: 800ms (48 ticks) on every tier. Tells show on the floor and on the boss body.
+1. **Count.** No fixed number and no target: some bosses are simply simpler. Score the complexity (`.claude/skills/boss-design/references/design-process.md`) to notice when a boss asks for too much. Three involved moves can be a whole boss. A second phase is optional, and only counts as one if moves change or combine differently, or the answer changes. Most moves belong to the body. A move tied to a part is one that a break disables or weakens.
+2. **Tell, active, recovery.** All three are data. Minimum tell: 600ms (36 ticks) on Normal and Hard (Normal then runs 10% longer than written), 450ms (27 ticks) on Nightmare. Minimum recovery: 800ms (48 ticks) on every tier. Tells show on the boss body first, then on the floor. With `markerTicks` the floor marker shows only for the last part of the wind-up, at least 30 ticks. Waves, target zones and named checks mark the floor from the start, because no pose can say where they go.
+   A beat inside a string may be quicker, down to 24 ticks, if it is not the first, can be parried and deals at most 12%.
 3. **One canonical answer:** `MOVE_OUT`, `DASH_THROUGH`, `GET_BEHIND`, `GET_CLOSE`, `BREAK_LINE`, `BREAK_ORGAN`, `SPREAD` or `STACK`.
 4. **A class answer for each class.** The boss file states how Lancer and how Bastion answer each move. Every unparryable attack must be escapable by a Bastion that starts next to the boss and reacts after 250ms, either by swimming or by **one timed step**. The step must work over at least 8 ticks of timing, or 6 for a wave.
    Each class also needs its own way to deal damage. Bastion's is the parry, so give it a perfect parry up close that opens the boss (`parryOpensGuard`, `parryCracksShellTicks`).
-   A parry earns a **riposte**: the next weapon strike within 1.25s, at 45% strength after a good parry. In a fixed phrase (`nextMoveId`) only the last beat earns it.
+   A parry earns a **riposte**: the next weapon strike within 1.25s, at 45% strength after a good parry. In a fixed phrase (`nextMoveId`) or a string only the last beat earns it, and only the last beat opens the guard. `riposteMult` makes a light hit pay less.
    **Parrying from one spot must not win.** Give every boss frontal attacks that cannot be parried and movement that shifts the fight (`skitter.circle`, `carry`, `parryKnockbackPx`, `prowl`). `sim:balance` runs a parked Bastion with perfect parries, and prints how long each boss stands still.
 5. **Parryable flag.** Every move declares `parryable: true | false`. Its telegraph style is derived from that flag, never chosen by hand.
-6. **Damage.** A clean hit deals 20–35% of an expected-gear player's HP. One-shots only for named checks with a tell of at least 1.2s.
+6. **Damage.** A clean hit deals 20–35% of an expected-gear player's HP. **Slow attacks punish more:** a wind-up of 75 ticks or longer costs at least 35%, up to about 45%. Light beats of a string may cost less than 20%. One-shots only for named checks with a tell of at least 1.2s.
 7. **Selection.** Weighted by range band, by which side the target is on, and by cooldowns. Seeded randomness. No move more than twice in a row, and recent moves lose weight. Signature moves get a guaranteed slot. **No move takes more than 35% of the picks** for either class. A move that only fires from one side (rear, front) needs a long cooldown, because one class lives on that side.
 8. **No contradictory overlaps** except a signalled combo. Combos appear on Hard and above only. The exception is a move that always leads into one fixed follow-up (`nextMoveId`), such as the Siphon's relocation into its volley: it is one pattern, not a combo.
+   **Strings** (`BossSpec.strings`) are fixed phrases of two or three beats, allowed on every tier. They are what a player learns. Each opens with a different move, always plays the same beats, and ends in an opening. A broken part drops its beats. Getting behind the boss ends a string early.
 9. **Grabs and tethers** always break by sustained pull-away, a dash, a timed parry press (Bastion) or an ally's hit. Their tension thins from white to red before they snap.
 10. **Rhythm.** Give each move its own tempo: quick for a jab or snap, slow for a slam, wave or grab.
     - Longest wind-up at least 1.4 times the shortest, on every tier. Named checks do not count.
@@ -102,16 +104,18 @@ Colors are Okabe-Ito. Every cue also has a distinct shape or pattern, so color i
 
 - **Normal** teaches the question with the core kit.
 - **Hard** changes behavior: new moves or combos, terrain that changes during the fight, faster part regrowth, adds.
-- **Nightmare** adds a second act and a named check: a phase-2 twist that changes the answer, plus a gear-sensitive mechanic.
+- **Nightmare** adds a named check, and may add a twist that changes the answer.
 
 Tells may shorten within the minimums, and numbers scale. Readability never drops.
 
 | Tier | Fight length, expected gear | Win rate, each class, realistic bot |
 |---|---|---|
-| Normal | 2–3 min | 70% or more |
-| Hard | 3–4 min | 70% or more |
-| Nightmare | 4–5 min | 70% or more; Entry gear 20–40% |
+| Normal | 120–150s | 70% or more |
+| Hard | 120–150s | 70% or more |
+| Nightmare | 120–150s | 70% or more; 50% or more at Entry gear; starting gear loses |
 
+- 120–150s is a working value and may still be tuned. The length is the boss phase, averaged over both classes. `sim:balance` allows one class 100–180s. A harder tier asks more in the same time; it is not a longer fight.
+- A named check that is a health bar (a vent) keeps its own HP when boss HP changes.
 - Soft enrage starts at twice the target. A boss file may replace it with its own enrage if it declares it.
 - Each boss file sets a floor for overgeared fights, about half the target.
 - Clear times stay within 1.5 times between classes at the same tier.
@@ -140,7 +144,7 @@ Every boss gets `docs/bosses/<boss>.md`, written before its code and kept curren
 
 ## Process for a new boss
 
-1. Write the boss file, checking it against the foundational rules and the availability ledger.
+1. Design it on paper with the `boss-design` skill (`references/design-process.md`), then write the boss file, checking it against the foundational rules and the availability ledger.
 2. Implement the data file, the render module and the arena.
 3. Run `npm run sim:contract`. Its boss design checks cover every registered boss without extra code. If one fails, change the boss, not the limit.
 4. Run the bot suites for every class and gear profile on tuning seeds. Tune. Confirm on holdout seeds. While tuning, `npm run sim:balance -- --only=<regex>` runs a few cells.
@@ -155,11 +159,14 @@ Checked by `sim:contract` or `sim:balance`:
 |---|---|
 | Do wind-ups differ in length? | Longest at least 1.4 times the shortest, per tier |
 | Does one parry rhythm beat every attack? | Parryable wind-ups more than 11 ticks apart, per tier |
-| Can Bastion escape what it cannot parry? | Step window of 8 ticks, 6 for a wave |
+| Can Bastion escape what it cannot parry? | Step window of 8 ticks, 6 for a wave. A wave must also leave 6 to a Bastion that swims straight away from it |
 | Is the step back for the second hit of a combo? | 90 ticks between unparryable hits |
 | Do warnings stand out from the floor? | 1.25:1, filled 1.7:1 |
 | Does a lone hunter get the right warning for co-op moves? | `MOVE_OUT` |
 | Does every move have a pose? | Named in the boss's render file |
+| Can strings be learnt? | Different openers, first beat at full wind-up, quick beats light and parryable, played in order |
+| Do slow attacks punish? | At least 35% for a wind-up of 75 ticks |
+| Does the floor marker leave time? | At least 30 ticks; escapes are measured from when it appears |
 | Does one move fill the fight? | At most 35% of picks (40% on holdout) |
 
 Only your eyes can check these. Look at the frames without the telegraphs in mind:
@@ -174,6 +181,9 @@ Only your eyes can check these. Look at the frames without the telegraphs in min
 | Rule | Today | Closed in |
 |---|---|---|
 | Recovery about 25% of the fight | 30–37% on Normal, 34–43% on Hard and Nightmare. The Siphon fires and the Angler keeps gliding during most of it, so it is no longer idle time | Tuning after the playtest |
-| Hard at Entry gear, 20–40% wins for both classes | Uneven: Lancer does better than Bastion on every boss | Tuning after the playtest |
+| Nightmare at Entry gear, 50% wins or more | Met, except Lancer against the Angler (4 of 10) | Tuning after the playtest |
+| Starting gear loses on Nightmare | A realistic Bastion beats the Angler in it, in about 5 minutes. The crab holds. Not measured on the Siphon | Tuning after the playtest |
+| A second phase changes the moves or the answer | All three bosses only add a ring wave and speed. The crab's molt on Hard is the exception | Proposed: drop phase 2 |
+| Strings to learn on every boss | Only the crab has them | Next, once the crab is playtested |
 
 Tests enforce the [design review](#design-review) limits, the timing minimums, the single answer, break and regrow behavior, determinism, and zero NaN or out-of-bounds (`npm run sim:contract`).

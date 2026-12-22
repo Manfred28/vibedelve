@@ -366,3 +366,53 @@ Measured with the realistic bot on crab Normal, ten tuning seeds: Bastion swam a
 - **New gates:** a parked Bastion with perfect parries may win at most 2 of 10 against the crab and must leave it at least 12% HP; the crab may stand still for at most 78% of a fight, 80% on Nightmare. Both are printed for every boss.
 - Result on crab Normal: Bastion swims at 150 px/s, ripostes are 34% of its damage (38% Hard, 39% Nightmare), and the crab stands still 72% of the time. The aim was 60%: wind-ups and recoveries are planted by design and fill most of that.
 - **Merged with phase 8:** Siphon `maxHp` `3050` there and `3400` here became `3400`. Bone Spike is what shortened its fights, and starting at the den does not change that. Remeasured with both: 111–117s on Normal, 156–222s on Hard, 175–242s on Nightmare. Full gate passes.
+
+### After V2 — A wave Bastion can step through, and Essence per class
+- **Crab Shell Quake:** `activeTicks` `32` → `44` (683 → 496 px/s), `ringWidth` `54` → `30`. Players found it nearly impossible to dodge as Bastion. Next to the crab and swimming straight away, the old wave gained so slowly that its band covered Bastion for 17 ticks, against 12 protected by the step.
+  - Ticks in which a step works for that Bastion, Normal / Hard / Nightmare: `12 / 2 / 2` → `97 / 39 / 18`. Swimming sideways: `48 / 20 / 7` → `88 / 45 / 25`. Standing still: `11` before and after.
+  - Tried: `52` ticks, which left a fleeing Nightmare Bastion 1 tick with either band, because a slower wave stays with it for longer. `60` ticks gave 10–11 there, still under `44`.
+  - The design check only looked at the best direction and passed all along. It now also tests swimming straight away. The waves of the Siphon and the Angler already pass (14 ticks or more), so they are unchanged.
+- **Crab circling** eases in over `18` ticks (was instant). Top speed is still `190`.
+- **Essence** was shared by both classes and is now earned and spent per class. The first-clear bonus is paid once per class. The ceiling still counts clears of either class. Old saves (v6) give both classes everything saved and spent so far.
+- Result on the crab: realistic bots win 9–10 of 10 on every tier with both classes, in 156–177s on Normal, 189–272s on Hard and 225–241s on Nightmare.
+
+### After V2 — Crab strings, a wider tempo and a late floor marker
+Playtest: all wind-ups felt alike and there was no pattern to learn, only circles to leave.
+
+- **Strings** (new): `snip_snip_hammer`, `hammer_snip` and `grab_sweep` make up `0.75` of the attacks in front. The fixed jab into sweep on Normal, jab into grab on Hard and sweep into jab on Nightmare are gone.
+- **Tempo:** quick beats wind up for `27` ticks, Hammer Drop (new) for `88 / 88 / 78`. Before, everything the crab did up close wound up in `36–58`.
+- **Slow hits cost more:** Hammer Drop `0.42`; Shell Quake `0.24` → `0.28`; Burrow Charge `0.24` → `0.27`; Crusher Grab `0.20` → `0.22`. Pincer Jab `0.12` → `0.10`.
+- **Floor marker** (`markerTicks`, new): the last `36 / 33 / 30` ticks only, on every tier. Shell Quake is exempt: with a late marker a fleeing Bastion on Hard had a step window of 4 ticks, and the limit is 6.
+- **Jab parries pay less,** because there are more of them: `riposteMult` `0.35` (new), stagger `26` → `12`, and a parry opens the guard only on the last beat of a string. Before this, Hard and Nightmare Bastion fights took `150s` and `162s`, under their floors at the time.
+- Tried: a Hammer Drop riposte at `1.25`. Nightmare Bastion then sat 1s above its floor on the tuning seeds and 3s under it on holdout. At `1.0` it took `230s` on tuning seeds. More HP (`3.1×`) cost wins instead. The holdout miss is what prompted this change, so that cell's holdout is no longer fully blind.
+- **The bot changed too.** The realistic Bastion pressed guard for a hit that had already landed, because it still saw it coming in its delayed view. That locked its guard for the next beat, and it won 1 of 10 on Normal. It now knows when it was hit. This applies to every boss, so Bastion results before and after are not directly comparable.
+- **Contract:** the rear-arc check runs `1800` ticks instead of `640`, because the hunter in it is now held in front by strings for longer. What it asserts is unchanged.
+- Result, realistic bots: 10 of 10 wins with both classes on every tier, tuning and holdout.
+
+### After V2 — Every fight in 120–150 seconds
+Playtest: fights felt slightly too long. The target was 2–3 minutes on Normal, 3–4 on Hard and 4–5 on Nightmare. It is now 120–150s on every tier, averaged over both classes.
+
+| | HP | Hard × | Nightmare × | Co-op × N / H / NM |
+|---|---|---|---|---|
+| Crab | `4600` → `4300` | `1.9` → `1.3` | `2.85` → `1.75` | `2.2 / 2.3 / 2.5` → `1.9 / 2.3 / 2.25` |
+| Siphon | `3400` | `2.3` → `1.75` | `3.35` → `2.15` | `2.8 / 3.1 / 2.95` → `2.8 / 2.6 / 2.7` |
+| Angler | `4600` → `4200` | `1.65` → `1.3` | `2.8` → `1.77` | `2.4 / 2.1 / 2.0` → `2.4 / 1.85 / 1.9` |
+
+- **Average of both classes, tuning seeds, Normal / Hard / Nightmare:** crab `146 / 220 / 240s` → `135 / 135 / 131s`; Siphon `111 / 179 / 216s` → `111 / 129 / 130s`; Angler `158 / 187 / 235s` → `145 / 130 / 137s`. Every realistic cell wins 10 of 10, tuning and holdout.
+- **Soft enrage** follows the target (`targetDurationSec` `135` on every tier, was 135–275), so it starts at 270s.
+- **Shell Fortress vent** `0.012` → `0.021` of boss HP. Its HP is a share of the boss's, so the cut had made the gear check about 40% easier. This keeps the vent where it was.
+- **Gates changed with the target:** the length window is `100–180s` for every tier (was up to 330s). The starter-gear check on Nightmare runs `180s` instead of `260s`. It was always a clock: without one, the old bosses also lost to a perfect Bastion in starter gear, 3 of 5 on the crab and 2 of 5 on the Angler.
+- **Cost: gear matters less.** Entry gear now wins 8–10 of 10 on Nightmare (the goal was 2–4), except Lancer against the Angler (4). A realistic Bastion in starter gear went from 1 to 5 wins of 5 against the Angler on Nightmare; against the crab it still wins none.
+- Tried: Nightmare damage `×1.25–1.6` on the crab and the Angler. It hardly changed anything for perfect bots, which are rarely hit, so it was dropped. Realistic starter gear was not tested with it.
+
+### After V2 — How much gear Nightmare should ask for
+Decision by the designer: some gearing, but not a big deal. No values changed.
+
+- **Goal at Entry gear on Nightmare:** `20–40%` wins → `50%` or more. The current numbers fit, except Lancer against the Angler (4 of 10).
+- **Starting gear** should still lose. A realistic Bastion beats the Angler in it (5 of 5), which is open.
+
+### After V2 — Topples pay double, the grab moves to Hard
+- **`staggeredDamageMult`** is now `2` on every boss: crab `2.25`, Siphon `1.95`, Angler `1.6` before. On the Angler a topple used to pay hardly more than its rear (`1.55`).
+- **Crusher Grab** and its string start on Hard. The realistic bots saw it 3–4 times per fight on Normal and were never caught, so it was one more lane to leave. On Normal the crab now has two strings, and nothing in front of it that a parry does not answer. A parked Bastion still wins 0 of 10 there.
+- **Result:** both-class averages, tuning seeds, Normal / Hard / Nightmare: crab `139 / 138 / 134s`, Siphon `110 / 128 / 131s`, Angler `134 / 129 / 131s`. Realistic bots win 9–10 of 10 everywhere. Full gate passes.
+- **Watch:** a parked Bastion now wins 3 of 10 on Angler Normal (was 1) and 6 of 10 on Nightmare (was 5). Those cells are report-only until the Angler is redesigned.

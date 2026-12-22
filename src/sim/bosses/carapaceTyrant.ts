@@ -8,6 +8,7 @@ import type { BossSpec } from "../types.ts";
  *   its meter fills, a Pincer Jab is perfectly parried, or the Pincer breaks.
  * - The rear soft shell is always a weak point; Tail Slam punishes camping it.
  * - Burrow Charge crashes on rocks and the rim. Phase 2 sheds plates and adds Shell Quake.
+ * - Up close it fights in fixed strings: a pose opens each one, and the last beat is the opening.
  * - Hard and Nightmare change the rules through `tiers`. See docs/bosses/carapace-tyrant.md.
  */
 export const CARAPACE_TYRANT_SPEC: BossSpec = {
@@ -16,7 +17,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   subtitle: "Armored Abyssal Dredger",
   color: "#d97706",
   mapId: "CARAPACE_TRENCH",
-  maxHp: 4600,
+  maxHp: 4300,
   coreRadius: 72,
   moveSpeed: 132,
   turnSpeed: 3.4,
@@ -39,24 +40,20 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   rearWeakArcRad: (115 * Math.PI) / 180,
   shellDamageMult: 0.18,
   weakPointDamageMult: 1.65,
-  staggeredDamageMult: 2.25,         // Big flipped-underside payoff for earned topples (2–3 per fight)
+  staggeredDamageMult: 2,
   maxStagger: 380,
   idlePauseTicks: 54,
   phase2HpFrac: 0.55,
   signatureMoveInterval: 3,
-  targetDurationSec: {
-    NORMAL: 135,
-    HARD: 195,
-    NIGHTMARE: 255,
-  },
+  targetDurationSec: { NORMAL: 135, HARD: 135, NIGHTMARE: 135 },
   difficultyHpMultOverride: {
-    HARD: 1.9,
-    NIGHTMARE: 2.85,
+    HARD: 1.3,
+    NIGHTMARE: 1.75,
   },
   coopHpMultByDifficulty: {
-    NORMAL: 2.20,
+    NORMAL: 1.9,
     HARD: 2.3,
-    NIGHTMARE: 2.5,
+    NIGHTMARE: 2.25,
   },
   breakables: [
     {
@@ -67,7 +64,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       radius: 46, // ~2.2x Grinder Maw's 21px radius (brief target: 2–3x player organ scale)
       maxHpFrac: 0.104,
       staggerOnBreak: 82,
-      disablesMoveIds: ["carapace_crusher_grab"],
+      disablesMoveIds: ["carapace_crusher_grab", "carapace_hammer_drop"],
       weakensMoveIds: ["carapace_claw_sweep"],
       regrowTicks: SIM_CONFIG.bossBreakableRegrowTicks,
     },
@@ -126,24 +123,53 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       shape: "LINE",
       radius: 235,
       width: 58,
-      damageFrac: 0.12,
+      damageFrac: 0.10,
       knockbackSpeed: 180,
-      staggerOnPerfectParry: 26,
+      staggerOnPerfectParry: 12,
+      riposteMult: 0.35,      // A light hit earns a light answer
       parryOpensGuard: true,
       parryKnockbackPx: 70,
-      nextMoveId: "carapace_claw_sweep",
-      comboRecoveryTicks: 20, // One phrase: jab, a beat, sweep
+      stringOnly: true,
       tiedBreakableId: "carapace_pincer",
+    },
+    {
+      id: "carapace_hammer_drop",
+      name: "Hammer Drop",
+      answer: "MOVE_OUT",
+      parryable: true,        // The hard parry: pressing on instinct is far too early
+      rangeBand: "CLOSE",
+      sideRequirement: "FRONT",
+      weight: 0,
+      cooldownTicks: 0,
+      stringOnly: true,
+      tellTicks: 88,          // 1617ms on Normal: raised, held, dropped
+      hardTellTicks: 88,      // 1467ms
+      nightmareTellTicks: 78, // 1300ms
+      trackFrac: 0.6,
+      stalkSpeed: 95,
+      activeTicks: 8,
+      recoveryTicks: 84,      // 1400ms, the claw is stuck in the sea floor
+      shape: "LINE",
+      radius: 270,
+      width: 150,
+      damageFrac: 0.42,
+      knockbackSpeed: 430,
+      staggerOnPerfectParry: 70,
+      parryKnockbackPx: 120,
+      isSignature: true,
+      tiedBreakableId: "carapace_crusher_claw",
     },
     {
       id: "carapace_crusher_grab",
       name: "Crusher Grab",
+      minDifficulty: "HARD",
       answer: "BREAK_LINE",
       parryable: false,       // The answer in front that is not a parry
       rangeBand: "ANY",
       sideRequirement: "FRONT",
       weight: 3.0,
-      cooldownTicks: 360,     // Hard 6.0s cooldown cap so front-line fights stay varied!
+      cooldownTicks: 360,
+      stringOnly: true,
       tellTicks: 58,          // 967ms
       hardTellTicks: 50,      // 833ms
       nightmareTellTicks: 40, // 667ms
@@ -152,7 +178,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       shape: "LINE",
       radius: 380,
       width: 72,
-      damageFrac: 0.20,       // Then pin crush ticks and a rim throw
+      damageFrac: 0.22,       // Then pin crush ticks and a rim throw
       knockbackSpeed: 0,      // Pins target into claw instead of knocking them away
       staggerOnPerfectParry: 40,
       isSignature: true,
@@ -253,7 +279,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       shape: "LINE",
       radius: 440,
       width: 112,             // Exact ±56px hitbox matching drawn dirt lane
-      damageFrac: 0.24,
+      damageFrac: 0.27,
       knockbackSpeed: 390,
       staggerOnPerfectParry: 46,
       targetFarthest: true,
@@ -276,13 +302,13 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       tellTicks: 62,          // 1033ms
       hardTellTicks: 54,      // 900ms
       nightmareTellTicks: 44, // 733ms
-      activeTicks: 32,
+      activeTicks: 44,         // 496 px/s
       recoveryTicks: 54,      // 900ms
       shape: "RING",
       radius: 460,
       innerRadius: 96,
-      ringWidth: 54,
-      damageFrac: 0.24,
+      ringWidth: 30,          // A fleeing Bastion stays in a wide band for longer than its step protects it
+      damageFrac: 0.28,
       knockbackSpeed: 320,
       staggerOnPerfectParry: 42,
       minPhase: 2,
@@ -318,7 +344,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
           localX: -62,
           localY: 0,
           radius: 44,
-          maxHpFrac: 0.012,
+          maxHpFrac: 0.021,
           staggerOnBreak: 0,
           regrowTicks: 0,
         },
@@ -329,6 +355,36 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       },
     },
   ],
+  // Each opens with its own pose. The quick beats are too fast to react to: the opening is their warning
+  strings: [
+    {
+      id: "snip_snip_hammer",
+      name: "Snip, Snip, Hammer",
+      withinPx: 310,
+      beats: [
+        { moveId: "carapace_pincer_jab", pauseTicks: 14 },
+        { moveId: "carapace_pincer_jab", tellTicks: { NORMAL: 27, HARD: 27, NIGHTMARE: 27 }, pauseTicks: 20 },
+        { moveId: "carapace_hammer_drop" },
+      ],
+    },
+    {
+      id: "hammer_snip",
+      name: "Hammer, Snip",
+      withinPx: 310,
+      beats: [
+        { moveId: "carapace_hammer_drop", pauseTicks: 18 },
+        { moveId: "carapace_pincer_jab", tellTicks: { NORMAL: 27, HARD: 27, NIGHTMARE: 27 } },
+      ],
+    },
+    {
+      id: "grab_sweep",
+      name: "Grab, Sweep",
+      withinPx: 380,
+      beats: [{ moveId: "carapace_crusher_grab", pauseTicks: 24 }, { moveId: "carapace_claw_sweep" }],
+    },
+  ],
+  stringShare: 0.75,
+  markerTicks: { NORMAL: 36, HARD: 33, NIGHTMARE: 30 },
   intendedCounters: {
     HARD: ["CRUSHER_MAUL", "BUMPER_SAC", "VOLATILE_BLISTER", "RECOIL_SPITTER"],
     NIGHTMARE: ["CRUSHER_MAUL", "BUMPER_SAC", "VOLATILE_BLISTER", "RECOIL_SPITTER", "GRAPPLE"],
@@ -340,12 +396,6 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       reinforcements: { kind: "REEF_SCUTTLER", count: 1, everyTicks: 2700 },
       moveChanges: {
         carapace_burrow_charge: { trail: { kind: "URCHIN", ticks: 480, armTicks: 30, width: 64 } },
-        // The second beat is no longer always the same: often a grab, which cannot be parried
-        carapace_pincer_jab: {
-          nextMoveId: undefined,
-          comboRecoveryTicks: undefined,
-          comboFollowUpMoveId: "carapace_crusher_grab",
-        },
       },
       // Molt: the rear grows spines, so the answer becomes baiting it into rocks
       phase2: {
@@ -367,10 +417,6 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     NIGHTMARE: {
       guard: { openTicks: 200, secondPartId: "carapace_crusher_claw", halfOpenDamageMult: 0.35 },
       reinforcements: undefined, // They arrive with Shell Fortress instead
-      maxComboFollowUps: 2,
-      moveChanges: {
-        carapace_claw_sweep: { comboFollowUpMoveId: "carapace_pincer_jab" },
-      },
       phase2: {
         guard: { openTicks: 160 },
         rimCreep: { pxPerSec: 1.1, maxPx: 230 },

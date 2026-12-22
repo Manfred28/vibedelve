@@ -803,7 +803,9 @@ export function computeRealisticHunterBotInput(
         const ticksToImpact = ticksLeft - delayTicks;
         // Presses land 3-27 ticks before impact, differently for each wind-up
         const impactTick = delayedSnap.tick + ticksLeft;
-        if (ticksToImpact <= 3 + ((impactTick * 7919) % 25) && liveSelf.guardTicks === 0) wantGuard = true;
+        // It felt the hit land, so it does not press for one that is only still coming in its late view
+        const isStillComing = ticksToImpact >= 0;
+        if (isStillComing && ticksToImpact <= 3 + ((impactTick * 7919) % 25) && liveSelf.guardTicks === 0) wantGuard = true;
       }
     } else if (tg.shape === "RING" && (tg.stage === "ACTIVE" || (getTellTicksLeft(delayedSnap, tg) ?? 99) <= delayTicks + 4)) {
       const db = Math.hypot(liveSelf.x - tg.x, liveSelf.y - tg.y);

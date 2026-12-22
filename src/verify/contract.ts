@@ -1516,7 +1516,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
   let sawFrontMoveWhileBehind = false;
   let sawSnapReface = false;
 
-  for (let t = 0; t < 640; t++) {
+  for (let t = 0; t < 1800; t++) {
     const b = rearSim.getBoss()!;
     const p = rearSim.getPlayer();
     const bs = rearSim.getBossState()!;

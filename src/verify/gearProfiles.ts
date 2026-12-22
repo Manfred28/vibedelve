@@ -108,14 +108,14 @@ function craftWishes(
   return profile;
 }
 
-function spendEssence(start: PlayerProfile): PlayerProfile {
+function spendEssence(start: PlayerProfile, body: CoreBodyPlanId): PlayerProfile {
   let profile = start;
   for (;;) {
-    const before = profile.essence;
+    const before = profile.essenceByBody[body].unspent;
     for (const id of Object.keys(ESSENCE_CURVE_CONFIG) as EssenceStatId[]) {
-      profile = investEssence(profile, id, 10 * ESSENCE_WEIGHTS[id]);
+      profile = investEssence(profile, body, id, 10 * ESSENCE_WEIGHTS[id]);
     }
-    if (profile.essence === before) return profile;
+    if (profile.essenceByBody[body].unspent === before) return profile;
   }
 }
 
@@ -173,7 +173,7 @@ export function getGearProfile(
       profile = craftWishes(profile, finalWishes);
     }
   }
-  profile = pickSkills(spendEssence(equipWishes(profile, body, wishes)), body);
+  profile = pickSkills(spendEssence(equipWishes(profile, body, wishes), body), body);
   cache.set(key, profile);
   return profile;
 }
@@ -183,6 +183,7 @@ export function describeGear(profile: PlayerProfile, body: CoreBodyPlanId): stri
   const organs = profile.blueprintsByBody[body].organs
     .map((o) => `${o.organId} R${o.rank}/L${o.ilvl}${o.isApex ? "*" : ""}`)
     .join(", ");
-  const spent = Object.values(profile.essenceInvested).reduce((a, b) => a + b, 0);
-  return `${organs} | essence ${spent} spent, ${Math.round(profile.essence)} left`;
+  const { unspent, invested } = profile.essenceByBody[body];
+  const spent = Object.values(invested).reduce((a, b) => a + b, 0);
+  return `${organs} | essence ${spent} spent, ${Math.round(unspent)} left`;
 }

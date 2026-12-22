@@ -35,7 +35,7 @@ Nothing may be mandatory on Normal, because the player has only the starting loa
 |---|---|---|---|
 | Shell | Most of the hurtbox, chip damage only | — | Carapace Shard (on kill) |
 | Rear soft shell | Weak point, always exposed from behind | — | — |
-| Crusher Claw (large, slow) | Sweeps and grabs | Disables Crusher Grab, weakens Claw Sweep | Crusher Claw |
+| Crusher Claw (large, slow) | Sweeps, grabs and hammers | Disables Crusher Grab and Hammer Drop, weakens Claw Sweep | Crusher Claw |
 | Pincer (small, fast) | Jabs and raises the guard | Guard drops, Pincer Jab disabled | Pincer Blade |
 | Underside | Exposed only during a stagger break, when the crab topples onto its back | — | — |
 
@@ -44,7 +44,7 @@ Three breaks of one claw in a fight guarantee its rare material: Pristine Crushe
 **Claw guard**
 
 - Between attacks, while a player is in front, the crab raises its Pincer. Frontal hits on the body then deal almost nothing.
-- A guard meter fills from frontal hits, weighted toward heavy weapons, burst abilities and part damage. A perfect parry of Pincer Jab drops the guard at once, but only for about 1.3s: enough for a riposte.
+- A guard meter fills from frontal hits, weighted toward heavy weapons, burst abilities and part damage. A perfect parry of a Pincer Jab that ends its string (or stands alone) drops the guard at once, but only for about 1.3s: enough for a riposte.
 - At a full meter the guard drops for about 4s and the meter empties. An opening from a parry leaves the meter as it was. It is gone entirely while the Pincer is broken.
 - No single organ opens the guard in one hit: a hit fills at most 40% of the meter.
 - Numbers live in `CARAPACE_TYRANT_SPEC.guard`. Front damage: 5% while raised, 18% on the bare shell (25% in phase 2), 160% while open, 80% while the Pincer is broken.
@@ -58,6 +58,7 @@ Three breaks of one claw in a fight guarantee its rare material: Pristine Crushe
 - **Carry:** Claw Sweep's momentum takes it about 130° around the target, still facing the way it swung. Its rear ends up toward you. This is Bastion's flank, without having to outrun the crab.
 - **Reel:** a perfect parry throws it back (Claw Sweep 120 px, Pincer Jab 70 px) and cancels the carry, so you step in to riposte.
 - **Locomotion move:** Burrow Charge is its long-range repositioning move.
+- **Walk:** it eases into a circle over 18 ticks. Each foot stays planted while the shell passes over it, then lifts and reaches ahead, with a puff of silt where it lands. The shell leans the way it goes. The art reads `bossState.gait`, so any boss can walk this way.
 - **Planted time:** recovery at about 25% of the fight. The long recovery after a rock crash is a punish window by design.
 
 ## 6. Moves
@@ -67,13 +68,27 @@ Three breaks of one claw in a fight guarantee its rare material: Pristine Crushe
 | Move | Part | Answer | Lancer | Bastion | Parryable |
 |---|---|---|---|---|---|
 | Claw Sweep | Crusher | `MOVE_OUT` | Move out, or dash past the flank | Parry, or move out and hit the rear as it passes | Yes |
-| Pincer Jab | Pincer | `MOVE_OUT` | Sidestep | Parry; a perfect parry opens the guard | Yes |
-| Crusher Grab | Crusher | `BREAK_LINE` | Dash free | Step away. Once caught: parry a crush, or step free | No |
+| Pincer Jab | Pincer | `MOVE_OUT` | Sidestep | Parry; a perfect parry on the last beat opens the guard | Yes |
+| Hammer Drop | Crusher | `MOVE_OUT` | Walk to the flank while it is held up | Wait, then parry; or step aside | Yes |
+| Crusher Grab (Hard) | Crusher | `BREAK_LINE` | Dash free | Step away. Once caught: parry a crush, or step free | No |
 | Tail Slam | Body | `MOVE_OUT` | Leave the rear after the dwell warning | Same; mostly a Lancer problem | No |
 | Burrow Charge | Body, locomotion | `MOVE_OUT` | Sidestep the trench line; bait it into rocks | Step aside; bait it into rocks | No |
-| Shell Quake (phase 2) | Body | `DASH_THROUGH` | Dash through the ring | Step through the ring | No |
+| Shell Quake (phase 2) | Body | `DASH_THROUGH` | Dash through the ring, or outrun it | Step through the ring, in any direction | No |
 
-- **Normal's one phrase:** Pincer Jab always leads into Claw Sweep after a short beat (20 ticks), quick then slow. The riposte comes after the second parry, not the first. From Hard on this fixed pair is gone: the jab may be followed by the Crusher Grab, which cannot be parried.
+- **Strings.** Three out of four attacks against a target in front, within reach, are one of these fixed phrases. They are the same on every tier that has them.
+
+  | String | Opens with | Beats | What to learn |
+  |---|---|---|---|
+  | Snip, Snip, Hammer | Pincer drawn back | Jab, quick jab, Hammer Drop | Two fast parries, then wait |
+  | Hammer, Snip | Crusher raised high | Hammer Drop, quick jab | Do not riposte after the hammer |
+  | Grab, Sweep (Hard) | Crusher reaching, wide open | Crusher Grab, Claw Sweep | Step out, then parry or leave |
+
+  - The riposte and the guard opening come after the last beat only.
+  - Getting behind the crab ends the string. A broken claw drops its beats.
+  - The same string never comes twice in a row. When only one fits, single moves come more often.
+- **Pose first, floor second.** The floor marker shows for the last 36 / 33 / 30 ticks. Claw poses are complete by 45% of the wind-up. Shell Quake and Shell Fortress mark the floor from the start.
+- **Hammer Drop** is the slow end of the tempo. The claw goes up, is held, and drops. It follows its target for the first 60% of the wind-up. It costs half again as much as the next hardest hit of the base kit, and then the claw is stuck for 84 ticks.
+- **Shell Quake** travels at about 500 px/s in a narrow band. It must let a Bastion that swims straight away step through it, because that is what players do first. A faster, wider wave ran along with them for longer than the step protects.
 - **Crusher Grab** is the attack in front that a parry does not answer. It keeps a Bastion's feet moving.
 - Tail Slam fires only after a player stays behind for about 0.8s, so flanking is a rhythm and not a camp. It has a 6s cooldown: in between, the crab turns and skitters to face the flanker again.
 - The Pincer Jab is a snap and the Crusher Grab a heavy reach. Their wind-ups differ by more than the perfect-parry window on every tier.
@@ -82,20 +97,21 @@ Three breaks of one claw in a fight guarantee its rare material: Pristine Crushe
 
 ### Timings
 
-Ticks are 1/60s.
+Ticks are 1/60s. Normal runs 10% longer than written, except for quick beats. Between two beats of a string a pause of 14–24 ticks replaces the recovery.
 
 Damage is a share of the class's health before Essence, so Core Vitality always buys extra hits.
 
 | Move | Tell N / H / NM | Active | Recovery | Damage |
 |---|---|---|---|---|
+| Hammer Drop | 88 / 88 / 78 | 8 | 84 | 42% |
 | Claw Sweep | 50 / 48 / 40 | 10 | 50 | 20% |
-| Crusher Grab | 58 / 50 / 40 | 14 | 54 | 20%, then crush ticks and a 10% throw |
+| Crusher Grab | 58 / 50 / 40 | 14 | 54 | 22%, then crush ticks and a 10% throw |
 | Tail Slam | 48 / 40 / 32 | 10 | 52 | 20% |
-| Burrow Charge | 60 / 52 / 42 | 24 | 58, or 132 after a crash | 24% |
-| Shell Quake | 62 / 54 / 44 | 32 | 54 | 24% |
+| Burrow Charge | 60 / 52 / 42 | 24 | 58, or 132 after a crash | 27% |
+| Shell Quake | 62 / 54 / 44 | 44 | 54 | 28% |
 | Shell-Snap (Hard) | 36 / 32 (H / NM) | 12 | 50 | 20% |
 | Rubble Spit (Hard) | 44 / 36 (H / NM) | 10 | 54 | 17% |
-| Pincer Jab | 36 / 36 / 27 | 8 | 48, or 20 before its Claw Sweep on Normal | 12% |
+| Pincer Jab | 36 / 36 / 27, or 27 as a quick beat | 8 | 48 | 10% |
 | Shell Fortress (Nightmare) | 360 | 12 | 60 | 60% |
 
 ## 7. Tier remix
@@ -103,9 +119,9 @@ Damage is a share of the class's health before Essence, so Core Vitality always 
 | | Hard: "the Tyrant fortifies" | Nightmare: "apex of the trench" |
 |---|---|---|
 | Guard | Hitting a raised guard head-on triggers a riposte jab. The guard stays open for less time | Both claws can guard. Breaking one only half-opens the front |
-| New moves | Shell-Snap (rear counter: snaps 180° and clamps); Rubble Spit (targets the farthest player) | Rubble Spit fires boulders that lead your movement |
+| New moves | Crusher Grab, in its own string; Shell-Snap (rear counter: snaps 180° and clamps); Rubble Spit (targets the farthest player) | Rubble Spit fires boulders that lead your movement |
 | Terrain | Burrow Charge leaves an urchin trench for about 8s | Rim urchin beds creep inward in phase 2. This is the soft enrage |
-| Combos | Signalled pairs: Burrow then an emerging Claw Sweep; Pincer Jab then Crusher Grab | Combo chains of three, still within minimum tells |
+| Combos | The strings, plus a signalled pair: Burrow then an emerging Claw Sweep | As on Hard, with shorter wind-ups and markers |
 | Adds | Scuttlers burrow in about every 45s | Adds arrive with the Shell Fortress check |
 | Phase 2 | Molt: rear spines grow, so the rear is no longer safe. The weak point moves to the underside, reachable only through a stagger break or a rock crash | Molt, plus faster guard cycling |
 | Named check | — | Shell Fortress |
@@ -144,20 +160,19 @@ None may be mandatory on Normal. On Nightmare burst helps, but stays one route a
 
 The tier targets in `BOSS_DESIGN.md` apply unchanged.
 
-Realistic bot, solo, wins and average length on tuning / holdout seeds:
+Realistic bot, solo, wins and average boss phase on tuning / holdout seeds:
 
-| | Lancer | Bastion | Duo (either host) |
+| | Lancer | Bastion | Duo (Lancer / Bastion host) |
 |---|---|---|---|
-| Normal, starting gear | 10 / 10, 152s / 155s | 10 / 10, 172s / 180s | 10, 173–184s |
-| Hard, Expected gear | 10 / 10, 280s / 263s | 10 / 10, 206s / 213s | 10, 197–232s |
-| Nightmare, Expected gear | 10 / 10, 234s / 236s | 10 / 9, 247s / 257s | 10, 246–268s |
+| Normal, starting gear | 10 / 10, 133s / 138s | 10 / 10, 145s / 131s | 10, 149s / 140s |
+| Hard, Expected gear | 10 / 10, 164s / 154s | 10 / 10, 112s / 111s | 10, 159s / 138s |
+| Nightmare, Expected gear | 10 / 10, 132s / 136s | 9 / 10, 135s / 132s | 10, 158s / 149s |
 
-- **Other gear.** Entry gear wins Hard 8 times in 10 as Lancer and 5 as Bastion; on Nightmare it is 1 and 4. Overgeared fights last 121–157s.
-
-- **Shell Fortress.** At least four full loadouts per class win Nightmare at least 7 times in 10. The weak ones are Recoil Spitter on Lancer (2) and Thorn Buckler on Bastion (3).
-- **Standing still.** The crab is motionless for about 70% of Normal and 76% of Nightmare, down from 87% against Bastion. The aim was 60%.
-- **Parked Bastion.** Perfect parries from one spot win at most 2 of 10 and leave about 30% of its HP on average.
-- **Missed target.** Recovery takes 30% of the fight on Normal and 36–40% above, against a 25% goal. The crash recoveries and combo pauses are part of it.
+- **Other gear.** Entry gear wins 10 of 10 on Hard with both classes, and 8 (Lancer) and 9 (Bastion) on Nightmare. Overgeared fights last 78–87s.
+- **Shell Fortress.** All six gated loadouts win Nightmare 10 of 10.
+- **Standing still.** The crab is motionless for 70–78% of the fight, mostly wind-ups and recoveries. The aim was 60%.
+- **Parked Bastion.** Perfect parries from one spot win at most 2 of 10.
+- **Class gap.** On Hard, Lancer takes 1.4–1.5 times as long as Bastion, at the edge of the limit.
 
 ## 11. Risks and tuning history
 

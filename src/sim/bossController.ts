@@ -15,7 +15,8 @@ import { SKILL_CONFIG } from "./skills.ts";
 import { DIFFICULTY_ORDER } from "./bosses/registry.ts";
 import { leavePools, leaveTrench } from "./arenaHazards.ts";
 import { getMuzzle, stepVolley } from "./bossFire.ts";
-import { getTellTicks } from "./moveTiming.ts";
+import { getMarkerTicks, getTellTicks } from "./moveTiming.ts";
+import { getBeatSpec, getNextBeat, isInTier, isMoveDisabledByBreakable, pickString, type BossBeat } from "./bossStrings.ts";
 import { prowlAroundTarget, skitterToTarget, startBossCarry, stepBossSlide } from "./bossMovement.ts";
 import { closeFortressVents, startFortress } from "./bossFortress.ts";
 import { getGuardBrokenFrac } from "./bossGuard.ts";
@@ -76,19 +77,8 @@ function selectBossTarget(
 
 /** Whether the move is in the random pool of this tier. */
 function isMoveInTier(sim: ArenaSimulation, move: BossMoveSpec): boolean {
-  if (move.atHpFracs || move.whenCrowded) return false;
-  return !move.minDifficulty || DIFFICULTY_ORDER[sim.difficulty] >= DIFFICULTY_ORDER[move.minDifficulty];
-}
-
-function isMoveDisabledByBreakable(sim: ArenaSimulation, moveId: string): boolean {
-  if (!sim.bossState) return false;
-  const spec = sim.getActiveBossSpec();
-  for (const bSpec of spec.breakables) {
-    if (!bSpec.disablesMoveIds?.includes(moveId)) continue;
-    const bState = sim.bossState.breakables.find((s) => s.id === bSpec.id);
-    if (bState?.broken) return true;
-  }
-  return false;
+  if (move.atHpFracs || move.whenCrowded || move.stringOnly) return false;
+  return isInTier(move, sim.difficulty);
 }
 
 export function isMoveWeakenedByBreakable(sim: ArenaSimulation, moveId: string): boolean {
@@ -280,7 +270,7 @@ function takeHpTriggeredMove(sim: ArenaSimulation, boss: CreatureEntity): BossMo
   const bs = sim.bossState!;
   return sim.getActiveBossSpec().moves.find((m) => {
     if (!m.atHpFracs || (m.minPhase && bs.phase < m.minPhase)) return false;
-    if (m.minDifficulty && DIFFICULTY_ORDER[sim.difficulty] < DIFFICULTY_ORDER[m.minDifficulty]) return false;
+    if (!isInTier(m, sim.difficulty)) return false;
     const passed = m.atHpFracs.filter((frac) => boss.hp <= boss.maxHp * frac).length;
     if (passed <= (sim.bossHpTriggersUsed.get(m.id) ?? 0)) return false;
     sim.bossHpTriggersUsed.set(m.id, passed);
@@ -288,14 +278,21 @@ function takeHpTriggeredMove(sim: ArenaSimulation, boss: CreatureEntity): BossMo
   });
 }
 
-export function startBossMove(sim: ArenaSimulation, move: BossMoveSpec, forcedTargetId: number | null = null): void {
+export function startBossMove(
+  sim: ArenaSimulation,
+  move: BossMoveSpec,
+  forcedTargetId: number | null = null,
+  beat: BossBeat | null = null
+): void {
   const boss = sim.getBoss();
   if (!boss || !sim.bossState) return;
   sim.bossForcedTargetId = forcedTargetId;
   sim.bossSlide = null;
   sim.bossCircleSide = 0;
+  sim.bossCirclePace = 0;
   const target = selectBossTarget(sim, boss, Boolean(move.targetFarthest));
-  const tellTicks = getTellTicks(move, sim.difficulty);
+  sim.bossBeat = beat;
+  const tellTicks = (beat && getBeatSpec(beat).tellTicks?.[sim.difficulty]) ?? getTellTicks(move, sim.difficulty);
   sim.moveParryStaggerAwarded = 0;
 
   if (move.id === sim.bossLastMoveId) {
@@ -720,9 +717,22 @@ export function stepBossAI(sim: ArenaSimulation): void {
   }
 
   // Speed-driven locomotion phase for leg stride animation
-  const movedDist = Math.hypot(boss.x - sim.bossPrevX, boss.y - sim.bossPrevY);
-  const turnedDist = Math.abs(wrapAngleRad(boss.angle - sim.bossPrevAngle)) * boss.coreRadius;
+  const movedX = boss.x - sim.bossPrevX;
+  const movedY = boss.y - sim.bossPrevY;
+  const turned = wrapAngleRad(boss.angle - sim.bossPrevAngle);
+  const movedDist = Math.hypot(movedX, movedY);
+  const turnedDist = Math.abs(turned) * boss.coreRadius;
   bs.locomotionPhase = (bs.locomotionPhase ?? 0) + (movedDist + turnedDist * 0.85) * 0.055;
+  // The same motion as the boss feels it, smoothed, so that its art can step the right way
+  const cos = Math.cos(boss.angle);
+  const sin = Math.sin(boss.angle);
+  const gait = bs.gait ?? { forward: 0, side: 0, turn: 0 };
+  const ease = (from: number, to: number): number => Math.round((from + (to - from) * 0.25) * 1e4) / 1e4;
+  bs.gait = {
+    forward: ease(gait.forward, movedX * cos + movedY * sin),
+    side: ease(gait.side, movedY * cos - movedX * sin),
+    turn: ease(gait.turn, turned),
+  };
   sim.bossPrevX = boss.x;
   sim.bossPrevY = boss.y;
   sim.bossPrevAngle = boss.angle;
@@ -912,8 +922,12 @@ export function stepBossAI(sim: ArenaSimulation): void {
       }
       bs.stageTicksRemaining--;
       if (bs.stageTicksRemaining <= 0) {
-        const nextMove = pickNextBossMove(sim, boss, dist, toTargetAng);
-        if (nextMove) startBossMove(sim, nextMove);
+        const beat = isBehind ? null : pickString(sim, dist);
+        const nextMove = beat
+          ? spec.moves.find((m) => m.id === getBeatSpec(beat).moveId)
+          : pickNextBossMove(sim, boss, dist, toTargetAng);
+        if (nextMove && beat) startBossMove(sim, nextMove, null, beat);
+        else if (nextMove) startBossMove(sim, nextMove);
         else sim.bossPickWaitTicks++;
       }
     }
@@ -955,14 +969,24 @@ export function stepBossAI(sim: ArenaSimulation): void {
           const delta = wrapAngleRad(ang - boss.angle);
           sim.bossLockedAngle = wrapAngleRad(boss.angle + Math.max(-0.52, Math.min(0.52, delta)));
         }
-      } else if (progress < 0.30 && !activeMove.isMultiBarrage) {
+      } else if (progress < (activeMove.trackFrac ?? 0.3) && !activeMove.isMultiBarrage) {
         const ang = Math.atan2(trackTarget.y - boss.y, trackTarget.x - boss.x);
         sim.bossLockedAngle = activeMove.isRearAttack ? wrapAngleRad(ang + Math.PI) : ang;
+        const { stalkSpeed } = activeMove;
+        if (stalkSpeed && Math.hypot(trackTarget.x - boss.x, trackTarget.y - boss.y) > boss.coreRadius + 70) {
+          stepBossKinematicTranslate(boss, Math.cos(ang) * stalkSpeed, Math.sin(ang) * stalkSpeed, SIM_CONFIG.dt, sim.arenaRadius);
+        }
       }
     }
 
     const parryWindowOpen = updateParryWindow(sim, boss, activeMove, bs.stageTicksRemaining, NO_HITS);
-    const tgs = buildBossTelegraphs(sim, boss, activeMove, "TELL", progress, activeMove.innerRadius ?? 90);
+    // The marker fills up over the time it shows, so its fill always reaches the border on impact
+    const markerTicks = getMarkerTicks(spec, activeMove, sim.difficulty, bs.stageTotalTicks);
+    const filled = Math.max(0, Math.min(1, 1 - bs.stageTicksRemaining / Math.max(1, markerTicks)));
+    const tgs =
+      bs.stageTicksRemaining > markerTicks
+        ? []
+        : buildBossTelegraphs(sim, boss, activeMove, "TELL", filled, activeMove.innerRadius ?? 90);
     for (const tg of tgs) sim.telegraphs.push({ ...tg, parryWindowOpen });
 
     bs.stageTicksRemaining--;
@@ -1132,7 +1156,8 @@ export function stepBossAI(sim: ArenaSimulation): void {
       const tierScale = SIM_CONFIG.difficultyScaling[sim.difficulty];
       if (activeMove.isChargeDash) leaveTrench(sim, boss, activeMove);
       leavePools(sim, activeMove);
-      if (activeMove.carry && target.creatureId !== null) startBossCarry(sim, boss, activeMove.carry, target);
+      const nextBeat = getNextBeat(sim);
+      if (activeMove.carry && !nextBeat && target.creatureId !== null) startBossCarry(sim, boss, activeMove.carry, target);
       bs.burrowSubmerged = false;
       bs.burrowCrashRecovery = false;
       bs.stage = "RECOVERY";
@@ -1150,6 +1175,12 @@ export function stepBossAI(sim: ArenaSimulation): void {
       if (sim.bossForcedFollowUpId) {
         sim.bossComboFollowUpId = sim.bossForcedFollowUpId;
         sim.bossForcedFollowUpId = null;
+      } else if (sim.bossBeat) {
+        sim.bossComboFollowUpId = null;
+        if (nextBeat) {
+          bs.stageTicksRemaining = getBeatSpec(sim.bossBeat).pauseTicks ?? bs.stageTicksRemaining;
+          bs.stageTotalTicks = bs.stageTicksRemaining;
+        }
       } else if (activeMove.nextMoveId && !isMoveDisabledByBreakable(sim, activeMove.nextMoveId)) {
         sim.bossComboFollowUpId = activeMove.nextMoveId;
         bs.stageTicksRemaining = activeMove.comboRecoveryTicks ?? bs.stageTicksRemaining;
@@ -1181,6 +1212,14 @@ export function stepBossAI(sim: ArenaSimulation): void {
     bs.burrowSubmerged = false;
     bs.stageTicksRemaining--;
     if (bs.stageTicksRemaining <= 0) {
+      // A string goes on unless its target got behind the boss, which is what ends it early, or hangs in its claw
+      const beat = getNextBeat(sim);
+      const beatMove = beat && spec.moves.find((m) => m.id === getBeatSpec(beat).moveId);
+      if (beatMove && !(isBehind && beatMove.sideRequirement === "FRONT") && sim.bossGrabTethers.length === 0) {
+        startBossMove(sim, beatMove, null, beat);
+        return;
+      }
+      sim.bossBeat = null;
       // Hard/Nightmare combo chain: fire follow-up move cleanly after legal >=900ms recovery!
       if (sim.bossComboFollowUpId) {
         let followId: string | undefined = sim.bossComboFollowUpId;

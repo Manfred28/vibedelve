@@ -1,18 +1,22 @@
 import React from "react";
 import { soundEngine } from "../audio/soundEngine.ts";
-import { ECONOMY_CONFIG, ESSENCE_CURVE_CONFIG, evaluateEssenceBonus } from "../config.ts";
+import { CORE_BODY_PLANS, ECONOMY_CONFIG, ESSENCE_CURVE_CONFIG, evaluateEssenceBonus } from "../config.ts";
 import { countTiersCleared, getEssenceBonus, getEssenceCeilingFrac, getEssenceInvestLimit, investEssence } from "../sim/economy.ts";
-import type { EssenceStatId, PlayerProfile } from "../sim/types.ts";
+import type { CoreBodyPlanId, EssenceStatId, PlayerProfile } from "../sim/types.ts";
+import { BodySwitch } from "./BodySwitch.tsx";
 
 interface EssenceTabProps {
   profile: PlayerProfile;
+  onSelectBody: (body: CoreBodyPlanId) => void;
   onUpdateProfile: (change: (prev: PlayerProfile) => PlayerProfile) => void;
 }
 
 const STAT_IDS = Object.keys(ESSENCE_CURVE_CONFIG) as EssenceStatId[];
 const STEPS = [25, 100] as const;
 
-export const EssenceTab: React.FC<EssenceTabProps> = ({ profile, onUpdateProfile }) => {
+export const EssenceTab: React.FC<EssenceTabProps> = ({ profile, onSelectBody, onUpdateProfile }) => {
+  const body = profile.activeBody;
+  const { unspent, invested: investedByStat } = profile.essenceByBody[body];
   const ceiling = getEssenceCeilingFrac(profile.firstClears);
   const tiersCleared = countTiersCleared(profile.firstClears);
   const nextTier: string | undefined = (["Normal", "Hard", "Nightmare"] as const)[tiersCleared];
@@ -22,24 +26,27 @@ export const EssenceTab: React.FC<EssenceTabProps> = ({ profile, onUpdateProfile
       <div className="max-w-4xl mx-auto flex flex-col gap-6">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-800/80 pb-4">
           <div className="max-w-xl">
-            <h2 className="font-display font-bold text-2xl text-slate-50">Essence</h2>
+            <h2 className="font-display font-bold text-2xl text-slate-50">{CORE_BODY_PLANS[body].name} Essence</h2>
             <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-              Permanent stats for both classes. The first points in a stat give the most. Each stat can now reach{" "}
+              Permanent stats for this class. Each class earns its own Essence by hunting. The first points in a stat give the most. Each stat can now reach{" "}
               <strong className="text-slate-100">{Math.round(ceiling * 100)}%</strong> of its maximum.
               {nextTier && ` Clear all three bosses on ${nextTier} to raise that to ${Math.round(nextCeiling * 100)}%.`}
             </p>
           </div>
-          <div className="text-right">
-            <div className="text-xs text-slate-400">Available</div>
-            <div className="font-mono font-bold text-3xl tabular-nums text-amber-300">{profile.essence}</div>
+          <div className="flex items-end gap-6">
+            <BodySwitch body={body} onSelectBody={onSelectBody} />
+            <div className="text-right">
+              <div className="text-xs text-slate-400">Available</div>
+              <div className="font-mono font-bold text-3xl tabular-nums text-amber-300">{unspent}</div>
+            </div>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {STAT_IDS.map((statId) => {
             const cfg = ESSENCE_CURVE_CONFIG[statId];
-            const invested = profile.essenceInvested[statId];
-            const bonus = getEssenceBonus(profile, statId);
+            const invested = investedByStat[statId];
+            const bonus = getEssenceBonus(profile, body, statId);
             const isAtCeiling = invested >= getEssenceInvestLimit(statId, ceiling);
             const after = (step: number): number =>
               Math.min(cfg.cap * ceiling, evaluateEssenceBonus(cfg, invested + step));
@@ -76,14 +83,14 @@ export const EssenceTab: React.FC<EssenceTabProps> = ({ profile, onUpdateProfile
                 <div className="flex items-center justify-end gap-2">
                   <div className="flex items-center gap-1.5">
                     {STEPS.map((step) => {
-                      const enabled = !isAtCeiling && profile.essence >= step;
+                      const enabled = !isAtCeiling && unspent >= step;
                       return (
                         <button
                           key={step}
                           disabled={!enabled}
                           onClick={() => {
                             soundEngine.unlock();
-                            onUpdateProfile((p) => investEssence(p, statId, step));
+                            onUpdateProfile((p) => investEssence(p, body, statId, step));
                             soundEngine.play("UI_CLICK", 0.7);
                           }}
                           className={`h-8 px-3 rounded-lg text-xs font-mono font-semibold transition-colors ${

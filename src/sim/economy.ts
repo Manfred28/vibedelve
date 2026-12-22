@@ -93,14 +93,15 @@ export function rollHuntRewards(options: {
 
   const clearKey = `${bossId}:${difficulty}`;
   const isFirstClear = victory && !clears.firstClears.includes(clearKey);
+  const isFirstClearForBody = victory && !clears.clearsByBody[body].includes(clearKey);
   const essence = victory
-    ? cfg.essencePerKill + breaksAchieved * cfg.essencePerBreak + (isFirstClear ? cfg.essenceFirstClear : 0)
+    ? cfg.essencePerKill + breaksAchieved * cfg.essencePerBreak + (isFirstClearForBody ? cfg.essenceFirstClear : 0)
     : cfg.essencePerWipe + breaksAchieved * cfg.essencePerBreakOnWipe;
   return {
     ...base,
     essenceEarned: Math.round(essence * cfg.essenceTierMult[tier - 1]),
     isFirstClear,
-    isFirstClearForBody: victory && !clears.clearsByBody[body].includes(clearKey),
+    isFirstClearForBody,
     materials,
   };
 }
@@ -235,19 +236,24 @@ export function getMaterialEssence(id: MaterialId, tier: OrganIlvl): number {
   return Math.round(cfg.essencePerMaterial[MATERIAL_SPECS[id].kind] * cfg.essenceTierMult[tier - 1]);
 }
 
-/** Turns surplus materials into Essence. */
-export function convertMaterial(profile: PlayerProfile, key: string, count: number): PlayerProfile {
+/** Adds unspent Essence to one class. */
+export function addEssence(profile: PlayerProfile, body: CoreBodyPlanId, amount: number): PlayerProfile {
+  const purse = profile.essenceByBody[body];
+  return {
+    ...profile,
+    essenceByBody: { ...profile.essenceByBody, [body]: { ...purse, unspent: purse.unspent + amount } },
+  };
+}
+
+/** Turns surplus materials, which both classes share, into Essence for one class. */
+export function convertMaterial(profile: PlayerProfile, body: CoreBodyPlanId, key: string, count: number): PlayerProfile {
   const parsed = parseMaterialKey(key);
   const used = Math.min(Math.max(0, Math.floor(count)), profile.materials[key] ?? 0);
   if (!parsed || used <= 0) return profile;
   const materials = { ...profile.materials };
   if (materials[key] > used) materials[key] -= used;
   else delete materials[key];
-  return {
-    ...profile,
-    materials,
-    essence: profile.essence + used * getMaterialEssence(parsed.id, parsed.tier),
-  };
+  return addEssence({ ...profile, materials }, body, used * getMaterialEssence(parsed.id, parsed.tier));
 }
 
 // ============================================================================
@@ -270,21 +276,29 @@ export function getEssenceInvestLimit(statId: EssenceStatId, ceilingFrac: number
   return Math.ceil(-Math.log(1 - ceilingFrac) / ESSENCE_CURVE_CONFIG[statId].k);
 }
 
-export function getEssenceBonus(profile: PlayerProfile, statId: EssenceStatId): number {
+export function getEssenceBonus(profile: PlayerProfile, body: CoreBodyPlanId, statId: EssenceStatId): number {
   const stat = ESSENCE_CURVE_CONFIG[statId];
   const ceiling = stat.cap * getEssenceCeilingFrac(profile.firstClears);
-  return Math.min(ceiling, evaluateEssenceBonus(stat, profile.essenceInvested[statId]));
+  return Math.min(ceiling, evaluateEssenceBonus(stat, profile.essenceByBody[body].invested[statId]));
 }
 
-/** Invests up to `amount`, stopping at the ceiling and at what the profile has. */
-export function investEssence(profile: PlayerProfile, statId: EssenceStatId, amount: number): PlayerProfile {
-  const invested = profile.essenceInvested[statId];
+/** Invests up to `amount` of one class's Essence, stopping at the ceiling and at what it has. */
+export function investEssence(
+  profile: PlayerProfile,
+  body: CoreBodyPlanId,
+  statId: EssenceStatId,
+  amount: number
+): PlayerProfile {
+  const purse = profile.essenceByBody[body];
+  const invested = purse.invested[statId];
   const room = getEssenceInvestLimit(statId, getEssenceCeilingFrac(profile.firstClears)) - invested;
-  const used = Math.min(amount, profile.essence, Math.max(0, room));
+  const used = Math.min(amount, purse.unspent, Math.max(0, room));
   if (used <= 0) return profile;
   return {
     ...profile,
-    essence: profile.essence - used,
-    essenceInvested: { ...profile.essenceInvested, [statId]: invested + used },
+    essenceByBody: {
+      ...profile.essenceByBody,
+      [body]: { unspent: purse.unspent - used, invested: { ...purse.invested, [statId]: invested + used } },
+    },
   };
 }

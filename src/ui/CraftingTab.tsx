@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Swords } from "lucide-react";
 import { soundEngine } from "../audio/soundEngine.ts";
-import { ALL_ORGAN_IDS, APEX_TRAITS, ORGAN_SPECS } from "../config.ts";
+import { ALL_ORGAN_IDS, APEX_TRAITS, CORE_BODY_PLANS, ORGAN_SPECS } from "../config.ts";
 import { BOSS_SPECS } from "../sim/bosses/registry.ts";
 import {
   canAfford,
@@ -65,6 +65,7 @@ function getOffers(profile: PlayerProfile, organId: OrganId): Array<{ title: str
 export const CraftingTab: React.FC<CraftingTabProps> = ({ profile, onUpdateProfile, onGoToHunt }) => {
   const [selected, setSelected] = useState<OrganId>("BUMPER_SAC");
   const spec = ORGAN_SPECS[selected];
+  const bodyName = CORE_BODY_PLANS[profile.activeBody].name;
   const owned = profile.organs[selected];
   const offers = getOffers(profile, selected);
 
@@ -229,7 +230,8 @@ export const CraftingTab: React.FC<CraftingTabProps> = ({ profile, onUpdateProfi
         <div>
           <h2 className="text-xs font-semibold text-slate-400">Materials</h2>
           <p className="text-[11px] text-slate-400 leading-relaxed mt-1">
-            Higher tiers can stand in for lower ones. Turn what you don't need into Essence.
+            Higher tiers can stand in for lower ones. Turn what you don't need into Essence for{" "}
+            {bodyName}.
           </p>
         </div>
         {stock.length === 0 && (
@@ -246,9 +248,9 @@ export const CraftingTab: React.FC<CraftingTabProps> = ({ profile, onUpdateProfi
             </span>
             <span className="font-mono tabular-nums text-slate-100">{count}</span>
             <button
-              title={`Turn one ${MATERIAL_SPECS[id].name} into Essence`}
+              title={`Turn one ${MATERIAL_SPECS[id].name} into ${bodyName} Essence`}
               onClick={() => {
-                onUpdateProfile((p) => convertMaterial(p, key, 1));
+                onUpdateProfile((p) => convertMaterial(p, p.activeBody, key, 1));
                 soundEngine.play("UI_CLICK", 0.6);
               }}
               className="h-7 w-24 rounded-lg border border-amber-400/35 hover:bg-amber-500/15 text-[11px] text-amber-200 cursor-pointer shrink-0"

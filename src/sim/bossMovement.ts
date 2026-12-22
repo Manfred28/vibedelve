@@ -51,6 +51,9 @@ export function skitterToTarget(
   );
 }
 
+/** Ticks to reach full circling speed. An instant start looks like sliding on ice. */
+const CIRCLE_START_TICKS = 18;
+
 /** Walks around the target toward whichever of its sides it is not covering. */
 function circleForOpenSide(
   sim: ArenaSimulation,
@@ -64,6 +67,8 @@ function circleForOpenSide(
     const facingOff = target ? wrapAngleRad(targetAngle + Math.PI - target.angle) : 0;
     sim.bossCircleSide = Math.abs(facingOff) > 0.15 ? Math.sign(facingOff) : sim.prng.next() < 0.5 ? 1 : -1;
   }
+  sim.bossCirclePace = Math.min(1, sim.bossCirclePace + 1 / CIRCLE_START_TICKS);
+  speed *= sim.bossCirclePace;
   // Turn ahead of the circle, or the front lags behind the target
   const turnRate = (sim.bossCircleSide * speed) / Math.max(1, targetDist);
   sim.bossLockedAngle = wrapAngleRad(targetAngle + getBossTurnLead(turnRate, sim.getBossTurnStiffness()));

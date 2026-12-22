@@ -1,7 +1,7 @@
 import React from "react";
 import { Lock } from "lucide-react";
 import { soundEngine } from "../audio/soundEngine.ts";
-import { ALL_CORE_BODY_PLAN_IDS, CORE_BODY_PLANS } from "../config.ts";
+import { CORE_BODY_PLANS } from "../config.ts";
 import { BOSS_SPECS } from "../sim/bosses/registry.ts";
 import {
   SKILL_MOD_IDS,
@@ -14,6 +14,7 @@ import {
   toggleSkillMod,
 } from "../sim/skills.ts";
 import type { CoreBodyPlanId, PlayerProfile } from "../sim/types.ts";
+import { BodySwitch } from "./BodySwitch.tsx";
 
 interface SkillsTabProps {
   profile: PlayerProfile;
@@ -35,25 +36,7 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({ profile, onSelectBody, onU
               Nightmare each lets you add one modifier. Each class earns its own, and you can change picks at any time.
             </p>
           </div>
-          <div className="flex items-center gap-1.5">
-            {ALL_CORE_BODY_PLAN_IDS.map((id) => (
-              <button
-                key={id}
-                aria-pressed={id === body}
-                onClick={() => onSelectBody(id)}
-                className={`h-8 px-3 rounded-lg border text-xs font-semibold cursor-pointer ${
-                  id === body
-                    ? "bg-cyan-500/20 border-cyan-400/70 text-cyan-100"
-                    : "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                {CORE_BODY_PLANS[id].name}
-                {countUnspentSkills(profile, id) > 0 && (
-                  <span className="ml-1.5 text-amber-300">{countUnspentSkills(profile, id)}</span>
-                )}
-              </button>
-            ))}
-          </div>
+          <BodySwitch body={body} onSelectBody={onSelectBody} getBadge={(id) => countUnspentSkills(profile, id)} />
         </div>
 
         {SKILL_ROWS.map((bossId) => {

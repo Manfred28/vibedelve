@@ -103,7 +103,7 @@ export const RunSummaryModal: React.FC<RunSummaryModalProps> = ({
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-cyan-300" />
               <span className="text-sm text-slate-200 font-medium">
-                Essence
+                {bodyName} Essence
               </span>
             </div>
             <span className="font-mono font-bold text-lg tabular-nums text-cyan-200">

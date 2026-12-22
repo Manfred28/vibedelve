@@ -6,7 +6,7 @@ import {
   CORE_BODY_PLANS,
   ORGAN_SPECS,
 } from "../config.ts";
-import { getEssenceBonus } from "./economy.ts";
+import { addEssence, getEssenceBonus } from "./economy.ts";
 import type { ApproachKey } from "./levels/types.ts";
 import { materialKey, parseMaterialKey } from "./materials.ts";
 import {
@@ -30,6 +30,7 @@ import type {
   BossId,
   CoreBodyPlanId,
   CreatureBlueprint,
+  EssencePurse,
   EssenceStatId,
   HuntResult,
   MaterialGain,
@@ -42,7 +43,7 @@ import type {
 } from "./types.ts";
 
 export const PROFILE_STORAGE_KEY = "abyssal_hunter_profile_v1";
-export const CURRENT_PROFILE_SCHEMA_VERSION = 6;
+export const CURRENT_PROFILE_SCHEMA_VERSION = 7;
 
 export interface HuntStepDef {
   stepIndex: number;
@@ -111,6 +112,26 @@ export function rebindProfile(profile: PlayerProfile): PlayerProfile {
   };
 }
 
+/** Reads one class's Essence from saved data. Anything missing or broken counts as none. */
+function readPurse(unspent: unknown, invested: unknown): EssencePurse {
+  const saved = (invested && typeof invested === "object" ? invested : {}) as Partial<Record<EssenceStatId, unknown>>;
+  return {
+    unspent: toCount(unspent),
+    invested: {
+      coreHp: toCount(saved.coreHp),
+      damage: toCount(saved.damage),
+      thrust: toCount(saved.thrust),
+      dashCooldown: toCount(saved.dashCooldown),
+      staggerPower: toCount(saved.staggerPower),
+      organCooldown: toCount(saved.organCooldown),
+    },
+  };
+}
+
+function toCount(value: unknown): number {
+  return Math.max(0, Math.floor(Number(value) || 0));
+}
+
 export function createDefaultProfile(): PlayerProfile {
   return rebindProfile({
     schemaVersion: CURRENT_PROFILE_SCHEMA_VERSION,
@@ -121,15 +142,7 @@ export function createDefaultProfile(): PlayerProfile {
     },
     organs: createStarterOrgans(),
     materials: {},
-    essence: 0,
-    essenceInvested: {
-      coreHp: 0,
-      damage: 0,
-      thrust: 0,
-      dashCooldown: 0,
-      staggerPower: 0,
-      organCooldown: 0,
-    },
+    essenceByBody: { LANCER: readPurse(0, {}), BASTION: readPurse(0, {}) },
     progressionStep: 0,
     firstClears: [],
     clearsByBody: { LANCER: [], BASTION: [] },
@@ -179,7 +192,7 @@ export function applyPrize(
 export function applyHuntResult(profile: PlayerProfile, result: HuntResult): PlayerProfile {
   if (result.bossId === "TRAINING_DUMMY") return profile;
   const materials = addMaterials(profile.materials, result.materials);
-  const next = { ...profile, materials, essence: profile.essence + result.essenceEarned };
+  const next = addEssence({ ...profile, materials }, result.body, result.essenceEarned);
   if (!result.victory) return next;
 
   const clearKey = `${result.bossId}:${result.difficulty}`;
@@ -218,14 +231,14 @@ export function computePlayerModifiers(
   const skills = getActiveSkills(profile, body);
   const hasThirdWind = skills.includes("third_wind");
   return {
-    hpMult: 1 + getEssenceBonus(profile, "coreHp"),
-    damageMult: 1 + getEssenceBonus(profile, "damage"),
-    thrustMult: 1 + getEssenceBonus(profile, "thrust"),
+    hpMult: 1 + getEssenceBonus(profile, body, "coreHp"),
+    damageMult: 1 + getEssenceBonus(profile, body, "damage"),
+    thrustMult: 1 + getEssenceBonus(profile, body, "thrust"),
     dashCooldownMult:
-      (1 - getEssenceBonus(profile, "dashCooldown")) *
+      (1 - getEssenceBonus(profile, body, "dashCooldown")) *
       (hasThirdWind ? SKILL_CONFIG.thirdWindRechargeMult : 1),
-    staggerMult: 1 + getEssenceBonus(profile, "staggerPower"),
-    organCooldownMult: 1 - getEssenceBonus(profile, "organCooldown"),
+    staggerMult: 1 + getEssenceBonus(profile, body, "staggerPower"),
+    organCooldownMult: 1 - getEssenceBonus(profile, body, "organCooldown"),
     extraDashCharges: hasThirdWind ? 1 : 0,
     skills,
   };
@@ -358,14 +371,18 @@ function convertFreeformBlueprint(raw: CreatureBlueprint, body: CoreBodyPlanId):
  * v1 -> v2 cut Drifter and Calcified Spine, v2 -> v3 moved builds onto slots, v3 -> v4 replaced organ
  * drops and skill points with crafting and boss-gated skill rows (old picks are dropped; choosing is free),
  * v4 -> v5 counts clears per class (both classes keep the shared clears made so far),
- * v5 -> v6 counts kills per hunt (a cleared hunt starts at one) and remembers paid-out prizes.
+ * v5 -> v6 counts kills per hunt (a cleared hunt starts at one) and remembers paid-out prizes,
+ * v6 -> v7 gives each class its own Essence (both keep the shared Essence saved and spent so far).
  */
 export function migratePlayerProfile(raw: unknown): PlayerProfile {
   const defaults = createDefaultProfile();
   if (!raw || typeof raw !== "object") return defaults;
-  const obj = raw as Partial<PlayerProfile> & { inventory?: unknown };
+  const obj = raw as Partial<PlayerProfile> & {
+    inventory?: unknown;
+    essence?: unknown;
+    essenceInvested?: unknown;
+  };
   const version = Number(obj.schemaVersion) || 1;
-  const count = (value: unknown): number => Math.max(0, Math.floor(Number(value) || 0));
 
   let organs: Partial<Record<OrganId, OwnedOrgan>> = {};
   let refund = 0;
@@ -388,7 +405,7 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
 
   const materials: MaterialStock = {};
   for (const [key, value] of Object.entries(obj.materials ?? {})) {
-    if (parseMaterialKey(key) && count(value) > 0) materials[key] = count(value);
+    if (parseMaterialKey(key) && toCount(value) > 0) materials[key] = toCount(value);
   }
 
   const readClears = (saved: unknown): string[] =>
@@ -408,7 +425,10 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
     }
     return rows;
   };
-  const invested = (id: EssenceStatId): number => count(obj.essenceInvested?.[id]);
+  const migratePurse = (body: CoreBodyPlanId): EssencePurse => {
+    if (version >= 7) return readPurse(obj.essenceByBody?.[body]?.unspent, obj.essenceByBody?.[body]?.invested);
+    return readPurse(toCount(obj.essence) + refund, obj.essenceInvested);
+  };
 
   return rebindProfile({
     schemaVersion: CURRENT_PROFILE_SCHEMA_VERSION,
@@ -416,16 +436,8 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
     blueprintsByBody: { LANCER: migrateBlueprint("LANCER"), BASTION: migrateBlueprint("BASTION") },
     organs,
     materials,
-    essence: count(obj.essence) + refund,
-    essenceInvested: {
-      coreHp: invested("coreHp"),
-      damage: invested("damage"),
-      thrust: invested("thrust"),
-      dashCooldown: invested("dashCooldown"),
-      staggerPower: invested("staggerPower"),
-      organCooldown: invested("organCooldown"),
-    },
-    progressionStep: Math.min(LINEAR_HUNT_STEPS.length, count(obj.progressionStep)),
+    essenceByBody: { LANCER: migratePurse("LANCER"), BASTION: migratePurse("BASTION") },
+    progressionStep: Math.min(LINEAR_HUNT_STEPS.length, toCount(obj.progressionStep)),
     firstClears,
     clearsByBody,
     skills: { LANCER: readSkills("LANCER"), BASTION: readSkills("BASTION") },
@@ -438,9 +450,9 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
       obj.selectedDifficulty === "HARD" || obj.selectedDifficulty === "NIGHTMARE"
         ? obj.selectedDifficulty
         : "NORMAL",
-    totalHuntsCompleted: count(obj.totalHuntsCompleted),
+    totalHuntsCompleted: toCount(obj.totalHuntsCompleted),
     bossKills: Object.fromEntries(
-      firstClears.map((key) => [key, Math.max(1, version >= 6 ? count(obj.bossKills?.[key]) : 1)])
+      firstClears.map((key) => [key, Math.max(1, version >= 6 ? toCount(obj.bossKills?.[key]) : 1)])
     ),
     claimedPrizes: Object.fromEntries(
       LINEAR_HUNT_STEPS.map((s) => `${s.bossId}:${s.difficulty}`).flatMap((key) => {
