@@ -476,3 +476,19 @@ Asked for by the designer: Normal fights overstayed their welcome. Aim: about 75
 - **Gate:** length window on Normal `100–180s` → `45–100s`.
 - **Result, realistic bots:** Normal 10 of 10 wins with both classes on every boss, 53–93s; duo 72–81s. Hard and Nightmare results are identical to before, except with Submerged.
 - **Open:** a parked Bastion beats the Normal Angler in expected gear 7 of 10 times (3 before); at damage ×2 it would be about 3 of 30, but every hit would then cost twice as much. Normal hits now cost more than the same hits on Hard. Crab materials per minute rise by about half; costs were left alone.
+
+### V2 Phase 11 — Siege Siphon, second design
+Asked for by the designer: rate the second boss and improve it. Scores are in `docs/bosses/RATINGS.md`, the design in `docs/bosses/siege-siphon.md`. Measured with realistic bots at Expected gear, 10 tuning and 10 holdout seeds. Normal unless a tier is named.
+
+- **Intake shut** except while the gun is hot (`rearShutter`). Weak point `1.35×` → `2.1×`, hull `36%` → `30%`: damage moves into openings (54–60% of it falls into them).
+- **HP** `1870` → `1600`, multipliers `3.1818 / 3.9091` → `3.2 / 4.2`. The shutter costs time; this pays for it.
+- **Damage on Normal ×1.4** (`difficultyDamageMult`). At ×1 a parked Bastion with perfect parries won 9 of 20, now 5 of 20.
+- **Suppressing Volley:** 250 → 230 ticks, recoil 40 px/s, in phase 2 80. At 115 px/s Lancer could not keep up: 84s against 54s for Bastion. No longer picked alone, only in strings and after a relocation. Breaking the battery makes it sputter instead of removing it.
+- **Siege Barrage:** 3 shells at once → 4 shells 20 ticks apart, `22%` → `16%` each, every shell can hit. Cooldown `110` → `540`, weight `3.6` → `0.8` as a single move.
+- **Siege Shot (new):** 40%, wind-up 84 / 80 / 75, recoil 220px. Recovery `84` → `104`, so that Lancer reaches the intake. A perfect parry cracks the hull for `140` ticks; at `210` Bastion was 1.5 times as fast as Lancer.
+- **Blister Pop:** wind-up `44 / 38 / 30` → `36 / 36 / 30`, radius `235` → `215`, damage `18%` → `15%`, half a riposte, no longer cracks the hull.
+- **Pylon Relocate:** after `480` → `720` ticks close by (Hard and Nightmare `660` → `780`), because volleys now come up without it. It lands between two pylons, on one of the two spots farthest from the hunter.
+- **Pylons:** 4 at 482px → 6 at 480px from the middle. A bot fight has 0.45 (Lancer) to 0.9 (Bastion) rams.
+- **Creeping Barrage** cut on all tiers.
+- **Bots:** both classes go round when the intake opens, and use the angle that puts a pylon behind the Siphon when it is close by.
+- **Checks:** the string check now knows that target zones mark the floor from the start, as `getMarkerTicks` always did.

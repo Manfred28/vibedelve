@@ -136,4 +136,5 @@ These are bots. They say nothing about whether it is fun, or whether people disc
 - A perfect Bastion that only parries still wins some Normal fights (`parked` in `sim:balance`).
 - A volley must stay outrunnable. `checkVolley` in `src/verify/bossPatternChecks.ts` fails if circling no longer beats the aim. `checkShutter`, `checkRecoil` and `checkShells` hold the other rules.
 - Cut: Creeping Barrage, a ring like the crab's that made phase 2 a phase in name only. A battery break used to delete the volley, the best move of the fight.
-- History: `docs/TUNING_LOG.md`.
+- **Burst can skip phase 2.** One logged Bastion went from 44% to 6% in about 2s after a returned shell.
+- Ratings and what reviewers would change next: [`RATINGS.md`](RATINGS.md). History: `docs/TUNING_LOG.md`.
