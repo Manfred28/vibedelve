@@ -33,7 +33,7 @@ interface SiphonPose {
   draw?: (ctx: Ctx, r: number, k: number, timeSec: number) => void;
 }
 
-const REST: SiphonPose = { lean: 0, stretch: 1, widen: 1, gun: 0.42, gunWidth: 1, tubes: 0, battery: 1, clamp: 1, legs: 1 };
+const REST: SiphonPose = { lean: 0, stretch: 1, widen: 1, gun: 0.62, gunWidth: 1.35, tubes: 0, battery: 1, clamp: 1, legs: 1 };
 
 function dot(ctx: Ctx, x: number, y: number, radius: number, color: string): void {
   ctx.fillStyle = color;

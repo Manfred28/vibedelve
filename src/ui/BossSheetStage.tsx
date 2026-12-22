@@ -99,6 +99,41 @@ function drawMove(sheet: CanvasRenderingContext2D, bossId: BossId, tier: BossDif
   sheet.fillText(`${row + 1}. ${move.name}`, 8, HEAD + row * (CELL_H + HEAD) + 17);
 }
 
+/** The states of the body outside its moves: at rest, in phase 2, with each part broken, and toppled. */
+function drawStates(sheet: CanvasRenderingContext2D, bossId: BossId, tier: BossDifficulty, row: number): void {
+  const states = ["AT REST", "PHASE 2", "FIRST PART BROKEN", "SECOND PART BROKEN", "TOPPLED"];
+  states.forEach((label, column) => {
+    const sim = new ArenaSimulation({
+      seed: 7300, playerBlueprint: createStarterBlueprint("LANCER"), bossId, difficulty: tier, skipApproach: true, autoCycleBossMoves: false,
+    });
+    const boss = sim.getBoss()!;
+    const p = sim.getPlayer();
+    const bs = sim.getBossState()!;
+    boss.x = boss.y = 0;
+    [p.x, p.y] = [230, 60];
+    if (column === 1) boss.hp = boss.maxHp * 0.5;
+    const part = bs.breakables[column - 2];
+    if (part && column < 4) {
+      part.broken = true;
+      part.regrowTicksRemaining = part.regrowTotalTicks * 0.6;
+    }
+    let snap = sim.step(NEUTRAL_INPUT);
+    if (column === 4) sim.applyBossStagger(boss, bs.maxStagger * 2, boss.x, boss.y);
+    for (let t = 0; t < 40; t++) snap = sim.step(NEUTRAL_INPUT);
+    const tile = document.createElement("canvas");
+    tile.width = CELL_W;
+    tile.height = CELL_H;
+    renderArenaSnapshot(tile.getContext("2d")!, snap, new ParticlePool(), {
+      width: CELL_W, height: CELL_H, timeSec: snap.tick / 60, localCreatureId: p.id, camera: { x: boss.x, y: boss.y, zoom: 1.5 },
+    });
+    const y = HEAD + row * (CELL_H + HEAD);
+    sheet.drawImage(tile, column * CELL_W, y + HEAD);
+    sheet.fillStyle = "#f8fafc";
+    sheet.font = "700 15px sans-serif";
+    sheet.fillText(label, column * CELL_W + 8, y + 17);
+  });
+}
+
 export const BossSheetStage: React.FC<{ bossId: BossId; tier: BossDifficulty }> = ({ bossId, tier }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const moves = getBossSpec(bossId, tier, 2).moves.filter((m) => isInTier(m, tier));
@@ -112,6 +147,7 @@ export const BossSheetStage: React.FC<{ bossId: BossId; tier: BossDifficulty }> 
     ctx.font = "600 13px sans-serif";
     COLUMNS.forEach((label, i) => ctx.fillText(label, i * CELL_W + 8, 16));
     moves.forEach((m, row) => drawMove(ctx, bossId, tier, m.id, row));
+    drawStates(ctx, bossId, tier, moves.length);
   }, [bossId, tier]);
-  return <canvas ref={ref} width={CELL_W * COLUMNS.length} height={HEAD + moves.length * (CELL_H + HEAD)} style={{ display: "block" }} />;
+  return <canvas ref={ref} width={CELL_W * COLUMNS.length} height={HEAD + (moves.length + 1) * (CELL_H + HEAD)} style={{ display: "block" }} />;
 };
