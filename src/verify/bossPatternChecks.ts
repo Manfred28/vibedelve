@@ -109,7 +109,8 @@ function checkBreakaway(): void {
     const sim = fight("SIEGE_SIPHON", "NORMAL", true);
     const p = sim.getPlayer();
     let left = -1;
-    for (let t = 0; t < ticks + 300 && left < 0; t++) {
+    // It finishes the attack it is in first, and a volley is the longest
+    for (let t = 0; t < ticks + 520 && left < 0; t++) {
       run(sim, 1, dist);
       p.hp = p.maxHp;
       const clamp = sim.getBossState()!.breakables.find((b) => b.id === move.tiedBreakableId)!;

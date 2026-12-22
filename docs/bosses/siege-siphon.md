@@ -53,7 +53,7 @@ What justifies standing still: **planted does not mean idle.** The volley turns 
 | Blister Pop | Normal | `MOVE_OUT` | Dash out, then back in | Parry | Yes |
 | Pylon Relocate | Normal | `GET_CLOSE` | Step off the lane, then chase | Same | No |
 | Creeping Barrage (phase 2) | Normal | `DASH_THROUGH` | Dash through the ring | Step through | No |
-| Thermal Vent | Hard | `STACK` | Leave it when alone, share it in co-op | Same | No |
+| Thermal Vent | Hard | `STACK`, alone `MOVE_OUT` | Leave it when alone, share it in co-op | Same | No |
 | Caldera Eruption | Nightmare | `GET_CLOSE` | Reach the Siphon | Reach the Siphon | No |
 
 Damage is a share of the class's health before Essence. Normal tells run 10% longer than listed.
@@ -63,10 +63,10 @@ Damage is a share of the class's health before Essence. Normal tells run 10% lon
 | Siege Barrage | 52 / 52 / 48 | 12 | 48 | 22%, each zone |
 | Blister Pop | 44 / 38 / 30 | 10 | 56 | 18%, at most every 7s |
 | Pylon Relocate | 54 / 46 / 35 | 26 | 48 | 22% |
-| Creeping Barrage | 50 / 44 / 35 | 34 | 48 | 29% |
-| Thermal Vent | 51 / 46 (H / NM) | 12 | 48 | 20%, shared |
+| Creeping Barrage | 62 / 54 / 46 | 34 | 48 | 29% |
+| Thermal Vent | 66 / 56 (H / NM) | 12 | 48 | 20%, shared |
 | Caldera Eruption | 210 (NM) | 14 | 60 | 55% |
-| Suppressing Volley | 40 / 40 / 32 | 250 | 84 | 8% / 7% / 2 × 4.5% per bolt, every 0.2s |
+| Suppressing Volley | 60 / 54 / 46 | 250 | 84 | 8% / 7% / 2 × 4.5% per bolt, every 0.2s |
 
 ## 7. Tier remix
 

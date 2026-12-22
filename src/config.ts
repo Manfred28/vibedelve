@@ -277,7 +277,7 @@ export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
     mass: 18.0,
     maxHp: 320,
     turnTorqueMult: 0.88,
-    cruiseMult: 0.90,
+    cruiseMult: 0.95,
     accentColor: "#f59e0b",
     // The rear 150° shell carries no mounts
     hardpoints: [
@@ -420,6 +420,11 @@ export const SIM_CONFIG = {
   normalTellMult: 1.1,            // Normal winds up slower than the written tellTicks
   bossMinTellNightmareTicks: 27,  // 450ms
   bossMinRecoveryTicks: 48,       // 800ms
+  bossMinComboRecoveryTicks: 54,  // 900ms: a breath, and time for a second step
+  bossIdlePauseJitterFrac: 0.25,  // Pauses between attacks vary by up to this much either way
+  bossRecentMoveMemory: 6,        // Random picks avoid what the boss did in its last few moves...
+  bossRecentMoveWeightMult: 0.6,  // ...by this factor per use
+  bossMaxPickWaitTicks: 120,      // With everything on cooldown it repositions this long before it repeats itself
   bossBreakableRegrowTicks: 20 * 60,
   bossStaggerToppleTicks: 3 * 60,
   soloSelfRevivesPerFight: 1,

@@ -41,18 +41,18 @@ It never moves during a tell whose floor shape is attached to its body.
 | Lure Flash | Normal | `MOVE_OUT` | Leave the circle | Leave on the tell | No |
 | Maw Lunge | Normal | `GET_BEHIND` | Sidestep, then hit the beached rear | Parry | Yes |
 | Pylon Arc Wave (phase 2) | Normal | `DASH_THROUGH` | Dash through the ring | Step through | No |
-| Rift Discharge | Hard | `SPREAD` | Leave it alone, split up in co-op | Same | No |
+| Rift Discharge | Hard | `SPREAD`, alone `MOVE_OUT` | Leave it alone, split up in co-op | Same | No |
 | Abyssal Maw | Nightmare | `BREAK_LINE` | Swim out of the pull | Parry the bite | Yes |
 
 Damage is a share of the class's health before Essence.
 
 | Move | Tell N / H / NM | Active | Recovery | Damage |
 |---|---|---|---|---|
-| Abyssal Harpoon | 46 / 40 / 32 | 14 | 48 | 24% |
-| Lure Flash | 44 / 44 / 38 | 12 | 48 | 20% |
-| Maw Lunge | 45 / 39 / 30 | 22 | 84, or 48 inside a frenzy | 24% |
-| Pylon Arc Wave | 50 / 43 / 33 | 32 | 48 | 25% |
-| Rift Discharge | 48 / 38 (H / NM) | 12 | 48 | 18% |
+| Abyssal Harpoon | 58 / 50 / 42 | 14 | 48 | 24% |
+| Lure Flash | 48 / 45 / 38 | 12 | 48 | 20% |
+| Maw Lunge | 40 / 36 / 28 | 22 | 84, or 48 inside a frenzy | 24% |
+| Pylon Arc Wave | 64 / 54 / 44 | 32 | 48 | 25% |
+| Rift Discharge | 56 / 46 (H / NM) | 12 | 48 | 18% |
 | Abyssal Maw | 210 (NM) | 10 | 84 | 55% |
 
 ## 7. Tier remix

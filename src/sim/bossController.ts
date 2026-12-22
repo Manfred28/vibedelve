@@ -2,6 +2,7 @@
 import { SIM_CONFIG } from "../config.ts";
 import { stepBossKinematicTranslate, wrapAngleRad } from "./physics.ts";
 import type {
+  BossMoveAnswer,
   BossMoveSpec,
   BossSpec,
   BossTelegraph,
@@ -101,12 +102,25 @@ export function isMoveWeakenedByBreakable(sim: ArenaSimulation, moveId: string):
   return false;
 }
 
+/** Alone there is nobody to share a hit with or to keep away from, so co-op moves are simply left. */
+function getMoveAnswer(sim: ArenaSimulation, move: BossMoveSpec): BossMoveAnswer {
+  const isAlone = sim.creatures.filter((c) => c.isPlayer && c.alive && !c.downed).length < 2;
+  return move.coopMechanic && isAlone ? "MOVE_OUT" : move.answer;
+}
+
+/** The pause before the next attack. It varies, so attacks do not fall into one beat. */
+function rollIdlePause(sim: ArenaSimulation, baseTicks: number): number {
+  const jitter = sim.bossState!.bossId === "TRAINING_DUMMY" ? 0 : SIM_CONFIG.bossIdlePauseJitterFrac;
+  return Math.max(12, Math.round(baseTicks * sim.prng.range(1 - jitter, 1 + jitter)));
+}
+
+/** Picks the next move, or null while every fitting move is on cooldown. */
 function pickNextBossMove(
   sim: ArenaSimulation,
   boss: CreatureEntity,
   targetDist: number,
   targetAngleFromBoss: number
-): BossMoveSpec {
+): BossMoveSpec | null {
   const spec = sim.getActiveBossSpec();
   const bs = sim.bossState!;
   if (spec.id === "TRAINING_DUMMY") {
@@ -184,6 +198,7 @@ function pickNextBossMove(
   // Fallback NEVER drops sideRequirement (never whiffs a FRONT move at a player standing behind!)
   let pool = eligible;
   if (pool.length === 0) {
+    if (sim.bossPickWaitTicks < SIM_CONFIG.bossMaxPickWaitTicks) return null;
     pool = spec.moves.filter((m) => {
       if (m.minPhase && bs.phase < m.minPhase) return false;
       if (!isMoveInTier(sim, m)) return false;
@@ -224,6 +239,7 @@ function pickNextBossMove(
     else if (m.rangeBand === "MID" && targetDist >= 240 && targetDist <= 460) w *= 2.1;
     else if (m.rangeBand === "MID" && targetDist < 170) w *= 0.45;
     if (m.id === sim.bossLastMoveId) w *= 0.45;
+    w *= SIM_CONFIG.bossRecentMoveWeightMult ** sim.bossRecentMoveIds.filter((id) => id === m.id).length;
     totalWeight += w;
     return w;
   });
@@ -287,6 +303,9 @@ export function startBossMove(sim: ArenaSimulation, move: BossMoveSpec, forcedTa
     sim.bossConsecutiveMoveCount = 1;
   }
 
+  sim.bossPickWaitTicks = 0;
+  sim.bossRecentMoveIds = [...sim.bossRecentMoveIds, move.id].slice(-SIM_CONFIG.bossRecentMoveMemory);
+
   // Track the signature move rotation
   if (move.isSignature) {
     sim.bossMovesSinceSignature = 0;
@@ -302,7 +321,8 @@ export function startBossMove(sim: ArenaSimulation, move: BossMoveSpec, forcedTa
   sim.bossState.stage = "TELL";
   sim.bossState.activeMoveId = move.id;
   sim.bossState.activeMoveName = move.name;
-  sim.bossState.activeMoveAnswer = move.answer;
+  const answer = getMoveAnswer(sim, move);
+  sim.bossState.activeMoveAnswer = answer;
   sim.bossState.stageTicksRemaining = tellTicks;
   sim.bossState.stageTotalTicks = tellTicks;
   sim.bossState.targetCreatureId = target.creatureId;
@@ -430,7 +450,7 @@ export function startBossMove(sim: ArenaSimulation, move: BossMoveSpec, forcedTa
     move.shape === "TARGET_ZONE" ? sim.bossLockedTargetY : boss.y,
     1.05,
     move.radius,
-    getTelegraphStyle(move).color,
+    getTelegraphStyle({ parryable: move.parryable, answer }).color,
     move.name,
     boss.id
   );
@@ -495,13 +515,14 @@ function buildBossTelegraphs(
 
   // Hard+ STACK: single shared target circle following target slightly then locking
   if (move.coopMechanic === "STACK") {
+    const answer = getMoveAnswer(sim, move);
     return [
       {
         id: `${boss.id}_${move.id}_stack`,
         bossCreatureId: boss.id,
         moveId: move.id,
-        moveName: `${move.name} (STACK)`,
-        answer: "STACK",
+        moveName: answer === "STACK" ? `${move.name} (STACK)` : move.name,
+        answer,
         parryable: move.parryable,
         stage,
         progress,
@@ -889,7 +910,8 @@ export function stepBossAI(sim: ArenaSimulation): void {
       bs.stageTicksRemaining--;
       if (bs.stageTicksRemaining <= 0) {
         const nextMove = pickNextBossMove(sim, boss, dist, toTargetAng);
-        startBossMove(sim, nextMove);
+        if (nextMove) startBossMove(sim, nextMove);
+        else sim.bossPickWaitTicks++;
       }
     }
     return;
@@ -1137,7 +1159,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
         sim.bossComboFollowUpId = activeMove.comboFollowUpMoveId;
         const next = spec.moves.find((m) => m.id === activeMove.comboFollowUpMoveId);
         sim.emitCue("CALLOUT", boss.x, boss.y - boss.coreRadius - 24, 1.05, undefined, "#fb923c", `COMBO: ${next?.name.toUpperCase()}`, boss.id);
-        bs.stageTicksRemaining = activeMove.comboRecoveryTicks ?? Math.max(54, bs.stageTicksRemaining);
+        bs.stageTicksRemaining = activeMove.comboRecoveryTicks ?? Math.max(SIM_CONFIG.bossMinComboRecoveryTicks, bs.stageTicksRemaining);
         bs.stageTotalTicks = bs.stageTicksRemaining;
       } else {
         sim.bossComboFollowUpId = null;
@@ -1179,7 +1201,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
       bs.burrowCrashRecovery = false;
       const tierScale = SIM_CONFIG.difficultyScaling[sim.difficulty];
       const pauseScale = (bs.phase === 2 ? 0.8 : 1.0) * tierScale.idlePauseMult;
-      bs.stageTicksRemaining = Math.max(12, Math.round(spec.idlePauseTicks * pauseScale));
+      bs.stageTicksRemaining = rollIdlePause(sim, spec.idlePauseTicks * pauseScale);
       bs.stageTotalTicks = bs.stageTicksRemaining;
     }
   }

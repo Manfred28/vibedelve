@@ -47,12 +47,19 @@ Each boss asks one main question with two or three valid answers, and teaches it
 1. **Count.** 3–4 signature moves on Normal, plus at most one new move per phase. Most moves belong to the body. A move tied to a part is one that a break disables or weakens.
 2. **Tell, active, recovery.** All three are data. Minimum tell: 600ms (36 ticks) on Normal and Hard (Normal then runs 10% longer than written), 450ms (27 ticks) on Nightmare. Minimum recovery: 800ms (48 ticks) on every tier. Tells show on the floor and on the boss body.
 3. **One canonical answer:** `MOVE_OUT`, `DASH_THROUGH`, `GET_BEHIND`, `GET_CLOSE`, `BREAK_LINE`, `BREAK_ORGAN`, `SPREAD` or `STACK`.
-4. **A class answer for each class.** The boss file states how Lancer and how Bastion answer each move. A `MOVE_OUT` zone must be escapable at Bastion speed, or be parryable.
+4. **A class answer for each class.** The boss file states how Lancer and how Bastion answer each move. Every unparryable attack must be escapable by a Bastion that starts next to the boss and reacts after 250ms, either by swimming or by **one timed step**. The step must work over at least 8 ticks of timing, or 6 for a wave.
 5. **Parryable flag.** Every move declares `parryable: true | false`. Its telegraph style is derived from that flag, never chosen by hand.
 6. **Damage.** A clean hit deals 20–35% of an expected-gear player's HP. One-shots only for named checks with a tell of at least 1.2s.
-7. **Selection.** Weighted by range band, by which side the target is on, and by cooldowns. Seeded randomness. No move more than twice in a row. Signature moves get a guaranteed slot; frequent moves get cooldown caps so none dominates.
+7. **Selection.** Weighted by range band, by which side the target is on, and by cooldowns. Seeded randomness. No move more than twice in a row, and recent moves lose weight. Signature moves get a guaranteed slot. **No move takes more than 35% of the picks** for either class. A move that only fires from one side (rear, front) needs a long cooldown, because one class lives on that side.
 8. **No contradictory overlaps** except a signalled combo. Combos appear on Hard and above only. The exception is a move that always leads into one fixed follow-up (`nextMoveId`), such as the Siphon's relocation into its volley: it is one pattern, not a combo.
 9. **Grabs and tethers** always break by sustained pull-away, a dash, a timed parry press (Bastion) or an ally's hit. Their tension thins from white to red before they snap.
+10. **Rhythm.** Give each move its own tempo: quick for a jab or snap, slow for a slam, wave or grab.
+    - Longest wind-up at least 1.4 times the shortest, on every tier. Named checks do not count.
+    - Fastest and slowest parryable wind-ups more than the perfect-parry window (11 ticks) apart, so no single rhythm parries the whole boss.
+    - Shortening every tell by the same share on harder tiers squeezes them together. Check each tier on its own.
+    - The pause between attacks varies by a quarter either way. That is shared code, so a boss gets it for free.
+11. **One escape at a time.** Bastion's step takes 90 ticks to come back. Two unparryable moves in a combo land at least that far apart, or one of them is parryable.
+12. **Body pose.** Every move changes the silhouette of the boss in its own way, readable by 40% of the wind-up. A shared shake or glow is not a pose. Pose the hull, limbs or jaws, and let the part that attacks lead. Nothing yellow unless the move is parryable.
 
 No boss or move ids in shared code. Express boss-specific behavior as fields on `BossSpec` or `BossMoveSpec` so any boss can use it. `TRAINING_DUMMY` is the only exception.
 
@@ -75,13 +82,18 @@ Colors are Okabe-Ito. Every cue also has a distinct shape or pattern, so color i
 | Dash-through wave | Sky blue `#56B4E9` | Double-stroke ring |
 | Stack (co-op) | Bluish green `#009E73` | Inward arrows |
 | Spread (co-op) | Orange `#E69F00` | Outward arrows |
+| Lingering hazard | Reddish purple `#CC79A7` | Solid edge with teeth pointing in; no dashes, arrows or fill |
+| Safe place | White | Calm solid ring that counts down; the danger around it is filled |
 | Parry timing | Yellow | The attacking part flashes yellow exactly when the perfect window opens |
 
 - Yellow means "you may parry this" and nothing else: never on unparryable moves, effects or particles.
 - Telegraphs render above water, particles and organs.
-- A travelling ring shows its full reach from the start, and its fill grows to that edge.
+- A fill always means "this area, when the fill reaches the border". A travelling ring therefore fills only its launch ring, and shows its full reach as an outline with outward arrows.
+- **A warning asks for what this player should do.** A co-op move aimed at a lone hunter looks and sounds like `MOVE_OUT`.
+- **Warnings and hazards never look alike.** Anything that stays on the floor uses the hazard edge, whatever its theme color.
+- **Contrast.** A new warning has at least 1.25:1 luminance contrast with the arena floor and its filled part 1.7:1. Warm floors hide vermilion, so check a new arena before drawing its art.
 - A volley shows its firing lane for as long as it fires. The aim must turn slower than a hunter can circle.
-- **Audio cues are required:** a short rising tone when a perfect window opens, in sync with the flash, and a distinct crunch for every part break.
+- **Audio cues are required:** one wind-up sound per answer (parry, leave, dash through, stack, spread), a short rising tone when a perfect window opens, in sync with the flash, and a distinct crunch for every part break. No two may be confused.
 
 ## Tiers
 
@@ -127,8 +139,32 @@ Every boss gets `docs/bosses/<boss>.md`, written before its code and kept curren
 
 1. Write the boss file, checking it against the foundational rules and the availability ledger.
 2. Implement the data file, the render module and the arena.
-3. Run the bot suites for every class and gear profile on tuning seeds. Tune. Confirm on holdout seeds.
-4. Update the boss file with measured results and any deviations found.
+3. Run `npm run sim:contract`. Its boss design checks cover every registered boss without extra code. If one fails, change the boss, not the limit.
+4. Run the bot suites for every class and gear profile on tuning seeds. Tune. Confirm on holdout seeds. While tuning, `npm run sim:balance -- --only=<regex>` runs a few cells.
+5. Render every move at 25%, at 85% and when it lands, over its own arena, and look at them. Answer the review questions below.
+6. Update the boss file with measured results and any deviations found.
+
+### Design review
+
+Checked by `sim:contract` or `sim:balance`:
+
+| Question | Limit |
+|---|---|
+| Do wind-ups differ in length? | Longest at least 1.4 times the shortest, per tier |
+| Does one parry rhythm beat every attack? | Parryable wind-ups more than 11 ticks apart, per tier |
+| Can Bastion escape what it cannot parry? | Step window of 8 ticks, 6 for a wave |
+| Is the step back for the second hit of a combo? | 90 ticks between unparryable hits |
+| Do warnings stand out from the floor? | 1.25:1, filled 1.7:1 |
+| Does a lone hunter get the right warning for co-op moves? | `MOVE_OUT` |
+| Does every move have a pose? | Named in the boss's render file |
+| Does one move fill the fight? | At most 35% of picks (40% on holdout) |
+
+Only your eyes can check these. Look at the frames without the telegraphs in mind:
+
+- Can you name the move from the body alone?
+- With pools, trenches and a warning on screen together, is it clear at once which one is about to hit?
+- Is anything yellow that cannot be parried?
+- Does anything the boss draws hide its parts, its weak point or a warning?
 
 ## What the code does today
 
@@ -137,4 +173,4 @@ Every boss gets `docs/bosses/<boss>.md`, written before its code and kept curren
 | Recovery about 25% of the fight | 30–37% on Normal, 34–43% on Hard and Nightmare. The Siphon fires and the Angler keeps gliding during most of it, so it is no longer idle time | Tuning after the playtest |
 | Hard at Entry gear, 20–40% wins for both classes | Uneven: Lancer does better than Bastion on every boss | Tuning after the playtest |
 
-Tests enforce the timing minimums, the single answer, break and regrow behavior, determinism, and zero NaN or out-of-bounds (`npm run sim:contract`).
+Tests enforce the [design review](#design-review) limits, the timing minimums, the single answer, break and regrow behavior, determinism, and zero NaN or out-of-bounds (`npm run sim:contract`).

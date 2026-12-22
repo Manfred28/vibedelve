@@ -41,6 +41,7 @@ import { runEconomyChecks } from "./economyChecks.ts";
 import { runHunterChecks } from "./hunterChecks.ts";
 import { runTierChecks } from "./tierChecks.ts";
 import { runBossPatternChecks } from "./bossPatternChecks.ts";
+import { runBossDesignChecks } from "./bossDesignChecks.ts";
 import { runSkillChecks } from "./skillChecks.ts";
 
 interface BodyFeelMetrics {
@@ -1403,7 +1404,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
     let sawCrush = false;
     let sawThrow = false;
     let sawBreak = false;
-    for (let t = 0; t < 175; t++) {
+    for (let t = 0; t < 190; t++) {
       const b = gSim.getBoss()!;
       const p = gSim.getPlayer();
       const awayX = p.x - b.x;
@@ -1708,6 +1709,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
 runHunterChecks();
 runTierChecks();
 runBossPatternChecks();
+runBossDesignChecks();
 runEconomyChecks();
 runSkillChecks();
 

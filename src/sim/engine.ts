@@ -228,6 +228,8 @@ export class ArenaSimulation {
   /** @internal */ bossMoveCursor = 0;
   /** @internal */ bossLastMoveId: string | null = null;
   /** @internal */ bossConsecutiveMoveCount = 0;
+  /** @internal */ bossRecentMoveIds: string[] = [];
+  /** @internal */ bossPickWaitTicks = 0;
   /** @internal */ bossMoveHitPlayerIds = new Set<number>();
   /** @internal */ bossMoveCooldowns = new Map<string, number>();
   /** @internal */ bossMovesSinceSignature = 0;

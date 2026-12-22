@@ -87,9 +87,9 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     category: "BASICS",
     icon: Crosshair,
     summary:
-      "Every attack marks the floor first. The mark fills up and the attack lands when the fill reaches the border. Color and border tell you the answer: yellow and solid can be parried or dodged, orange and dashed must be left, blue double rings are dashed through.",
+      "Every attack marks the floor first. The mark fills up and the attack lands when the fill reaches the border. Color and border tell you the answer: yellow and solid can be parried or dodged, orange and dashed must be left, blue double rings are dashed through. Each answer also has its own sound.",
     lookFor:
-      "In co-op, green circles with arrows pointing in want both of you inside. Circles with arrows pointing out want you apart. Alone, leave either one.",
+      "In co-op, green circles with arrows pointing in want both of you inside. Circles with arrows pointing out want you apart. Alone, these attacks show the orange mark instead: leave. Purple edges with teeth are not a warning: that ground hurts for as long as it is there.",
     howToUse:
       "On Hard and Nightmare some attacks lead straight into another. The boss calls out COMBO, so wait before you strike back.",
     stats: `Warning: at least ${ms(SIM_CONFIG.bossMinTellNormalTicks)}ms, on Nightmare ${ms(SIM_CONFIG.bossMinTellNightmareTicks)}ms`,

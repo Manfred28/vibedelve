@@ -920,6 +920,8 @@ export interface BotTrialResult {
   guardOpens: number;
   /** Share of the boss fight spent in recovery, 0..1. */
   recoveryFrac: number;
+  /** Moves the boss picked freely, by id. Combo steps are not picks. */
+  picks: Record<string, number>;
   perfectParries: number;
   goodParries: number;
 }
@@ -946,6 +948,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
   let phase2StartTick = -1;
   let guardOpens = 0;
   let recoveryTicks = 0;
+  const picks: Record<string, number> = {};
 
   for (let t = 0; t < maxTicks; t++) {
     if (bossStartTick < 0 && snap.runPhase === "BOSS") {
@@ -969,7 +972,10 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
       in1 = computeHunterBotInput(snap, p1, p2, t, 1);
     }
     const in2 = p2 ? computeHunterBotInput(snap, p2, p1, t, -1) : undefined;
+    const stageBefore = snap.boss?.stage;
     snap = sim.step(in1, in2);
+    const pickedId = stageBefore === "IDLE" && snap.boss?.stage === "TELL" ? snap.boss.activeMoveId : null;
+    if (pickedId) picks[pickedId] = (picks[pickedId] ?? 0) + 1;
     if (delayTicks > 0) {
       snapQueue.push(snap);
       if (snapQueue.length > delayTicks + 4) snapQueue.shift();
@@ -995,6 +1001,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     staggers: snap.boss?.staggerCount ?? 0,
     damageTaken: p1Stats?.damageTaken ?? 0,
     guardOpens,
+    picks,
     recoveryFrac: bossSec > 0 ? recoveryTicks / 60 / bossSec : 0,
     perfectParries: p1Stats?.perfectParries ?? 0,
     goodParries: p1Stats?.goodParries ?? 0,

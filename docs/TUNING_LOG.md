@@ -313,3 +313,20 @@ Changes from the first human playtest. Each line gives the reason, then old → 
   - Shell `24%` → `36%`, rear `1.5×` → `1.35×`, HP `2450` → `2850`: circling gave Lancer long free time on the rear (94s Normal) while Bastion needed 287s on Hard.
   - Breakaway after `360 / 480 / 480` → `480 / 660 / 660` ticks. A perfectly parried bolt adds `9` stagger.
 - **Crab Nightmare HP** `2.75×` → `2.86×`: parts break sooner, and one Lancer cell ended 1s under its floor.
+
+### After V2 — Boss design review
+Findings from bot fights and rendered frames. The rules that came out of it are in `BOSS_DESIGN.md`, most of them checked by `src/verify/bossDesignChecks.ts`. Each line gives the reason, then old → new (Normal / Hard / Nightmare ticks).
+
+- **All wind-ups felt alike** (Normal: crab 667–883ms, Siphon 733–983ms, Angler 800–917ms), and one parry press beat every Angler attack on every tier. Heavy attacks are now slower and jabs stay quick:
+  - Crab: Claw Sweep `42/38/29` → `44/41/32`, Crusher Grab `46/40/30` → `58/50/40`, Tail Slam `44/38/30` → `48/40/32`, Burrow Charge `48/42/32` → `60/52/42`, Shell Quake `48/42/34` → `62/54/44`, Shell-Snap Nightmare `28` → `32`.
+  - Siphon: Suppressing Volley `40/40/32` → `60/54/46`, Creeping Barrage `50/44/35` → `62/54/46`, Thermal Vent `51/46` → `66/56` (Hard / Nightmare).
+  - Angler: Maw Lunge `45/39/30` → `40/36/28`, Harpoon `46/40/32` → `58/50/42`, Lure Flash `44/44/38` → `48/45/38`, Pylon Arc Wave `50/43/33` → `64/54/44`, Rift Discharge `48/38` → `56/46` (Hard / Nightmare).
+- **Attacks came in one beat:** the pause between attacks now varies by 25% either way (`bossIdlePauseJitterFrac`).
+- **One attack filled the fight.** Largest share of the boss's free picks, realistic bot: crab Normal Lancer `47%` Tail Slam → `34%`; Angler Normal and Hard `36–39%` Lure Flash → `31–34%` Maw Lunge. New limit: `35%`, `40%` on holdout.
+  - Each use in the last six picks multiplies a move's weight by `0.6`.
+  - Tail Slam cooldown `105` → `360`. The boss used to ignore cooldowns when only one move fit; it now repositions for up to `120` ticks first.
+  - Lure Flash weight `3.0` → `2.2`, cooldown `120` → `240`.
+  - Tried and dropped: Burrow Charge cooldown `600` → `420`. It breaks the rule that keeps ranged fights varied.
+- **Bastion** `cruiseMult` `0.90` → `0.95`. Its real answer to a big circle is the short step: next to the boss, it works over at least 11 ticks of timing on every such move, and at least 7 against waves.
+- **Solo HP,** to pay for the slower attacks: Siphon multipliers `2.2 / 3.3` → `2.3 / 3.35` (Hard Lancer had fallen to `145s`, under its `150s` floor), crab Nightmare `2.86×` → `2.75×` (one Fortress loadout won `6/10`).
+- Result: full gate passes, tuning and holdout.
