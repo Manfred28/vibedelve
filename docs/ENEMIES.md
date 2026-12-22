@@ -33,7 +33,7 @@ Built today: Scuttler, Spitter, Eel. The Scuttler changes: it is faster, closes 
 
 - **Scuttler:** keeps its front toward the nearest hunter, turning at 2.5 rad/s. A Lancer circling at 150px turns faster than that (3.3) and gets behind it; a Bastion does not (2.2) and parries instead. A perfect parry throws it 200px and flips it for 2s.
 - **Tick:** hops one after another, never more than two in the air. Dies to any hit.
-- **Knot:** sits on terrain. It and everything it armors are proof against heat and live water until it breaks. Then the heat they were kept from catches up: the next fire or jet does 120 to each of them, Spitters too, and no cover helps. A visible strand runs to each escort it armors. A Scuttler thrown into it breaks it.
+- **Knot:** sits on terrain. A visible strand runs to each escort it armors. A Scuttler thrown into it breaks it.
 - **Spitter:** keeps 300px away. In the open it lobs at where you are; along a lane it leads you by 0.8s, so a straight run gets hit. Fires from its post as soon as it sees someone within 450px.
 - **Skate:** lines up across your path, not at you. Its trail is what matters.
 - **Eel:** rides currents where there are any.

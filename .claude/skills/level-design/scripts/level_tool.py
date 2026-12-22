@@ -140,6 +140,17 @@ def check(level):
             target = math.degrees(math.atan2(sw["meet"][1] - h["at"][1], sw["meet"][0] - h["at"][0]))
             t = ((target - h["start_deg"]) * h["dir"]) % 360 / w; hits.append(t); print(f"  hand at {h['at']} arrives after {t:.1f}s")
         if max(hits) - min(hits) > 0.5: fails.append("the hands do not meet")
+    # A boss that shoots into a space: how much of it is out of its sight with all cover gone
+    g = level.get("gun")
+    if g:
+        cover = {**level, "solid": [s for s in solids if not s["id"].startswith(tuple(g["ignores"]))]}
+        sees = lambda x, y: all(clearance(cover, g["at"][0] + (x - g["at"][0]) * i / 80, g["at"][1] + (y - g["at"][1]) * i / 80) > 0 for i in range(81) if math.dist(g["at"], (x, y)) * i / 80 > g.get("over", 0))
+        s = next(x for x in level["water"] if x["id"] == g["into"]); b = bounds({"water": [s]}); pts = hidden = 0
+        for x in range(int(b[0]), int(b[2]), 25):
+            for y in range(int(b[1]), int(b[3]), 25):
+                if depth_in(s, x, y) >= 35: pts += 1; hidden += not sees(x, y)
+        print(f"Gun: {hidden / pts:.0%} of {g['into']} is out of its sight without cover")
+        if hidden / pts > g["max_hidden"]: fails.append(f"gun: {hidden / pts:.0%} of {g['into']} is a permanent safe spot")
     # Interactions the text promises: distances between named points
     for r in level.get("reach", []):
         d = math.dist(r["from"], r["to"]); lo, hi = r.get("min", 0), r.get("max", 1e9)
