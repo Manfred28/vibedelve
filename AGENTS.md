@@ -28,6 +28,10 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 4. **Design against availability.** A tier may only rely on organs the ledger in [`docs/ORGANS.md`](docs/ORGANS.md) says the player can have.
 5. **Determinism.** Move weights, cooldowns, targeting and loot use `SeededPRNG`. Never `Math.random()` or `Date.now()` in `src/sim/`.
 
+### Levels and waves (designed, not built)
+
+[`docs/LEVEL_DESIGN.md`](docs/LEVEL_DESIGN.md) is the agreed direction for the approach to a boss, [`docs/ENEMIES.md`](docs/ENEMIES.md) for escorts. Each level has `docs/levels/<level>.md`, whose layout block is the source of truth for coordinates; [`carapace-trench.md`](docs/levels/carapace-trench.md) is the reference. Use the `level-design` skill to add or change one, and run its checker on every layout change.
+
 ---
 
 ## 3. Player Bodies, Organs, Rank & Item Level Contract

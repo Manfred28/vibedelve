@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""Checks and draws a level layout.
+
+  python3 level_tool.py docs/levels/<level>.md [--png out.png] [--zoom <space id>]
+
+Reads the one ```json layout``` block in a level file. Needs Pillow only for --png.
+Exits 1 when a hard rule fails. Rules and their reasons: docs/LEVEL_DESIGN.md.
+"""
+import argparse, collections, heapq, json, math, re, sys
+
+# Measured in the game: top cruise speed, body radius
+CLASSES = {"Lancer": (494, 23), "Bastion": (337, 35)}
+VIEW = (970, 545)      # half the view, in world px, at the usual zoom
+MIN_LANE, MAX_GROUND_R, MIN_GAP, MIN_SPAWN_DIST = 240, 540, 110, 260
+KNOT_RANGE = 200       # The aura is 260px; the rest is room for its escorts to move
+MAX_HEIGHT = 1080
+ROLE = {"SCUTTLER": "pressure", "TICK": "swarm", "KNOT": "anchor", "SPITTER": "artillery", "SKATE": "skirmisher", "EEL": "skirmisher", "GULPER": "ambusher"}
+# Seconds one enemy keeps a starter build busy, swimming included; tokens it can hold
+ENEMIES = {
+    "SCUTTLER": (5.5, "melee"), "TICK": (1.0, "melee"), "KNOT": (3.0, None), "SPITTER": (6.0, "zone"),
+    "SKATE": (4.0, "zone"), "EEL": (6.5, "zone"), "GULPER": (5.0, "melee"),
+}
+CELL = 20
+
+
+def seg_dist(px, py, x1, y1, x2, y2):
+    dx, dy = x2 - x1, y2 - y1
+    l2 = dx * dx + dy * dy
+    t = max(0, min(1, ((px - x1) * dx + (py - y1) * dy) / l2)) if l2 else 0
+    return math.hypot(px - x1 - t * dx, py - y1 - t * dy)
+
+
+def depth_in(s, x, y):
+    """How far inside a shape a point is; negative outside."""
+    if "circle" in s:
+        cx, cy, r = s["circle"]
+        return r - math.hypot(x - cx, y - cy)
+    if "ring" in s:  # x, y, mid radius, width
+        cx, cy, r, w = s["ring"]
+        return w / 2 - abs(math.hypot(x - cx, y - cy) - r)
+    x1, y1, x2, y2, w = s["lane"]
+    return w / 2 - seg_dist(x, y, x1, y1, x2, y2)
+
+
+def clearance(level, x, y, skip=()):
+    inside = max((depth_in(s, x, y) for s in level["water"] if s["id"] not in skip), default=-1)
+    solid = max((depth_in(s, x, y) for s in level.get("solid", [])), default=-1e9)
+    return min(inside, -solid)
+
+
+def bounds(level):
+    xs, ys = [], []
+    for s in level["water"]:
+        if "lane" in s:
+            x1, y1, x2, y2, w = s["lane"]
+            xs += [x1 - w / 2, x2 - w / 2, x1 + w / 2, x2 + w / 2]; ys += [y1 - w / 2, y2 - w / 2, y1 + w / 2, y2 + w / 2]
+        else:
+            r = s["circle"][2] if "circle" in s else s["ring"][2] + s["ring"][3] / 2
+            cx, cy = (s.get("circle") or s["ring"])[:2]
+            xs += [cx - r, cx + r]; ys += [cy - r, cy + r]
+    return min(xs) - 60, min(ys) - 60, max(xs) + 60, max(ys) + 60
+
+
+def flood(level, start, radius, skip):
+    x0, y0, _, _ = bounds(level)
+    key = lambda x, y: (int((x - x0) // CELL), int((y - y0) // CELL))
+    q = collections.deque([key(*start)]); seen = {q[0]}
+    while q:
+        cx, cy = q.popleft()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n = (cx + dx, cy + dy)
+            if n in seen: continue
+            if clearance(level, x0 + (n[0] + .5) * CELL, y0 + (n[1] + .5) * CELL, skip) >= radius:
+                seen.add(n); q.append(n)
+    return lambda x, y: key(x, y) in seen
+
+
+def shortest(level, a, b, blocks, radius=35):
+    """Length of the shortest swim from a to b with the given circles shut, or None."""
+    shut = {**level, "solid": level.get("solid", []) + [{"id": "", "circle": c} for c in blocks]}
+    c = 15; key = lambda p: (round(p[0] / c), round(p[1] / c)); goal = key(b)
+    q, best, free = [(0, key(a))], {key(a): 0}, {}
+    steps = [(dx, dy) for dx in range(-3, 4) for dy in range(-3, 4) if math.gcd(dx, dy) == 1]
+    while q:
+        d, n = heapq.heappop(q)
+        if n == goal: return d
+        if d > best[n]: continue
+        for dx, dy in steps:
+            m = (n[0] + dx, n[1] + dy)
+            if m not in free: free[m] = clearance(shut, m[0] * c, m[1] * c) >= radius
+            if not free[m] or clearance(shut, (n[0] + dx / 2) * c, (n[1] + dy / 2) * c) < radius: continue
+            nd = d + math.hypot(dx, dy) * c
+            if nd < best.get(m, 1e9): best[m] = nd; heapq.heappush(q, (nd, m))
+
+
+def height(shapes):
+    b = bounds({"water": shapes}); return b[3] - b[1] - 120
+
+
+def check(level):
+    fails, notes = [], []
+    spaces = {s["id"]: s for s in level["water"]}
+    routes = level.get("routes", {})
+    for s in level["water"]:
+        if "lane" in s and s["lane"][4] < MIN_LANE: fails.append(f"{s['id']}: lane {s['lane'][4]}px wide, needs {MIN_LANE}")
+        if "circle" in s and s.get("fight") and s["circle"][2] > MAX_GROUND_R:
+            fails.append(f"{s['id']}: radius {s['circle'][2]}px does not fit the view, max {MAX_GROUND_R}")
+    # Solids may touch the wall, but never leave a slot a Bastion wedges into
+    solids = level.get("solid", [])
+    circles = [(s["id"], *s["circle"]) for s in solids if "circle" in s]
+    for i, a in enumerate(circles):
+        for b in circles[i + 1:]:
+            gap = math.hypot(a[1] - b[1], a[2] - b[2]) - a[3] - b[3]
+            if 0 < gap < MIN_GAP: fails.append(f"{a[0]}–{b[0]}: gap {gap:.0f}px, needs {MIN_GAP} or none")
+    for h in level.get("hazards", []):
+        if h["kind"] in ("current", "sweep"): continue  # They move or push; crossing them is the point
+        for name, pts in level["paths"].items():
+            if any(depth_in(h, a[0] + (b[0] - a[0]) * i / 40, a[1] + (b[1] - a[1]) * i / 40) > -23 for a, b in zip(pts, pts[1:]) for i in range(41)):
+                fails.append(f"path {name} runs through hazard {h['id']}")
+        # A slot between a rock and the wall traps a Bastion
+    for s in solids:
+        ends = [(*s["circle"][:2], s["circle"][2])] if "circle" in s else [(s["lane"][0], s["lane"][1], s["lane"][4] / 2), (s["lane"][2], s["lane"][3], s["lane"][4] / 2)]
+        for x, y, rad in ends:
+            gap = max(depth_in(w, x, y) for w in level["water"]) - rad
+            if 0 < gap < MIN_GAP and not s.get("in_the_way"): fails.append(f"{s['id']}: {gap:.0f}px from the wall, needs {MIN_GAP} or none")
+    for gid in list(level.get("casts", {})) + list(level.get("scenes", {})):
+        h = height([spaces[a] for a in spaces[gid].get("area", [gid])])
+        if h > MAX_HEIGHT + 1 and not spaces[gid].get("scrolls"): fails.append(f"{gid}: {h:.0f}px tall, does not fit the view ({MAX_HEIGHT})")
+    for w in level.get("ways", []):
+        print(f"Ways through {w['what']}:")
+        for name, others in w["shut"].items():
+            d = shortest(level, w["from"], w["to"], others)
+            if d is None: fails.append(f"way {name}: no way through")
+            else: print(f"  {name:<14}{d:6.0f}px  " + "  ".join(f"{c} {d / v:4.1f}s" for c, (v, _) in CLASSES.items()))
+    sw = level.get("hands")
+    if sw:
+        w = sw["deg_per_sec"]; print(f"Hands turn once every {360 / w:.1f}s; toward {sw['meet']}:")
+        hits = []
+        for h in sw["hands"]:
+            target = math.degrees(math.atan2(sw["meet"][1] - h["at"][1], sw["meet"][0] - h["at"][0]))
+            t = ((target - h["start_deg"]) * h["dir"]) % 360 / w; hits.append(t); print(f"  hand at {h['at']} arrives after {t:.1f}s")
+        if max(hits) - min(hits) > 0.5: fails.append("the hands do not meet")
+    # Interactions the text promises: distances between named points
+    for r in level.get("reach", []):
+        d = math.dist(r["from"], r["to"]); lo, hi = r.get("min", 0), r.get("max", 1e9)
+        print(f"Reach: {r['what']}: {d:.0f}px (allowed {lo}-{hi if hi < 1e9 else 'any'})")
+        if not lo <= d <= hi: fails.append(f"reach {r['what']}: {d:.0f}px")
+    for gid, casts in level.get("casts", {}).items():
+        need = level.get("near_in_every_cast", {}).get(gid)
+        burrows = level.get("burrows", {}).get(gid, [])
+        if len(burrows) < 4: fails.append(f"{gid}: needs at least four burrows")
+        for b in burrows:
+            if clearance(level, *b) < 40: fails.append(f"{gid}: burrow {b} is not in open water")
+        for cast in casts:
+            first = [s for s in cast["spawns"] if s.get("beat", 1) == 1]
+            if need and not any(math.dist(s["at"], need["at"]) <= need["max"] for s in first): fails.append(f"{gid}/{cast['id']}: nobody within {need['max']}px of {need['what']}")
+            for s in ([] if any(x["kind"] == "KNOT" for x in first) else first):  # A Knot's strand is proof against heat
+                for h in level.get("hazards", []):
+                    if h["kind"] == "sweep" and depth_in(h, *s["at"]) > -25: fails.append(f"{gid}/{cast['id']}: {s['kind']} at {s['at']} starts inside {h['id']}")
+            for table in cast.get("lights", []):
+                for n in table:
+                    if str(n) not in level["anchors"]: fails.append(f"{gid}/{cast['id']}: no anchor {n}")
+    # Every route must get a Bastion from start to den with the other routes shut
+    for rid, r in (routes or {"only": {"spaces": []}}).items():
+        shut = {x for k, o in routes.items() if k != rid for x in o["spaces"] if x not in r["spaces"]}
+        if not flood(level, level["start"], 35, shut)(*level["den_entry"]): fails.append(f"route {rid}: a Bastion cannot reach the den")
+    reach = flood(level, level["start"], 24, ())
+    print("Travel, start to den:")
+    lens = {}
+    for name, pts in level["paths"].items():
+        d = sum(math.dist(a, b) for a, b in zip(pts, pts[1:])); lens[name] = d
+        for a, b in zip(pts, pts[1:]):
+            n = max(1, int(math.dist(a, b) // 20))
+            for i in range(n + 1):
+                x, y = a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n
+                if clearance(level, x, y) < 35: fails.append(f"path {name} hits a wall near {x:.0f},{y:.0f}"); break
+        print(f"  {name:<14}{d:6.0f}px  " + "  ".join(f"{c} {d / v:4.1f}s" for c, (v, _) in CLASSES.items()))
+    if lens and max(lens.values()) > 1.35 * min(lens.values()): fails.append("routes differ in length by more than 35%")
+    print("Encounters:")
+    sec = {}
+    for gid, casts in level.get("casts", {}).items():
+        g = spaces[gid]; entries = [tuple(p) for p in g["entries"]] if "entries" in g else [tuple(g["entry"])] if "entry" in g else []
+        for cast in casts:
+            t = 0; kinds = collections.Counter(); beats = collections.defaultdict(int)
+            for sp in cast["spawns"]:
+                k, at = sp["kind"], sp["at"]; t += ENEMIES[k][0]; kinds[k] += 1; beats[sp.get("beat", 1)] += 1
+                if not reach(*at) or clearance(level, *at) < 24: fails.append(f"{gid}/{cast['id']}: {k} at {at} is in a wall")
+                if max(depth_in(spaces[a], *at) for a in g.get("area", [gid])) < 0: fails.append(f"{gid}/{cast['id']}: {k} at {at} is outside its ground")
+                for e in entries:
+                    if sp.get("beat", 1) == 1 and math.dist(e, at) < MIN_SPAWN_DIST: fails.append(f"{gid}/{cast['id']}: {k} at {at} is {math.dist(e, at):.0f}px from the way in")
+            for b in beats:
+                if len({ROLE[s["kind"]] for s in cast["spawns"] if s.get("beat", 1) == b}) > 2: fails.append(f"{gid}/{cast['id']}: more than two roles in beat {b}")
+                near = [s for s in cast["spawns"] if s.get("beat", 1) <= b]
+                for kn in (s for s in near if s["kind"] == "KNOT"):
+                    if not any(s is not kn and s["kind"] != "KNOT" and math.dist(s["at"], kn["at"]) <= KNOT_RANGE for s in near): fails.append(f"{gid}/{cast['id']}: the Knot at {kn['at']} reaches nobody")
+            sec.setdefault(gid, []).append(t)
+            print(f"  {gid:<12}{cast['id']:<16}{t:5.1f}s  beats {'+'.join(str(beats[b]) for b in sorted(beats))}  " + ", ".join(f"{n} {k}" for k, n in kinds.items()))
+    if len({len(c) for c in level.get("casts", {}).values()} - {3}) : fails.append("every ground needs three casts")
+    if sec:
+        shared = [g for g in sec if not any(g in r["spaces"] for r in routes.values())]
+        base = sum(sum(sec[g]) / len(sec[g]) for g in shared)
+        print("Approach length, fights + travel + pauses (starter gear, Normal):")
+        for name, d in lens.items():
+            own = [g for g in routes.get(name, {"spaces": []})["spaces"] if g in sec]
+            f = base + sum(level.get("scenes", {}).values()) + sum(sum(sec[g]) / len(sec[g]) for g in own)
+            tot = {c: f + d / v + level.get("pauses_sec", 0) for c, (v, _) in CLASSES.items()}
+            print(f"  {name:<14}" + "  ".join(f"{c} {x:4.0f}s" for c, x in tot.items()))
+            lo, hi = level.get("target_sec", [42, 60])
+            if not all(lo <= x <= hi for x in tot.values()): fails.append(f"route {name}: approach outside {lo}-{hi}s")
+    for v in level.get("views", []):
+        dx, dy = abs(v["to"][0] - v["from"][0]), abs(v["to"][1] - v["from"][1])
+        ok = dx <= VIEW[0] and dy <= VIEW[1]
+        print(f"View: {v['what']}: {'on screen' if ok else 'OFF SCREEN'}")
+        if not ok: fails.append(f"view: {v['what']} is off screen ({dx:.0f}, {dy:.0f})")
+    return fails
+
+
+COL = {"SCUTTLER": "#fb923c", "TICK": "#fdba74", "KNOT": "#e2e8f0", "SPITTER": "#a3e635", "SKATE": "#f87171", "EEL": "#818cf8",
+       "GULPER": "#c084fc"}
+
+
+def draw(level, out, zoom=None, cast=0):
+    from PIL import Image, ImageDraw, ImageFont
+    x0, y0, x1, y1 = bounds(level)
+    if zoom:
+        s = next(s for s in level["water"] if s["id"] == zoom); x0, y0, x1, y1 = bounds({"water": [s]}); x0 -= 60; y0 -= 60; x1 += 60; y1 += 60
+    k = min(2000 / (x1 - x0), 1300 / (y1 - y0)); W, H = int((x1 - x0) * k), int((y1 - y0) * k)
+    T = lambda x, y: ((x - x0) * k, (y - y0) * k)
+    pal = level.get("palette", {}); im = Image.new("RGB", (W, H), pal.get("void", "#02070c")); d = ImageDraw.Draw(im)
+    font = ImageFont.load_default(size=max(13, int(15 if not zoom else 20)))
+    def shape(s, fill, grow=0):
+        if "circle" in s:
+            cx, cy, r = s["circle"]; r += grow; d.ellipse([*T(cx - r, cy - r), *T(cx + r, cy + r)], fill=fill)
+        elif "ring" in s:
+            cx, cy, r, w = s["ring"]; o = r + w / 2 + grow; d.ellipse([*T(cx - o, cy - o), *T(cx + o, cy + o)], outline=fill, width=max(1, int((w + 2 * grow) * k)))
+        else:
+            ax, ay, bx, by, w = s["lane"]; w += 2 * grow; d.line([T(ax, ay), T(bx, by)], fill=fill, width=max(1, int(w * k)))
+            for px, py in ((ax, ay), (bx, by)): d.ellipse([*T(px - w / 2, py - w / 2), *T(px + w / 2, py + w / 2)], fill=fill)
+    for s in level["water"]: shape(s, pal.get("rim", "#1f4a63"), 14)
+    for s in level["water"]: shape(s, s.get("fill", pal.get("water", "#0a2030")))
+    for h in level.get("hazards", []) + level.get("shade", []): shape(h, {"urchin": "#6b2147", "heat": "#7a2e12", "live": "#3b3a8f", "current": "#12505a", "sweep": "#8a3b12", "shade": "#64748b"}.get(h["kind"], "#6b2147"))
+    for s in level.get("solid", []): shape(s, pal.get("rock", "#475569"))
+    if not zoom:
+        for name, pts in level["paths"].items(): d.line([T(*p) for p in pts], fill="#2f6f8a", width=2)
+    for p in level.get("props", []):
+        x, y = T(*p["at"]); r = max(5, p.get("r", 30) * k); d.rectangle([x - r, y - r, x + r, y + r], outline="#56B4E9", width=2); d.text((x + r + 3, y - 8), p["id"], fill="#9bd4f0", font=font)
+    for gid, casts in level.get("casts", {}).items():
+        for sp in casts[min(cast, len(casts) - 1)]["spawns"]:
+            x, y = T(*sp["at"]); r = max(5, 24 * k); d.ellipse([x - r, y - r, x + r, y + r], fill=COL[sp["kind"]]); d.text((x + r + 2, y - 9), f"{sp['kind'].lower()}{'' if sp.get('beat', 1) == 1 else ' b' + str(sp['beat'])}", fill="#f1f5f9", font=font)
+    for s in level["water"]:
+        if s.get("name"):
+            cx, cy = (s.get("circle") or s.get("ring") or s["lane"])[:2]; r = s["circle"][2] if "circle" in s else 0
+            d.text(T(cx - r * .55, cy - (r or s.get("lane", [0] * 4 + [0])[4] / 2 if "lane" in s else r or s.get("ring", [0] * 4)[2]) + 14 / k), s["name"], fill="#fde68a", font=font)
+    if not zoom:
+        w, h = VIEW[0] * 2 * k, VIEW[1] * 2 * k; d.rectangle([12, H - h - 12, 12 + w, H - 12], outline="#94a3b8"); d.text((18, H - h - 8), "one screen", fill="#94a3b8", font=font)
+    im.save(out)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(); ap.add_argument("file"); ap.add_argument("--png"); ap.add_argument("--zoom"); ap.add_argument("--cast", type=int, default=0); a = ap.parse_args()
+    m = re.search(r"```json layout\n(.*?)```", open(a.file).read(), re.S)
+    if not m: sys.exit("no ```json layout``` block")
+    level = json.loads(m.group(1))
+    if a.png: draw(level, a.png, a.zoom, a.cast)
+    problems = check(level)
+    print("\nLAYOUT OK" if not problems else "\nPROBLEMS:\n  " + "\n  ".join(dict.fromkeys(problems)))
+    sys.exit(bool(problems))

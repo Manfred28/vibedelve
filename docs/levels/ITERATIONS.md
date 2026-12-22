@@ -1,0 +1,10 @@
+# Iterations and scores
+
+Each version is scored by two reviewers who start fresh and never see earlier scores. The rubric is in `.claude/skills/level-design/references/rubric.md`.
+
+| Version | Scores | What it was |
+|---|---|---|
+| In the game today | about 2, own estimate | Two or three escorts in an empty arena, identical every run, about 11s on the crab, no effect on the boss |
+| 1 | 3.9 and 3.9 | Trench only. Three grounds, a fork with three routes, an elite before the boss |
+| 2 | 6.3 and 6.0 | Act zero: one ground, then a scene with the boss itself, and a wound that carries into the den. All three levels |
+| 3 | 6.7 and 6.9 | Two blows per wound, a cover puzzle on the Gun Road, structure in the Rift. Held back by moves that did not reach their targets and by loose blow rules |
