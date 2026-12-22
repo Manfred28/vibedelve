@@ -38,6 +38,7 @@ import {
 } from "./physics.ts";
 import { SeededPRNG } from "./prng.ts";
 import { addRally, evaluateGuard, stepCreatureGuard, stepRally } from "./guard.ts";
+import { DEN_CONFIG, DenRuntime, type DenPlan } from "./den.ts";
 import { isSlotHeld } from "./loadout.ts";
 import { getBreakerMult, getEffectiveOrganPowerMult, hasApexTrait } from "./organPower.ts";
 import {
@@ -113,7 +114,9 @@ export interface SimulationInitOptions {
   mapId?: ArenaMapId;
   difficulty?: BossDifficulty;
   testDriveMode?: boolean;
-  /** Straight to the den. */
+  /** The hunters' own den instead of a hunt. `at` is where the hunter comes in. */
+  den?: { plan: DenPlan; at: { x: number; y: number } };
+  /** Straight to the boss's den. */
   skipApproach?: boolean;
   /** Which draw of the approach this hunt plays. */
   approachKey?: Omit<ApproachKey, "duo">;
@@ -200,6 +203,7 @@ export class ArenaSimulation {
   private waveBannerTicks = 0;
   private waveBannerLabel = "";
   private autoCycleBossMoves: boolean;
+  readonly den: DenRuntime | null;
   /** @internal */ currentHostTimeMs = 0;
   private guestClockOffsetMs = 0;
   private lastAckedGuestInputSeq = 0;
@@ -271,7 +275,6 @@ export class ArenaSimulation {
   /** @internal */ threatStickyTicks = 0;
   /** @internal Set while a weapon counters a perfect parry. */
   counterHit: Pick<PendingRiposte, "partId" | "partDamageMult"> | null = null;
-  private playerModifiers?: PlayerModifiers;
   /** @internal */ hazardCooldownByPlayerId = new Map<number, number>();
   /** @internal The player whose hit on the guard the boss is about to answer. */
   bossRiposteTargetId: number | null = null;
@@ -299,7 +302,7 @@ export class ArenaSimulation {
     const bossSpec = getBossSpec(this.bossId, this.difficulty);
     this.mapId = options.mapId ?? bossSpec.mapId;
     this.testDriveMode = Boolean(options.testDriveMode);
-    this.playerModifiers = options.playerModifiers;
+    this.den = options.den ? new DenRuntime(options.den.plan) : null;
     this.modifier = options.modifierId
       ? getModifierSpec(this.bossId, options.modifierId)
       : drawBossModifier(this.bossId, options.approachKey?.index ?? 0);
@@ -324,7 +327,7 @@ export class ArenaSimulation {
       !this.testDriveMode && !isCoop && !this.isTraining() ? SIM_CONFIG.soloSelfRevivesPerFight : 0;
 
     // Spawn player 1 hunter
-    const entry = this.approach?.plan.start;
+    const entry = options.den?.at ?? this.approach?.plan.start;
     const playerSpawnX = entry ? entry.x : this.testDriveMode ? 0 : -380;
     const playerSpawnY = entry ? entry.y + (isCoop ? 45 : 0) : this.testDriveMode ? 0 : isCoop ? 85 : 35;
     const player = createCreatureEntity({
@@ -364,7 +367,8 @@ export class ArenaSimulation {
     }
 
     if (!this.testDriveMode) {
-      for (const rock of mapSpec.rocks) {
+      const { rocks, pylons } = this.den ? { rocks: [], pylons: [] } : mapSpec;
+      for (const rock of rocks) {
         this.arenaToys.push(
           createArenaToyEntity({
             id: this.nextEntityId++,
@@ -375,7 +379,7 @@ export class ArenaSimulation {
           })
         );
       }
-      for (const pylon of mapSpec.pylons) {
+      for (const pylon of pylons) {
         this.arenaToys.push(
           createArenaToyEntity({
             id: this.nextEntityId++,
@@ -564,8 +568,7 @@ export class ArenaSimulation {
       coreBodyPlan: "BASTION",
       organs: [],
     };
-    const spawnX = isTraining ? 0 : 190;
-    const spawnY = 0;
+    const { x: spawnX, y: spawnY } = this.den ? DEN_CONFIG.dummy : { x: isTraining ? 0 : 190, y: 0 };
 
     const boss = createCreatureEntity({
       id: this.nextEntityId++,
@@ -740,7 +743,6 @@ export class ArenaSimulation {
   swapPlayerBlueprint(bp: CreatureBlueprint, modifiers?: PlayerModifiers): void {
     const oldPlayer = this.creatures[0];
     if (!oldPlayer) return;
-    this.playerModifiers = modifiers;
     const replacement = createCreatureEntity({
       id: oldPlayer.id,
       blueprint: bp,
@@ -755,52 +757,6 @@ export class ArenaSimulation {
     });
     this.creatures[0] = replacement;
     this.tethers = this.tethers.filter((t) => t.sourceCreatureId !== replacement.id);
-  }
-
-  resetTrainingArena(playerBlueprint?: CreatureBlueprint): void {
-    const bp = playerBlueprint ?? {
-      id: this.creatures[0].blueprintId,
-      name: this.creatures[0].name,
-      color: this.creatures[0].color,
-      coreBodyPlan: this.creatures[0].coreBodyPlan,
-      organs: this.creatures[0].organs.map((o) => ({ ...o.node })),
-    };
-    const player = createCreatureEntity({
-      id: this.creatures[0].id,
-      blueprint: bp,
-      isPlayer: true,
-      isHuman: true,
-      teamId: 1,
-      modifiers: this.playerModifiers,
-      x: this.testDriveMode ? 0 : -340,
-      y: this.testDriveMode ? 0 : 40,
-      angle: 0,
-    });
-    this.creatures[0] = player;
-    this.matchStats.set(player.id, createEmptyMatchStats());
-
-    this.projectiles = [];
-    this.tethers = [];
-    this.bossGrabTethers = [];
-    this.electricArcs = [];
-    this.telegraphs = [];
-    this.bossMoveHitPlayerIds.clear();
-    this.bossMoveCooldowns.clear();
-    this.queuedBossMoveId = null;
-
-    const boss = this.getBoss();
-    const spec = this.getActiveBossSpec();
-    if (boss && this.bossState) {
-      boss.hp = boss.maxHp;
-      this.bossState.stage = "IDLE";
-      this.bossState.activeMoveId = null;
-      this.bossState.activeMoveName = null;
-      this.bossState.activeMoveAnswer = null;
-      this.bossState.stageTicksRemaining = spec.idlePauseTicks;
-      this.bossState.stageTotalTicks = spec.idlePauseTicks;
-      this.bossState.stagger = 0;
-      this.bossState.staggeredTicks = 0;
-    }
   }
 
   /** @internal */ emitCue(
@@ -1248,6 +1204,8 @@ export class ArenaSimulation {
         this.telegraphs = [];
         this.bossGrabTethers = [];
         this.runPhase = "VICTORY";
+        // Whoever is down gets up for the loot
+        for (const p of this.getPlayers()) if (p.downed) this.getUp(p, 50, "UP AGAIN!");
         this.hitStopTicks = Math.max(this.hitStopTicks, 6);
         this.emitCue(
           "HUNT_VICTORY",
@@ -1606,6 +1564,14 @@ export class ArenaSimulation {
     return true;
   }
 
+  private getUp(p: CreatureEntity, iframeTicks: number, label: string): void {
+    p.downed = false;
+    p.hp = Math.round(p.maxHp * 0.65);
+    p.iframeTicks = iframeTicks;
+    p.reviveProgressTicks = 0;
+    this.emitCue("PLAYER_REVIVED", p.x, p.y, 1.4, SIM_CONFIG.allyReviveRadius, "#34d399", label, p.id, p.id);
+  }
+
   private stepDownAndRevive(inputsByCreatureId: Map<number, ControlInput>): void {
     if (this.bossId === "TRAINING_DUMMY" || this.testDriveMode) return;
     if (this.runPhase === "VICTORY" || this.runPhase === "DEFEAT") return;
@@ -1627,22 +1593,8 @@ export class ArenaSimulation {
         const speed = inp?.dash ? 1.4 : 1.0;
         p.reviveProgressTicks = (p.reviveProgressTicks ?? 0) + speed;
         if (p.reviveProgressTicks >= SIM_CONFIG.allyReviveTicks * 1.25) {
-          p.downed = false;
           p.selfRevivesRemaining = Math.max(0, (p.selfRevivesRemaining ?? 1) - 1);
-          p.hp = Math.round(p.maxHp * 0.65);
-          p.iframeTicks = 50;
-          p.reviveProgressTicks = 0;
-          this.emitCue(
-            "PLAYER_REVIVED",
-            p.x,
-            p.y,
-            1.4,
-            SIM_CONFIG.allyReviveRadius,
-            "#34d399",
-            "SECOND WIND!",
-            p.id,
-            p.id
-          );
+          this.getUp(p, 50, "SECOND WIND!");
         }
         continue;
       }
@@ -1659,21 +1611,7 @@ export class ArenaSimulation {
       if (helperInRange) {
         p.reviveProgressTicks = (p.reviveProgressTicks ?? 0) + 1;
         if (p.reviveProgressTicks >= reviveTarget) {
-          p.downed = false;
-          p.hp = Math.round(p.maxHp * 0.65);
-          p.iframeTicks = 72;
-          p.reviveProgressTicks = 0;
-          this.emitCue(
-            "PLAYER_REVIVED",
-            p.x,
-            p.y,
-            1.4,
-            SIM_CONFIG.allyReviveRadius,
-            "#34d399",
-            "REVIVED!",
-            p.id,
-            p.id
-          );
+          this.getUp(p, 72, "REVIVED!");
         }
       } else if ((p.reviveProgressTicks ?? 0) > 0) {
         p.reviveProgressTicks = Math.max(0, (p.reviveProgressTicks ?? 0) - 0.5);
@@ -2243,8 +2181,13 @@ export class ArenaSimulation {
       stepBossAI(this);
       stepBossGrabTethers(this, inputsByCreatureId);
       stepBossPull(this);
-      if (!this.approach) stepArenaHazards(this);
+      if (!this.approach && !this.den) stepArenaHazards(this);
       this.stepDownAndRevive(inputsByCreatureId);
+    }
+
+    const dummy = this.den && this.getBoss();
+    if (this.den && dummy && this.bossState) {
+      this.setBossAutoCycle(this.den.step(this.getPlayer(), dummy, this.bossState));
     }
 
     // 3. 240Hz Physics substeps
@@ -2303,7 +2246,8 @@ export class ArenaSimulation {
 
         const input = inputsByCreatureId.get(creature.id) ?? NEUTRAL_INPUT;
         let autoAimAngle: number | undefined;
-        if (input.scheme === "KEYBOARD" && boss && boss.alive) {
+        const isBossFaced = !this.den || (boss && Math.hypot(boss.x - creature.x, boss.y - creature.y) < DEN_CONFIG.dummyTemperPx);
+        if (input.scheme === "KEYBOARD" && boss && boss.alive && isBossFaced) {
           autoAimAngle = Math.atan2(boss.y - creature.y, boss.x - creature.x);
         }
         applyCoreControlForces(creature, input, autoAimAngle, this.dragEnabled, carry);
@@ -2321,8 +2265,8 @@ export class ArenaSimulation {
         dragEnabled: this.dragEnabled,
         arenaContainmentEnabled: true,
         testDriveContainmentRadius: this.testDriveMode ? SIM_CONFIG.testDriveArenaRadius : undefined,
-        currentLanes: this.testDriveMode || this.approach ? undefined : mapSpec.currents,
-        approach: this.approach?.plan,
+        currentLanes: this.den?.plan.lanes ?? (this.testDriveMode || this.approach ? undefined : mapSpec.currents),
+        approach: this.den?.plan ?? this.approach?.plan,
       },
     });
 

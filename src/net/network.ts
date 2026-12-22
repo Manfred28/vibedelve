@@ -1,9 +1,9 @@
 import { joinRoom, type MessageAction, type Room } from "trystero";
-import { CORE_BODY_PLANS, SIM_CONFIG } from "../config.ts";
+import { CORE_BODY_PLANS } from "../config.ts";
 import { normalizeBlueprint } from "../sim/loadout.ts";
+import type { HuntBossId } from "../sim/materials.ts";
 import type {
   BossDifficulty,
-  BossId,
   ControlInput,
   ControlScheme,
   CoreBodyPlanId,
@@ -44,15 +44,6 @@ export const PLAYER_COLORS = [
   "#2dd4bf", // Seafoam Teal
 ] as const;
 
-export type MultiplayerMode = "COOP_HUNT";
-
-export interface RoomConfig {
-  mode: MultiplayerMode;
-  maxSlots: number;
-  bossId: BossId;
-  difficulty: BossDifficulty;
-}
-
 export interface LobbyMember {
   peerId: string;
   name: string;
@@ -61,18 +52,6 @@ export interface LobbyMember {
   blueprint: CreatureBlueprint;
   /** Essence and skills. The host simulates both hunters, so it needs the guest's. */
   modifiers: PlayerModifiers;
-  ready: boolean;
-  connected: boolean;
-}
-
-export interface MatchSpawnEntry {
-  slotId: string;
-  creatureId: number;
-  peerId?: string;
-  isHuman: boolean;
-  name: string;
-  blueprint: CreatureBlueprint;
-  teamId?: number;
 }
 
 export interface CompactControlInput {
@@ -150,19 +129,11 @@ export type NetMessage =
       isHost: boolean;
       blueprint: CreatureBlueprint;
       modifiers: PlayerModifiers;
-      ready: boolean;
     }
   | {
       type: "lobbySync";
       hostPeerId: string;
-      roomConfig: RoomConfig;
       members: LobbyMember[];
-      phase: "HUB" | "HUNT";
-      activeMatch?: {
-        matchId: string;
-        seed: number;
-        spawns: MatchSpawnEntry[];
-      };
     }
   | {
       type: "buildSync";
@@ -171,16 +142,29 @@ export type NetMessage =
       modifiers: PlayerModifiers;
     }
   | {
-      type: "readyState";
-      peerId: string;
-      ready: boolean;
+      /** Where a hunter swims in the den, a few times a second. */
+      type: "den";
+      x: number;
+      y: number;
+      angle: number;
+      gateId: string | null;
+      /** Which gates are open. The host's count, for both. */
+      step: number;
+    }
+  | {
+      /** The guest dashed through a gate where both are waiting. */
+      type: "gateDash";
+      gateId: string;
+      isShortWay: boolean;
     }
   | {
       type: "startMatch";
       matchId: string;
       seed: number;
-      roomConfig: RoomConfig;
-      spawns: MatchSpawnEntry[];
+      bossId: HuntBossId;
+      difficulty: BossDifficulty;
+      /** Which hunter in the host's fight is the guest's. */
+      creatureId: number;
     }
   | {
       type: "returnToLobby";

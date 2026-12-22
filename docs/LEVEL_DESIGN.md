@@ -118,7 +118,7 @@ Each hunt draws from its seed: one of three **casts**, one of three **moods** of
 
 - A wipe at the boss restarts at still water, with your wounds kept. A wipe before it restarts at the entry, without the elite or glimmers you already have.
 - The approach has its own self-revive. The boss fight always starts with a fresh one and full health, as it is tuned.
-- After a boss's first clear on a tier, the hub offers **Straight to the den**: no approach and no wound.
+- After a boss's first clear on a tier, a crack opens beside its gate, **Straight to the den**: no approach and no wound.
 
 ### Tiers
 
@@ -135,7 +135,7 @@ Each hunt draws from its seed: one of three **casts**, one of three **moods** of
 
 ## Is it worth a farmer's time?
 
-Materials per minute against "Straight to the den", with 5.1 breaks and 15s in the hub. Approach times come from the checker: about 47s with two wounds on a first visit; on known ground about 32s for Lancer and 35s for Bastion. An elite is worth 0.4 materials per hunt on average and costs about 6s when it is there. Leaving after one wound saves about 6s. Each wound shortens the fight by about 4s, a guess to measure.
+Materials per minute against "Straight to the den", with 5.1 breaks and 15s between hunts. Approach times come from the checker: about 47s with two wounds on a first visit; on known ground about 32s for Lancer and 35s for Bastion. An elite is worth 0.4 materials per hunt on average and costs about 6s when it is there. Leaving after one wound saves about 6s. Each wound shortens the fight by about 4s, a guess to measure.
 
 | | Straight to the den, per minute | One part | Both parts | One part, known ground (Lancer / Bastion) | Both parts, known ground (Lancer / Bastion) |
 |---|---|---|---|---|---|

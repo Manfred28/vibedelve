@@ -147,8 +147,6 @@ export function createDefaultProfile(): PlayerProfile {
     firstClears: [],
     clearsByBody: { LANCER: [], BASTION: [] },
     skills: { LANCER: {}, BASTION: {} },
-    selectedBossId: "CARAPACE_TYRANT",
-    selectedDifficulty: "NORMAL",
     totalHuntsCompleted: 0,
     bossKills: {},
     claimedPrizes: {},
@@ -441,15 +439,6 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
     firstClears,
     clearsByBody,
     skills: { LANCER: readSkills("LANCER"), BASTION: readSkills("BASTION") },
-    selectedBossId:
-      obj.selectedBossId === "TRAINING_DUMMY" ||
-      LINEAR_HUNT_STEPS.some((s) => s.bossId === obj.selectedBossId)
-        ? obj.selectedBossId!
-        : defaults.selectedBossId,
-    selectedDifficulty:
-      obj.selectedDifficulty === "HARD" || obj.selectedDifficulty === "NIGHTMARE"
-        ? obj.selectedDifficulty
-        : "NORMAL",
     totalHuntsCompleted: toCount(obj.totalHuntsCompleted),
     bossKills: Object.fromEntries(
       firstClears.map((key) => [key, Math.max(1, version >= 6 ? toCount(obj.bossKills?.[key]) : 1)])

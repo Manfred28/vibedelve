@@ -168,7 +168,7 @@ export interface EssenceStatConfig {
   isReduction?: boolean;
 }
 
-// Essence diminishing-returns curve block (Phase 4 hub uses directly; tuned for ~1000 endgame Essence)
+// Essence diminishing-returns curve block (tuned for ~1000 endgame Essence)
 export const ESSENCE_CURVE_CONFIG: Record<EssenceStatConfig["id"], EssenceStatConfig> = {
   coreHp: {
     id: "coreHp",

@@ -3,10 +3,9 @@ import { getGuardParams } from "../sim/guard.ts";
 import { getRimHazards } from "../sim/arenaHazards.ts";
 import { ARENA_MAPS, type ArenaMapSpec } from "../sim/maps.ts";
 import { getMaulSlamArea } from "../sim/organs.ts";
-import { createSkillState } from "../sim/skillEffects.ts";
 import type {
   ArenaToyEntity,
-  CreatureBlueprint,
+  BossRuntimeState,
   CreatureEntity,
   ElectricArcVisual,
   MountedOrganState,
@@ -54,6 +53,10 @@ export interface RenderOptions {
   hideHpBars?: boolean;
   aimWorld?: { x: number; y: number } | null;
   localCreatureId?: number;
+  /** Draws the place itself, in world units, instead of a hunt's arena. */
+  drawPlace?: (ctx: CanvasRenderingContext2D) => void;
+  /** Drawn on the floor, below every creature. */
+  drawBelow?: (ctx: CanvasRenderingContext2D) => void;
 }
 
 /**
@@ -167,6 +170,19 @@ export function updateFollowCamera(
   };
 }
 
+export function drawBossBody(ctx: CanvasRenderingContext2D, boss: CreatureEntity, state: BossRuntimeState | null, timeSec: number): void {
+  switch (boss.bossId) {
+    case "CARAPACE_TYRANT":
+      return drawCarapaceTyrantBoss(ctx, boss, state, timeSec);
+    case "SIEGE_SIPHON":
+      return drawSiegeSiphonBoss(ctx, boss, state, timeSec);
+    case "ABYSSAL_ANGLER":
+      return drawAbyssalAnglerBoss(ctx, boss, state, timeSec);
+    default:
+      return drawTrainingDummyBoss(ctx, boss, state, timeSec);
+  }
+}
+
 /**
  * Stateless L2 Procedural Abyssal Hunter Open-Water Canvas 2D Renderer.
  * Strictly reads `SimSnapshot` and renders; never mutates simulation state.
@@ -218,7 +234,9 @@ export function renderArenaSnapshot(
   // 1. The way to the den, or the den itself
   const { approach } = snapshot;
   const plan = approach && getApproachPlan(snapshot.mapId, snapshot.difficulty, approach.key);
-  if (approach && plan) {
+  if (opts.drawPlace) {
+    opts.drawPlace(ctx);
+  } else if (approach && plan) {
     const halfW = width / scale / 2 + 80;
     const halfH = height / scale / 2 + 80;
     const view = { left: camera.x - halfW, right: camera.x + halfW, top: camera.y - halfH, bottom: camera.y + halfH };
@@ -244,7 +262,7 @@ export function renderArenaSnapshot(
   drawArenaToys(ctx, snapshot.arenaToys, timeSec, mapSpec?.scenery === "MOLTING_DEN");
 
   // 3. Trenches, pools and live wires on the seabed
-  if (snapshot.boss) drawSeabedHazards(ctx, snapshot.boss.seabedHazards, timeSec);
+  if (snapshot.boss && snapshot.runPhase !== "VICTORY") drawSeabedHazards(ctx, snapshot.boss.seabedHazards, timeSec);
 
   // 4. Grapple and grab cables
   drawTethers(ctx, snapshot, timeSec);
@@ -272,9 +290,11 @@ export function renderArenaSnapshot(
   }
 
   // 6b. Boss Aggro Target Reticle (under targeted hunter)
-  if (snapshot.boss && !isTestDrive) {
+  if (snapshot.boss && !isTestDrive && !opts.drawPlace) {
     drawBossTargetReticle(ctx, snapshot, timeSec);
   }
+
+  opts.drawBelow?.(ctx);
 
   // 7. Creatures (Bosses + Minor Wave Enemies + Branching Hunters)
   const localCreature =
@@ -286,15 +306,7 @@ export function renderArenaSnapshot(
     const c = snapshot.creatures[i];
     if (!c.alive) continue;
     if (c.isBoss) {
-      if (c.bossId === "CARAPACE_TYRANT") {
-        drawCarapaceTyrantBoss(ctx, c, snapshot.boss, timeSec);
-      } else if (c.bossId === "SIEGE_SIPHON") {
-        drawSiegeSiphonBoss(ctx, c, snapshot.boss, timeSec);
-      } else if (c.bossId === "ABYSSAL_ANGLER") {
-        drawAbyssalAnglerBoss(ctx, c, snapshot.boss, timeSec);
-      } else {
-        drawTrainingDummyBoss(ctx, c, snapshot.boss, timeSec);
-      }
+      drawBossBody(ctx, c, snapshot.boss, timeSec);
       continue;
     }
     if (c.minorEnemyKind) {
@@ -327,7 +339,7 @@ export function renderArenaSnapshot(
   }
 
   // 8. Projectiles (Acid Globs, Grapple Hooks)
-  drawProjectiles(ctx, snapshot, timeSec);
+  drawProjectiles(ctx, snapshot);
 
   // 9. World-Space Aim Sightline & Reticle (MOUSE_AIM mode)
   if (aimWorld) {
@@ -346,7 +358,7 @@ export function renderArenaSnapshot(
   ctx.restore();
 
   // 11. Screen-Space Off-Screen Edge Chevrons (Enemies)
-  if (!isTestDrive) {
+  if (!isTestDrive && !opts.drawPlace) {
     drawOffscreenPointers(ctx, snapshot, width, height, camera, scale, timeSec, localCreatureId);
   }
 
@@ -607,7 +619,8 @@ function drawAbyssalStage(
   if (isDen) drawDenWall(ctx, arenaR);
 
   // Arena Rim Hazards (e.g. Carapace Trench Abyssal Urchin Beds — punishing edge/throw zones)
-  const rimHazards = getRimHazards(snapshot.mapId, snapshot.boss);
+  // Once the boss is dead nothing here hurts any more, and the way home may lead across
+  const rimHazards = snapshot.runPhase === "VICTORY" ? [] : getRimHazards(snapshot.mapId, snapshot.boss);
   if (rimHazards.length > 0) {
     for (let h = 0; h < rimHazards.length; h++) {
       const hz = rimHazards[h];
@@ -819,19 +832,6 @@ function drawDownedReviveRing(
     ctx.arc(0, 0, reviveR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
     ctx.stroke();
   }
-
-  // Clear overhead label
-  ctx.font = '700 11px "JetBrains Mono", monospace';
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = prog > 0 ? "#6ee7b7" : "#fda4af";
-  const label =
-    (player.selfRevivesRemaining ?? 0) > 0
-      ? `SELF-REVIVE ${Math.round(prog * 100)}%`
-      : prog > 0
-      ? `REVIVING ${Math.round(prog * 100)}%`
-      : "DOWNED — STAY INSIDE RING";
-  ctx.fillText(label, 0, -player.coreRadius - 24);
 
   ctx.restore();
 }
@@ -1222,7 +1222,7 @@ function drawTethers(
   }
 }
 
-function drawCreature(
+export function drawCreature(
   ctx: CanvasRenderingContext2D,
   creature: CreatureEntity,
   timeSec: number,
@@ -2026,7 +2026,7 @@ function drawOrganicRootCollar(
   ctx.restore();
 }
 
-function drawMountedOrgan(
+export function drawMountedOrgan(
   ctx: CanvasRenderingContext2D,
   creature: CreatureEntity,
   organ: MountedOrganState,
@@ -2721,8 +2721,7 @@ function drawMountedOrgan(
 
 function drawProjectiles(
   ctx: CanvasRenderingContext2D,
-  snapshot: SimSnapshot,
-  timeSec: number
+  snapshot: SimSnapshot
 ): void {
   for (let i = 0; i < snapshot.projectiles.length; i++) {
     const p = snapshot.projectiles[i];
@@ -2912,7 +2911,6 @@ function drawOffscreenPointers(
     const t = Math.min(tx, ty);
     const px = width * 0.5 + dx * t;
     const py = height * 0.5 + dy * t;
-    const worldDist = Math.round(Math.hypot(wx - camera.x, wy - camera.y) / 10);
 
     ctx.save();
     ctx.translate(px, py);
@@ -2942,17 +2940,6 @@ function drawOffscreenPointers(
     ctx.fill();
     ctx.stroke();
     ctx.restore();
-
-    // Compact distance badge tucked slightly inward
-    const labelX = -Math.cos(ang) * 20;
-    const labelY = -Math.sin(ang) * 20;
-    ctx.font = '700 10px "JetBrains Mono", monospace';
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(4, 10, 16, 0.75)";
-    ctx.fillText(`${worldDist}m`, labelX + 1, labelY + 1);
-    ctx.fillStyle = color;
-    ctx.fillText(isApex ? "BOSS" : `${worldDist}m`, labelX, labelY);
     ctx.restore();
   };
 
@@ -2971,129 +2958,6 @@ function drawOffscreenPointers(
     if (approach && !c.isPlayer && (c.immovable || Math.hypot(c.x - camera.x, c.y - camera.y) > 900)) continue;
     drawChevron(c.x, c.y, c.isBoss ? "#f97316" : c.color, false, Boolean(c.isBoss));
   }
-}
-
-/**
- * Renders a standalone animated silhouette of any CreatureBlueprint.
- */
-export function renderBlueprintPreviewCanvas(
-  ctx: CanvasRenderingContext2D,
-  blueprint: CreatureBlueprint,
-  width: number,
-  height: number,
-  timeSec: number
-): void {
-  ctx.save();
-  ctx.clearRect(0, 0, width, height);
-
-  const planId = blueprint.coreBodyPlan ?? "LANCER";
-  const plan = CORE_BODY_PLANS[planId];
-  let maxReach: number = plan.hasArticulatedTail
-    ? Math.max(plan.radius, (plan.tailOffset ?? 44) + (plan.tailRadius ?? 20) + 12)
-    : plan.radius;
-  const fakeOrgans: MountedOrganState[] = blueprint.organs.map((node) => {
-    const spec = ORGAN_SPECS[node.organId];
-    const reach = Math.hypot(node.localX, node.localY) + spec.radius + 10;
-    if (reach > maxReach) maxReach = reach;
-    return {
-      node: { ...node },
-      localX: node.localX,
-      localY: node.localY,
-      worldX: node.localX,
-      worldY: node.localY,
-      worldAngle: node.mountAngleRad,
-      radius: spec.radius,
-      mass: spec.mass,
-      restitution: spec.restitution,
-      cooldownTicks: 0,
-      maxCooldownTicks: 0,
-      readyPulseTicks: 0,
-      disabledTicks: 0,
-      flashTicks: 0,
-      tipSpeed: 0,
-      triggerHeld: false,
-      actionTicks: 0,
-      charge: node.organId === "VOLTAIC_NODE" ? 65 : 0,
-    };
-  });
-
-  const dummy: CreatureEntity = {
-    id: 0,
-    blueprintId: blueprint.id,
-    name: blueprint.name,
-    color: blueprint.color,
-    coreBodyPlan: planId,
-    isPlayer: false,
-    x: 0,
-    y: 0,
-    vx: 0,
-    vy: 0,
-    angle: 0,
-    angularVelocity: 0,
-    forceX: 0,
-    forceY: 0,
-    torque: 0,
-    coreRadius: plan.radius,
-    coreMass: plan.mass,
-    turnTorqueMult: plan.turnTorqueMult,
-    cruiseMult: plan.cruiseMult,
-    boundingRadius: maxReach,
-    coreRestitution: SIM_CONFIG.coreRestitution,
-    totalMass: plan.mass,
-    invMass: 1 / plan.mass,
-    momentOfInertia: 1000,
-    invInertia: 1 / 1000,
-    hp: plan.maxHp,
-    maxHp: plan.maxHp,
-    organs: fakeOrgans,
-    dashCharges: plan.dashMaxCharges,
-    dashMaxCharges: plan.dashMaxCharges,
-    dashRechargeTicks: 0,
-    dashMaxRechargeTicks: plan.dashCooldownTicks,
-    dashActiveTicks: 0,
-    dashTotalTicks: plan.dashDurationTicks,
-    dashDirX: 1,
-    dashDirY: 0,
-    dashTargetSpeed: 0,
-    dashWasPressed: false,
-    iframeTicks: 0,
-    dashBoostTicks: 0,
-    dashStrikeTicks: 0,
-    guardTicks: 0,
-    guardBlocked: false,
-    guardLockoutTicks: 0,
-    guardWasPressed: false,
-    rallyHp: 0,
-    rallyTicks: 0,
-    riposteTicks: 0,
-    cloakTicks: 0,
-    lungeChargeTicks: 0,
-    lungeActive: false,
-    lungePower: 0,
-    recentBlastHitTicks: 0,
-    tailAngleOffset: 0,
-    tailAngularVelocity: 0,
-    tailWorldX: plan.hasArticulatedTail ? -(plan.tailOffset ?? 44) : 0,
-    tailWorldY: 0,
-    hitFlashTicks: 0,
-    wobblePhase: timeSec * 3,
-    wobbleAmp: 0.045,
-    alive: true,
-    downed: false,
-    inAbyssalCurrent: false,
-    lastThrottle: 0.5,
-    skills: [],
-    skillState: createSkillState([]),
-  };
-
-  const span = Math.max(150, maxReach * 2.25);
-  const scale = Math.min(width, height) / span;
-  ctx.translate(width * 0.5, height * 0.5);
-  ctx.scale(scale, scale);
-  ctx.rotate(Math.sin(timeSec * 0.85) * 0.22);
-
-  drawCreature(ctx, dummy, timeSec, true);
-  ctx.restore();
 }
 
 function hexToRgba(hex: string, alpha: number): string {

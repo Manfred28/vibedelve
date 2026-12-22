@@ -1,6 +1,6 @@
 # UI design: the framework
 
-**Status:** agreed direction, nothing built yet. See [What the code does today](#what-the-code-does-today). This is the contract for everything the player sees or does outside a boss's own attacks: the den, choosing a hunt, builds, crafting, Essence, skills, rewards, co-op and the fight HUD. `BOSS_DESIGN.md` owns telegraphs and wins where the two disagree.
+**Status:** built, not yet played by anyone but its makers. See [What the code does today](#what-the-code-does-today). This is the contract for everything the player sees or does outside a boss's own attacks: the den, choosing a hunt, builds, crafting, Essence, skills, rewards, co-op and the fight HUD. `BOSS_DESIGN.md` owns telegraphs and wins where the two disagree.
 
 ## The idea: one water
 
@@ -14,8 +14,6 @@
 | **The carcass** | What is left of a boss after the kill | Rewards |
 
 The den is a place, not a creature. We do not live inside a host.
-
-A [playable sketch](https://claude.ai/artifact/AcSQCXs5PEofETKrKJvmRt) (private to its owner) shows all of it: the den, the crab's gate, the real crab fight with its state drawn on the bodies, the carcass, the body view and the inside of the body.
 
 ## The trap: menus you walk to
 
@@ -334,18 +332,29 @@ The gamepad column is a decision, not a finding: nobody has played with it yet.
 
 These need people, not more sketching:
 
-- Do new players find the pulled-back view and the inside by themselves? The sketch shows the key until it is used once.
+- Do new players find the pulled-back view and the inside by themselves? The game shows the key until it is used once.
 - Can players read health, dashes and ready organs from a 1-second clip? That is point 7 of the whole-game score. If not, rule 20 applies and we use plain bars.
 - Does the gamepad layout feel right?
 
 ## What the code does today
 
-None of this is built. The hub (`src/ui/CreatureLab.tsx`) is five tabs of lists and cards. On a new profile at 1440 × 900 they show 177 to 305 words and 24 to 31 buttons each, with text down to 9px. There is no gamepad support.
+All of the above is built. The five hub tabs, the title screen, the result screen and the health bars at the edge of the screen are gone.
 
-What can be reused:
+| Part | Where |
+|---|---|
+| Den: layout and rules / art / screen | `src/sim/den.ts` / `src/render/denStage.ts` / `src/ui/DenView.tsx` |
+| Fight view | `src/render/fightReadout.ts` |
+| Carcass | `src/render/carcass.ts` |
+| Body view, all three depths | `src/ui/body/` |
+| Keyboard, mouse, gamepad and holds | `src/ui/useGameInput.ts`, `src/ui/gamepad.ts` |
+| Keys shown until used once | `src/ui/hints.ts` |
+| Pause panel and combat guide | `src/ui/PausePanel.tsx`, `src/ui/CombatGuide.tsx` |
+| A friend in the den and in the hunt | `src/ui/useCoopRoom.ts` |
 
-- The hub's test tank is already a small place to swim in.
-- Every organ already dims while it recharges (`src/render/canvasRenderer.ts`).
-- The way to the boss is already one piece with the fight.
+`src/verify/denChecks.ts` measures the way from the den to every hunt against its time limit.
 
-Until a feature is rebuilt, fixes to the old screens are fine. **New features do not get a new tab.**
+Still open:
+
+- The whole-game score has not been taken. It needs players.
+- The gamepad was only tested with a simulated one.
+- The example in this document, loadout presets, is not a feature.

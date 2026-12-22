@@ -1107,8 +1107,6 @@ export interface PlayerProfile {
   /** The same keys per class. They open that class's skill rows and modifier slots. */
   clearsByBody: Record<CoreBodyPlanId, string[]>;
   skills: Record<CoreBodyPlanId, SkillRows>;
-  selectedBossId: BossId;
-  selectedDifficulty: BossDifficulty;
   totalHuntsCompleted: number;
   /** Kills per hunt ("BOSS:TIER"). They decide the draw of the next approach. */
   bossKills: Record<string, number>;
