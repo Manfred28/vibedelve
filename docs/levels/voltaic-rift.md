@@ -18,14 +18,14 @@ Below the last daylight. Indigo water that never rests, the wreck of a cable shi
 |---|---|
 | Around a hunter | 380px; 240px where the lamps are out |
 | Around a lamp | 260px |
-| Around a lure | 130px, the reach of its snap: a smaller, meaner light |
+| Around a lure | 190px, the reach of its snap: a smaller, meaner light |
 | The lights themselves, anything winding up or attacking, telegraphs, live cables, the other hunter | From anywhere on screen, above the dark |
 
 Darkness hides where things wait, never what they are doing to you.
 
 ## 2. The ground: the Lamp Drift
 
-A shaft, 1000px wide and 2000px deep: you sink through it instead of crossing it. The wreck of the cable ship hangs down its middle. Two holes in the hull, 160px each, let you change your mind twice.
+A shaft, 1000px wide and 2500px deep: you sink through it instead of crossing it. The wreck of the cable ship hangs down its middle. Three holes in the hull, 160px each, let you change your mind. The upper half belongs to the lamps, the lower half to the Angler.
 
 | | Left of the wreck | Right of the wreck |
 |---|---|---|
@@ -36,8 +36,8 @@ A shaft, 1000px wide and 2000px deep: you sink through it instead of crossing it
 
 **Lamps and lures.** A lamp swings on its line, 40px each way every 3s. A Gulper's light hangs perfectly still. In a place where everything moves, the thing that does not is the trap.
 
-- Six anchors, numbered in the layout. A cast with lures lists two or three sets of them; the seed picks one, it replaces every Gulper position of the cast, and every other anchor holds a lamp. All hang there from the start. The first visit always uses the first set: a lure right beside a lamp, and one in the way out, so nobody misses the lesson.
-- On Normal a lure has no line and its circle of light is half as wide: three tells with the stillness. From Hard on it has a line and the full light, and stillness is the only tell.
+- Six anchors, numbered in the layout. A cast with lures lists two or three sets of them; the seed picks one, it replaces every Gulper position of the cast, and every other anchor holds a lamp. All hang there from the start. The first visit always uses the first set: a lure right beside a lamp, before the boss comes, and one in the way out, for when it is behind you.
+- On Normal a lure has no line and its circle of light is smaller: three tells with the stillness. From Hard on it has a line and the full light, and stillness is the only tell.
 - When a Gulper has snapped, its mouth stays shut for 1.5s and it takes double damage. **It missed, now hit it.** The boss works the same way.
 
 ## 3. Casts
@@ -54,9 +54,9 @@ One beat. The second beat is the Angler.
 
 ## 4. The meeting: the dark comes down
 
-It has no room of its own. It begins when the last swimming escort is dead or a hunter sinks below y -2600, and goes on down along the wreck, under the stern and into the Cable Nave.
+It has no room of its own. It begins when the last swimming escort is dead or a hunter sinks below y -2450, and goes on down along the wreck, under the stern and into the Cable Nave.
 
-**The dark follows the hunters.** It starts 500px above the deepest one and sinks at 220px/s, never more than 700px behind and never past them. Every lamp it passes goes out. The lures stay lit. So whoever stands still to fight is in the dark after 2–3s, and in it the only lights left are the ones you must not trust. Sink with the light, or stay and fight half blind: that is the choice the whole way down. In the Nave it takes the three lamps 6, 12 and 18s after the first hunter enters.
+**The dark follows the hunters, in every mood.** It starts 500px above the higher one and sinks at 220px/s, never more than 700px behind them. It passes whoever stands still. Every lamp it passes goes out. The lures stay lit. So whoever stands still to fight is in the dark after 2–3s, and in it the only lights left are the ones you must not trust. Sink with the light, or stay and fight half blind: that is the choice the whole way down. In the Nave it takes the three lamps 6, 12 and 18s after the first hunter enters.
 
 The Angler leaves after 40s, 25s on known ground, whatever is still lit.
 
@@ -67,7 +67,7 @@ The Angler leaves after 40s, 25s on known ground, whatever is still lit.
 **How the Angler behaves**
 
 1. It circles its target at 300px, with only its lure showing. Near a wall the circle flattens against it. Circling, it glides over everything: wreck, pylons, cables.
-2. It acts in this order: **lunge, feint, lunge, harpoon.** One act starts every 3.5s, the first 3s after it arrives.
+2. It acts in this order: **lunge, feint, lunge, harpoon.** One act starts every 3.5s, the first 1.5s after it arrives. While Eels are still alive, its first two acts are feints.
 3. **Lunge:** Maw Lunge, full normal tell. The lure flares and a line shows. It travels 381px and stops about 80px past where you stood. A miss beaches it for 1.4s; if it hits the wreck, a pylon or the wreckage in the Nave, for 2.2s.
 4. **Feint:** the lure flares and there is **no line**. For 2.0s it hangs perfectly still, waiting for you to dodge, and its own light shows all of it, tail included. Its tail is 430px of swimming away: 0.9s for Lancer, 1.3s for Bastion. Swim into its face instead, within 160px of the lure, and it lunges at once with its normal tell.
 5. **Harpoon:** Abyssal Harpoon, normal tell; the lure flares here too.
@@ -90,11 +90,11 @@ On the ground the still light was the trap. Now it is the chance, for whoever se
 
 **Moods**
 
-| Mood | What is different | Easy pair |
-|---|---|---|
-| Hunting (first visit) | As above | A part in the Drift, then the cables |
-| Feeding | It does not follow. It lies on a carcass behind the Nave's left cable, tail to the wall, and wakes when a hunter crosses any cable or comes within 250px. The dark does not come before that | The shell: it begins beside a cable |
-| False lamp | It is already here: the lamp under the stern swings, but against all the others. There is no lure at anchor 6 then, and nothing else starts the meeting. It lunges at whoever comes within 160px. Who sees it first may throw the first stone: any hit from further away, or a dash through it, starts the meeting with two feints in a row | Tendril first, nothing to parry for 7s |
+| Mood | What is different | Easy pair | Opens the den fight with |
+|---|---|---|---|
+| Hunting (first visit) | As above | A part in the Drift, then the cables | Maw Lunge |
+| Feeding | It does not follow. It lies on a carcass behind the Nave's left cable, tail to the wall, and wakes when a hunter crosses any cable or comes within 250px. The dark drives you down to it | The shell: it begins beside a cable | Lure Flash |
+| False lamp | It is already here: the lamp under the stern swings, but against all the others. It is the one lamp the dark does not put out. There is no lure at anchor 6 then: that Gulper hangs at anchor 4, or at 2 if 4 is taken. Strike it first, with any weapon or a dash through it, and it starts with two feints in a row. Linger within 160px for 1s without striking, and it starts with a lunge | Tendril first, nothing to parry for 7s if you strike first | Abyssal Harpoon |
 
 ## 5. What the den keeps
 
@@ -125,14 +125,14 @@ Until the Angler's first stage change:
 ```json layout
 {
  "id": "ANGLER_RIFT",
- "start": [-2050, -3980],
+ "start": [-2050, -4480],
  "den_entry": [-800, -60],
  "pauses_sec": 4,
  "palette": {"water": "#12183a", "rim": "#4f5996", "rock": "#4f5996", "void": "#04050c"},
  "water": [
-  {"id": "ledge", "name": "Last Light", "circle": [-2050, -3840, 230]},
-  {"id": "l1", "lane": [-2050, -3840, -2050, -3050, 260]},
-  {"id": "lamp_drift", "name": "Lamp Drift", "lane": [-2050, -3050, -2050, -2050, 1000], "entry": [-2050, -3540], "scrolls": true},
+  {"id": "ledge", "name": "Last Light", "circle": [-2050, -4340, 230]},
+  {"id": "l1", "lane": [-2050, -4340, -2050, -3550, 260]},
+  {"id": "lamp_drift", "name": "Lamp Drift", "lane": [-2050, -3550, -2050, -2050, 1000], "entry": [-2050, -4040], "scrolls": true},
   {"id": "stern", "lane": [-2050, -2050, -1990, -560, 300], "name": "Stern"},
   {"id": "nave", "name": "Cable Nave", "circle": [-1950, -660, 540]},
   {"id": "l3", "lane": [-1800, -560, -1130, -60, 260]},
@@ -141,10 +141,11 @@ Until the Angler's first stage change:
   {"id": "den", "name": "Den", "circle": [0, 0, 940]}
  ],
  "solid": [
-  {"id": "hull_a", "lane": [-2130, -2960, -2130, -2800, 80]},
-  {"id": "hull_b", "lane": [-2130, -2560, -2130, -2400, 80]},
-  {"id": "hull_c", "lane": [-2130, -2160, -2130, -2040, 80]},
-  {"id": "narrows", "circle": [-1680, -2500, 130]},
+  {"id": "hull_a", "lane": [-2130, -3460, -2130, -3300, 80]},
+  {"id": "hull_b", "lane": [-2130, -3060, -2130, -2900, 80]},
+  {"id": "hull_c", "lane": [-2130, -2660, -2130, -2500, 80]},
+  {"id": "hull_d", "lane": [-2130, -2260, -2130, -2100, 80]},
+  {"id": "narrows", "circle": [-1680, -3050, 130]},
   {"id": "py_l", "circle": [-1710, -800, 34]},
   {"id": "py_r", "circle": [-1760, -492, 34]},
   {"id": "d1", "circle": [-360, 0, 34]},
@@ -154,54 +155,56 @@ Until the Angler's first stage change:
   {"id": "wreckage", "circle": [-1930, -400, 45]}
  ],
  "hazards": [
-  {"id": "upper", "kind": "current", "lane": [-2360, -3100, -2360, -2000, 260]},
+  {"id": "upper", "kind": "current", "lane": [-2360, -3600, -2360, -2000, 260]},
   {"id": "cable_up", "kind": "live", "lane": [-2150, -1140, -2150, -160, 18]},
   {"id": "cable_low_l", "kind": "live", "lane": [-1750, -1160, -1710, -800, 18]},
   {"id": "cable_low_r", "kind": "live", "lane": [-1760, -492, -1860, -130, 18]}
  ],
- "paths": {"left": [[-2050, -3980], [-2100, -3400], [-2360, -3100], [-2360, -2050], [-2050, -1750], [-2000, -900], [-1735, -646], [-1640, -540], [-1130, -60], [-800, -60]], "right": [[-2050, -3980], [-1950, -3100], [-1930, -2500], [-1900, -2050], [-2050, -1750], [-2000, -900], [-1735, -646], [-1640, -540], [-1130, -60], [-800, -60]]},
+ "paths": {"left": [[-2050, -4480], [-2100, -3900], [-2360, -3600], [-2360, -2050], [-2050, -1750], [-2000, -900], [-1735, -646], [-1640, -540], [-1130, -60], [-800, -60]], "right": [[-2050, -4480], [-1950, -3600], [-1930, -3050], [-1900, -2050], [-2050, -1750], [-2000, -900], [-1735, -646], [-1640, -540], [-1130, -60], [-800, -60]]},
  "ways": [
-  {"what": "the Lamp Drift", "from": [-2050, -3540], "to": [-2030, -1630], "shut": {"left": [[-1950, -2500, 150], [-2130, -2680, 90], [-2130, -2280, 90]], "right": [[-2350, -2680, 230], [-2130, -2680, 90]]}}
+  {"what": "the Lamp Drift", "from": [-2050, -4040], "to": [-2030, -1630], "shut": {"left": [[-1950, -3050, 150], [-2130, -3180, 90], [-2130, -2780, 90], [-2130, -2380, 90]], "right": [[-2350, -3180, 230], [-2130, -3180, 90]]}}
  ],
  "scenes": {"nave": 15},
  "props": [
-  {"id": "anchor 1", "at": [-1800, -3000], "r": 18},
-  {"id": "anchor 2", "at": [-1900, -2570], "r": 18},
-  {"id": "anchor 3", "at": [-1980, -2400], "r": 18},
-  {"id": "anchor 4", "at": [-1800, -2050], "r": 18},
-  {"id": "anchor 5", "at": [-2420, -2050], "r": 18},
+  {"id": "anchor 1", "at": [-1800, -3480], "r": 18},
+  {"id": "anchor 2", "at": [-1900, -3120], "r": 18},
+  {"id": "anchor 3", "at": [-1980, -2880], "r": 18},
+  {"id": "anchor 4", "at": [-1800, -2650], "r": 18},
+  {"id": "anchor 5", "at": [-2420, -2600], "r": 18},
   {"id": "anchor 6", "at": [-2030, -1630], "r": 18},
   {"id": "lamp L", "at": [-2340, -660], "r": 18},
   {"id": "lamp M", "at": [-2000, -820], "r": 18},
   {"id": "lamp R", "at": [-1560, -660], "r": 18},
   {"id": "carcass", "at": [-2290, -560], "r": 40},
-  {"id": "stern lamp", "at": [-2200, -1700], "r": 18}
+  {"id": "stern lamp", "at": [-2260, -1720], "r": 18}
  ],
  "casts": {"lamp_drift": [
-  {"id": "three-lights", "spawns": [{"kind": "GULPER", "at": [-1980, -2400]}, {"kind": "GULPER", "at": [-2030, -1630]}, {"kind": "EEL", "at": [-2360, -2350]}], "known": [{"kind": "GULPER", "at": [-1980, -2400]}, {"kind": "EEL", "at": [-2360, -2300]}], "sets": [{"lures": [3, 6]}, {"lures": [2, 5]}, {"lures": [4, 6]}], "duo": [{"kind": "EEL", "at": [-2360, -2650]}], "nightmare": [{"kind": "EEL", "at": [-2360, -2750]}]},
-  {"id": "river-of-eels", "spawns": [{"kind": "EEL", "at": [-2360, -2550]}, {"kind": "EEL", "at": [-2360, -2300]}, {"kind": "GULPER", "at": [-1900, -2570]}, {"kind": "GULPER", "at": [-2420, -2050]}], "known": [{"kind": "EEL", "at": [-2360, -2600]}, {"kind": "GULPER", "at": [-2420, -2050]}], "sets": [{"lures": [2, 5]}, {"lures": [4, 6]}], "duo": [{"kind": "EEL", "at": [-1750, -2900]}], "nightmare": [{"kind": "KNOT", "at": [-2270, -2400]}]},
-  {"id": "the-lamplighter", "spawns": [{"kind": "KNOT", "at": [-1980, -2590]}, {"kind": "EEL", "at": [-2130, -2680]}, {"kind": "EEL", "at": [-1900, -2250]}, {"kind": "GULPER", "at": [-1800, -2050]}], "known": [{"kind": "KNOT", "at": [-1980, -2590]}, {"kind": "EEL", "at": [-2130, -2680]}], "duo": [{"kind": "EEL", "at": [-2360, -2350]}], "nightmare": [{"kind": "EEL", "at": [-2360, -2250]}], "sets": [{"lures": [4]}, {"lures": [3]}]}
+  {"id": "three-lights", "spawns": [{"kind": "GULPER", "at": [-1980, -2880]}, {"kind": "GULPER", "at": [-2030, -1630]}, {"kind": "EEL", "at": [-2360, -2900]}], "known": [{"kind": "GULPER", "at": [-1980, -2880]}, {"kind": "EEL", "at": [-2360, -2850]}], "sets": [{"lures": [3, 6]}, {"lures": [2, 5]}, {"lures": [4, 6]}], "duo": [{"kind": "EEL", "at": [-2360, -3150]}], "nightmare": [{"kind": "EEL", "at": [-2360, -3250]}]},
+  {"id": "river-of-eels", "spawns": [{"kind": "EEL", "at": [-2360, -3100]}, {"kind": "EEL", "at": [-2360, -2800]}, {"kind": "GULPER", "at": [-1900, -3120]}, {"kind": "GULPER", "at": [-2420, -2600]}], "known": [{"kind": "EEL", "at": [-2360, -3100]}, {"kind": "GULPER", "at": [-2420, -2600]}], "sets": [{"lures": [2, 5]}, {"lures": [4, 6]}], "duo": [{"kind": "EEL", "at": [-1750, -3400]}], "nightmare": [{"kind": "KNOT", "at": [-2270, -2950]}]},
+  {"id": "the-lamplighter", "spawns": [{"kind": "KNOT", "at": [-1980, -3130]}, {"kind": "EEL", "at": [-2130, -3180]}, {"kind": "EEL", "at": [-1900, -2760]}, {"kind": "GULPER", "at": [-1800, -2650]}], "known": [{"kind": "KNOT", "at": [-1980, -3130]}, {"kind": "EEL", "at": [-2130, -3180]}], "duo": [{"kind": "EEL", "at": [-2360, -2850]}], "nightmare": [{"kind": "EEL", "at": [-2360, -2750]}], "sets": [{"lures": [4]}, {"lures": [3]}]}
  ]},
  "views": [
   {"what": "the whole nave from its middle", "from": [-1950, -660], "to": [-2490, -660]}
  ],
- "anchors": {"1": [-1800, -3000], "2": [-1900, -2570], "3": [-1980, -2400], "4": [-1800, -2050], "5": [-2420, -2050], "6": [-2030, -1630]},
- "burrows": {"lamp_drift": [[-2030, -1700], [-1850, -1800], [-2250, -1800], [-2130, -1850], [-1850, -2450], [-2360, -2900]]},
+ "anchors": {"1": [-1800, -3480], "2": [-1900, -3120], "3": [-1980, -2880], "4": [-1800, -2650], "5": [-2420, -2600], "6": [-2030, -1630]},
+ "burrows": {"lamp_drift": [[-2030, -1700], [-1850, -1800], [-2250, -1850], [-1850, -2400], [-1850, -2950], [-2360, -3400]]},
  "reach": [
-  {"what": "lamp and lure 2 and 3 can be compared from one spot in the dark", "from": [-1900, -2570], "to": [-1980, -2400], "max": 380},
+  {"what": "lamp and lure 2 and 3 can be compared from one spot in the dark", "from": [-1900, -3120], "to": [-1980, -2880], "max": 380},
   {"what": "a lunge started in the middle band across the left cable (381 travel)", "from": [-1950, -560], "to": [-2150, -560], "max": 240},
   {"what": "lunge across a half cable, from the gap side", "from": [-1900, -960], "to": [-1740, -960], "max": 240},
-  {"what": "stern lamp and lure 6 seen together", "from": [-2200, -1700], "to": [-2030, -1630], "max": 240},
-  {"what": "black water before the Nave", "from": [-2050, -1550], "to": [-2050, -1200], "min": 340}
+  {"what": "stern lamp and lure 6 seen together", "from": [-2260, -1720], "to": [-2030, -1630], "max": 280},
+  {"what": "black water before the Nave", "from": [-2050, -1550], "to": [-2050, -1200], "min": 340},
+  {"what": "the lamp beside the first lure is outside its snap", "from": [-1900, -3120], "to": [-1980, -2880], "min": 230}
  ],
- "meeting_starts": "the last swimming escort is dead, or a hunter sinks below y -2600",
- "known_start": [-2050, -2800],
+ "meeting_starts": "the last swimming escort is dead, or a hunter sinks below y -2450",
+ "known_start": [-2050, -3450],
  "mirror": "x = -2050, Drift only",
- "dark": {"starts_above": 500, "speed": 220, "max_behind": 700, "nave_lamps_at_sec": [6, 12, 18]}
+ "dark": {"starts_above": 500, "speed": 220, "max_behind": 700, "nave_lamps_at_sec": [6, 12, 18]},
+ "boss_from_y": -2450
 }
 ```
 
 ## 9. Risks
 
-- **Darkness can feel cheap.** On the first visit the first Gulper hangs 190px from a swinging lamp, with both in view.
+- **Darkness can feel cheap.** On the first visit the first Gulper hangs 253px from a swinging lamp, with both in view.
 - **Losing sight of a circling boss can feel like nothing happens.** The lure and the sound must always give its direction. If players stand still for more than 3s, widen sight to 280px.

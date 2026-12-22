@@ -163,6 +163,11 @@ def check(level):
             if s["id"].startswith("block"):
                 off = math.tan(math.radians(g["wobble_deg"])) * math.dist(g["at"], s["circle"][:2]) + r_b
                 if off > s["circle"][2]: fails.append(f"gun: bolts can miss {s['id']} by wobble ({off:.0f}px)")
+        for cast in (c for cs in level["casts"].values() for c in cs):
+            for s in (s for s in cast["spawns"] if s["kind"] == "SPITTER"):
+                n = sum(math.dist(s["at"], q) <= 620 for q in g["stops"][1:-1])
+                if n < 3: fails.append(f"{cast['id']}: the Spitter reaches only {n} covers with its lob")
+        if g["range"] < max(math.dist(g["at"], q) for q in g["stops"]): fails.append("gun: bolts end before the first cover")
         if hidden / pts > g["max_hidden"]: fails.append(f"gun: {hidden / pts:.0%} of {g['into']} is a permanent safe spot")
     # Interactions the text promises: distances between named points
     for r in level.get("reach", []):
@@ -181,6 +186,9 @@ def check(level):
                 if len(same) > 1: fails.append(f"{gid}: known {a['id']} and {b['id']} share {len(same)} enemies")
         for cast in casts:
             first = [s for s in cast["spawns"] if s.get("beat", 1) == 1]
+            if "boss_from_y" in level and sum(s["at"][1] < level["boss_from_y"] for s in first) < 2: fails.append(f"{gid}/{cast['id']}: the boss comes before the wave")
+            for q in cast.get("not_armored", []):
+                if any(s["kind"] == "KNOT" and math.dist(s["at"], q) <= 260 for s in first): fails.append(f"{gid}/{cast['id']}: {q} should be out of the Knot's reach")
             if need and not cast.get("target_missing") and not any(math.dist(s["at"], need["at"]) <= need["max"] for s in first): fails.append(f"{gid}/{cast['id']}: nobody within {need['max']}px of {need['what']}")
             for s in ([] if any(x["kind"] == "KNOT" for x in first) else first):  # A Knot's strand is proof against heat
                 for h in level.get("hazards", []):
@@ -197,6 +205,7 @@ def check(level):
             if need and not cast.get("target_missing") and any(s["kind"] in ("SCUTTLER", "TICK") for s in known) and not any(math.dist(s["at"], need["at"]) <= need["max"] for s in known): fails.append(f"{gid}/{cast['id']}: on known ground nobody is within {need['max']}px of {need['what']}")
             for s in known:
                 if clearance(level, *s["at"]) < 24: fails.append(f"{gid}/{cast['id']}: known {s['kind']} at {s['at']} is in a wall")
+                if "boss_from_y" in level and s["kind"] != "KNOT" and s["at"][1] > level["boss_from_y"]: fails.append(f"{gid}/{cast['id']}: known {s['kind']} waits behind the line where the boss comes")
                 if s["kind"] == "KNOT" and not any(o is not s and math.dist(o["at"], s["at"]) <= KNOT_RANGE for o in known): fails.append(f"{gid}/{cast['id']}: the known Knot reaches nobody")
             # Every arrangement of lures: anchors exist, no trap goes off on its own side, the thrown Scuttler can reach it
             for st in cast.get("sets", []):
@@ -260,7 +269,7 @@ def check(level):
             i = min(range(len(pts)), key=lambda i: math.dist(pts[i], ks)); i += 1 if i < len(pts) - 1 else 0
             rest.append(math.dist(ks, pts[i]) + sum(math.dist(a, b) for a, b in zip(pts[i:], pts[i + 1:])))
         for c, (v, _) in CLASSES.items():
-            print(f"Known ground, {c}: {sum(t) / len(t) + min(rest) / v + sum(level['scenes'].values()) + level.get('pauses_sec', 0) / 2:.0f}s with two wounds")
+            print(f"Known ground, {c}: {sum(t) / len(t) + min(rest) / v + sum(level['scenes'].values()) + level.get('pauses_sec', 0) / 4:.0f}s with two wounds")
     for v in level.get("views", []):
         dx, dy = abs(v["to"][0] - v["from"][0]), abs(v["to"][1] - v["from"][1])
         ok = dx <= VIEW[0] and dy <= VIEW[1]

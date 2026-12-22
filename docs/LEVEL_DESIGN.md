@@ -42,7 +42,7 @@ At the meeting the boss takes no HP damage, but it can be **wounded**, in three 
 
 The rules, all of them:
 
-1. One opening pays one way.
+1. One opening pays one way. An opening ends when the boss's next tell starts. The attack that answers a wound pays nothing, neither on the boss nor on the terrain.
 2. A wound by hitting must come from within 160px of the boss's hull. A wound by parrying needs a perfect parry.
 3. While escorts that can swim are alive, nothing wounds the boss and none of the meeting's terrain breaks. They follow you: they burrow, and come up near you 2s later. Planted ones stay behind.
 4. The boss only uses moves it already has, with their normal tells and damage.
@@ -55,13 +55,13 @@ The rules, all of them:
 
 | State | What happens |
 |---|---|
-| Escorts still alive at the meeting | The 40s clock stands still, for up to 15s |
+| Escorts still alive at the meeting | The 40s clock stands still, for up to 15s. The boss's attack counts as one attack token, and no ring or zone of an escort winds up during a boss's tell |
 | The boss travels from one place to another | The clock stands still |
 | Two hunters far apart | The first to cross a line starts what the line starts, for both |
 | A hunter in still water before the boss has left | No heal. The boss cannot see them, and nothing done from there wounds it |
 | The boss has no target | It holds its facing and its rhythm |
 | A boss would appear on top of a hunter | 0.7s of warning, then a push of 200px without damage |
-| Known ground | The camera does not lead; still water takes 2s instead of 4s |
+| Known ground | The camera does not lead; still water takes 1s instead of 4s |
 
 **How a new player learns it:** a part that can be wounded right now shines. When you hit it, it cracks loudly and stays cracked, and its material shows for 2s. Nothing else needs explaining.
 
@@ -83,7 +83,7 @@ The choice of what to farm is made by playing, not on a sign: want Pincer Blades
 ### Waves
 
 1. A cast asks one thing in one sentence.
-2. **Escorts hold their post.** Each stays within 90px of its spawn (`leash` in the layout overrides this) until a hunter comes within 260px with a clear line, hits it, or 6s have passed since it first saw one (600px with a clear line, 380px in the dark). Only then does it hunt. This is what makes the terrain matter. Spitters fire from their post at anyone they can see within 450px, and a spawn marked `"hold": false` hunts at once.
+2. **Escorts hold their post.** Each stays within 90px of its spawn (`leash` in the layout overrides this) until a hunter comes within 260px with a clear line, hits it, or 6s have passed since it first saw one (600px with a clear line, 380px in the dark). Only then does it hunt. This is what makes the terrain matter. Spitters fire from their post at anyone within 620px, over solids, and a spawn marked `"hold": false` hunts at once.
 3. A wave has one or two beats. The second enters when one enemy of the first is left, when a hunter has passed them all, or after 9s.
 4. At most two roles per beat on Normal, three above. Planted lures do not count: they only act on whoever comes to them.
 5. **Attack tokens** limit simultaneous wind-ups: 2 on Normal, 3 on Hard, 4 on Nightmare, +1 in co-op. At most one zone attack (Spitter lob, Eel ring) winds up at a time on Normal, two above. A token is held from tell to the end of the attack, not for what it leaves behind. At most two hot trails lie at once on Normal, three above. Two Eel rings are at least 1.6s apart.
@@ -96,6 +96,7 @@ Each hunt draws from its seed: one of three **casts**, one of three **moods** of
 
 - That is nine different starts, each in two mirrorings. No cast or mood comes twice in a row.
 - A mood changes where the boss is and how it begins, so a different pair of wounds is the easy one. No mood gives a wound away, and in one mood per boss there is nothing to parry for the first 6s.
+- **The mood lasts into the den:** it picks the boss's first move there, one it already has. So the first second of the fight is different too, and whoever read the mood can be ready for it.
 - The draw is fixed until the boss dies, so leaving and coming back changes nothing.
 - The very first hunt on a level is always the first cast and the first mood.
 - **Known ground:** after two clears of a boss on a tier, you start further in (`known_start`) and each cast shrinks to a single beat, about 9s, written by hand (`known`). It keeps the pair that makes the cast what it is. This is the version farmers play most, so it is designed first.
