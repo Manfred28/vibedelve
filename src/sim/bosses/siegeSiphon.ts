@@ -35,7 +35,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   rearWeakArcRad: (108 * Math.PI) / 180,
   shellDamageMult: 0.36,
   weakPointDamageMult: 1.35,
-  staggeredDamageMult: 1.95,
+  staggeredDamageMult: 2,
   maxStagger: 240,
   idlePauseTicks: 34,
   phase2HpFrac: 0.55,

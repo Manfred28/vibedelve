@@ -16,7 +16,7 @@ import { DIFFICULTY_ORDER } from "./bosses/registry.ts";
 import { leavePools, leaveTrench } from "./arenaHazards.ts";
 import { getMuzzle, stepVolley } from "./bossFire.ts";
 import { getMarkerTicks, getTellTicks } from "./moveTiming.ts";
-import { getBeatSpec, getNextBeat, isMoveDisabledByBreakable, pickString, type BossBeat } from "./bossStrings.ts";
+import { getBeatSpec, getNextBeat, isInTier, isMoveDisabledByBreakable, pickString, type BossBeat } from "./bossStrings.ts";
 import { prowlAroundTarget, skitterToTarget, startBossCarry, stepBossSlide } from "./bossMovement.ts";
 import { closeFortressVents, startFortress } from "./bossFortress.ts";
 import { getGuardBrokenFrac } from "./bossGuard.ts";
@@ -78,7 +78,7 @@ function selectBossTarget(
 /** Whether the move is in the random pool of this tier. */
 function isMoveInTier(sim: ArenaSimulation, move: BossMoveSpec): boolean {
   if (move.atHpFracs || move.whenCrowded || move.stringOnly) return false;
-  return !move.minDifficulty || DIFFICULTY_ORDER[sim.difficulty] >= DIFFICULTY_ORDER[move.minDifficulty];
+  return isInTier(move, sim.difficulty);
 }
 
 export function isMoveWeakenedByBreakable(sim: ArenaSimulation, moveId: string): boolean {
@@ -270,7 +270,7 @@ function takeHpTriggeredMove(sim: ArenaSimulation, boss: CreatureEntity): BossMo
   const bs = sim.bossState!;
   return sim.getActiveBossSpec().moves.find((m) => {
     if (!m.atHpFracs || (m.minPhase && bs.phase < m.minPhase)) return false;
-    if (m.minDifficulty && DIFFICULTY_ORDER[sim.difficulty] < DIFFICULTY_ORDER[m.minDifficulty]) return false;
+    if (!isInTier(m, sim.difficulty)) return false;
     const passed = m.atHpFracs.filter((frac) => boss.hp <= boss.maxHp * frac).length;
     if (passed <= (sim.bossHpTriggersUsed.get(m.id) ?? 0)) return false;
     sim.bossHpTriggersUsed.set(m.id, passed);

@@ -4,15 +4,16 @@
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { CORE_BODY_PLANS, SIM_CONFIG } from "../config.ts";
-import { DIFFICULTY_ORDER, REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
+import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
+import { isInTier, pickString } from "../sim/bossStrings.ts";
 import { startBossMove } from "../sim/bossController.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
 import { createStarterBlueprint } from "../sim/loadout.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
 import { getMarkerTicks, getTellTicks } from "../sim/moveTiming.ts";
 import { HAZARD_EDGE_COLOR, TELEGRAPH_FILL_ALPHA, TELEGRAPH_STYLES } from "../sim/telegraphStyle.ts";
-import type { BossDifficulty, BossId, BossMoveSpec } from "../sim/types.ts";
+import type { BossDifficulty, BossId, BossMoveSpec, BossStringSpec } from "../sim/types.ts";
 import { assert, makeInput, runCheck } from "./harness.ts";
 
 const DIFFICULTIES: readonly BossDifficulty[] = ["NORMAL", "HARD", "NIGHTMARE"];
@@ -37,9 +38,7 @@ const MIN_AREA_CONTRAST = 1.25;
 const MIN_FILL_CONTRAST = 1.7;
 
 function getMoves(bossId: BossId, difficulty: BossDifficulty): BossMoveSpec[] {
-  return getBossSpec(bossId, difficulty, 2).moves.filter(
-    (m) => DIFFICULTY_ORDER[difficulty] >= DIFFICULTY_ORDER[m.minDifficulty ?? "NORMAL"]
-  );
+  return getBossSpec(bossId, difficulty, 2).moves.filter((m) => isInTier(m, difficulty));
 }
 
 function forEachFight(fn: (bossId: BossId, difficulty: BossDifficulty, moves: BossMoveSpec[], label: string) => void): void {
@@ -192,12 +191,36 @@ function checkStrings(): void {
   }
 }
 
+/** The first tier that has every beat of the string. */
+function getStringTier(bossId: BossId, string: BossStringSpec): BossDifficulty {
+  const moves = getBossSpec(bossId, "NORMAL", 1).moves;
+  return DIFFICULTIES.find((d) => string.beats.every((b) => isInTier(moves.find((m) => m.id === b.moveId)!, d)))!;
+}
+
+/** A tier never starts a string whose first move it does not have. */
+function checkStringTiers(): void {
+  for (const bossId of REAL_BOSS_IDS) {
+    for (const difficulty of DIFFICULTIES) {
+      const spec = getBossSpec(bossId, difficulty, 1);
+      if (!spec.strings) continue;
+      const sim = new ArenaSimulation({ seed: 73, playerBlueprint: createStarterBlueprint("BASTION"), bossId, difficulty, skipApproach: true, autoCycleBossMoves: false });
+      const picked = new Set<string>();
+      for (let i = 0; i < 300; i++) picked.add(pickString(sim, 100)?.string.id ?? "");
+      for (const string of spec.strings) {
+        const isExpected = isInTier(spec.moves.find((m) => m.id === string.beats[0].moveId)!, difficulty);
+        assert(picked.has(string.id) === isExpected, `${bossId} ${difficulty}: ${string.id} ${isExpected ? "is never picked" : "belongs to a harder tier"}`);
+      }
+    }
+  }
+}
+
 /** Plays every string to its end against a hunter who stays in front. */
 function checkStringsPlay(): void {
   for (const bossId of REAL_BOSS_IDS) {
     for (const string of getBossSpec(bossId, "NORMAL", 1).strings ?? []) {
-      const spec = getBossSpec(bossId, "NORMAL", 1);
-      const sim = new ArenaSimulation({ seed: 71, playerBlueprint: createStarterBlueprint("BASTION"), bossId, difficulty: "NORMAL", skipApproach: true, autoCycleBossMoves: false });
+      const difficulty = getStringTier(bossId, string);
+      const spec = getBossSpec(bossId, difficulty, 1);
+      const sim = new ArenaSimulation({ seed: 71, playerBlueprint: createStarterBlueprint("BASTION"), bossId, difficulty, skipApproach: true, autoCycleBossMoves: false });
       sim.step(makeInput());
       const boss = sim.getBoss()!;
       const p = sim.getPlayer();
@@ -218,7 +241,7 @@ function checkStringsPlay(): void {
         p.iframeTicks = 5;
         const snap = sim.step(makeInput({ aimWorldX: boss.x, aimWorldY: boss.y, hasAimTarget: true }));
         if (snap.telegraphs.some((tg) => tg.stage === "TELL")) markedTicks++;
-        assert(markedTicks <= (spec.markerTicks?.NORMAL ?? Infinity) + 1, `${string.id}: the floor marker of ${bs.activeMoveId} shows too early`);
+        assert(markedTicks <= (spec.markerTicks?.[difficulty] ?? Infinity) + 1, `${string.id}: the floor marker of ${bs.activeMoveId} shows too early`);
       }
       assert(played.join() === string.beats.map((b) => b.moveId).join(), `${string.id} must always play the same beats, got ${played.join()}`);
     }
@@ -228,11 +251,12 @@ function checkStringsPlay(): void {
 /** Perfectly parries every beat. The riposte may only come after the last, and a flanked boss stops its string. */
 function checkStringEndings(): void {
   for (const bossId of REAL_BOSS_IDS) {
-    const spec = getBossSpec(bossId, "NORMAL", 1);
-    for (const string of spec.strings ?? []) {
+    for (const string of getBossSpec(bossId, "NORMAL", 1).strings ?? []) {
+      const difficulty = getStringTier(bossId, string);
+      const spec = getBossSpec(bossId, difficulty, 1);
       const moves = string.beats.map((b) => spec.moves.find((m) => m.id === b.moveId)!);
       for (const goesBehind of [false, true]) {
-        const sim = new ArenaSimulation({ seed: 72, playerBlueprint: createStarterBlueprint("BASTION"), bossId, difficulty: "NORMAL", skipApproach: true, autoCycleBossMoves: false });
+        const sim = new ArenaSimulation({ seed: 72, playerBlueprint: createStarterBlueprint("BASTION"), bossId, difficulty, skipApproach: true, autoCycleBossMoves: false });
         sim.step(makeInput());
         const boss = sim.getBoss()!;
         const p = sim.getPlayer();
@@ -338,6 +362,7 @@ export function runBossDesignChecks(): void {
   runCheck("Boss design: co-op attacks ask a solo hunter to leave", checkSoloCoopMoves);
   runCheck("Boss design: every attack has a pose of its own", checkBodyTells);
   runCheck("Boss design: strings are fixed, open differently and end heavy", checkStrings);
+  runCheck("Boss design: each tier only picks strings it has the moves for", checkStringTiers);
   runCheck("Boss design: every string plays all its beats and marks the floor late", checkStringsPlay);
   runCheck("Boss design: a string pays its riposte on the last beat and ends when flanked", checkStringEndings);
 }

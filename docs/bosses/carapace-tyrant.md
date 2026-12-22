@@ -70,18 +70,18 @@ Three breaks of one claw in a fight guarantee its rare material: Pristine Crushe
 | Claw Sweep | Crusher | `MOVE_OUT` | Move out, or dash past the flank | Parry, or move out and hit the rear as it passes | Yes |
 | Pincer Jab | Pincer | `MOVE_OUT` | Sidestep | Parry; a perfect parry on the last beat opens the guard | Yes |
 | Hammer Drop | Crusher | `MOVE_OUT` | Walk to the flank while it is held up | Wait, then parry; or step aside | Yes |
-| Crusher Grab | Crusher | `BREAK_LINE` | Dash free | Step away. Once caught: parry a crush, or step free | No |
+| Crusher Grab (Hard) | Crusher | `BREAK_LINE` | Dash free | Step away. Once caught: parry a crush, or step free | No |
 | Tail Slam | Body | `MOVE_OUT` | Leave the rear after the dwell warning | Same; mostly a Lancer problem | No |
 | Burrow Charge | Body, locomotion | `MOVE_OUT` | Sidestep the trench line; bait it into rocks | Step aside; bait it into rocks | No |
 | Shell Quake (phase 2) | Body | `DASH_THROUGH` | Dash through the ring, or outrun it | Step through the ring, in any direction | No |
 
-- **Strings.** Three out of four attacks against a target in front, within reach, are one of these fixed phrases. They are the same on every tier.
+- **Strings.** Three out of four attacks against a target in front, within reach, are one of these fixed phrases. They are the same on every tier that has them.
 
   | String | Opens with | Beats | What to learn |
   |---|---|---|---|
   | Snip, Snip, Hammer | Pincer drawn back | Jab, quick jab, Hammer Drop | Two fast parries, then wait |
   | Hammer, Snip | Crusher raised high | Hammer Drop, quick jab | Do not riposte after the hammer |
-  | Grab, Sweep | Crusher reaching, wide open | Crusher Grab, Claw Sweep | Step out, then parry or leave |
+  | Grab, Sweep (Hard) | Crusher reaching, wide open | Crusher Grab, Claw Sweep | Step out, then parry or leave |
 
   - The riposte and the guard opening come after the last beat only.
   - Getting behind the crab ends the string. A broken claw drops its beats.
@@ -119,7 +119,7 @@ Damage is a share of the class's health before Essence, so Core Vitality always 
 | | Hard: "the Tyrant fortifies" | Nightmare: "apex of the trench" |
 |---|---|---|
 | Guard | Hitting a raised guard head-on triggers a riposte jab. The guard stays open for less time | Both claws can guard. Breaking one only half-opens the front |
-| New moves | Shell-Snap (rear counter: snaps 180° and clamps); Rubble Spit (targets the farthest player) | Rubble Spit fires boulders that lead your movement |
+| New moves | Crusher Grab, in its own string; Shell-Snap (rear counter: snaps 180° and clamps); Rubble Spit (targets the farthest player) | Rubble Spit fires boulders that lead your movement |
 | Terrain | Burrow Charge leaves an urchin trench for about 8s | Rim urchin beds creep inward in phase 2. This is the soft enrage |
 | Combos | The strings, plus a signalled pair: Burrow then an emerging Claw Sweep | As on Hard, with shorter wind-ups and markers |
 | Adds | Scuttlers burrow in about every 45s | Adds arrive with the Shell Fortress check |
@@ -164,9 +164,9 @@ Realistic bot, solo, wins and average boss phase on tuning / holdout seeds:
 
 | | Lancer | Bastion | Duo (Lancer / Bastion host) |
 |---|---|---|---|
-| Normal, starting gear | 10 / 10, 132s / 131s | 10 / 10, 138s / 141s | 10, 148s / 135s |
-| Hard, Expected gear | 10 / 10, 160s / 153s | 10 / 10, 109s / 109s | 10, 161s / 133s |
-| Nightmare, Expected gear | 10 / 10, 128s / 134s | 10 / 10, 133s / 128s | 10, 153s / 138s |
+| Normal, starting gear | 10 / 10, 133s / 138s | 10 / 10, 145s / 131s | 10, 149s / 140s |
+| Hard, Expected gear | 10 / 10, 164s / 154s | 10 / 10, 112s / 111s | 10, 159s / 138s |
+| Nightmare, Expected gear | 10 / 10, 132s / 136s | 9 / 10, 135s / 132s | 10, 158s / 149s |
 
 - **Other gear.** Entry gear wins 10 of 10 on Hard with both classes, and 8 (Lancer) and 9 (Bastion) on Nightmare. Overgeared fights last 78–87s.
 - **Shell Fortress.** All six gated loadouts win Nightmare 10 of 10.

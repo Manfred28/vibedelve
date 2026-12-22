@@ -21,7 +21,7 @@ In this order. A later point does not make up for an earlier one. A second phase
 4. **Body first, floor second.** The pose names the attack. The floor marker confirms where (`markerTicks`).
 5. **A reason to move.** The boss moves, or its attacks move you. Standing in front and parrying must lose.
 6. **A payoff.** Every answered phrase gives a moment to hit back, larger after a harder answer.
-7. **Within budget.** A few involved moves beat many small ones. Combine before adding.
+7. **No more than it needs.** A few involved moves beat many small ones. Combine before adding. Some bosses are just simple.
 8. **The right length.** 120–150s on every tier is the working value and may still change. Harder means more is asked in the same time.
 9. **Light gear needs.** Skill decides. Nightmare wants some crafting, but no farming wall.
 
@@ -56,7 +56,7 @@ In this order. A later point does not make up for an earlier one. A second phase
 | A fast, wide wave | It ran along with a fleeing Bastion for longer than a step protects | Slower and narrower. Test swimming straight away, which is what people do first |
 | HP cut weakens the gear check | Vent HP is a share of boss HP, so it shrank as well | Scale `vent.maxHpFrac` back up |
 | A phase in name only | All three bosses get a ring wave and more speed at 55% HP and call it phase 2 | Change or recombine the moves, or have no phase |
-| Too much for a first boss | The crab scores 19 on the complexity budget, the last boss 9 | Score it on paper first |
+| Too much for a first boss | The crab scored 19 for complexity, the last boss 9 | Compare on paper first. The score is no target |
 | Slow class, big circle | Bastion cannot swim out of most zones | Plan the timed step as the answer, and leave 90 ticks between two of them |
 | One class has no opening | The Siphon had little to parry up close. Bastion dealt half of Lancer's damage there and took 1.6 to 1.8 times as long | Give each class an opening. A perfect parry can open the boss: `parryOpensGuard`, `parryCracksShellTicks` |
 | Co-op warning for one player | Thermal Vent told a lone hunter to stand in it | Use `coopMechanic`. Shared code then shows `MOVE_OUT` to a lone hunter |

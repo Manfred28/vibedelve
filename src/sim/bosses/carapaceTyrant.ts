@@ -40,7 +40,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   rearWeakArcRad: (115 * Math.PI) / 180,
   shellDamageMult: 0.18,
   weakPointDamageMult: 1.65,
-  staggeredDamageMult: 2.25,         // Big flipped-underside payoff for earned topples (2–3 per fight)
+  staggeredDamageMult: 2,
   maxStagger: 380,
   idlePauseTicks: 54,
   phase2HpFrac: 0.55,
@@ -162,6 +162,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     {
       id: "carapace_crusher_grab",
       name: "Crusher Grab",
+      minDifficulty: "HARD",
       answer: "BREAK_LINE",
       parryable: false,       // The answer in front that is not a parry
       rangeBand: "ANY",

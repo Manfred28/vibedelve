@@ -41,11 +41,15 @@ Combine the moves you have before inventing more. Mantis Lords in Hollow Knight 
 
 ## 5. Weak point and openings
 
+Optional, and it need not be the rear. A boss can hide its weak point until a certain move, or have none and be beaten through parts and topples.
+
 | Kind | When it is open | Should pay |
 |---|---|---|
 | Static | Always, if you get there | A modest bonus. The work is staying there |
 | After a move | For a moment, on a schedule the player can learn | Clearly more, because everyone has to wait for it |
 | Earned | After a parry, a break or a bait | Most, because it can fail |
+| Topple | When the stagger meter is full | About 2× damage, on every boss |
+| None | Never | Then topples and parts must carry the fight, and may pay more |
 
 The rarer and riskier the opening, the higher the multiplier. Compare **multiplier × share of the fight it is open**: if hitting the shell all day earns as much, nobody waits for the opening. An opening must also last long enough for the slower class to reach it and land its heavy hit.
 
@@ -53,17 +57,17 @@ Ours today, as damage multipliers:
 
 | Boss | Shell | Rear, always open | Toppled |
 |---|---|---|---|
-| Crab | 0.18 | 1.65 | 2.25 |
-| Siphon | 0.36 | 1.35 | 1.95 |
-| Angler | 0.22 | 1.55 | 1.6 |
+| Crab | 0.18 | 1.65 | 2 |
+| Siphon | 0.36 | 1.35 | 2 |
+| Angler | 0.22 | 1.55 | 2 |
 
-Toppling the Angler pays hardly more than its rear does at any time. The gain is only that it lies still.
+All three have an open rear. The next designs should try something else. In code that takes a new field: today only a crash or a perfect parry opens a weak point for a while.
 
 *Test:* what does each class do in the two seconds after it opens?
 
 ## 6. Complexity budget
 
-What a player must keep in mind, not how much code it took. A first version, to be adjusted as we learn:
+A way to compare, **not a target**. Some bosses are just simpler, and that is fine. It counts what a player must keep in mind, not how much code it took:
 
 | Thing | Points |
 |---|---|
@@ -78,20 +82,18 @@ Our bosses on Normal, scored by hand:
 
 | Boss | Moves | Systems | Strings | Total |
 |---|---|---|---|---|
-| Crab | Sweep 2, Jab 1, Hammer 1, Grab 3, Tail Slam 1, Burrow 3, Shell Quake 2 | Guard 2, circling 1 | 3 | **19** |
+| Crab | Sweep 2, Jab 1, Hammer 1, Tail Slam 1, Burrow 3, Shell Quake 2 | Guard 2, circling 1 | 2 | **15** |
 | Siphon | Barrage 1, Blister Pop 2, Relocate 2, Volley 3, Creeping Barrage 2 | Crowd timer 1 | 0 | **11** |
 | Angler | Harpoon 3, Lure Flash 1, Maw Lunge 2, Arc Wave 2 | Circling 1 | 0 | **9** |
 
-- **Starting range for Normal: 8 to 14.** The first boss belongs at the low end. Hard may add about 3 and Nightmare 3 more, or swap instead of adding.
-- **The order is wrong today.** The crab is met first and asks for about twice as much as the last boss.
-- Over budget, cut or merge a move before shortening its warnings. Three involved moves (3 points each) are already a full boss.
-- Under budget is fine if the fight is fun. Strings are the cheapest way to add depth.
+- Use it when a boss feels like too much: which points buy the least fun? Cut or merge a move before shortening its warnings. Three involved moves (3 points each) can be a full boss.
+- A low score needs no fixing if the fight is fun. Strings are the cheapest way to add depth.
 
-Unproven: the range comes from three bosses scored by one person. Score every new boss, and fix the table when the feel of a fight disagrees.
+The crab scored 19 before the grab moved to Hard. The points are one person's scoring of three bosses. When the feel of a fight disagrees, the feel wins.
 
 ## 7. Movement and arena
 
-How it moves between attacks, and what the arena gives to each side: cover, rocks to bait into, edges to fear. A moving boss with involved moves already fills the budget. Give a planted boss an arena that changes.
+How it moves between attacks, and what the arena gives to each side: cover, rocks to bait into, edges to fear. A moving boss with involved moves already asks for a lot. Give a planted boss an arena that changes.
 
 ## 8. Warnings and animation
 
@@ -109,7 +111,7 @@ Optional. **A second phase is not required.** Call it one only if the moves chan
 
 ## 11. Harder tiers
 
-Take the main challenge and take something away, or make two moves interact. Spend the extra budget on what this boss already is.
+Take the main challenge and take something away, or make two moves interact. Add to what this boss already is.
 
 ## 12. Build small, play, cut
 

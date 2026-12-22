@@ -410,3 +410,9 @@ Decision by the designer: some gearing, but not a big deal. No values changed.
 
 - **Goal at Entry gear on Nightmare:** `20–40%` wins → `50%` or more. The current numbers fit, except Lancer against the Angler (4 of 10).
 - **Starting gear** should still lose. A realistic Bastion beats the Angler in it (5 of 5), which is open.
+
+### After V2 — Topples pay double, the grab moves to Hard
+- **`staggeredDamageMult`** is now `2` on every boss: crab `2.25`, Siphon `1.95`, Angler `1.6` before. On the Angler a topple used to pay hardly more than its rear (`1.55`).
+- **Crusher Grab** and its string start on Hard. The realistic bots saw it 3–4 times per fight on Normal and were never caught, so it was one more lane to leave. On Normal the crab now has two strings, and nothing in front of it that a parry does not answer. A parked Bastion still wins 0 of 10 there.
+- **Result:** both-class averages, tuning seeds, Normal / Hard / Nightmare: crab `139 / 138 / 134s`, Siphon `110 / 128 / 131s`, Angler `134 / 129 / 131s`. Realistic bots win 9–10 of 10 everywhere. Full gate passes.
+- **Watch:** a parked Bastion now wins 3 of 10 on Angler Normal (was 1) and 6 of 10 on Nightmare (was 5). Those cells are report-only until the Angler is redesigned.

@@ -30,7 +30,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   rearWeakArcRad: (110 * Math.PI) / 180,
   shellDamageMult: 0.22,
   weakPointDamageMult: 1.55,
-  staggeredDamageMult: 1.6,
+  staggeredDamageMult: 2,
   maxStagger: 220,
   idlePauseTicks: 32,
   phase2HpFrac: 0.55,

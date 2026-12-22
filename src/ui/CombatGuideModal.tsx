@@ -28,7 +28,10 @@ const ms = (ticks: number): number => Math.round((ticks / SIM_CONFIG.tickRate) *
 const QUICKEST_BEAT_TICKS = Math.min(
   ...(CARAPACE_TYRANT_SPEC.strings ?? []).flatMap((s) => s.beats.map((b) => b.tellTicks?.NORMAL ?? Infinity))
 );
-const CRAB_STRINGS = (CARAPACE_TYRANT_SPEC.strings ?? []).map((s) => s.name).join(" · ");
+const CRAB_STRINGS = (CARAPACE_TYRANT_SPEC.strings ?? [])
+  .filter((s) => s.beats.every((b) => !CARAPACE_TYRANT_SPEC.moves.find((m) => m.id === b.moveId)?.minDifficulty))
+  .map((s) => s.name)
+  .join(" · ");
 const HAMMER_DAMAGE = CARAPACE_TYRANT_SPEC.moves.find((m) => m.id === "carapace_hammer_drop")!.damageFrac;
 const pct = (frac: number): string => `${Math.round(frac * 100)}%`;
 const getMove = (spec: BossSpec, id: string) => spec.moves.find((m) => m.id === id)!;
@@ -132,8 +135,8 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     icon: Swords,
     summary: `The small claw raises a guard between attacks. Hits on it do almost nothing, but they fill its meter, and a full meter opens the front for ${sec(CRAB_GUARD.openTicks)}s at ${CRAB_GUARD.openDamageMult}x damage. The other way is around: the rear is soft, but stay there for ${TAIL_DWELL_SEC}s and the tail comes down. It circles for your side. Unless you parry it perfectly, Claw Sweep carries it past you with its back turned.`,
     lookFor: "The pale arc across its front. It fills with the meter.",
-    howToUse: `Up close it attacks in fixed strings: ${CRAB_STRINGS}. Learn them by how they start, and riposte after the last hit. The hammer is held high before it falls and costs ${pct(HAMMER_DAMAGE)} of your health, so wait for it. Crusher Grab cannot be parried: step away. Breaking a claw takes its hits out of the strings. Bait Burrow Charge into a rock to stun it.`,
-    stats: `Hard: it hits back at the guard, and molts · Nightmare: break the vent in Shell Fortress within ${FORTRESS_SEC}s`,
+    howToUse: `Up close it attacks in fixed strings: ${CRAB_STRINGS}. Learn them by how they start, and riposte after the last hit. The hammer is held high before it falls and costs ${pct(HAMMER_DAMAGE)} of your health, so wait for it. Breaking a claw takes its hits out of the strings. Bait Burrow Charge into a rock to stun it.`,
+    stats: `Hard: it hits back at the guard, molts, and grabs, which no parry stops · Nightmare: break the vent in Shell Fortress within ${FORTRESS_SEC}s`,
   },
   {
     id: "siphon",

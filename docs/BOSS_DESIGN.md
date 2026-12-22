@@ -29,7 +29,7 @@ Each boss asks one main question with two or three valid answers, and teaches it
 
 - **Own data, own art.** Data lives in `src/sim/bosses/<boss>.ts`, rendering in `src/render/bosses/<boss>.ts`. A boss never reuses a player body.
 - **Shell:** most of the hurtbox. Always hittable, takes about 15–25% damage. Chip only.
-- **Weak point:** exposed by position (rear, underside) or timing (recovery, after a break).
+- **Weak point:** exposed by position (rear, underside) or timing (after a move, after a break). An open rear is one option, not a requirement: a boss may show its weak point only after a certain move, or have none and rely on parts and topples. **(Not built:** every boss needs a `rearWeakArcRad` today, and nothing opens a weak point after a move except a crash or a perfect parry.)
 - **Breakable parts:** 1–3 per boss, drawn about 2–3 times player-organ size, each with its own HP bar. A break must:
   - disable or weaken a named move,
   - add a large chunk of stagger,
@@ -39,12 +39,12 @@ Each boss asks one main question with two or three valid answers, and teaches it
   Parts regrow after about 20s with a visible pulsing bud.
 - **Break pips:** each part shows its breaks this fight (●●○). Three breaks of one part in a fight guarantee its rare material. Three breaks should take more effort than killing the boss.
 - **Stagger meter:** filled by weak-point hits, breaks, perfect parries and heavy impacts. Decays after about 3s without input and grows after each stagger break.
-- **Stagger break:** at a full meter the boss is helpless for about 3s and takes heavily increased damage. How it looks (a topple, a collapse, a stun) is boss-specific.
+- **Stagger break:** at a full meter the boss is helpless for about 3s and takes **about twice the damage** (`staggeredDamageMult` 2). A boss without a weak point may pay more. How it looks (a topple, a collapse, a stun) is boss-specific.
 - **Contact:** touching a boss separates the player gently and deals no damage.
 
 ## Moves
 
-1. **Count.** No fixed number: every boss has a complexity budget (`.claude/skills/boss-design/references/design-process.md`). Three involved moves can be a whole boss. A second phase is optional, and only counts as one if moves change or combine differently, or the answer changes. Most moves belong to the body. A move tied to a part is one that a break disables or weakens.
+1. **Count.** No fixed number and no target: some bosses are simply simpler. Score the complexity (`.claude/skills/boss-design/references/design-process.md`) to notice when a boss asks for too much. Three involved moves can be a whole boss. A second phase is optional, and only counts as one if moves change or combine differently, or the answer changes. Most moves belong to the body. A move tied to a part is one that a break disables or weakens.
 2. **Tell, active, recovery.** All three are data. Minimum tell: 600ms (36 ticks) on Normal and Hard (Normal then runs 10% longer than written), 450ms (27 ticks) on Nightmare. Minimum recovery: 800ms (48 ticks) on every tier. Tells show on the boss body first, then on the floor. With `markerTicks` the floor marker shows only for the last part of the wind-up, at least 30 ticks. Waves, target zones and named checks mark the floor from the start, because no pose can say where they go.
    A beat inside a string may be quicker, down to 24 ticks, if it is not the first, can be parried and deals at most 12%.
 3. **One canonical answer:** `MOVE_OUT`, `DASH_THROUGH`, `GET_BEHIND`, `GET_CLOSE`, `BREAK_LINE`, `BREAK_ORGAN`, `SPREAD` or `STACK`.
