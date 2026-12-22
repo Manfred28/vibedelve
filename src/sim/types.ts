@@ -300,6 +300,8 @@ export interface BossCoveringFireSpec {
   radius: number;
   damageFrac: number;
   leadsTarget: boolean;
+  /** Quicker bursts right after the boss has relocated, to cover its new position. */
+  arrivalBursts: { count: number; everyTicks: number };
 }
 
 /** A charge that only ends early when its vent breaks. See `bossFortress.ts`. */
@@ -403,6 +405,8 @@ export interface BossMoveSpec {
   comboRecoveryTicks?: number;
   /** Never picked at random: used once each time boss HP falls below one of these shares. */
   atHpFracs?: readonly number[];
+  /** Used as soon as hunters have spent this long this close, and never picked at random. */
+  whenCrowded?: { radiusPx: number; ticks: number };
   /** Dashes, steps and guards do not avoid it. Only for named checks. */
   isUnavoidable?: boolean;
   fortress?: BossFortressSpec;
@@ -556,6 +560,8 @@ export interface BossRuntimeState {
   seabedHazards: SeabedHazard[];
   /** How long the covering-fire barrels have been glowing. 0 = not about to fire. */
   fireWindupTicks: number;
+  /** How close the boss is to breaking away from hunters who stay near it, 0–1. */
+  crowdedFrac: number;
   rimCreepPx: number;
 }
 

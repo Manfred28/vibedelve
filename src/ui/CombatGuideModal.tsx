@@ -122,9 +122,9 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     category: "BOSS 2",
     icon: Flame,
     summary:
-      "It stands still and shoots at anyone out of reach, even while it recovers from an attack. Next to it the guns are silent. When you stay close, it jumps to a far pylon and you start again.",
-    lookFor: "The barrels glow white just before a burst. They fly to where you were, so swim sideways. On Nightmare they aim ahead of you, so turn.",
-    howToUse: "Bastion can parry the shots back. Breaking the Mortar Battery silences the guns until it regrows.",
+      "It stands still and shoots at anyone out of reach, even while it recovers from an attack. Next to it the guns are silent. When you stay close for long, it jumps to a far pylon and shoots as you chase it.",
+    lookFor: "The ring on its green clamp fills up before it jumps away: save a dash. The barrels glow white just before a burst. They fly to where you were, so swim sideways. On Nightmare they aim ahead of you, so turn.",
+    howToUse: "Bastion can parry the shots back. Breaking the clamp keeps it from leaving. Breaking the Mortar Battery silences the guns. Both regrow.",
     stats: `Hard: barrages leave hot pools · Nightmare: reach the calm ring around it within ${ERUPTION_SEC}s`,
   },
   {

@@ -1,6 +1,6 @@
 # Siege Siphon
 
-**Status:** designed and built in phase 6. Structure follows [`carapace-tyrant.md`](carapace-tyrant.md).
+**Status:** designed and built in phase 6; breakaway added after it. Structure follows [`carapace-tyrant.md`](carapace-tyrant.md).
 
 ## 1. Purpose
 
@@ -29,7 +29,13 @@ From the ledger in `ORGANS.md`. Normal may only assume the starting organs, Bump
 
 ## 5. Locomotion identity
 
-**Planted by design.** The Siphon does not walk. It holds a firing position and only moves by Pylon Relocate, to the far side of the arena, when someone stays close to it.
+**Planted by design.** The Siphon does not walk. It holds a firing position and only moves by Pylon Relocate.
+
+**It breaks away from a crowd.** Both starting weapons are melee, so staying close is what everyone wants to do. The Siphon answers that: after hunters have spent 6s in total within 260px (8s on Hard and Nightmare), it jumps to one of the two farthest pylons, about 600px away, and covers its landing with quick bursts. Closing in takes 2–4s, about every 20s.
+
+- The ring on the Anchor Clamp fills as it winds up, so you can see it coming and save a dash.
+- Breaking the clamp stops it from leaving, and breaking the battery makes the chase safe. Which one to break first is the choice of the fight.
+- It never leaves hunters who stay at range.
 
 What justifies standing still: **planted does not mean idle.** While its target is out of reach the guns fire a burst about every two seconds, also during its recovery. A planted Siphon is only safe to stand next to. That turns the framework's "recovery is a punish window" into the lesson: the window exists for players who closed in.
 
@@ -54,10 +60,10 @@ Damage is a share of the class's health before Essence.
 | Move | Tell N / H / NM | Active | Recovery | Damage |
 |---|---|---|---|---|
 | Siege Barrage | 52 / 52 / 48 | 12 | 48 | 22%, each zone |
-| Blister Pop | 44 / 38 / 30 | 10 | 56 | 24% |
-| Pylon Relocate | 54 / 46 / 35 | 18 | 48 | 22% |
+| Blister Pop | 44 / 38 / 30 | 10 | 56 | 20% |
+| Pylon Relocate | 54 / 46 / 35 | 26 | 48 | 22% |
 | Creeping Barrage | 50 / 44 / 35 | 34 | 48 | 29% |
-| Thermal Vent | 51 / 46 (H / NM) | 12 | 48 | 24%, shared |
+| Thermal Vent | 51 / 46 (H / NM) | 12 | 48 | 20%, shared |
 | Caldera Eruption | 210 (NM) | 14 | 60 | 55% |
 | Covering fire | 30, every 95 (NM 90) | — | — | 10% per bolt |
 
@@ -93,15 +99,15 @@ None may be mandatory. On Normal only the starting organs, Bumper Sac and Crushe
 
 The tier targets in `BOSS_DESIGN.md` apply unchanged.
 
-Measured in phase 6 with bots, ten fights each, solo at Expected gear. Wins and boss-phase seconds, tuning then holdout:
+Measured after the breakaway change with bots, ten fights each, solo at Expected gear. Wins and boss-phase seconds, tuning then holdout:
 
 | | Lancer | Bastion |
 |---|---|---|
-| Normal | 10 and 10 wins, 138s and 136s | 10 and 10 wins, 131s and 130s |
-| Hard | 10 and 10 wins, 172s and 187s | 9 and 9 wins, 240s and 231s |
-| Nightmare | 9 and 8 wins, 183s and 173s | 8 and 9 wins, 264s and 258s |
+| Normal | 10 and 10 wins, 163s and 171s | 10 and 10 wins, 118s and 117s |
+| Hard | 10 and 9 wins, 163s and 154s | 9 and 9 wins, 221s and 231s |
+| Nightmare | 8 and 9 wins, 188s and 189s | 10 and 9 wins, 267s and 267s |
 
-Open: overgeared Lancer finishes Nightmare in about 70s, under half the target. Recovery is 30% of the fight on Normal and 34–37% above.
+Open: overgeared Lancer finishes Nightmare in about 76s, under half the target. Recovery is 30% of the fight on Normal and 34–37% above.
 
 ## 11. Risks and tuning history
 

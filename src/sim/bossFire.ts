@@ -29,7 +29,8 @@ export function stepCoveringFire(
   }
   if (++bs.fireWindupTicks < fire.windupTicks) return;
   bs.fireWindupTicks = 0;
-  sim.bossFireCooldownTicks = fire.everyTicks;
+  if (sim.bossArrivalBurstsLeft > 0) sim.bossArrivalBurstsLeft--;
+  sim.bossFireCooldownTicks = sim.bossArrivalBurstsLeft > 0 ? fire.arrivalBursts.everyTicks : fire.everyTicks;
 
   const muzzle = bs.breakables.find((b) => b.id === fire.partId);
   const x = muzzle?.worldX ?? boss.x;
@@ -50,4 +51,12 @@ export function stepCoveringFire(
     });
   }
   sim.emitCue("SPITTER_FIRE", x, y, 0.8, 40, "#fb923c", undefined, boss.id);
+}
+
+/** Readies the guns the moment the boss lands somewhere new. */
+export function primeCoveringFire(sim: ArenaSimulation): void {
+  const fire = sim.getActiveBossSpec().coveringFire;
+  if (!fire) return;
+  sim.bossFireCooldownTicks = 0;
+  sim.bossArrivalBurstsLeft = fire.arrivalBursts.count;
 }

@@ -13,7 +13,7 @@ import { updateParryWindow } from "./parry.ts";
 import { SKILL_CONFIG } from "./skills.ts";
 import { DIFFICULTY_ORDER } from "./bosses/registry.ts";
 import { leavePools, leaveTrench } from "./arenaHazards.ts";
-import { stepCoveringFire } from "./bossFire.ts";
+import { primeCoveringFire, stepCoveringFire } from "./bossFire.ts";
 import { prowlAroundTarget, skitterToTarget } from "./bossMovement.ts";
 import { closeFortressVents, startFortress } from "./bossFortress.ts";
 import { getGuardBrokenFrac } from "./bossGuard.ts";
@@ -74,7 +74,7 @@ function selectBossTarget(
 
 /** Whether the move is in the random pool of this tier. */
 function isMoveInTier(sim: ArenaSimulation, move: BossMoveSpec): boolean {
-  if (move.atHpFracs) return false;
+  if (move.atHpFracs || move.whenCrowded) return false;
   return !move.minDifficulty || DIFFICULTY_ORDER[sim.difficulty] >= DIFFICULTY_ORDER[move.minDifficulty];
 }
 
@@ -235,6 +235,29 @@ function pickNextBossMove(
   return finalCandidates[0];
 }
 
+/** Counts how long hunters have stayed close to a boss that breaks away from a crowd. */
+function stepCrowding(sim: ArenaSimulation, boss: CreatureEntity): void {
+  const bs = sim.bossState!;
+  const move = sim.getActiveBossSpec().moves.find((m) => m.whenCrowded);
+  if (!move?.whenCrowded) return;
+  if (isMoveDisabledByBreakable(sim, move.id)) {
+    bs.crowdedFrac = 0;
+    return;
+  }
+  const { radiusPx, ticks } = move.whenCrowded;
+  const isCrowded = sim
+    .getPlayers()
+    .some((p) => p.alive && !p.downed && Math.hypot(p.x - boss.x, p.y - boss.y) <= radiusPx);
+  if (isCrowded) bs.crowdedFrac = Math.min(1, bs.crowdedFrac + 1 / ticks);
+}
+
+function takeCrowdedMove(sim: ArenaSimulation): BossMoveSpec | undefined {
+  if (sim.bossState!.crowdedFrac < 1) return undefined;
+  return sim
+    .getActiveBossSpec()
+    .moves.find((m) => m.whenCrowded && !isMoveDisabledByBreakable(sim, m.id) && !sim.bossMoveCooldowns.has(m.id));
+}
+
 /** A move whose next HP threshold the boss has fallen below. */
 function takeHpTriggeredMove(sim: ArenaSimulation, boss: CreatureEntity): BossMoveSpec | undefined {
   const bs = sim.bossState!;
@@ -296,20 +319,14 @@ export function startBossMove(sim: ArenaSimulation, move: BossMoveSpec, forcedTa
   sim.bossBarrageZones = [];
 
   if (move.isPylonRelocate) {
-    // Pick the farthest anchor pylon as telegraphed relocation target
-    const pylons = sim.arenaToys.filter((t) => t.kind === "ANCHOR_PYLON");
-    let bestX = -boss.x * 0.7;
-    let bestY = -boss.y * 0.7;
-    let bestD = -1;
-    for (const p of pylons) {
-      const d = Math.hypot(p.x - boss.x, p.y - boss.y);
-      if (d > bestD) {
-        bestD = d;
-        bestX = p.x * 0.78;
-        bestY = p.y * 0.78;
-      }
-    }
-    const dest = sim.clampArenaPoint(bestX, bestY, boss.coreRadius + 55);
+    sim.bossState.crowdedFrac = 0;
+    // One of the two farthest pylons, so that the next position is not a given
+    const pylons = sim.arenaToys
+      .filter((t) => t.kind === "ANCHOR_PYLON")
+      .map((t) => ({ x: t.x * 0.78, y: t.y * 0.78 }))
+      .sort((a, b) => Math.hypot(b.x - boss.x, b.y - boss.y) - Math.hypot(a.x - boss.x, a.y - boss.y));
+    const spot = pylons[Math.min(sim.prng.int(0, 1), pylons.length - 1)] ?? { x: -boss.x * 0.7, y: -boss.y * 0.7 };
+    const dest = sim.clampArenaPoint(spot.x, spot.y, boss.coreRadius + 55);
     sim.bossState.relocateTargetX = dest.x;
     sim.bossState.relocateTargetY = dest.y;
     sim.bossLockedTargetX = dest.x;
@@ -781,6 +798,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
     return;
   }
 
+  stepCrowding(sim, boss);
   stepCoveringFire(sim, boss, target, activeMove);
 
   if (bs.stage === "IDLE") {
@@ -833,6 +851,11 @@ export function stepBossAI(sim: ArenaSimulation): void {
         } else {
           startBossMove(sim, checkMove);
         }
+        return;
+      }
+      const crowdedMove = takeCrowdedMove(sim);
+      if (crowdedMove) {
+        startBossMove(sim, crowdedMove);
         return;
       }
       const rearCounter = spec.moves.find((m) => m.isRearCounterPivot && isMoveInTier(sim, m));
@@ -994,7 +1017,8 @@ export function stepBossAI(sim: ArenaSimulation): void {
       const rdy = bs.relocateTargetY - boss.y;
       const rdist = Math.hypot(rdx, rdy);
       if (rdist > 10) {
-        const stepSpd = Math.min(rdist / SIM_CONFIG.dt, 1150);
+        // Paced to land on the pylon at the end of the move, wherever it started
+        const stepSpd = rdist / Math.max(SIM_CONFIG.dt, (bs.stageTicksRemaining + 1) * SIM_CONFIG.dt);
         stepBossKinematicTranslate(
           boss,
           (rdx / rdist) * stepSpd,
@@ -1061,6 +1085,7 @@ export function stepBossAI(sim: ArenaSimulation): void {
       const tierScale = SIM_CONFIG.difficultyScaling[sim.difficulty];
       if (activeMove.isChargeDash) leaveTrench(sim, boss, activeMove);
       leavePools(sim, activeMove);
+      if (activeMove.isPylonRelocate) primeCoveringFire(sim);
       bs.burrowSubmerged = false;
       bs.burrowCrashRecovery = false;
       bs.stage = "RECOVERY";

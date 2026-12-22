@@ -55,6 +55,41 @@ function checkCoveringFire(): void {
   assert(shots(560, true) === 0, "A broken battery must silence the guns");
 }
 
+function checkBreakaway(): void {
+  const spec = getBossSpec("SIEGE_SIPHON", "NORMAL");
+  const move = spec.moves.find((m) => m.whenCrowded)!;
+  const { radiusPx, ticks } = move.whenCrowded!;
+  /** Stays at `dist` until the boss breaks away, then holds still and returns the gap and the shots it met. */
+  const breakAway = (dist: number, isClampBroken = false) => {
+    const sim = fight("SIEGE_SIPHON", "NORMAL", true);
+    const p = sim.getPlayer();
+    let left = -1;
+    for (let t = 0; t < ticks + 300 && left < 0; t++) {
+      run(sim, 1, dist);
+      p.hp = p.maxHp;
+      const clamp = sim.getBossState()!.breakables.find((b) => b.id === move.tiedBreakableId)!;
+      clamp.broken = isClampBroken;
+      clamp.regrowTicksRemaining = isClampBroken ? 999 : 0;
+      const bs = sim.getBossState()!;
+      if (bs.activeMoveId === move.id && bs.stage === "ACTIVE") left = t;
+    }
+    if (left < 0) return null;
+    const shots = new Set<number>();
+    run(sim, move.activeTicks + 90, null, () => {
+      p.hp = p.maxHp;
+      for (const b of sim.getSnapshot().projectiles) if (b.kind === "BOSS_BOLT") shots.add(b.id);
+    });
+    const boss = sim.getBoss()!;
+    return { left, gap: Math.hypot(p.x - boss.x, p.y - boss.y), shots: shots.size };
+  };
+  const away = breakAway(150);
+  assert(away !== null && away.left >= ticks, "The Siphon must break away, and only after its full wind-up");
+  assert(away!.gap > spec.coveringFire!.minRangePx, `Breaking away must open a gap the guns can use, got ${away!.gap.toFixed(0)}px`);
+  assert(away!.shots >= 2, `The guns must cover the new position, got ${away!.shots} shots`);
+  assert(breakAway(radiusPx + 200) === null, "The Siphon must not flee from hunters who stay away");
+  assert(breakAway(150, true) === null, "A broken clamp must stop the breakaway");
+}
+
 function checkPools(): void {
   const pools = (difficulty: BossDifficulty): ArenaSimulation => {
     const sim = fight("SIEGE_SIPHON", difficulty);
@@ -215,6 +250,7 @@ function checkGrabsPull(): void {
 
 export function runBossPatternChecks(): void {
   runCheck("Covering fire: only at range, and silenced with the battery", checkCoveringFire);
+  runCheck("Siphon breaks away from a crowd, covers its arrival, and a broken clamp stops it", checkBreakaway);
   runCheck("Thermal pools: only from Hard, they hurt, and they cool down", checkPools);
   runCheck("Caldera Eruption: the cool ring is safe, thresholds fire once", checkEruption);
   runCheck("Prowl: the Angler keeps circling and beaches after a lunge", checkProwl);

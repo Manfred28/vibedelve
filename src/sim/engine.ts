@@ -246,6 +246,7 @@ export class ArenaSimulation {
   /** @internal */ bossProwlSide = 1;
   /** @internal */ bossProwlTurnTicks = 120;
   /** @internal */ bossFireCooldownTicks = 60;
+  /** @internal */ bossArrivalBurstsLeft = 0;
   /** @internal */ bossComboCooldownTicks = 0;
   /** @internal */ queuedBossMoveId: string | null = null;
   /** @internal */ threatByPlayerId = new Map<number, number>();
@@ -600,6 +601,7 @@ export class ArenaSimulation {
       challengeTicks: 0,
       seabedHazards: [],
       fireWindupTicks: 0,
+      crowdedFrac: 0,
       rimCreepPx: 0,
     };
 

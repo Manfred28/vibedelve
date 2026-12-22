@@ -178,6 +178,12 @@ export function drawSiegeSiphonBoss(
           c.lineTo(br * 1.1, 0);
           c.lineTo(br * 0.72, 12);
           c.stroke();
+          // The clamp winds up the longer hunters stay close; full means it is about to leave
+          c.strokeStyle = bossState.crowdedFrac >= 1 ? "#ffffff" : "#99f6e4";
+          c.lineWidth = 5;
+          c.beginPath();
+          c.arc(0, 0, br * 0.62, -Math.PI / 2, -Math.PI / 2 + bossState.crowdedFrac * Math.PI * 2);
+          c.stroke();
         }
       });
     }

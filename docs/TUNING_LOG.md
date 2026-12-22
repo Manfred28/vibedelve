@@ -282,3 +282,14 @@ Measured with the realistic bot at Expected gear on 10 tuning seeds, then confir
 
 ### V2 Phase 7 — Sweep
 - Recoil Spitter glob damage `14.5` → `18`. On Nightmare the Bastion bot ran out of time with it on every boss, and Lancer won the crab `2/10`. At `18` Lancer wins `4/6` to `6/6` on all three bosses, Bastion `6/6` on the crab and `5/6` on the Angler. Bastion still never beats the Siphon with it; `21` did not change that.
+
+### After V2 — Siphon breakaway
+Pylon Relocate was a random pick, so the Siphon left at moments unrelated to what the player did, and often only a short way: a melee player was barely shot at (Bastion met about 1 bolt per Normal fight and spent 4% of it at range).
+
+- Relocate is no longer picked at random. It fires after `360` ticks of hunters within `260px` (`480` on Hard and Nightmare). It goes to one of the two farthest pylons instead of always the farthest.
+- The jump lasts `18` → `26` ticks and is paced to land on the pylon. At a fixed 1150 px/s it could stop short.
+- Two quick bursts cover the landing (`arrivalBursts`).
+- Solo HP `3100` → `2450`, multipliers `2.2 / 3.0` → `2.2 / 3.3`, to pay for the time spent chasing. An earlier step, `2700` with `2.0 / 2.7`, failed the gate: Lancer Nightmare took `160s`, under the `170s` floor.
+- Blister Pop and Thermal Vent damage `24%` → `20%`. They caused most of Bastion's losses on Hard and Nightmare, and Lancer dodges both.
+- Gap after a jump: Normal Bastion `313` → `542` px, Lancer `434` → `684` px. Time to close: `0.7–1.1s` → `1.6–2.1s` on Normal, up to `4s` for Bastion on Hard.
+- Result: `8–10` wins of 10 for each class on every tier, tuning and holdout. Full gate passes.
