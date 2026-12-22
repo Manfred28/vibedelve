@@ -132,6 +132,7 @@ export function useGameInput(options: GameInputOptions) {
       if (isNew("pause")) onCommand?.("PAUSE");
       if (isHoldToggled ? isNew("inspect") : pad.inspect !== Boolean(before?.inspect)) {
         inspectRef.current = isHoldToggled ? !inspectRef.current : pad.inspect;
+        learn("INSPECT");
       }
       syncInput();
       if (hunter) {
@@ -186,6 +187,7 @@ export function useGameInput(options: GameInputOptions) {
       }
       if (e.code === "KeyF") {
         inspectRef.current = isHoldToggled ? !inspectRef.current : true;
+        learn("INSPECT");
         return;
       }
       if (command && onCommand?.(command)) return;

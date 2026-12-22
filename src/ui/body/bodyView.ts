@@ -30,7 +30,7 @@ import type {
 import { learn } from "../hints.ts";
 import type { UiCommand } from "../useGameInput.ts";
 import { makeModel } from "./bodyArt.ts";
-import { drawBodyView } from "./bodyDraw.ts";
+import { drawBodyView, type BodyHints } from "./bodyDraw.ts";
 import {
   canWear,
   getGrowth,
@@ -647,7 +647,7 @@ export class BodyView {
     if (this.isOpen && this.isHolding) this.stepHold(dt);
   }
 
-  draw(ctx: CanvasRenderingContext2D, origin: BodyOrigin, isInspecting: boolean, hints: { inside: string | null; pullBack: string | null }): void {
+  draw(ctx: CanvasRenderingContext2D, origin: BodyOrigin, isInspecting: boolean, hints: BodyHints): void {
     if (this.shown > 0) drawBodyView(ctx, this, origin, isInspecting, hints);
   }
 }

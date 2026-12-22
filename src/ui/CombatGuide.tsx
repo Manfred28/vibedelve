@@ -71,7 +71,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     lookFor:
       "In co-op, green circles with arrows pointing in want both of you inside. Circles with arrows pointing out want you apart. Alone, these attacks show the orange mark instead: leave. Purple edges with teeth are not a warning: that ground hurts for as long as it is there.",
     howToUse:
-      "On Hard and Nightmare some attacks lead straight into another. Its health line flashes twice to warn you, so wait before you strike back.",
+      "On Hard and Nightmare some attacks lead straight into another. A white arc over it flashes twice to warn you, so wait before you strike back.",
     stats: `Warning: at least ${ms(SIM_CONFIG.bossMinTellNormalTicks)}ms, on Nightmare ${ms(SIM_CONFIG.bossMinTellNightmareTicks)}ms · Quick hits inside a string: ${ms(QUICKEST_BEAT_TICKS)}ms`,
   },
   {
@@ -86,7 +86,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
   {
     id: "stagger",
     title: "Weak Points, Parts and Stagger",
-    summary: `The front of a boss is armored and its rear is soft. Hits on the rear, broken parts, perfect parries and heavy weapons light the beads inside its health line. When all are lit the boss topples for ${sec(SIM_CONFIG.bossStaggerToppleTicks, 1)}s and takes far more damage. Every topple makes the next one harder to reach.`,
+    summary: `The front of a boss is armored and its rear is soft. Hits on the rear, broken parts, perfect parries and heavy weapons fill the Topple bar under its health. When it is full the boss topples for ${sec(SIM_CONFIG.bossStaggerToppleTicks, 1)}s and takes far more damage. Every topple makes the next one harder to reach.`,
     lookFor: "The bright arc at the rear, the rings around breakable parts, and a boss lying on its back.",
     howToUse: `Breaking a part takes one of the boss's attacks away until it regrows after ${REGROW_SEC}s. Save your abilities for a topple.`,
     stats: `Rear up to ${BEST_REAR_MULT}x damage · Topple up to ${BEST_TOPPLE_MULT}x`,

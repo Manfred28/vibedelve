@@ -2,7 +2,7 @@
 import { BINDING_LABELS, type InputDevice } from "./slotLabels.ts";
 import type { SlotBinding } from "../sim/types.ts";
 
-export type HintId = SlotBinding | "DASH" | "BODY" | "PULL_BACK" | "INSIDE";
+export type HintId = SlotBinding | "DASH" | "BODY" | "PULL_BACK" | "INSIDE" | "INSPECT";
 
 const STORAGE_KEY = "abyssal_hunter_keys_learned";
 
@@ -35,6 +35,7 @@ const OTHER_KEYS: Readonly<Record<Exclude<HintId, SlotBinding>, readonly [keyboa
   BODY: ["Tab", "Y"],
   PULL_BACK: ["Space", "A"],
   INSIDE: ["J", "RT"],
+  INSPECT: ["F", "X"],
 };
 
 export function getKeyLabel(id: HintId, device: InputDevice): string {

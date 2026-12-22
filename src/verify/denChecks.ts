@@ -16,46 +16,42 @@ function enter(body: CoreBodyPlanId, step: number, at: { x: number; y: number })
 }
 
 export function runDenChecks(): void {
-  runCheck("Den: a gate opens with its hunt, and gets a crack once it is beaten", () => {
+  runCheck("Den: a gate opens with its hunt", () => {
     for (let step = 0; step <= LINEAR_HUNT_STEPS.length; step++) {
       const { gates, water } = createDenPlan(step);
       gates.forEach((gate, i) => {
         assert(gate.isOpen === i <= step, `Gate ${gate.id} at step ${step}`);
-        assert(Boolean(gate.crack) === i < step, `Crack of ${gate.id} at step ${step}`);
         const isWater = getWaterDepth(water, gate.x + gate.side * 60, gate.y) > 40;
         assert(isWater === gate.isOpen, `The water behind ${gate.id} at step ${step}`);
       });
     }
   });
 
-  runCheck("Den: both classes reach and enter every open gate and crack in time", () => {
+  runCheck("Den: both classes reach and enter every open gate in time", () => {
     const last = LINEAR_HUNT_STEPS.length;
     for (const body of ALL_CORE_BODY_PLAN_IDS) {
       for (const gate of createDenPlan(last).gates) {
-        for (const door of [gate, gate.crack!]) {
-          const sim = enter(body, last, DEN_CONFIG.start);
-          const { plan } = sim.den!;
-          let entered = getGateEntered(plan, sim.getPlayer());
-          let ticks = 0;
-          while (!entered && ticks < GATE_TIME_LIMIT_SEC * SIM_CONFIG.tickRate) {
-            const p = sim.getPlayer();
-            const left = door.y - p.y;
-            const isLevel = Math.abs(left) < 30;
-            sim.step({
-              ...NEUTRAL_INPUT,
-              scheme: "KEYBOARD",
-              moveX: isLevel ? gate.side : p.y > 300 && left < 260 ? gate.side * 0.6 : Math.max(-1, Math.min(1, -p.x / 40)),
-              moveY: Math.max(-1, Math.min(1, left / 60)),
-              // A step too late is not back in time for the gate
-              dash: (left > 1000 || (isLevel && (p.x - gate.x) * gate.side > -45)) && ticks % 12 < 3,
-            });
-            entered = getGateEntered(plan, sim.getPlayer());
-            ticks++;
-          }
-          assert(entered !== null && entered.gate.id === gate.id, `${body} did not get into ${gate.id} in ${GATE_TIME_LIMIT_SEC}s`);
-          assert(entered?.isShortWay === (door !== gate), `${body} took the wrong way into ${gate.id}`);
-          assert(getGateNear(plan, sim.getPlayer())?.id === gate.id, `${gate.id} is not the nearest gate`);
+        const sim = enter(body, last, DEN_CONFIG.start);
+        const { plan } = sim.den!;
+        let entered = getGateEntered(plan, sim.getPlayer());
+        let ticks = 0;
+        while (!entered && ticks < GATE_TIME_LIMIT_SEC * SIM_CONFIG.tickRate) {
+          const p = sim.getPlayer();
+          const left = gate.y - p.y;
+          const isLevel = Math.abs(left) < 30;
+          sim.step({
+            ...NEUTRAL_INPUT,
+            scheme: "KEYBOARD",
+            moveX: isLevel ? gate.side : p.y > 300 && left < 260 ? gate.side * 0.6 : Math.max(-1, Math.min(1, -p.x / 40)),
+            moveY: Math.max(-1, Math.min(1, left / 60)),
+            // A step too late is not back in time for the gate
+            dash: (left > 1000 || (isLevel && (p.x - gate.x) * gate.side > -45)) && ticks % 12 < 3,
+          });
+          entered = getGateEntered(plan, sim.getPlayer());
+          ticks++;
         }
+        assert(entered !== null && entered.id === gate.id, `${body} did not get into ${gate.id} in ${GATE_TIME_LIMIT_SEC}s`);
+        assert(getGateNear(plan, sim.getPlayer())?.id === gate.id, `${gate.id} is not the nearest gate`);
       }
     }
   });

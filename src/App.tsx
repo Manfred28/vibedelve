@@ -30,6 +30,7 @@ import type { WaterViewProps } from "./ui/useWaterView.ts";
 
 const CONTROL_SCHEME_KEY = "abyssal_hunter_control_scheme";
 const HOLD_TOGGLE_KEY = "abyssal_hunter_hold_toggle";
+const SKIP_WAY_KEY = "abyssal_hunter_skip_way";
 const NAME_KEY = "abyssal_hunter_name";
 /** How far in front of a gate a lost hunt lets you out. */
 const GATE_ENTRY_PX = 150;
@@ -101,6 +102,7 @@ export function App() {
   const [settings, setSettings] = useState<GameSettings>(() => ({
     controlScheme: loadControlScheme(),
     isHoldToggled: readStored(HOLD_TOGGLE_KEY) === "1",
+    isWaySkipped: readStored(SKIP_WAY_KEY) === "1",
   }));
   const [volume, setVolume] = useState(() => (soundEngine.isMuted() ? 0 : soundEngine.getVolume()));
   const [playerName, setPlayerName] = useState(() => readStored(NAME_KEY) ?? "");
@@ -172,7 +174,7 @@ export function App() {
     onGateDash: (msg) => {
       if (placeRef.current.kind !== "DEN" || denPositionRef.current?.gateId !== msg.gateId) return;
       const gate = createDenPlan(profileRef.current.progressionStep).gates.find((g) => g.id === msg.gateId);
-      if (gate?.isOpen) enterGate(gate, msg.isShortWay && gate.crack !== null);
+      if (gate?.isOpen) enterGate(gate);
     },
     onHuntCalledOff: () => {
       const { current } = placeRef;
@@ -182,11 +184,11 @@ export function App() {
   });
   const { friend, room } = coop;
 
-  const enterGate = (gate: DenGate, isShortWay: boolean): void => {
+  const enterGate = (gate: DenGate): void => {
     const { bossId, difficulty } = gate;
     const net = coop.netRef.current;
     if (room?.isGuest && friend) {
-      net?.sendControl({ type: "gateDash", gateId: gate.id, isShortWay }, friend.peerId);
+      net?.sendControl({ type: "gateDash", gateId: gate.id }, friend.peerId);
       return;
     }
     const cur = profileRef.current;
@@ -215,7 +217,7 @@ export function App() {
       difficulty,
       seed,
       approach: {
-        key: isShortWay || returnGateId === gate.id ? { ...key, start: "STILL" } : key,
+        key: settings.isWaySkipped || returnGateId === gate.id ? { ...key, start: "STILL" } : key,
         claimedPrizes: cur.claimedPrizes[gate.id] ?? [],
       },
       session,
@@ -277,6 +279,7 @@ export function App() {
     setSettings(next);
     store(CONTROL_SCHEME_KEY, next.controlScheme);
     store(HOLD_TOGGLE_KEY, next.isHoldToggled ? "1" : "0");
+    store(SKIP_WAY_KEY, next.isWaySkipped ? "1" : "0");
   };
 
   const handlePanelCommand = (command: UiCommand): void => {

@@ -1,8 +1,8 @@
 # V2 phase 10: One water (the new UI)
 
 ## Built
-- **The den** replaces the hub: a cave you swim in, with trophies, a dummy that hits back, a conch that calls a friend, and a gate for every hunt in the shaft below. Closed gates are overgrown. A crack beside a beaten gate is the short way.
-- **The fight view:** health, dashes, topple beads and part damage sit on the two bodies. No panels. Holding `F` shows names and numbers.
+- **The den** replaces the hub: a cave you swim in, with trophies, a dummy that hits back, a conch that calls a friend, and a gate for every hunt in the shaft below. Closed gates are overgrown.
+- **The fight view:** plain health bars in fixed places. Dashes, wounds and part damage sit on the bodies. Holding `F` shows numbers.
 - **The carcass:** loot is torn out in at most three strikes, and only then the way home opens, for each hunter on their own.
 - **The body view** (`Tab`): wearing, building and upgrading organs, all organs of both classes, Essence and skills.
 - **Defeat** ends in front of the gate you came through, without a screen in between.
@@ -23,12 +23,17 @@
 - New profiles started with the sound at zero, because a missing setting was read as 0. Fixed.
 - Downed hunters get up when the boss dies, so that they can collect their loot.
 
+## After the first playtest
+- Health drawn as curved lines on the bodies, and toppling as beads, was confusing. Both are plain bars again.
+- `F` was unclear. Gates and the body view now say "F: details".
+- The short way past the elites is no longer in the den. It is a testing setting in the pause panel.
+
 ## Verification
 - Typecheck, build, all contract checks and the balance gate pass.
 - Played in the browser with scripted input: den, gate, way in, fight, kill, carcass, building an organ, way home, defeat and return, pause panel, guide, Bastion with late-game gear, Essence and skills.
 - Co-op with two tabs on one computer: calling, joining, a guest starting a hunt, a kill, and each hunter going home alone.
 
 ## Known issues
-- Nobody has played it yet. The score in `docs/UI_DESIGN.md` needs people.
+- Only the designer has played it. The score in `docs/UI_DESIGN.md` needs people.
 - The gamepad was tested with a simulated one only.
 - Co-op was not tested over a real connection.

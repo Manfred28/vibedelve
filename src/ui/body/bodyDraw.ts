@@ -23,12 +23,19 @@ function fade(mark: Mark | null, id: string, now: number, sec: number): number {
   return mark?.id === id ? clamp(1 - (now - mark.at) / sec, 0, 1) : 0;
 }
 
+export interface BodyHints {
+  inside: string | null;
+  pullBack: string | null;
+  /** The key for numbers and rules. It stays visible here: this is where they matter most. */
+  details: string;
+}
+
 export function drawBodyView(
   ctx: CanvasRenderingContext2D,
   view: BodyView,
   origin: BodyOrigin,
   isInspecting: boolean,
-  hints: { inside: string | null; pullBack: string | null }
+  hints: BodyHints
 ): void {
   const { width, height, unit: u, shown } = view;
   ctx.save();
@@ -38,7 +45,7 @@ export function drawBodyView(
   ctx.fillStyle = water;
   ctx.fillRect(0, 0, width, height);
   if (view.depth < 1) drawOutside(ctx, view, origin, isInspecting, hints);
-  if (view.depth > 0) drawInside(ctx, view, isInspecting);
+  if (view.depth > 0) drawInside(ctx, view, isInspecting, hints.details);
   ctx.restore();
 }
 
@@ -47,7 +54,7 @@ function drawOutside(
   view: BodyView,
   origin: BodyOrigin,
   isInspecting: boolean,
-  hints: { inside: string | null; pullBack: string | null }
+  hints: BodyHints
 ): void {
   const { width, height, unit: u, time, pulled, profile } = view;
   const alpha = view.shown * (1 - view.depth);
@@ -77,7 +84,7 @@ function drawOutside(
     if (hints.inside && pulled < 0.05 && view.hasInsideNews()) say(ctx, hints.inside, width / 2, height / 2 + 6 + bob, { size: 20 });
     else if (hints.pullBack) say(ctx, hints.pullBack, width / 2, height - 34 * u - 8 + bob, { size: 18 });
   }
-  if (focused && alpha > 0.8 && !view.drag) sayAbout(ctx, view, focused, isInspecting);
+  if (focused && alpha > 0.8 && !view.drag) sayAbout(ctx, view, focused, isInspecting, hints.details);
   ctx.restore();
 }
 
@@ -370,7 +377,7 @@ function drawMotes(ctx: CanvasRenderingContext2D, view: BodyView): void {
   }
 }
 
-function sayAbout(ctx: CanvasRenderingContext2D, view: BodyView, t: Thing, isInspecting: boolean): void {
+function sayAbout(ctx: CanvasRenderingContext2D, view: BodyView, t: Thing, isInspecting: boolean, detailsKey: string): void {
   const { width, height, unit: u } = view;
   const { name, near, details } = describeThing(t, view.profile, view.body, view.melted);
   let below = 108;
@@ -393,8 +400,8 @@ function sayAbout(ctx: CanvasRenderingContext2D, view: BodyView, t: Thing, isIns
   }
   const lift = isAbove && isInspecting ? 96 : 0;
   const x = clamp(t.x, margin, width - margin);
-  const y = clamp(t.y + (isAbove ? -below : below) * u - lift, 26, height - (isInspecting ? 150 : 44));
-  sayThing(ctx, { name, near, details }, x, y, width, isInspecting);
+  const y = clamp(t.y + (isAbove ? -below : below) * u - lift, 26, height - (isInspecting ? 150 : 66));
+  sayThing(ctx, { name, near, details }, x, y, width, isInspecting, detailsKey);
 }
 
 function sayThing(
@@ -403,16 +410,20 @@ function sayThing(
   x: number,
   y: number,
   width: number,
-  isInspecting: boolean
+  isInspecting: boolean,
+  detailsKey: string
 ): void {
   say(ctx, words.name, x, y, { size: 21, weight: 700 });
   if (isInspecting) sayWrapped(ctx, words.details, clamp(x, 190, width - 190), y + 27, 350);
-  else say(ctx, words.near, x, y + 26, { size: 17 });
+  else {
+    say(ctx, words.near, x, y + 26, { size: 17 });
+    say(ctx, `${detailsKey}: details`, x, y + (words.near ? 50 : 26), { size: 14, alpha: 0.7 });
+  }
 }
 
 // ---------- inside ----------
 
-function drawInside(ctx: CanvasRenderingContext2D, view: BodyView, isInspecting: boolean): void {
+function drawInside(ctx: CanvasRenderingContext2D, view: BodyView, isInspecting: boolean, detailsKey: string): void {
   const { width, height, unit: u, time, depth, profile, body } = view;
   const alpha = view.shown * depth;
   const things = view.getInside();
@@ -454,8 +465,8 @@ function drawInside(ctx: CanvasRenderingContext2D, view: BodyView, isInspecting:
 
   if (focused && alpha > 0.8) {
     const below = { gland: 76, node: 70, knot: 40, skin: 30, light: 88 }[focused.kind as "gland" | "node" | "knot" | "skin" | "light"];
-    const y = Math.min(focused.y + below * u, height - (isInspecting ? 150 : 44));
-    sayThing(ctx, describeThing(focused, profile, body, view.melted), clamp(focused.x, 180, width - 180), y, width, isInspecting);
+    const y = Math.min(focused.y + below * u, height - (isInspecting ? 150 : 66));
+    sayThing(ctx, describeThing(focused, profile, body, view.melted), clamp(focused.x, 180, width - 180), y, width, isInspecting, detailsKey);
   } else if (alpha > 0.8) {
     say(ctx, `${unspent}`, light.x, light.y + 84 * u, { size: 22, weight: 700 });
   }

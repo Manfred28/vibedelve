@@ -1,6 +1,6 @@
 /**
- * Everything the player needs in a fight, drawn on the bodies (docs/UI_DESIGN.md, "The fight view").
- * Your line is whole and pale and never turns with you. The boss's line is violet and cut into tenths.
+ * What the player needs in a fight (docs/UI_DESIGN.md, "The fight view"): plain health bars in fixed places,
+ * dashes and wounds on the body.
  */
 import { CORE_BODY_PLANS, ECONOMY_CONFIG, ORGAN_SPECS } from "../config.ts";
 import { getCurrentBossSpec } from "../sim/bosses/tiers.ts";
@@ -13,14 +13,17 @@ import { say, sayWrapped } from "./waterText.ts";
 
 const TAU = Math.PI * 2;
 const PALE = "#eef9fd";
-const VIOLET = "#c9b8f5";
 const TRACK = "rgba(2, 9, 15, 0.78)";
-/** Below this share of health the line beats and you hear it. */
+const MY_HEALTH = "#22d3ee";
+const FRIEND_HEALTH = "#34d399";
+const BOSS_HEALTH = "#f43f5e";
+const TOPPLE = "#b9cfda";
+const BAR_MARGIN = 28;
+/** Below this share of health the bar beats and you hear it. */
 const LOW_HP_FRAC = 0.3;
 const LAG_HOLD_SEC = 0.45;
 const BREAK_POP_SEC = 1.8;
 const CALL_SEC = 0.9;
-const STAGGER_BEADS = 12;
 
 /** Where wounds open on the body, in core radii, and below which share of health. */
 const WOUNDS: ReadonlyArray<{ below: number; path: readonly number[] }> = [
@@ -56,8 +59,6 @@ export class FightReadout {
   private readonly breaks = new Map<string, { count: number; at: number }>();
   private beatIn = 0;
   private callAt = -99;
-  /** The boss's line has moved to the lower side, out of your way. */
-  private isUnder = false;
 
   update(snap: SimSnapshot, localId: number, dt: number, onHeartbeat: () => void): void {
     this.time += dt;
@@ -85,16 +86,10 @@ export class FightReadout {
         onHeartbeat();
       }
     }
-    const boss = snap.creatures.find((c) => c.isBoss && c.alive);
-    if (!boss) return;
-    const dy = me.y - boss.y;
-    const isNear = Math.hypot(me.x - boss.x, dy) < boss.coreRadius + 150;
-    if (isNear && dy < -boss.coreRadius * 0.45) this.isUnder = true;
-    else if (!isNear || dy > boss.coreRadius * 0.45) this.isUnder = false;
   }
 
   noteCue(cue: SimEventCue): void {
-    // The boss calling out: another attack follows, or it changes form. Its line flashes twice
+    // The boss calling out: another attack follows, or it changes form. An arc over it flashes twice
     if (cue.kind === "CALLOUT") this.callAt = this.time;
   }
 
@@ -107,13 +102,16 @@ export class FightReadout {
     });
     const me = snap.creatures.find((c) => c.id === view.localId);
     const boss = snap.creatures.find((c) => c.isBoss && c.alive);
-    if (boss && snap.boss) this.drawBoss(ctx, boss, snap.boss, at(boss.x, boss.y), z);
-    for (const c of snap.creatures) {
-      if (c.isPlayer && c.alive && c.id !== view.localId) this.drawHunter(ctx, c, at(c.x, c.y), z, false);
+    for (const c of snap.creatures) if (c.isPlayer && c.alive) this.drawOnBody(ctx, c, at(c.x, c.y), z, c.id === view.localId);
+    if (boss && snap.boss) {
+      const p = at(boss.x, boss.y);
+      this.drawCall(ctx, boss, p, z);
+      if (snap.boss.bossId !== "TRAINING_DUMMY") this.drawBreaks(ctx, boss, snap.boss, p, z);
+      this.drawBossBar(ctx, boss, snap.boss, view);
     }
+    this.drawHunterBars(ctx, snap, view);
     if (!me?.alive) return;
     const here = at(me.x, me.y);
-    this.drawHunter(ctx, me, here, z, true);
     if (view.isInspecting) this.drawDetails(ctx, snap, me, boss, at, z, view);
     else if (!me.downed) this.drawKeys(ctx, me, here, at, z, view);
   }
@@ -144,76 +142,65 @@ export class FightReadout {
     z: number,
     view: ReadoutView
   ): void {
-    const { width, height } = view;
     const here = at(me.x, me.y);
-    const y = Math.min(here.y + (me.coreRadius + 84) * z, height - 110);
-    say(ctx, `${Math.ceil(me.hp)} of ${Math.round(me.maxHp)} health`, here.x, y, { size: 18, weight: 700 });
     const organs = CORE_BODY_PLANS[me.coreBodyPlan].hardpoints.flatMap((slot) => {
       const organ = me.organs.find((o) => o.node.nodeId === slot.slotId);
       return organ ? [`${view.getKey(slot.binding)} ${ORGAN_SPECS[organ.node.organId].name}`] : [];
     });
-    sayWrapped(ctx, [...organs, ...getSkillState(me)].join(", "), here.x, y + 26, 340, 15);
-    const state = snap.boss;
-    if (!boss || !state) return;
-    const spec = getCurrentBossSpec(state);
-    const modifier = state.modifier && getModifierSpec(state.bossId, state.modifier.id);
-    const b = at(boss.x, boss.y);
-    const bx = clamp(b.x, 190, width - 190);
-    let by = clamp(b.y - (boss.coreRadius + 130) * z, 36, height - 150);
-    // The two must not write over each other when they fight up close
-    if (Math.abs(bx - here.x) < 340 && by > y - 90 && by < y + 80) by = Math.max(36, here.y - (me.coreRadius + 130) * z);
-    say(ctx, spec.name, bx, by, { size: 20, weight: 700 });
-    const lines = [
-      `${Math.ceil(boss.hp)} of ${Math.round(boss.maxHp)} health.`,
-      `Topples at ${Math.round(state.maxStagger)}, now ${Math.round(state.stagger)}.`,
-      modifier ? `${modifier.name}: ${modifier.hint}` : "",
-    ];
-    sayWrapped(ctx, lines.join(" "), bx, by + 25, 350, 15);
+    const y = Math.min(here.y + (me.coreRadius + 76) * z, view.height - 110);
+    sayWrapped(ctx, [...organs, ...getSkillState(me)].join(", "), here.x, y, 340, 15);
+    const modifier = boss && snap.boss?.modifier && getModifierSpec(snap.boss.bossId, snap.boss.modifier.id);
+    if (modifier) sayWrapped(ctx, `${modifier.name}: ${modifier.hint}`, view.width / 2, 106, 420, 15);
   }
 
-  private drawHunter(ctx: CanvasRenderingContext2D, c: CreatureEntity, p: Point, z: number, isMine: boolean): void {
-    const r = (c.coreRadius + 36) * z;
-    const at = (frac: number): number => lerp(2.62, 0.52, frac);
-    const hp = clamp(c.hp / c.maxHp, 0, 1);
-    const isLow = hp < LOW_HP_FRAC && !c.downed;
-    const width = (isMine ? 6.5 : 4) * z * (isLow ? 1.12 + Math.sin(this.time * 9) * 0.28 : 1);
+  /** The boss at the top, always in the same place. */
+  private drawBossBar(ctx: CanvasRenderingContext2D, boss: CreatureEntity, state: BossRuntimeState, view: ReadoutView): void {
+    const spec = getCurrentBossSpec(state);
+    const w = Math.min(540, view.width - 2 * BAR_MARGIN);
+    const x = (view.width - w) / 2;
+    const modifier = state.modifier && getModifierSpec(state.bossId, state.modifier.id);
+    const title = modifier ? `${spec.name}: ${modifier.name}` : spec.name;
+    say(ctx, view.isInspecting ? `${title}, ${Math.ceil(boss.hp)} of ${Math.round(boss.maxHp)}` : title, view.width / 2, 26, { size: 18, weight: 700 });
+    drawBar(ctx, x, 42, w, 14, boss.hp / boss.maxHp, BOSS_HEALTH, (this.lag.get(boss.id)?.shown ?? boss.hp) / boss.maxHp);
+    if (spec.phase2HpFrac > 0 && state.phase === 1) drawMark(ctx, x + w * spec.phase2HpFrac, 42, 14);
+    const isDown = state.staggeredTicks > 0;
+    const isBlinking = isDown && Math.sin(this.time * 14) > 0;
+    const label = view.isInspecting && !isDown ? `Topple, ${Math.round(state.stagger)} of ${Math.round(state.maxStagger)}` : isDown ? "Toppled" : "Topple";
+    drawBar(ctx, x, 63, w, 7, isDown ? 1 : state.stagger / state.maxStagger, isBlinking ? "#ffffff" : TOPPLE);
+    say(ctx, label, view.width / 2, 84, { size: 14, alpha: 0.9 });
+  }
+
+  /** You at the bottom left, a friend above you. */
+  private drawHunterBars(ctx: CanvasRenderingContext2D, snap: SimSnapshot, view: ReadoutView): void {
+    const w = Math.min(300, view.width - 2 * BAR_MARGIN);
+    let y = view.height - BAR_MARGIN - 16;
+    const mine = snap.creatures.find((c) => c.id === view.localId);
+    if (mine) {
+      const hp = clamp(mine.hp / mine.maxHp, 0, 1);
+      const isLow = hp < LOW_HP_FRAC && !mine.downed;
+      const beat = isLow ? 0.72 + Math.sin(this.time * 9) * 0.28 : 1;
+      const lag = (this.lag.get(mine.id)?.shown ?? mine.hp) / mine.maxHp;
+      drawBar(ctx, BAR_MARGIN, y, w, 16, hp, MY_HEALTH, mine.rallyHp > 0 ? hp : lag, beat);
+      // Health you can still win back
+      if (mine.rallyHp > 0) fillPart(ctx, BAR_MARGIN, y, w, 16, hp, clamp(hp + mine.rallyHp / mine.maxHp, 0, 1), "rgba(203, 213, 225, 0.75)");
+      drawMark(ctx, BAR_MARGIN + w * LOW_HP_FRAC, y, 16);
+      const lives = mine.selfRevivesRemaining ?? 0;
+      for (let i = 0; i < lives; i++) drawHeart(ctx, BAR_MARGIN + w + 22 + i * 26, y + 8);
+      if (view.isInspecting) say(ctx, `${Math.ceil(mine.hp)} of ${Math.round(mine.maxHp)} health`, BAR_MARGIN + w / 2, y - 16, { size: 16 });
+      y -= view.isInspecting ? 58 : 36;
+    }
+    for (const c of snap.creatures) {
+      if (!c.isPlayer || c.id === view.localId || !c.alive) continue;
+      drawBar(ctx, BAR_MARGIN, y, w * 0.7, 9, c.hp / c.maxHp, FRIEND_HEALTH, (this.lag.get(c.id)?.shown ?? c.hp) / c.maxHp);
+      y -= 24;
+    }
+  }
+
+  private drawOnBody(ctx: CanvasRenderingContext2D, c: CreatureEntity, p: Point, z: number, isMine: boolean): void {
     ctx.save();
     ctx.translate(p.x, p.y);
-    ctx.lineCap = "round";
-    ctx.globalAlpha = isMine ? 1 : 0.8;
-    const arc = (from: number, to: number, color: string, w: number): void => {
-      if (to - from < 0.004) return;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = w;
-      ctx.beginPath();
-      ctx.arc(0, 0, r, at(from), at(to), true);
-      ctx.stroke();
-    };
-    arc(0, 1, TRACK, width + 5 * z);
-    ctx.lineCap = "butt";
-    if (c.rallyHp > 0) {
-      ctx.setLineDash([3.5 * z, 3.5 * z]);
-      arc(hp, clamp(hp + c.rallyHp / c.maxHp, 0, 1), "rgba(238, 249, 253, 0.85)", width);
-      ctx.setLineDash([]);
-    } else {
-      arc(hp, clamp((this.lag.get(c.id)?.shown ?? c.hp) / c.maxHp, 0, 1), "rgba(238, 249, 253, 0.38)", width);
-    }
-    arc(0, hp, PALE, width);
-
-    const mark = at(LOW_HP_FRAC);
-    ctx.strokeStyle = TRACK;
-    ctx.lineWidth = 2.5 * z;
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(mark) * (r - width), Math.sin(mark) * (r - width));
-    ctx.lineTo(Math.cos(mark) * (r + width), Math.sin(mark) * (r + width));
-    ctx.stroke();
-
-    if (isMine) {
-      this.drawFins(ctx, c, r, z);
-      this.drawSecondLives(ctx, c, r, at(0), z);
-    }
-    ctx.globalAlpha = 1;
-    drawWounds(ctx, c, hp, z);
+    if (isMine) this.drawFins(ctx, c, (c.coreRadius + 26) * z, z);
+    drawWounds(ctx, c, clamp(c.hp / c.maxHp, 0, 1), z);
     ctx.restore();
   }
 
@@ -258,85 +245,18 @@ export class FightReadout {
     }
   }
 
-  /** A small light at the empty end of the line for each time you can still get up by yourself. */
-  private drawSecondLives(ctx: CanvasRenderingContext2D, c: CreatureEntity, r: number, end: number, z: number): void {
-    for (let i = 0; i < (c.selfRevivesRemaining ?? 0); i++) {
-      const angle = end + 0.17 + i * 0.14;
-      const x = Math.cos(angle) * r;
-      const y = Math.sin(angle) * r;
-      for (const [radius, color] of [[7, TRACK], [4 + Math.sin(this.time * 2) * 0.5, PALE]] as const) {
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.arc(x, y, radius * z, 0, TAU);
-        ctx.fill();
-      }
-    }
-  }
-
-  /** Health over the shell, and beads inside it that show how close it is to toppling. */
-  private drawBoss(ctx: CanvasRenderingContext2D, boss: CreatureEntity, state: BossRuntimeState, p: Point, z: number): void {
-    const isUnder = this.isUnder;
-    const r = (boss.coreRadius + 40) * z;
-    const from = isUnder ? Math.PI * 0.8 : Math.PI * 1.2;
-    const to = isUnder ? Math.PI * 0.2 : Math.PI * 1.8;
-    const at = (frac: number): number => lerp(from, to, frac);
-    const hp = clamp(boss.hp / boss.maxHp, 0, 1);
-    const w = 7 * z;
-    const calledFor = this.time - this.callAt;
-    const isCalling = calledFor < CALL_SEC && Math.floor((calledFor / CALL_SEC) * 4) % 2 === 0;
+  /** The boss calls: this has to show where you look, so it is on the boss and not on its bar. */
+  private drawCall(ctx: CanvasRenderingContext2D, boss: CreatureEntity, p: Point, z: number): void {
+    const age = this.time - this.callAt;
+    if (age >= CALL_SEC || Math.floor((age / CALL_SEC) * 4) % 2 !== 0) return;
     ctx.save();
-    ctx.translate(p.x, p.y);
-    const arc = (a: number, b: number, color: string, lineWidth: number): void => {
-      if (b - a < 0.002) return;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = lineWidth;
-      ctx.beginPath();
-      ctx.arc(0, 0, r, at(a), at(b), isUnder);
-      ctx.stroke();
-    };
-    const tick = (frac: number, inner: number, outer: number, color: string, lineWidth: number): void => {
-      const angle = at(frac);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = lineWidth;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(angle) * (r - inner), Math.sin(angle) * (r - inner));
-      ctx.lineTo(Math.cos(angle) * (r + outer), Math.sin(angle) * (r + outer));
-      ctx.stroke();
-    };
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.lineWidth = 12 * z;
     ctx.lineCap = "round";
-    arc(0, 1, TRACK, w + 5 * z);
-    if (isCalling) arc(0, 1, "rgba(255, 255, 255, 0.9)", w + 8 * z);
-    ctx.lineCap = "butt";
-    arc(hp, clamp((this.lag.get(boss.id)?.shown ?? boss.hp) / boss.maxHp, 0, 1), "rgba(201, 184, 245, 0.4)", w);
-    arc(0, hp, VIOLET, w);
-    for (let i = 1; i < 10; i++) tick(i / 10, w / 2, w / 2, TRACK, 1.6 * z);
-    const phaseFrac = getCurrentBossSpec(state).phase2HpFrac;
-    if (phaseFrac > 0 && state.phase === 1) {
-      ctx.lineCap = "round";
-      tick(phaseFrac, w, w * 1.3, TRACK, 7 * z);
-      tick(phaseFrac, w, w * 1.3, VIOLET, 3 * z);
-    }
-
-    const isDown = state.staggeredTicks > 0;
-    const filled = isDown ? 1 : clamp(state.stagger / state.maxStagger, 0, 1);
-    const tremble = !isDown && filled > 0.8 ? Math.sin(this.time * 30) * 1.2 * z : 0;
-    for (let i = 0; i < STAGGER_BEADS; i++) {
-      const angle = at((i + 0.5) / STAGGER_BEADS);
-      const x = Math.cos(angle) * (r - 14 * z) + tremble;
-      const y = Math.sin(angle) * (r - 14 * z);
-      const isOn = (i + 1) / STAGGER_BEADS <= filled + 0.001;
-      const isBlinking = isDown && Math.sin(this.time * 14 + i) > 0;
-      const dot = (radius: number, color: string): void => {
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.arc(x, y, radius * z, 0, TAU);
-        ctx.fill();
-      };
-      dot(isOn ? 4.6 : 2.6, TRACK);
-      dot(isOn ? 3.1 : 1.3, isOn ? (isBlinking ? "#ffffff" : VIOLET) : "rgba(201, 184, 245, 0.45)");
-    }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, (boss.coreRadius + 40) * z, Math.PI * 1.2, Math.PI * 1.8);
+    ctx.stroke();
     ctx.restore();
-    if (state.bossId !== "TRAINING_DUMMY") this.drawBreaks(ctx, boss, state, p, z);
   }
 
   /** Breaking a part shows for a moment how many breaks its rare material still needs. */
@@ -368,6 +288,65 @@ export class FightReadout {
       ctx.restore();
     }
   }
+}
+
+/** A plain bar: track, what was just lost, what is left. */
+function drawBar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  frac: number,
+  color: string,
+  lag = frac,
+  alpha = 1
+): void {
+  const pad = 3;
+  ctx.fillStyle = TRACK;
+  ctx.beginPath();
+  ctx.roundRect(x - pad, y - pad, w + 2 * pad, h + 2 * pad, (h + 2 * pad) / 2);
+  ctx.fill();
+  const left = clamp(frac, 0, 1);
+  fillPart(ctx, x, y, w, h, left, clamp(lag, 0, 1), "rgba(238, 249, 253, 0.6)");
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  fillPart(ctx, x, y, w, h, 0, left, color);
+  ctx.restore();
+}
+
+function fillPart(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, from: number, to: number, color: string): void {
+  if (to - from < 0.002) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, h / 2);
+  ctx.clip();
+  ctx.fillStyle = color;
+  ctx.fillRect(x + w * from, y, w * (to - from), h);
+  ctx.restore();
+}
+
+function drawMark(ctx: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+  ctx.fillStyle = "rgba(2, 9, 15, 0.9)";
+  ctx.fillRect(x - 1.5, y, 3, h);
+}
+
+/** One more time you can get up by yourself. */
+function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.moveTo(0, 8);
+  ctx.bezierCurveTo(-13, -1, -8, -11, 0, -4);
+  ctx.bezierCurveTo(8, -11, 13, -1, 0, 8);
+  ctx.closePath();
+  ctx.lineWidth = 6;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = TRACK;
+  ctx.stroke();
+  ctx.fillStyle = MY_HEALTH;
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawWounds(ctx: CanvasRenderingContext2D, c: CreatureEntity, hp: number, z: number): void {

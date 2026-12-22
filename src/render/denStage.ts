@@ -293,41 +293,8 @@ function drawGate(ctx: CanvasRenderingContext2D, gate: DenGate, look: DenLook): 
       ctx.stroke();
     }
   }
-  if (gate.crack) drawCrack(ctx, gate, time);
   if (open < 1) drawRoots(ctx, gate, 1 - open, time);
   if (look.gateLights?.gateId === gate.id) drawGateLights(ctx, gate, look.gateLights, time);
-}
-
-/** The short way: a crack that breathes in. */
-function drawCrack(ctx: CanvasRenderingContext2D, gate: DenGate, time: number): void {
-  const { side } = gate;
-  const { x, y } = gate.crack!;
-  ctx.save();
-  ctx.translate(x + side * 34, y);
-  ctx.fillStyle = "#030b12";
-  ctx.strokeStyle = "#47707f";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(-side * 46, -36);
-  ctx.lineTo(side * 4, -44);
-  ctx.lineTo(side * 62, -16);
-  ctx.lineTo(side * 74, 8);
-  ctx.lineTo(side * 30, 38);
-  ctx.lineTo(-side * 46, 34);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.strokeStyle = "rgba(190, 234, 245, 0.7)";
-  ctx.lineCap = "round";
-  for (let i = 0; i < 3; i++) {
-    const t = (time * 0.8 + i / 3) % 1;
-    ctx.globalAlpha = Math.sin(t * Math.PI);
-    ctx.beginPath();
-    ctx.moveTo(side * (-70 + t * 100), (i - 1) * 15);
-    ctx.lineTo(side * (-50 + t * 100), (i - 1) * 15);
-    ctx.stroke();
-  }
-  ctx.restore();
 }
 
 /** Overgrown: this hunt is not open yet. */

@@ -56,7 +56,7 @@ interface DenViewProps extends WaterViewProps {
   friendRef: React.RefObject<(DenPosition & { at: number }) | null>;
   onMove: (position: DenPosition) => void;
   onCallFriend: () => void;
-  onEnterGate: (gate: DenGate, isShortWay: boolean) => void;
+  onEnterGate: (gate: DenGate) => void;
 }
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -154,14 +154,14 @@ export const DenView: React.FC<DenViewProps> = (props) => {
       const entered = getGateEntered(plan, sim.getPlayer());
       if (!entered) return;
       const { room, onEnterGate } = propsRef.current;
-      if (room?.friend && getFriendGate() !== entered.gate.id) return;
+      if (room?.friend && getFriendGate() !== entered.id) return;
       if (room?.isGuest) {
         // The host starts the hunt for both
         if (look.time - guestDashAt < GUEST_DASH_AGAIN_SEC) return;
         guestDashAt = look.time;
-        onEnterGate(entered.gate, entered.isShortWay);
+        onEnterGate(entered);
       } else {
-        view.leave(() => propsRef.current.onEnterGate(entered.gate, entered.isShortWay));
+        view.leave(() => propsRef.current.onEnterGate(entered));
       }
     };
 
@@ -276,6 +276,7 @@ export const DenView: React.FC<DenViewProps> = (props) => {
           isFriendHere: friendGate !== null && friendGate === openGate?.id,
           bodyKey: bodyView.isFresh && bodyView.hasNews() ? view.getKey("BODY") : null,
           dashKey: view.getHint("DASH"),
+          inspectKey: view.getHint("INSPECT"),
           moveKeys: view.deviceRef.current === "PAD" ? "Left stick" : "W A S D",
           props: propsRef.current,
         });
@@ -311,6 +312,7 @@ interface WordsScene {
   isFriendHere: boolean;
   bodyKey: string | null;
   dashKey: string | null;
+  inspectKey: string | null;
   moveKeys: string;
   props: DenViewProps;
 }
@@ -375,19 +377,19 @@ function drawGateWords(scene: WordsScene, gate: DenGate): void {
   const isWaiting = Boolean(props.room?.friend) && !scene.isFriendHere;
   const dash = dashKey ? `${dashKey}: dash through` : "Dash through";
   say(ctx, isWaiting ? "Wait for your friend" : dash, x, y + 28, { alpha: 0.9 });
-  if (gate.crack) say(ctx, "Short way", ...toScreen(gate.crack.x + gate.side * 34, gate.crack.y + 60), { size: 16, alpha: 0.85 });
   // A guest hunts in the host's draw, which only the host knows
   const modifier = props.room?.isGuest
     ? undefined
     : drawBossModifier(gate.bossId, getApproachKey(props.profile, gate.bossId, gate.difficulty).index);
   if (!isInspecting) {
     if (modifier) say(ctx, modifier.name, x, y + 54, { size: 16, alpha: 0.85 });
+    if (scene.inspectKey) say(ctx, `${scene.inspectKey}: details`, x, y + (modifier ? 78 : 54), { size: 14, alpha: 0.7 });
     return;
   }
   const parts = spec.breakables.map((b) => b.name).join(" and the ");
   const lines = [
     modifier ? `${modifier.name}: ${modifier.hint}` : `Breaking the ${parts} gives their material.`,
-    props.returnGateId === gate.id ? "This way leads straight back to it." : gate.crack ? "The short way skips the elites and their prizes." : "",
+    props.returnGateId === gate.id ? "This way leads straight back to it." : "",
   ];
   sayWrapped(ctx, lines.join(" "), Math.max(190, Math.min(width - 190, x)), y + 56, 340);
 }

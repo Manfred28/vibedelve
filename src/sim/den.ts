@@ -12,9 +12,9 @@ import type { ArenaCurrentLane, BossDifficulty, BossRuntimeState, CreatureEntity
 const HALL_HALF_WIDTH = 300;
 const FIRST_GATE_Y = 780;
 const GATE_GAP = 180;
-/** The crack sits under its gate. */
-const CRACK_DROP = 150;
 const LAST_GATE_Y = FIRST_GATE_Y + (LINEAR_HUNT_STEPS.length - 1) * GATE_GAP;
+/** Water under the last gate, so that its mouth stays on a straight wall. */
+const SHAFT_END_Y = LAST_GATE_Y + 150;
 
 export const DEN_CONFIG = {
   start: { x: 0, y: 40 },
@@ -49,8 +49,6 @@ export interface DenGate {
   x: number;
   y: number;
   isOpen: boolean;
-  /** Beaten gates have a crack: the short way, without elites and glimmers. */
-  crack: { x: number; y: number } | null;
 }
 
 export interface DenPlan {
@@ -78,22 +76,19 @@ export function createDenPlan(progressionStep: number): DenPlan {
       x,
       y,
       isOpen: isHuntUnlocked(progressionStep, step.bossId, step.difficulty),
-      crack: step.stepIndex < progressionStep ? { x, y: y + CRACK_DROP } : null,
     };
   });
-  const alcoves = gates.flatMap(({ side, x, y, isOpen, crack }): Capsule[] => {
-    if (!isOpen) return [];
-    const mouth = { x1: x - side * 60, y1: y, x2: x + side * 70, y2: y, r: 80 };
-    return crack ? [mouth, { x1: x - side * 60, y1: crack.y, x2: x + side * 50, y2: crack.y, r: 46 }] : [mouth];
-  });
+  const alcoves = gates
+    .filter((gate) => gate.isOpen)
+    .map(({ side, x, y }): Capsule => ({ x1: x - side * 60, y1: y, x2: x + side * 70, y2: y, r: 80 }));
   const hallTop = FIRST_GATE_Y - 60;
   return {
     gates,
-    bottom: LAST_GATE_Y + CRACK_DROP + HALL_HALF_WIDTH,
+    bottom: SHAFT_END_Y + HALL_HALF_WIDTH,
     water: [
       { x1: -290, y1: 0, x2: 290, y2: 0, r: 330 },
       { x1: 0, y1: 0, x2: 0, y2: hallTop, r: 130 },
-      { x1: 0, y1: hallTop, x2: 0, y2: LAST_GATE_Y + CRACK_DROP, r: HALL_HALF_WIDTH },
+      { x1: 0, y1: hallTop, x2: 0, y2: SHAFT_END_Y, r: HALL_HALF_WIDTH },
       ...alcoves,
     ],
     lanes: [
@@ -115,20 +110,19 @@ export function getGateNear(plan: DenPlan, hunter: { x: number; y: number }): De
   let best: DenGate | null = null;
   let bestDistance: number = DEN_CONFIG.gateReachPx;
   for (const gate of plan.gates) {
-    const d = Math.hypot(hunter.x - gate.x, hunter.y - gate.y - (gate.crack ? CRACK_DROP / 2 : 0));
+    const d = Math.hypot(hunter.x - gate.x, hunter.y - gate.y);
     if (d < bestDistance) [best, bestDistance] = [gate, d];
   }
   return best;
 }
 
-/** The gate or crack a hunter is dashing into. */
-export function getGateEntered(plan: DenPlan, hunter: CreatureEntity): { gate: DenGate; isShortWay: boolean } | null {
+/** The gate a hunter is dashing into. */
+export function getGateEntered(plan: DenPlan, hunter: CreatureEntity): DenGate | null {
   if (hunter.dashActiveTicks <= 0) return null;
   for (const gate of plan.gates) {
     if (!gate.isOpen || hunter.dashDirX * gate.side <= 0.3) continue;
     const depth = (hunter.x - gate.x) * gate.side;
-    if (depth > 8 && Math.abs(hunter.y - gate.y) < 60) return { gate, isShortWay: false };
-    if (gate.crack && depth > 0 && Math.abs(hunter.y - gate.crack.y) < 40) return { gate, isShortWay: true };
+    if (depth > 8 && Math.abs(hunter.y - gate.y) < 60) return gate;
   }
   return null;
 }

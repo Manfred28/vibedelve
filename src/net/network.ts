@@ -155,7 +155,6 @@ export type NetMessage =
       /** The guest dashed through a gate where both are waiting. */
       type: "gateDash";
       gateId: string;
-      isShortWay: boolean;
     }
   | {
       type: "startMatch";

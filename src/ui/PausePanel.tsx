@@ -6,6 +6,8 @@ export interface GameSettings {
   controlScheme: ControlScheme;
   /** F stays on after a press instead of being held. */
   isHoldToggled: boolean;
+  /** For testing: every hunt starts right in front of its boss. */
+  isWaySkipped: boolean;
 }
 
 interface PausePanelProps {
@@ -110,8 +112,17 @@ export const PausePanel: React.FC<PausePanelProps> = (props) => {
           aria-pressed={settings.isHoldToggled}
           onClick={() => props.onChangeSettings({ isHoldToggled: !settings.isHoldToggled })}
         >
-          {settings.isHoldToggled ? "F: press to look closely" : "F: hold to look closely"}
+          {settings.isHoldToggled ? "F: press for details" : "F: hold for details"}
         </button>
+        {!isInHunt && (
+          <button
+            className={BUTTON}
+            aria-pressed={settings.isWaySkipped}
+            onClick={() => props.onChangeSettings({ isWaySkipped: !settings.isWaySkipped })}
+          >
+            {`Testing: skip the way to the boss, ${settings.isWaySkipped ? "on" : "off"}`}
+          </button>
+        )}
       </div>
 
       {isAsking && (

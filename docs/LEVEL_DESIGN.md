@@ -118,7 +118,7 @@ Each hunt draws from its seed: one of three **casts**, one of three **moods** of
 
 - A wipe at the boss restarts at still water, with your wounds kept. A wipe before it restarts at the entry, without the elite or glimmers you already have.
 - The approach has its own self-revive. The boss fight always starts with a fresh one and full health, as it is tuned.
-- After a boss's first clear on a tier, a crack opens beside its gate, **Straight to the den**: no approach and no wound.
+- **Straight to the den**, no approach and no wound, is a testing setting in the pause panel. Players always take the way.
 
 ### Tiers
 

@@ -144,6 +144,7 @@ export function useWaterView(props: WaterViewProps, canOpenBody: () => boolean) 
         bodyView.draw(ctx, origin, gameRef.current.inspectRef.current, {
           inside: getHint("INSIDE"),
           pullBack: getHint("PULL_BACK"),
+          details: getKey("INSPECT"),
         });
       }
       const fade = fadeRef.current;
@@ -158,7 +159,7 @@ export function useWaterView(props: WaterViewProps, canOpenBody: () => boolean) 
         then();
       }
     },
-    [getHint]
+    [getHint, getKey]
   );
 
   /** Goes dark, then calls back. Later calls are ignored until the picture is back. */

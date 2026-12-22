@@ -75,6 +75,8 @@ A new feature joins an existing thing before it gets its own. The den holds **at
 | **Near** | You are within reach | A name, and what changes | 8 words |
 | **Inspect** | You hold `F` | Exact numbers and rules | 40 words for each thing |
 
+The game teaches inspect as **F: details**, at a gate until it is used once, and always in the body view.
+
 10. **At most 25 words on screen** with inspect released. Text is at least 14px at 1440 × 900.
 11. **Show the change, not the total.** "Reaches this far now", drawn on the water, beats "+18% longer spike". The number is in inspect.
 12. **One thing calls for attention at a time.** It moves or makes a sound. No badges, counters or red dots.
@@ -97,7 +99,7 @@ A new feature joins an existing thing before it gets its own. The den holds **at
 
 ### In a fight
 
-17. **Your state is on your body, the boss's state is on the boss.** The eye stays where the danger is.
+17. **What you act on at once is on the bodies:** dashes, organs, guard, parts. Health is in plain bars that never move.
 18. **Anything the player acts on in under a second is readable without looking away:** health, dashes, ready organs, guard.
 19. **Nothing covers a telegraph,** and no interface element looks like one.
 20. If the body cannot say it clearly in a 1-second glance, use a thin plain bar. **Clear beats thematic in a fight, every time.**
@@ -111,34 +113,33 @@ A new feature joins an existing thing before it gets its own. The den holds **at
 
 ## The fight view
 
-No panels and no words. Everything sits on the two bodies.
+Health is a plain bar in a fixed place. The first version drew it as curved lines on the two bodies. In the first playtest that was confusing, so rule 20 applies. What belongs to a moment stays on the bodies.
 
-**On you**
+**In fixed places**
 
 | What | How it is shown |
 |---|---|
-| Health | A thin pale line under your body. It never turns with you, so left is always empty and right is always full |
-| Low health | Below a mark at 30% the line beats and you hear a heartbeat |
-| Lost health | What you just lost stays pale for half a second, then drains. Wounds open on your body at 75%, 50% and 30% |
-| Health you can win back (Bastion) | The same line, dashed |
-| Dashes | Fins under the line, one for each charge. An empty one fills up as it grows back |
+| Your health | A cyan bar at the bottom left, with a mark at 30%. Below it the bar beats and you hear a heartbeat |
+| Lost health | Stays pale for half a second, then drains |
+| Health you can win back (Bastion) | Grey, after the cyan part |
+| Getting up by yourself | A heart beside the bar for each time |
+| A friend's health | A thinner green bar above yours |
+| Boss | At the top: its name with its modifier, a red health bar with a mark where it changes phase, and a pale bar called Topple. That one blinks while the boss is down |
+
+**On the bodies**
+
+| What | How it is shown |
+|---|---|
+| Dashes | Fins under your body, one for each charge. An empty one fills up as it grows back |
+| Wounds | Open on your body at 75%, 50% and 30% health |
 | Organs | Dim with a closing ring while they recover, a ring outward when they are ready |
-| Guard | The arc in front of Bastion, as the game draws it today |
+| Guard | The arc in front of Bastion |
+| Boss parts | Damage on the part itself. A break shows three diamonds for 2s: how many breaks its rare material still needs |
+| The boss calls | A white arc over it flashes twice: another attack follows, or it changes form |
 
-**On the boss**
-
-| What | How it is shown |
-|---|---|
-| Health | A violet line over its body, cut into tenths, with a mark where it changes phase |
-| Toppling | Beads inside that line. They fill up, tremble when nearly full, and blink while it is down |
-| Parts | Damage on the part itself. A break shows three diamonds for 2s: how many breaks its rare material still needs |
-
-- Your line is whole and pale, the boss's is violet and cut. They stay apart when the two bodies overlap.
-- The boss's line moves to its other side when you swim where it would cover you.
-- Neither line uses a telegraph color or lies on the seabed.
+- No bar uses a telegraph color.
 - **Each key sits next to its organ until you have used it once.** That is the whole control lesson.
-- Names of moves are not shown. The pose and the floor say it. Names, numbers and keys are in inspect.
-- **A friend** has the same line, thinner and without fins.
+- Names of moves are not shown. The pose and the floor say it. Numbers and keys are in inspect.
 - **Defeat** takes you back to the gate you came through, within 3s and without a screen in between.
 
 ## The carcass
@@ -333,7 +334,7 @@ The gamepad column is a decision, not a finding: nobody has played with it yet.
 These need people, not more sketching:
 
 - Do new players find the pulled-back view and the inside by themselves? The game shows the key until it is used once.
-- Can players read health, dashes and ready organs from a 1-second clip? That is point 7 of the whole-game score. If not, rule 20 applies and we use plain bars.
+- Can players read health, dashes and ready organs from a 1-second clip? That is point 7 of the whole-game score. Health already moved to plain bars.
 - Does the gamepad layout feel right?
 
 ## What the code does today
