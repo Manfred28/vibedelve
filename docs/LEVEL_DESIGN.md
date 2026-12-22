@@ -1,6 +1,6 @@
 # Level design: the framework
 
-**Status:** design only, nothing here is built. This is the contract for everything between "Hunt" and the boss's first attack: spaces, waves, and the scene with the boss. `BOSS_DESIGN.md` covers the fight itself and wins where the two disagree.
+**Status:** the grounds are built, the meetings with the boss are not. See [What the code does today](#what-the-code-does-today). This is the contract for everything between "Hunt" and the boss's first attack: spaces, waves, and the scene with the boss. `BOSS_DESIGN.md` covers the fight itself and wins where the two disagree.
 
 - Levels: [`carapace-trench.md`](levels/carapace-trench.md) (the reference), [`siphon-caldera.md`](levels/siphon-caldera.md), [`voltaic-rift.md`](levels/voltaic-rift.md).
 - Escort enemies: [`ENEMIES.md`](ENEMIES.md). Past versions and scores: [`ITERATIONS.md`](levels/ITERATIONS.md).
@@ -161,9 +161,23 @@ So the approach is the better choice whenever you want one particular part, and 
 9. **Layout** in JSON, passing the checker.
 10. **Risks** and what to measure first.
 
+## What the code does today
+
+Built, for all three levels and tiers: the layouts, casts, beats, posts, burrows, tokens, elites with all five affixes, glimmers, known ground, still water, mirroring, restart at still water after losing to the boss, and "Straight to the den". The Caldera is under fire while you fight its wave. The Rift has its current, wreckage, cables and lures, with the Angler above you.
+
+The numbers live in `src/sim/bosses/minorEnemies.ts` and in `ESCORT_CONFIG`, `ELITE_CONFIG` and `APPROACH_CONFIG` in `src/config.ts`. Layouts are generated from the level files: run `node scripts/gen-level-layouts.mjs` after changing a layout block. `npx tsx scripts/approach-report.mts` sends bots through every level and tier.
+
+**Not built:**
+
+- Meetings, wounds and moods. Until they are, the code moves each ground next to the still water, so there is no empty lane where the boss should be.
+- The Caldera's sweeping gun and falling blocks. Its fire comes as mortar shells.
+- The Angler's harpoon in the current. The Angler that follows you is a stand-in with little health: enough damage drives it off.
+- What the boss does to the ground on Hard and Nightmare. Extra Nightmare spawns are in.
+- The low roar of the current.
+
 ## What the engine needs
 
-In build order. Each step is playable on its own.
+In build order. Each step is playable on its own. Steps 1 to 5 are done.
 
 1. **Water shapes:** the soft outer wall works on the union of discs, rings and lanes instead of one circle.
 2. **Runs of spaces:** entry, ground, meeting, still water, den, as run phases. Restart at still water.

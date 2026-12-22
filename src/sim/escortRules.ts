@@ -52,7 +52,7 @@ export function getEscortDamageMult(
 
   const isBehind = isFrom(target, sourceX, sourceY, target.angle + Math.PI, ELITE_CONFIG.platedRearArcRad);
   if (target.escort?.affix === "PLATED" && !isOpen && !isBehind) {
-    sim.emitCue("SHELL_DEFLECT", sourceX, sourceY, 0.8, undefined, "#e2e8f0", "PLATED", target.id, attacker.id);
+    sim.emitCue("SHELL_DEFLECT", sourceX, sourceY, 0.8, undefined, "#e2e8f0", "HIT ITS BACK", target.id, attacker.id);
     return 0;
   }
   if (spec.front) {

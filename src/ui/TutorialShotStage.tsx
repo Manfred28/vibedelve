@@ -4,12 +4,14 @@ import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import { buildLoadoutBlueprint, createStarterBlueprint } from "../sim/loadout.ts";
 import { ParticlePool } from "../render/particles.ts";
 import { renderArenaSnapshot } from "../render/canvasRenderer.ts";
+import { getApproachPlan } from "../sim/levels/approach.ts";
 import type { ControlInput, SimSnapshot } from "../sim/types.ts";
 
 export const TUTORIAL_SHOT_IDS = [
   "movement",
   "classes",
   "telegraphs",
+  "approach",
   "guard",
   "stagger",
   "siphon",
@@ -130,6 +132,40 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
     draw(ctx, sim, particles, { x: boss.x - 110, y: boss.y, zoom: 1.15 });
   },
 
+  // A Linked pack closing in at the wall
+  approach(ctx) {
+    const approachKey = { index: 4, start: "ENTRY" } as const;
+    const sim = new ArenaSimulation({
+      seed: 7109,
+      bossId: "CARAPACE_TYRANT",
+      playerBlueprint: createStarterBlueprint("BASTION"),
+      mapId: "CARAPACE_TRENCH",
+      approachKey,
+    });
+    const particles = new ParticlePool();
+    const elite = getApproachPlan("CARAPACE_TRENCH", "NORMAL", { ...approachKey, duo: false })!.spawns.find((s) => s.affix)!;
+    const p = sim.getPlayer();
+    p.x = elite.x - 330;
+    p.y = elite.y;
+    let snap = sim.getSnapshot();
+    const getPack = () => snap.creatures.filter((c) => c.alive && c.escort?.affix);
+    play(
+      sim,
+      particles,
+      600,
+      () => {
+        const target = getPack()[0];
+        return target ? aimAt(target.x, target.y) : { moveX: 1 };
+      },
+      (s) => {
+        snap = s;
+        return s.telegraphs.some((tg) => tg.stage === "TELL" && getPack().some((c) => c.id === tg.bossCreatureId));
+      }
+    );
+    play(sim, particles, 16);
+    draw(ctx, sim, particles, { x: p.x + 90, y: p.y, zoom: 1.35 });
+  },
+
   // A Bastion parrying while a Lancer flanks
   classes(ctx) {
     const sim = new ArenaSimulation({
@@ -170,8 +206,8 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
   guard(ctx) {
     const sim = new ArenaSimulation({
       seed: 7109,
-      playerBlueprint: createStarterBlueprint("BASTION"),
       bossId: "CARAPACE_TYRANT",
+      playerBlueprint: createStarterBlueprint("BASTION"),
       skipApproach: true,
       autoCycleBossMoves: false,
     });

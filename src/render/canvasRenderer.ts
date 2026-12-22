@@ -28,7 +28,7 @@ import {
   getCableHazards,
   getNextGoal,
 } from "./approachStage.ts";
-import { drawEscortStrands, drawMinorEnemy } from "./bosses/minorEnemies.ts";
+import { drawEscortStrands, drawMinorEnemy, drawPackBars } from "./bosses/minorEnemies.ts";
 import { drawSiegeSiphonBoss } from "./bosses/siegeSiphon.ts";
 import { drawTrainingDummyBoss } from "./bosses/trainingDummy.ts";
 import type { ParticlePool } from "./particles.ts";
@@ -303,6 +303,8 @@ export function renderArenaSnapshot(
     }
     drawCreature(ctx, c, timeSec, isTestDrive || Boolean(opts.hideHpBars), isLocal, isAlly);
   }
+
+  if (approach) drawPackBars(ctx, snapshot.creatures);
 
   // 7a. Attackers whose hit can be parried right now
   for (const t of snapshot.telegraphs) {

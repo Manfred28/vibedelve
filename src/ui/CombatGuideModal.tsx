@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
+  Compass,
   Crosshair,
   Flame,
   Hammer,
@@ -14,7 +15,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { CORE_BODY_PLANS, ECONOMY_CONFIG, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
+import { APPROACH_CONFIG, CORE_BODY_PLANS, ECONOMY_CONFIG, ELITE_CONFIG, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { ABYSSAL_ANGLER_SPEC } from "../sim/bosses/abyssalAngler.ts";
 import { CARAPACE_TYRANT_SPEC } from "../sim/bosses/carapaceTyrant.ts";
 import { SIEGE_SIPHON_SPEC } from "../sim/bosses/siegeSiphon.ts";
@@ -94,6 +95,18 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     howToUse:
       "On Hard and Nightmare some attacks lead straight into another. The boss calls out COMBO, so wait before you strike back.",
     stats: `Warning: at least ${ms(SIM_CONFIG.bossMinTellNormalTicks)}ms, on Nightmare ${ms(SIM_CONFIG.bossMinTellNightmareTicks)}ms`,
+  },
+  {
+    id: "approach",
+    tab: "The way there",
+    title: "The Way to the Boss",
+    category: "BEFORE THE FIGHT",
+    icon: Compass,
+    summary: `You can fight or slip past what guards the way. The green still water before the den heals you in ${sec(APPROACH_CONFIG.healTicks)}s, and nothing follows you in. In the Rift, a current carries you down: steer sideways.`,
+    lookFor: `A named health bar is an elite. Plated: hit its back. Volatile: leave the circle when it dies. Splitting: two small ones come out. Relentless: it attacks twice, then rests longer. Linked: ${ELITE_CONFIG.linkedCount} share one health bar.`,
+    howToUse:
+      "Elites and glimmers always pay materials, and you keep them even if you die later. Hanging lamps swing. A light that does not swing is a trap.",
+    stats: `Elite or large glimmer: ${pct(ELITE_CONFIG.chance.NORMAL)} of Normal, ${pct(ELITE_CONFIG.chance.HARD)} of Hard, ${pct(ELITE_CONFIG.chance.NIGHTMARE)} of Nightmare hunts`,
   },
   {
     id: "stagger",

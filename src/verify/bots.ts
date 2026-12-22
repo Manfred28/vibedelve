@@ -926,7 +926,6 @@ export interface BotTrialResult {
   /** Boss HP left at the end, 0..1. */
   bossHpFrac: number;
   durationSec: number;
-  wave1Sec: number;
   bossSec: number;
   phase2Sec: number;
   breaks: number;
@@ -952,7 +951,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     allyModifiers: p2Build?.modifiers,
     bossId: params.bossId,
     difficulty: params.difficulty,
-    skipApproach: false,
+    skipApproach: true,
   });
 
   const maxTicks = 60 * (params.maxSec ?? 290);
@@ -1001,7 +1000,6 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
   const boss = snap.creatures.find((c) => c.isBoss);
   const p1Id = snap.creatures[0].id;
   const p1Stats = snap.matchStatsByCreatureId?.[p1Id];
-  const wave1Sec = bossStartTick >= 0 ? bossStartTick / 60 : snap.tick / 60;
   const bossSec = bossStartTick >= 0 ? (snap.tick - bossStartTick) / 60 : 0;
   const phase2Sec = phase2StartTick >= 0 ? (snap.tick - phase2StartTick) / 60 : 0;
 
@@ -1009,7 +1007,6 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     victory: snap.runPhase === "VICTORY",
     bossHpFrac: boss ? Math.max(0, boss.hp) / boss.maxHp : 1,
     durationSec: snap.tick / 60,
-    wave1Sec,
     bossSec,
     phase2Sec,
     breaks: snap.boss?.totalBreaks ?? 0,

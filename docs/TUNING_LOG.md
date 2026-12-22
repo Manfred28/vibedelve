@@ -341,3 +341,11 @@ Bastion took 1.6–1.8× as long as Lancer on Siphon Hard and Nightmare; the lim
 - The realistic Bastion bot now also steps to close distance, and rushes a cracked shell.
 - Tried and dropped: a parryable Thermal Vent, more Blister Pops and a slower-turning Siphon did not shorten the fight. A longer wait before the Siphon jumps away helped less than the burst.
 - Siphon, Bastion solo, tuning seeds: Hard `272s` → `194s` (Lancer `153s`), Nightmare `290s` → `229s` (Lancer `178s`). Duo, Bastion pair: Hard `300s` → `226s`, Nightmare `341s` → `275s`. Full gate passes, tuning and holdout.
+
+### V2 phase 8 — The way to the boss
+New content, so these are first values, measured with `npx tsx scripts/approach-report.mts 3` (18 cells, three draws each, solo, gear a player has by then).
+
+- **The current of the Rift ends 320px above the shaft's floor** (`currentEndsBeforePx`, new). With the current down to the floor, bots were pressed against it and could not reach the side exit.
+- **Balance fights now start at the den** (`skipApproach`). They used to include the two escort waves. The fight bot cannot find its way around walls, and the approach has its own bot. Hunters start the boss fight at full health either way.
+- **Siphon** `maxHp` `2850` → `3050`. Starting at the den reshuffles every fight, and two cells that sat on their floor fell under it: Normal Bastion `95s` (floor 100), Nightmare Lancer `167s` (floor 170). Now `104s` and `183s`.
+- Result: every bot reaches the den, in `24–50s` (goal about 45s). Damage on the way, Lancer / Bastion: Trench Normal `28% / 4%`, Hard `2% / 0%`, Nightmare `47% / 38%`; Caldera `8% / 46%`, `7% / 10%`, `30% / 62%`; Rift `44% / 23%`, `23% / 6%`, `15% / 12%`. Three draws per cell are too few to tune on; the outliers to watch in play are Bastion in the Caldera and Lancer on the first Rift.

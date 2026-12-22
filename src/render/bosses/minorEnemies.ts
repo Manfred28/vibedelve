@@ -250,15 +250,22 @@ function drawAffix(ctx: CanvasRenderingContext2D, enemy: CreatureEntity, r: numb
   }
 }
 
+function getPacks(creatures: readonly CreatureEntity[]): CreatureEntity[][] {
+  const packs = new Map<number, CreatureEntity[]>();
+  for (const c of creatures) {
+    const packId = c.alive ? c.escort?.packId : undefined;
+    if (packId !== undefined) packs.set(packId, [...(packs.get(packId) ?? []), c]);
+  }
+  return [...packs.values()];
+}
+
 /** Strands between a Knot and what it armors, and between the members of a Linked pack. Drawn below everyone. */
 export function drawEscortStrands(ctx: CanvasRenderingContext2D, creatures: readonly CreatureEntity[], timeSec: number): void {
   ctx.save();
   ctx.lineCap = "round";
-  const packs = new Map<number, CreatureEntity[]>();
   for (const c of creatures) {
     if (!c.alive || !c.escort) continue;
-    const { packId, armoredById } = c.escort;
-    if (packId !== undefined) packs.set(packId, [...(packs.get(packId) ?? []), c]);
+    const { armoredById } = c.escort;
     const knot = armoredById === undefined ? undefined : creatures.find((k) => k.id === armoredById);
     if (!knot) continue;
     ctx.strokeStyle = "rgba(226, 232, 240, 0.55)";
@@ -275,7 +282,7 @@ export function drawEscortStrands(ctx: CanvasRenderingContext2D, creatures: read
     ctx.arc(c.x, c.y, c.coreRadius * 1.5, 0, Math.PI * 2);
     ctx.stroke();
   }
-  for (const pack of packs.values()) {
+  for (const pack of getPacks(creatures)) {
     pack.forEach((a, i) => {
       const b = pack[(i + 1) % pack.length];
       ctx.strokeStyle = `rgba(240, 171, 252, ${(0.6 + 0.3 * Math.sin(timeSec * 5 + i)).toFixed(2)})`;
@@ -319,28 +326,45 @@ export function drawMinorEnemy(ctx: CanvasRenderingContext2D, enemy: CreatureEnt
   drawAffix(ctx, enemy, r, timeSec);
   ctx.restore();
 
-  // Compact HP bar, longer and named for elites
   const affix = enemy.escort?.affix;
-  const hpFrac = Math.max(0, Math.min(1, enemy.hp / Math.max(1, enemy.maxHp)));
-  if (!spec.prop || hpFrac < 1) {
-    const bw = r * (affix ? 2.9 : 2.1);
-    const bh = affix ? 6 : 4.5;
-    const by = -r * (affix === "PLATED" ? 1.5 : 1.1) - 14;
-    ctx.fillStyle = affix ? "#f8fafc" : "rgba(2, 6, 12, 0.75)";
-    ctx.fillRect(-bw / 2 - 1.5, by - 1.5, bw + 3, bh + 3);
-    ctx.fillStyle = "#020617";
-    ctx.fillRect(-bw / 2, by, bw, bh);
-    ctx.fillStyle = affix === "LINKED" ? "#f0abfc" : spec.accentColor;
-    ctx.fillRect(-bw / 2, by, bw * hpFrac, bh);
-    if (affix) {
-      ctx.font = '700 12px "Space Grotesk", sans-serif';
-      ctx.textAlign = "center";
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = "#020617";
-      ctx.strokeText(affix, 0, by - 6);
-      ctx.fillStyle = "#f8fafc";
-      ctx.fillText(affix, 0, by - 6);
-    }
+  // A Linked pack has one bar for all of them, see `drawPackBars`
+  if (affix !== "LINKED" && (!spec.prop || enemy.hp < enemy.maxHp)) {
+    drawBar(ctx, enemy, -r * (affix === "PLATED" ? 1.5 : 1.1) - 14, r * (affix ? 2.9 : 2.1), spec.accentColor);
   }
   ctx.restore();
+}
+
+/** The shared health of each Linked pack, above its middle. */
+export function drawPackBars(ctx: CanvasRenderingContext2D, creatures: readonly CreatureEntity[]): void {
+  for (const pack of getPacks(creatures)) {
+    ctx.save();
+    ctx.translate(
+      pack.reduce((sum, c) => sum + c.x, 0) / pack.length,
+      Math.min(...pack.map((c) => c.y - c.coreRadius))
+    );
+    drawBar(ctx, pack[0], -26, 120, "#f0abfc");
+    ctx.restore();
+  }
+}
+
+/** Compact HP bar, longer and named for elites. */
+function drawBar(ctx: CanvasRenderingContext2D, enemy: CreatureEntity, by: number, bw: number, color: string): void {
+  const affix = enemy.escort?.affix;
+  const hpFrac = Math.max(0, Math.min(1, enemy.hp / Math.max(1, enemy.maxHp)));
+  const bh = affix ? 6 : 4.5;
+  ctx.fillStyle = affix ? "#f8fafc" : "rgba(2, 6, 12, 0.75)";
+  ctx.fillRect(-bw / 2 - 1.5, by - 1.5, bw + 3, bh + 3);
+  ctx.fillStyle = "#020617";
+  ctx.fillRect(-bw / 2, by, bw, bh);
+  ctx.fillStyle = color;
+  ctx.fillRect(-bw / 2, by, bw * hpFrac, bh);
+  if (affix) {
+    ctx.font = '700 12px "Space Grotesk", sans-serif';
+    ctx.textAlign = "center";
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = "#020617";
+    ctx.strokeText(affix, 0, by - 6);
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillText(affix, 0, by - 6);
+  }
 }

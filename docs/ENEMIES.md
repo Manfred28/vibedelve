@@ -27,7 +27,7 @@ A role is the problem an enemy poses. Good casts pair two.
 | Spark Eel | 135 | 215 | Voltaic Surge: ring out to 220px | 46/42/30 | 52 | 14% | `DASH_THROUGH` | No |
 | Gulper | 110 | 0 | Snap: 190px circle around its light, then holds for 1.5s | 44/40/30 | 70 | 10% | `MOVE_OUT` | Yes |
 
-Built today: Scuttler, Spitter, Eel. The Scuttler changes: it is faster, closes in before it snaps, and has a **front**: 50% damage from the front 120°, 150% from everywhere else.
+All of them are built (`src/sim/bosses/minorEnemies.ts`). The Scuttler has a **front**: 50% damage from the front 120°, 150% from everywhere else.
 
 ## Behavior
 
