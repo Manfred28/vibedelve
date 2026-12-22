@@ -119,7 +119,5 @@ export const TRAINING_DUMMY_SPEC: BossSpec = {
     NIGHTMARE: 120,
   },
   breakables: [],
-  waveCount: 0,
-  minorEnemyKinds: [],
   moves: TRAINING_MOVES,
 };

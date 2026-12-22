@@ -1,0 +1,307 @@
+/** Draws the way to a boss from its plan: water, walls, the current, lights, and what lies on the ground. */
+import { APPROACH_CONFIG } from "../config.ts";
+import { ARENA_MAPS } from "../sim/maps.ts";
+import { getDepth, getWaterDepth } from "../sim/levels/geometry.ts";
+import type { ApproachPlan, Capsule } from "../sim/levels/types.ts";
+import type { ApproachView, ArenaMapId, BossTelegraph, SeabedHazard } from "../sim/types.ts";
+
+/** The part of the world on screen. */
+export interface WorldView {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+const STILL_COLOR = "#34d399";
+const PARTICLE_GRID = 120;
+
+function hash(n: number): number {
+  const v = Math.sin(n * 127.1) * 43758.5453;
+  return v - Math.floor(v);
+}
+
+function strokeCapsules(ctx: CanvasRenderingContext2D, shapes: readonly Capsule[], grow: number): void {
+  ctx.lineCap = "round";
+  for (const c of shapes) {
+    ctx.lineWidth = Math.max(1, (c.r + grow) * 2);
+    ctx.beginPath();
+    ctx.moveTo(c.x1, c.y1);
+    // A round shape is a line without length
+    ctx.lineTo(c.x2 + (c.x1 === c.x2 && c.y1 === c.y2 ? 0.01 : 0), c.y2);
+    ctx.stroke();
+  }
+}
+
+export function drawApproachWater(
+  ctx: CanvasRenderingContext2D,
+  plan: ApproachPlan,
+  mapId: ArenaMapId,
+  view: WorldView,
+  timeSec: number
+): void {
+  const { palette, accentColor } = ARENA_MAPS[mapId];
+  ctx.save();
+  // Every shape's edge first, then every inside, so shapes that overlap read as one body of water
+  ctx.strokeStyle = palette.rockFill;
+  strokeCapsules(ctx, plan.water, 26);
+  ctx.strokeStyle = palette.rimStroke;
+  strokeCapsules(ctx, plan.water, 3);
+  ctx.strokeStyle = palette.bgEdge;
+  strokeCapsules(ctx, plan.water, 0);
+  ctx.strokeStyle = palette.bgCenter;
+  ctx.globalAlpha = 0.8;
+  strokeCapsules(ctx, plan.water, -70);
+  ctx.globalAlpha = 1;
+
+  // Pebbles, so that movement reads
+  for (let x = Math.floor(view.left / PARTICLE_GRID) * PARTICLE_GRID; x < view.right; x += PARTICLE_GRID) {
+    for (let y = Math.floor(view.top / PARTICLE_GRID) * PARTICLE_GRID; y < view.bottom; y += PARTICLE_GRID) {
+      const seed = x * 0.13 + y * 0.71;
+      const px = x + hash(seed) * 90;
+      const py = y + hash(seed + 3) * 90;
+      if (getWaterDepth(plan.water, px, py) < 14) continue;
+      ctx.fillStyle = accentColor;
+      ctx.globalAlpha = 0.1 + hash(seed + 5) * 0.12;
+      ctx.beginPath();
+      ctx.ellipse(px, py, 2 + hash(seed + 7) * 4, 2 + hash(seed + 8) * 2.4, seed, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  drawStillWater(ctx, plan, timeSec);
+  ctx.restore();
+}
+
+function drawStillWater(ctx: CanvasRenderingContext2D, { still }: ApproachPlan, timeSec: number): void {
+  const glow = ctx.createRadialGradient(still.x, still.y, 10, still.x, still.y, still.r);
+  glow.addColorStop(0, "rgba(52, 211, 153, 0.26)");
+  glow.addColorStop(0.8, "rgba(52, 211, 153, 0.1)");
+  glow.addColorStop(1, "rgba(52, 211, 153, 0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(still.x, still.y, still.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = STILL_COLOR;
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 9; i++) {
+    const t = (timeSec * 0.16 + hash(i)) % 1;
+    const a = i * 2.4;
+    const d = still.r * 0.75 * Math.sqrt(hash(i + 20));
+    ctx.globalAlpha = 0.7 * Math.sin(t * Math.PI);
+    ctx.beginPath();
+    ctx.arc(still.x + Math.cos(a) * d, still.y + Math.sin(a) * d - t * 60, 3 + hash(i + 9) * 5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Pale streaks and bubbles that rush up past everyone. They run faster than the walls go by. */
+export function drawCurrent(ctx: CanvasRenderingContext2D, plan: ApproachPlan, view: WorldView, timeSec: number): void {
+  const { carry } = plan;
+  if (!carry || view.bottom < carry.top || view.top > carry.bottom) return;
+  const height = view.bottom - view.top + 200;
+  ctx.save();
+  ctx.lineCap = "round";
+  for (let i = 0; i < 46; i++) {
+    const x = carry.x + (hash(i) * 2 - 1) * (carry.halfWidth - 30);
+    const speed = 180 + hash(i + 50) * 260;
+    const y = view.bottom + 100 - ((((view.bottom + hash(i + 80) * 4000 + timeSec * speed) % height) + height) % height);
+    if (y < carry.top || y > carry.bottom || getWaterDepth(plan.walls, x, y) > 0) continue;
+    if (i % 5 === 0) {
+      ctx.strokeStyle = "rgba(224, 231, 255, 0.5)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, 3 + hash(i + 30) * 5, 0, Math.PI * 2);
+      ctx.stroke();
+      continue;
+    }
+    ctx.strokeStyle = `rgba(199, 210, 254, ${(0.14 + hash(i + 11) * 0.2).toFixed(2)})`;
+    ctx.lineWidth = 2 + hash(i + 12) * 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y + 60 + speed * 0.22);
+    ctx.stroke();
+  }
+  // Arrows where the water takes hold
+  ctx.strokeStyle = "rgba(199, 210, 254, 0.75)";
+  ctx.lineWidth = 6;
+  for (let k = 0; k < 3; k++) {
+    const t = (timeSec * 0.8 + k / 3) % 1;
+    const y = carry.top - 60 + t * 190;
+    ctx.globalAlpha = Math.sin(t * Math.PI) * 0.8;
+    for (const dx of [-170, 0, 170]) {
+      ctx.beginPath();
+      ctx.moveTo(carry.x + dx - 24, y - 16);
+      ctx.lineTo(carry.x + dx, y + 8);
+      ctx.lineTo(carry.x + dx + 24, y - 16);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+export function drawApproachWalls(ctx: CanvasRenderingContext2D, plan: ApproachPlan, mapId: ArenaMapId): void {
+  const { palette, accentColor } = ARENA_MAPS[mapId];
+  ctx.save();
+  ctx.strokeStyle = "rgba(1, 4, 8, 0.7)";
+  strokeCapsules(ctx, plan.walls.map((w) => ({ ...w, y1: w.y1 + 8, y2: w.y2 + 8 })), 6);
+  ctx.strokeStyle = palette.rockStroke;
+  strokeCapsules(ctx, plan.walls, 0);
+  ctx.strokeStyle = palette.rockFill;
+  strokeCapsules(ctx, plan.walls, -4);
+  ctx.strokeStyle = palette.rockStroke;
+  ctx.globalAlpha = 0.4;
+  strokeCapsules(ctx, plan.walls.map((w) => ({ ...w, y1: w.y1 - w.r * 0.25, y2: w.y2 - w.r * 0.25 })), -4 - 0.45 * 40);
+  ctx.globalAlpha = 1;
+  // Growths along the ridge
+  for (const w of plan.walls) {
+    const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+    const count = Math.max(3, Math.round((len + w.r * 2) / 46));
+    for (let i = 0; i < count; i++) {
+      const t = len < 1 ? 0 : i / (count - 1);
+      const seed = w.x1 + w.y1 + i * 17;
+      const a = hash(seed) * Math.PI * 2;
+      const d = w.r * 0.6 * hash(seed + 1);
+      ctx.fillStyle = accentColor;
+      ctx.globalAlpha = 0.16 + hash(seed + 2) * 0.24;
+      ctx.beginPath();
+      ctx.arc(w.x1 + (w.x2 - w.x1) * t + Math.cos(a) * d, w.y1 + (w.y2 - w.y1) * t + Math.sin(a) * d, 3 + hash(seed + 4) * 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+/** Cables that shock look like every other live wire on the seabed. */
+export function getCableHazards(plan: ApproachPlan): SeabedHazard[] {
+  return plan.cables.map((c, id) => ({
+    id,
+    kind: "LIVE_WIRE",
+    x1: c.x1,
+    y1: c.y1,
+    x2: c.x2,
+    y2: c.y2,
+    width: c.r * 2,
+    armTicks: 0,
+    ticksRemaining: 600,
+    totalTicks: 600,
+  }));
+}
+
+/** A hanging light. Lamps swing; the lure of a Gulper never does. */
+export function drawLight(ctx: CanvasRenderingContext2D, x: number, y: number, color: string): void {
+  const glow = ctx.createRadialGradient(x, y, 2, x, y, 120);
+  glow.addColorStop(0, "rgba(255, 237, 213, 0.5)");
+  glow.addColorStop(0.35, "rgba(255, 237, 213, 0.14)");
+  glow.addColorStop(1, "rgba(255, 237, 213, 0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y, 120, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, 9, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+export function drawApproachProps(
+  ctx: CanvasRenderingContext2D,
+  plan: ApproachPlan,
+  view: ApproachView,
+  mapId: ArenaMapId,
+  timeSec: number
+): void {
+  ctx.save();
+  plan.lamps.forEach((lamp, i) => {
+    const swing = Math.sin((timeSec * Math.PI * 2) / 3 + i * 1.7);
+    const x = lamp.x + swing * 40;
+    const y = lamp.y - Math.abs(swing) * 8;
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(lamp.x, lamp.y - 130);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    drawLight(ctx, x, y, "#ffedd5");
+  });
+
+  for (const g of plan.glimmers) {
+    if (view.takenGlimmers.includes(g.id)) continue;
+    const size = (g.isBig ? 24 : 15) * (1 + Math.sin(timeSec * 4) * 0.1);
+    const reach = size * 3.2;
+    const glow = ctx.createRadialGradient(g.x, g.y, 2, g.x, g.y, reach);
+    glow.addColorStop(0, "rgba(165, 243, 252, 0.6)");
+    glow.addColorStop(1, "rgba(165, 243, 252, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(g.x, g.y, reach, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f0fdff";
+    ctx.strokeStyle = "#0e7490";
+    ctx.lineWidth = 2;
+    for (const [dx, k] of g.isBig ? [[-13, 0.7], [13, 0.7], [0, 1]] : [[0, 1]]) {
+      ctx.beginPath();
+      ctx.moveTo(g.x + dx, g.y - size * k);
+      ctx.lineTo(g.x + dx + size * 0.55 * k, g.y);
+      ctx.lineTo(g.x + dx, g.y + size * k);
+      ctx.lineTo(g.x + dx - size * 0.55 * k, g.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // The seabed churns where something is about to come up
+  const { palette } = ARENA_MAPS[mapId];
+  for (const b of view.burrows) {
+    ctx.fillStyle = palette.outerVoid;
+    ctx.beginPath();
+    ctx.ellipse(b.x, b.y, 14 + 26 * b.frac, 10 + 18 * b.frac, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#d6b98c";
+    for (let k = 0; k < 12; k++) {
+      const t = (timeSec * 2.2 + hash(k)) % 1;
+      const a = k * 0.524;
+      const d = (18 + 34 * b.frac) * (0.6 + t * 0.7);
+      ctx.globalAlpha = 1 - t;
+      ctx.beginPath();
+      ctx.arc(b.x + Math.cos(a) * d, b.y + Math.sin(a) * d * 0.75 - t * 14, 3.5 + b.frac * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
+/** Limits drawing to what an attack can reach past the walls: rays from the attacker, stopped by the first wall. */
+export function clipByWalls(ctx: CanvasRenderingContext2D, plan: ApproachPlan, t: BossTelegraph): void {
+  if (t.shape === "TARGET_ZONE") return;
+  const reach = t.radius + (t.width ?? 0);
+  const walls = plan.walls.filter((w) => getDepth(w, t.x, t.y) > -reach);
+  if (walls.length === 0) return;
+  ctx.beginPath();
+  for (let i = 0; i < 90; i++) {
+    const a = (i / 90) * Math.PI * 2;
+    const dx = Math.cos(a);
+    const dy = Math.sin(a);
+    let d = 0;
+    // Each step goes as far as the nearest wall surely allows
+    while (d < reach + 30) {
+      const gap = -getWaterDepth(walls, t.x + dx * d, t.y + dy * d);
+      if (gap < 1.5) break;
+      d += gap;
+    }
+    ctx.lineTo(t.x + dx * d, t.y + dy * d);
+  }
+  ctx.closePath();
+  ctx.clip();
+}
+
+/** Where everyone should go next: the still water, then the den. */
+export function getNextGoal(plan: ApproachPlan, view: ApproachView, creatureId: number): { x: number; y: number; color: string } {
+  const isMended = (view.mending[creatureId] ?? 0) >= 1;
+  return isMended ? { x: 0, y: 0, color: "#f97316" } : { ...plan.still, color: STILL_COLOR };
+}
+
+export const CURRENT_CAMERA_LEAD_PX = APPROACH_CONFIG.pursuerAbovePx * 0.3;

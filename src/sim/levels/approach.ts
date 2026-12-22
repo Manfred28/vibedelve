@@ -1,0 +1,328 @@
+/** Turns a level's layout into the plan of one hunt. Pure: the same key always gives the same plan. */
+import { APPROACH_CONFIG, ELITE_CONFIG } from "../../config.ts";
+import { MINOR_ENEMY_SPECS } from "../bosses/minorEnemies.ts";
+import { ARENA_MAPS } from "../maps.ts";
+import { SeededPRNG } from "../prng.ts";
+import type { ArenaMapId, BossDifficulty, MinorEnemyKind } from "../types.ts";
+import { getWaterDepth } from "./geometry.ts";
+import { LEVEL_LAYOUTS } from "./layouts.ts";
+import type {
+  ApproachKey,
+  ApproachPlan,
+  Capsule,
+  CircleTuple,
+  EliteAffix,
+  LaneTuple,
+  LayoutCast,
+  LayoutEnemyKind,
+  LayoutSpawn,
+  LayoutStretch,
+  LevelLayout,
+  PlannedGlimmer,
+  PlannedSpawn,
+  Point,
+} from "./types.ts";
+
+/** A barrage that a boss out of sight throws into the wave. The move is one of that boss's own. */
+export interface MortarSpec {
+  moveId: string;
+  /** Water it can reach. */
+  area: readonly string[];
+  firstTicks: number;
+  everyTicks: Record<BossDifficulty, number>;
+  escortDamage: number;
+  /** Ticks between two shells of a barrage. */
+  staggerTicks: number;
+}
+
+/**
+ * How a layout is played today. The meetings with the bosses are not built yet, so the ground is moved
+ * up to the still water before the den, and `joins` close the gap.
+ */
+interface ApproachBuild {
+  name: string;
+  /** Moved by `shift`. */
+  moved: readonly string[];
+  fixed: readonly string[];
+  shift: Point;
+  joins: readonly LaneTuple[];
+  /** The ground may be flipped along this line. */
+  mirrorY?: number;
+  mortar?: MortarSpec;
+  /** An enemy that hunts from behind while the current carries everyone. */
+  pursuer?: MinorEnemyKind;
+}
+
+export const APPROACH_BUILDS: Partial<Record<ArenaMapId, ApproachBuild>> = {
+  CARAPACE_TRENCH: {
+    name: "The Broken Wall",
+    moved: ["shelf", "l1", "broken_wall"],
+    fixed: ["still", "l4"],
+    shift: [1700, 0],
+    joins: [[-1800, -700, -760, -820, 260]],
+    mirrorY: -700,
+  },
+  SIPHON_CALDERA: {
+    name: "The Trough",
+    moved: ["ash_shelf", "l1", "trough", "drain1", "drain2", "gate"],
+    fixed: ["still", "l4"],
+    // Not into the Drain: that way is safe from the sky
+    shift: [900, 0],
+    joins: [
+      [-1670, 0, -1190, 0, 260],
+      [-1700, 700, -1300, 110, 240],
+    ],
+    mortar: {
+      moveId: "siphon_siege_barrage",
+      area: ["trough", "gate"],
+      firstTicks: 150,
+      everyTicks: { NORMAL: 300, HARD: 240, NIGHTMARE: 210 },
+      escortDamage: 60,
+      staggerTicks: 9,
+    },
+  },
+  ANGLER_RIFT: {
+    name: "The Undertow",
+    moved: ["ledge", "l1", "undertow"],
+    fixed: ["still", "l4"],
+    shift: [0, 1100],
+    joins: [[-2050, -1000, -1130, -60, 260]],
+    pursuer: "ANGLER_SHADE",
+  },
+};
+
+const ENEMY_KINDS: Record<LayoutEnemyKind, MinorEnemyKind> = {
+  SCUTTLER: "REEF_SCUTTLER",
+  TICK: "BROOD_TICK",
+  KNOT: "BARNACLE_KNOT",
+  SPITTER: "VENT_SPITTER",
+  SKATE: "CINDER_SKATE",
+  EEL: "SPARK_EEL",
+  GULPER: "GULPER",
+};
+
+const TIER_INDEX: Record<BossDifficulty, number> = { NORMAL: 0, HARD: 1, NIGHTMARE: 2 };
+
+/** Turns one shape of a layout into a capsule. */
+function toCapsule(shape: { lane?: LaneTuple; circle?: CircleTuple }, dx = 0, dy = 0): Capsule {
+  if (shape.circle) {
+    const [x, y, r] = shape.circle;
+    return { x1: x + dx, y1: y + dy, x2: x + dx, y2: y + dy, r };
+  }
+  const [x1, y1, x2, y2, width] = shape.lane!;
+  return { x1: x1 + dx, y1: y1 + dy, x2: x2 + dx, y2: y2 + dy, r: width / 2 };
+}
+
+/** 0 on the first hunt, then never the same twice in a row. */
+export function getCastIndex(index: number, count: number, salt: number): number {
+  let cast = 0;
+  for (let i = 1; i <= index; i++) {
+    const roll = new SeededPRNG((salt + i * 7919) >>> 0).next();
+    cast = (cast + 1 + Math.floor(roll * (count - 1))) % count;
+  }
+  return cast;
+}
+
+/** Whether this draw has an elite, or in the Rift a large glimmer: never the first, always the second. */
+function hasPrize(index: number, difficulty: BossDifficulty, prng: SeededPRNG): boolean {
+  const roll = prng.next();
+  return index > 0 && (index === 1 || roll < ELITE_CONFIG.chance[difficulty]);
+}
+
+function planWave(
+  layout: LevelLayout,
+  build: ApproachBuild,
+  difficulty: BossDifficulty,
+  key: ApproachKey,
+  prng: SeededPRNG,
+  salt: number
+): Pick<ApproachPlan, "castId" | "spawns" | "burrows" | "beat2Opposite" | "beat2AfterTicks" | "walls"> {
+  const [groundId, casts] = Object.entries(layout.casts!)[0] as [string, readonly LayoutCast[]];
+  const cast = casts[getCastIndex(key.index, casts.length, salt)];
+  const isMirrored = build.mirrorY !== undefined && key.index > 0 && prng.next() < 0.5;
+  const withElite = hasPrize(key.index, difficulty, prng);
+  const affixRoll = prng.next();
+  const [dx, dy] = build.shift;
+  const flipY = (y: number): number => (isMirrored ? 2 * build.mirrorY! - y : y) + dy;
+  const place = ([x, y]: Point): { x: number; y: number } => ({ x: x + dx, y: flipY(y) });
+
+  const isKnown = key.start === "KNOWN";
+  const extra = (list: readonly LayoutSpawn[] | undefined): readonly LayoutSpawn[] =>
+    (list ?? []).filter((s) => !isKnown || (s.beat ?? 1) === 1);
+  const listed = [
+    ...(isKnown ? cast.known : cast.spawns),
+    ...(key.duo ? extra(cast.duo) : []),
+    ...(difficulty === "NIGHTMARE" ? extra(cast.nightmare) : []),
+  ];
+  const spawns = listed.map((s, i): PlannedSpawn => {
+    const at = place(s.at);
+    const face = s.face ? place(s.face) : { x: at.x - 100, y: at.y };
+    const kind = ENEMY_KINDS[s.kind];
+    const affixes = MINOR_ENEMY_SPECS[kind].eliteAffixes ?? [];
+    return {
+      id: `${cast.id}:${i}`,
+      kind,
+      ...at,
+      beat: s.beat === 2 ? 2 : 1,
+      face: Math.atan2(face.y - at.y, face.x - at.x),
+      hold: s.hold ?? true,
+      optional: Boolean(s.optional),
+      affix: s.elite && withElite ? affixes[Math.floor(affixRoll * affixes.length)] : undefined,
+    };
+  });
+
+  const inGround = build.moved.map((id) => toCapsule(layout.water.find((w) => w.id === id)!));
+  const walls = layout.solid
+    .map((s) => toCapsule(s))
+    .filter((w) => Math.max(getWaterDepth(inGround, w.x1, w.y1), getWaterDepth(inGround, w.x2, w.y2)) > 0)
+    .map((w) => ({ x1: w.x1 + dx, y1: flipY(w.y1), x2: w.x2 + dx, y2: flipY(w.y2), r: w.r }));
+
+  const plugAt = layout.water.some((w) => w.id === "broken_wall") ? place([-3960, -1045]) : null;
+  if (plugAt) {
+    spawns.push({ id: `${cast.id}:plug`, kind: "SHELL_PLUG", ...plugAt, beat: 1, face: Math.PI, hold: true, optional: true });
+  }
+  return {
+    castId: cast.id,
+    spawns,
+    burrows: (layout.burrows?.[groundId] ?? []).map(place),
+    beat2Opposite: cast.beat2_side === "opposite",
+    beat2AfterTicks: Math.round((cast.beat2_after_sec ?? 9) * 60),
+    walls,
+  };
+}
+
+function shuffled<T>(items: readonly T[], prng: SeededPRNG): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = prng.int(0, i);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function planDescent(
+  layout: LevelLayout,
+  build: ApproachBuild,
+  difficulty: BossDifficulty,
+  key: ApproachKey,
+  prng: SeededPRNG
+): Pick<ApproachPlan, "castId" | "spawns" | "walls" | "cables" | "lamps" | "glimmers" | "carry" | "pursuerFromY"> & { knownStart: Point } {
+  const chase = layout.chase!;
+  const shaft = toCapsule(layout.water.find((w) => w.id === chase.into)!, ...build.shift);
+  const isKnown = key.start === "KNOWN";
+  const count = isKnown ? chase.known_draws : chase.draws;
+  const drawn: LayoutStretch[] =
+    key.index === 0
+      ? chase.first_visit.map((id) => chase.segments.find((s) => s.id === id)!)
+      : shuffled(chase.segments, prng).slice(0, count);
+  const firstSlot = chase.draws - drawn.length;
+  const top = chase.top + build.shift[1];
+  const smallAt = prng.int(0, drawn.length - 1);
+  const bigAt = (smallAt + prng.int(1, drawn.length - 1)) % drawn.length;
+  const withBig = hasPrize(key.index, difficulty, prng);
+
+  const spawns: PlannedSpawn[] = [];
+  const walls: Capsule[] = [];
+  const cables: Capsule[] = [];
+  const lamps: Array<{ x: number; y: number }> = [];
+  const glimmers: PlannedGlimmer[] = [];
+  drawn.forEach((stretch, i) => {
+    const y0 = top + (firstSlot + i) * 1000;
+    const side = key.index > 0 && prng.next() < 0.5 ? -1 : 1;
+    const place = ([x, y]: Point): { x: number; y: number } => ({ x: shaft.x1 + x * side, y: y0 + y });
+    const placeShape = (shape: { lane?: LaneTuple; circle?: CircleTuple }): Capsule => {
+      const c = toCapsule(shape);
+      return { x1: shaft.x1 + c.x1 * side, y1: y0 + c.y1, x2: shaft.x1 + c.x2 * side, y2: y0 + c.y2, r: c.r };
+    };
+    walls.push(...(stretch.solid ?? []).map(placeShape));
+    cables.push(...(stretch.live ?? []).map(placeShape));
+    lamps.push(...(stretch.lamps ?? []).map(place));
+    const enemies: Array<[MinorEnemyKind, readonly Point[] | undefined]> = [
+      ["GULPER", stretch.lures],
+      ["SPARK_EEL", stretch.eels],
+      ["BROOD_TICK", stretch.ticks],
+    ];
+    for (const [kind, points] of enemies) {
+      (points ?? []).forEach((p, n) =>
+        spawns.push({ id: `${stretch.id}:${kind}:${n}`, kind, ...place(p), beat: 1, face: -Math.PI / 2, hold: true, optional: true })
+      );
+    }
+    if (i === smallAt) glimmers.push({ id: "glimmer:small", ...place(stretch.glimmer), isBig: false });
+    if (i === bigAt && withBig) glimmers.push({ id: "glimmer:big", ...place(stretch.glimmer), isBig: true });
+  });
+  const speed = chase.tier_speed[TIER_INDEX[difficulty]];
+  return {
+    castId: drawn.map((s) => s.id).join(", "),
+    spawns,
+    walls,
+    cables,
+    lamps,
+    glimmers,
+    carry: {
+      x: shaft.x1,
+      halfWidth: chase.width / 2,
+      top,
+      // It lets go where the shaft rounds off
+      bottom: top + chase.draws * 1000 - APPROACH_CONFIG.currentEndsBeforePx,
+      speed,
+      steer: (chase.steer * speed) / chase.speed,
+    },
+    pursuerFromY: top + firstSlot * 1000 + APPROACH_CONFIG.pursuerArrivesAfterPx,
+    knownStart: [shaft.x1, top + firstSlot * 1000 - 40],
+  };
+}
+
+export function buildApproachPlan(mapId: ArenaMapId, difficulty: BossDifficulty, key: ApproachKey): ApproachPlan | null {
+  const layout = LEVEL_LAYOUTS[mapId];
+  const build = APPROACH_BUILDS[mapId];
+  if (!layout || !build) return null;
+  const salt = 0x51f15e + mapId.length * 131;
+  const prng = new SeededPRNG((salt ^ Math.imul(key.index + 1, 0x9e3779b1)) >>> 0);
+  const [dx, dy] = build.shift;
+  const water = (id: string, sx = 0, sy = 0): Capsule => toCapsule(layout.water.find((w) => w.id === id)!, sx, sy);
+  const still = water("still");
+  const base = {
+    key,
+    name: build.name,
+    ground: build.moved.map((id) => water(id, dx, dy)),
+    water: [
+      ...build.moved.map((id) => water(id, dx, dy)),
+      ...build.fixed.map((id) => water(id)),
+      ...build.joins.map((lane) => toCapsule({ lane })),
+      { x1: 0, y1: 0, x2: 0, y2: 0, r: ARENA_MAPS[mapId].arenaRadius },
+    ],
+    still: { x: still.x1, y: still.y1, r: still.r },
+    burrows: [],
+    beat2Opposite: false,
+    beat2AfterTicks: 540,
+    cables: [],
+    lamps: [],
+    glimmers: [],
+    mortarArea: (build.mortar?.area ?? []).map((id) => water(id, dx, dy)),
+    pursuerFromY: 0,
+  };
+  if (key.start === "STILL") {
+    return { ...base, castId: "", spawns: [], walls: [], start: { x: still.x1, y: still.y1 } };
+  }
+  const { knownStart, ...content } = layout.chase
+    ? planDescent(layout, build, difficulty, key, prng)
+    : {
+        ...planWave(layout, build, difficulty, key, prng, salt),
+        knownStart: [layout.known_start[0] + dx, layout.known_start[1] + dy] as Point,
+      };
+  const [startX, startY] = key.start === "KNOWN" ? knownStart : [layout.start[0] + dx, layout.start[1] + dy];
+  return { ...base, ...content, start: { x: startX, y: startY } };
+}
+
+let lastKey = "";
+let lastPlan: ApproachPlan | null = null;
+
+/** The same plan again and again, for the renderer and the guest predictor. */
+export function getApproachPlan(mapId: ArenaMapId, difficulty: BossDifficulty, key: ApproachKey): ApproachPlan | null {
+  const id = `${mapId}|${difficulty}|${key.index}|${key.start}|${key.duo}`;
+  if (id !== lastKey) {
+    lastKey = id;
+    lastPlan = buildApproachPlan(mapId, difficulty, key);
+  }
+  return lastPlan;
+}

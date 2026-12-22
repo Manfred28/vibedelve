@@ -1,8 +1,16 @@
-import type { MinorEnemyKind, MinorEnemySpec } from "../types.ts";
+import type { BossMoveSpec, MinorEnemyKind, MinorEnemySpec } from "../types.ts";
+import { ABYSSAL_ANGLER_SPEC } from "./abyssalAngler.ts";
+
+const DEG = Math.PI / 180;
+
+/** A pursuer attacks with its boss's own moves. */
+function anglerMove(id: string): BossMoveSpec {
+  return ABYSSAL_ANGLER_SPEC.moves.find((m) => m.id === id)!;
+}
 
 /**
- * Minor wave enemies running on the exact same telegraphed move framework as bosses.
- * 1–2 crisp telegraphed moves each, serving as low-stakes pattern practice before the boss.
+ * Escorts run on the same telegraphed moves as bosses, one move each. Roles and numbers: docs/ENEMIES.md.
+ * Normal winds up 1.1x as long as `tellTicks`.
  */
 export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
   REEF_SCUTTLER: {
@@ -12,8 +20,14 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
     accentColor: "#fdba74",
     coreRadius: 26,
     maxHp: 115,
-    moveSpeed: 160,
-    preferredRange: 135,
+    moveSpeed: 200,
+    preferredRange: 130,
+    attackRange: 190,
+    turnRateRad: 2.5,
+    front: { arcRad: 120 * DEG, damageMult: 0.5, elsewhereMult: 1.5 },
+    parryFlip: { ticks: 120, throwSpeed: 620 },
+    eliteAffixes: ["PLATED", "VOLATILE", "SPLITTING", "RELENTLESS", "LINKED"],
+    linkedHp: 300,
     moves: [
       {
         id: "scuttler_pinch",
@@ -30,12 +44,61 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
         recoveryTicks: 54,      // 900ms (>=800ms)
         shape: "CONE",
         radius: 160,
-        arcRad: (90 * Math.PI) / 180,
+        arcRad: 90 * DEG,
         damageFrac: 0.12,
         knockbackSpeed: 245,
         staggerOnPerfectParry: 20,
       },
     ],
+  },
+  BROOD_TICK: {
+    kind: "BROOD_TICK",
+    name: "Brood Tick",
+    color: "#fda4af",
+    accentColor: "#ffe4e6",
+    coreRadius: 13,
+    maxHp: 15,
+    moveSpeed: 240,
+    preferredRange: 90,
+    attackRange: 135,
+    mass: 9,
+    moves: [
+      {
+        id: "tick_hop",
+        name: "Hop",
+        answer: "MOVE_OUT",
+        parryable: true,
+        rangeBand: "CLOSE",
+        weight: 1,
+        cooldownTicks: 100,
+        tellTicks: 36,          // 600ms
+        hardTellTicks: 38,
+        nightmareTellTicks: 28, // 467ms
+        activeTicks: 10,
+        recoveryTicks: 50,
+        shape: "LINE",
+        radius: 140,
+        width: 50,
+        damageFrac: 0.04,
+        knockbackSpeed: 90,
+        staggerOnPerfectParry: 8,
+        isChargeDash: true,
+        chargeSpeed: 840,
+      },
+    ],
+  },
+  BARNACLE_KNOT: {
+    kind: "BARNACLE_KNOT",
+    name: "Barnacle Knot",
+    color: "#94a3b8",
+    accentColor: "#e2e8f0",
+    coreRadius: 30,
+    maxHp: 90,
+    moveSpeed: 0,
+    preferredRange: 0,
+    attackRange: 0,
+    armorAura: { radius: 260, damageMult: 0.6 },
+    moves: [],
   },
   VENT_SPITTER: {
     kind: "VENT_SPITTER",
@@ -46,6 +109,10 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
     maxHp: 130,
     moveSpeed: 145,
     preferredRange: 300,
+    attackRange: 620,
+    isArtillery: true,
+    leadSec: 0.35,
+    eliteAffixes: ["VOLATILE", "RELENTLESS"],
     moves: [
       {
         id: "vent_lob",
@@ -68,6 +135,46 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
       },
     ],
   },
+  CINDER_SKATE: {
+    kind: "CINDER_SKATE",
+    name: "Cinder Skate",
+    color: "#7c3f2c",
+    accentColor: "#fb7185",
+    coreRadius: 24,
+    maxHp: 90,
+    moveSpeed: 260,
+    preferredRange: 230,
+    attackRange: 320,
+    leadSec: 0.4,
+    parryFlip: { ticks: 90, throwSpeed: 420 },
+    eliteAffixes: ["PLATED", "VOLATILE", "SPLITTING", "RELENTLESS", "LINKED"],
+    linkedHp: 240,
+    moves: [
+      {
+        id: "skate_skim",
+        name: "Skim",
+        answer: "MOVE_OUT",
+        parryable: true,
+        rangeBand: "MID",
+        weight: 1,
+        cooldownTicks: 140,
+        tellTicks: 40,          // 667ms
+        hardTellTicks: 40,
+        nightmareTellTicks: 30, // 500ms
+        activeTicks: 20,
+        recoveryTicks: 60,
+        shape: "LINE",
+        radius: 380,
+        width: 60,
+        damageFrac: 0.1,
+        knockbackSpeed: 200,
+        staggerOnPerfectParry: 16,
+        isChargeDash: true,
+        chargeSpeed: 1140,
+        trail: { kind: "THERMAL", ticks: 240, armTicks: 30, width: 60 },
+      },
+    ],
+  },
   SPARK_EEL: {
     kind: "SPARK_EEL",
     name: "Spark Eel",
@@ -76,7 +183,9 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
     coreRadius: 22,
     maxHp: 135,
     moveSpeed: 215,
-    preferredRange: 210,
+    preferredRange: 150,
+    attackRange: 215,
+    eliteAffixes: ["VOLATILE", "SPLITTING", "RELENTLESS"],
     moves: [
       {
         id: "eel_surge",
@@ -100,5 +209,67 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
         staggerOnPerfectParry: 18,
       },
     ],
+  },
+  GULPER: {
+    kind: "GULPER",
+    name: "Gulper",
+    color: "#1e293b",
+    accentColor: "#ffedd5",
+    coreRadius: 34,
+    maxHp: 110,
+    moveSpeed: 0,
+    preferredRange: 0,
+    attackRange: 0,
+    lure: { triggerRadius: 100, openTicks: 90, openDamageMult: 2 },
+    moves: [
+      {
+        id: "gulper_snap",
+        name: "Snap",
+        answer: "MOVE_OUT",
+        parryable: true,
+        rangeBand: "CLOSE",
+        weight: 1,
+        cooldownTicks: 120,
+        tellTicks: 40,          // 667ms
+        hardTellTicks: 40,
+        nightmareTellTicks: 30, // 500ms
+        activeTicks: 8,
+        recoveryTicks: 70,
+        shape: "CIRCLE",
+        radius: 190,
+        damageFrac: 0.1,
+        knockbackSpeed: 200,
+        staggerOnPerfectParry: 16,
+      },
+    ],
+  },
+  ANGLER_SHADE: {
+    kind: "ANGLER_SHADE",
+    name: "Abyssal Angler",
+    color: ABYSSAL_ANGLER_SPEC.color,
+    accentColor: "#c7d2fe",
+    coreRadius: 58,
+    // Enough hits, or one good parry counter with one, and it lets you go for now
+    maxHp: 150,
+    moveSpeed: 420,
+    preferredRange: 300,
+    attackRange: 900,
+    mass: 60,
+    isPursuer: true,
+    parryFlip: { ticks: 90, throwSpeed: 260 },
+    moves: [anglerMove("angler_maw_lunge"), anglerMove("angler_lure_flash")],
+  },
+  SHELL_PLUG: {
+    kind: "SHELL_PLUG",
+    name: "Sealed Shell",
+    color: "#b8c4cf",
+    accentColor: "#e8eef3",
+    coreRadius: 70,
+    maxHp: 100,
+    moveSpeed: 0,
+    preferredRange: 0,
+    attackRange: 0,
+    prop: { burstRadius: 170, flipTicks: 120 },
+    moves: [],
   },
 };

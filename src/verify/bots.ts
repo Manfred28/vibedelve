@@ -35,7 +35,7 @@ function makeBuild(
 }
 
 /** Whether a point is inside a telegraph, with a safety margin. */
-function isInTelegraph(p: { x: number; y: number }, tg: BossTelegraph, margin: number): boolean {
+export function isInTelegraph(p: { x: number; y: number }, tg: BossTelegraph, margin: number): boolean {
   const relX = p.x - tg.x;
   const relY = p.y - tg.y;
   const dist = Math.hypot(relX, relY);
@@ -952,7 +952,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     allyModifiers: p2Build?.modifiers,
     bossId: params.bossId,
     difficulty: params.difficulty,
-    skipWaves: false,
+    skipApproach: false,
   });
 
   const maxTicks = 60 * (params.maxSec ?? 290);

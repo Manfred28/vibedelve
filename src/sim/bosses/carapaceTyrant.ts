@@ -57,8 +57,6 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     HARD: 2.3,
     NIGHTMARE: 2.5,
   },
-  waveCount: 1,
-  minorEnemyKinds: ["REEF_SCUTTLER"],
   breakables: [
     {
       id: "carapace_crusher_claw",

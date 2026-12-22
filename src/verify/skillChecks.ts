@@ -31,7 +31,7 @@ function arena(body: CoreBodyPlanId, skills: SkillId[], bossId: BossId = "CARAPA
     playerBlueprint: createStarterBlueprint(body),
     playerModifiers: modifiers,
     bossId,
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves: false,
   });
   const p = sim.getPlayer();

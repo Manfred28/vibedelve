@@ -172,7 +172,7 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
       seed: 7109,
       playerBlueprint: createStarterBlueprint("BASTION"),
       bossId: "CARAPACE_TYRANT",
-      skipWaves: true,
+      skipApproach: true,
       autoCycleBossMoves: false,
     });
     const particles = new ParticlePool();
@@ -193,7 +193,7 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
       seed: 7103,
       playerBlueprint: createStarterBlueprint("LANCER"),
       bossId: "CARAPACE_TYRANT",
-      skipWaves: true,
+      skipApproach: true,
       autoCycleBossMoves: false,
     });
     const particles = new ParticlePool();
@@ -212,7 +212,7 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
       seed: 7110,
       playerBlueprint: createStarterBlueprint("LANCER"),
       bossId: "SIEGE_SIPHON",
-      skipWaves: true,
+      skipApproach: true,
       autoCycleBossMoves: false,
     });
     const particles = new ParticlePool();
@@ -241,7 +241,7 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
       playerBlueprint: createStarterBlueprint("LANCER"),
       bossId: "ABYSSAL_ANGLER",
       difficulty: "HARD",
-      skipWaves: true,
+      skipApproach: true,
       autoCycleBossMoves: false,
     });
     const particles = new ParticlePool();
@@ -272,7 +272,7 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
         mobility2: "JET_FLAGELLA",
       }),
       bossId: "SIEGE_SIPHON",
-      skipWaves: true,
+      skipApproach: true,
       autoCycleBossMoves: false,
     });
     const particles = new ParticlePool();

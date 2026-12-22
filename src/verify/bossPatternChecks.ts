@@ -17,7 +17,7 @@ function fight(bossId: BossId, difficulty: BossDifficulty, autoCycleBossMoves = 
     playerBlueprint: createStarterBlueprint("BASTION"),
     bossId,
     difficulty,
-    skipWaves: true,
+    skipApproach: true,
     autoCycleBossMoves,
   });
 }
@@ -88,7 +88,7 @@ function checkChargesHit(): void {
       for (const body of ["LANCER", "BASTION"] as const) {
         for (const frac of [0.35, 0.6, 0.8]) {
           const sim = new ArenaSimulation({
-            seed: 777, playerBlueprint: createStarterBlueprint(body), bossId, skipWaves: true, autoCycleBossMoves: false,
+            seed: 777, playerBlueprint: createStarterBlueprint(body), bossId, skipApproach: true, autoCycleBossMoves: false,
           });
           const p = sim.getPlayer();
           sim.triggerBossMove(move.id);

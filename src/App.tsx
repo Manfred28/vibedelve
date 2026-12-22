@@ -16,9 +16,11 @@ import {
   type RoomConfig,
 } from "./net/network.ts";
 import type { PackedSnapshot } from "./net/snapshotCodec.ts";
-import { rollHuntRewards } from "./sim/economy.ts";
+import { rollHuntRewards, rollPrize } from "./sim/economy.ts";
 import {
   applyHuntResult,
+  applyPrize,
+  getApproachKey,
   bindBlueprintToOwned,
   computePlayerModifiers,
   loadPlayerProfile,
@@ -33,11 +35,14 @@ import type {
   CoreBodyPlanId,
   CreatureBlueprint,
   HuntResult,
+  MaterialGain,
   NetLatencyProfile,
   PlayerProfile,
+  PrizeClaim,
 } from "./sim/types.ts";
 import {
   ArenaView,
+  type ApproachSetup,
   type CoopHuntSession,
   type RunCompletePayload,
 } from "./ui/ArenaView.tsx";
@@ -77,7 +82,10 @@ export function App() {
   const [activeBossId, setActiveBossId] = useState<BossId>("CARAPACE_TYRANT");
   const [activeDifficulty, setActiveDifficulty] = useState<BossDifficulty>("NORMAL");
   const [runSeed, setRunSeed] = useState<number>(4201);
-  const [runSummary, setRunSummary] = useState<HuntResult | null>(null);
+  const [runSummary, setRunSummary] = useState<{ result: HuntResult; prizes: MaterialGain[]; reachedBoss: boolean } | null>(null);
+  const [approachSetup, setApproachSetup] = useState<ApproachSetup>({ key: { index: 0, start: "ENTRY" }, claimedPrizes: [] });
+  /** What elites and glimmers paid this hunter during the current hunt. */
+  const prizeGainsRef = useRef<MaterialGain[]>([]);
 
   const [controlScheme, setControlScheme] = useState<ControlScheme>(loadControlScheme);
   const [muted, setMuted] = useState(() => soundEngine.isMuted());
@@ -301,6 +309,7 @@ export function App() {
               const mySpawn = msg.spawns.find((s) => s.peerId === localPeerId);
               const hostSpawn = msg.spawns.find((s) => s.peerId !== localPeerId);
               incomingSnapshotsRef.current = [];
+              prizeGainsRef.current = [];
               setActiveBossId(msg.roomConfig.bossId);
               setActiveDifficulty(msg.roomConfig.difficulty);
               setRunSeed(msg.seed);
@@ -422,7 +431,18 @@ export function App() {
     netRef.current?.setLatencyProfile(next);
   }, []);
 
-  const handleStartCoopHunt = useCallback(() => {
+  /** Draws the way to the den from the kills so far, or skips it. */
+  const prepareApproach = useCallback((bossId: BossId, difficulty: BossDifficulty, toDen: boolean) => {
+    const cur = profileRef.current;
+    const key = getApproachKey(cur, bossId, difficulty);
+    setApproachSetup({
+      key: toDen ? { ...key, start: "STILL" } : key,
+      claimedPrizes: cur.claimedPrizes[`${bossId}:${difficulty}`] ?? [],
+    });
+    prizeGainsRef.current = [];
+  }, []);
+
+  const handleStartCoopHunt = useCallback((toDen = false) => {
     const net = netRef.current;
     if (!net || !net.isHost) return;
     const cfg = roomConfigRef.current;
@@ -466,6 +486,7 @@ export function App() {
       spawns,
     });
 
+    prepareApproach(cfg.bossId, cfg.difficulty, toDen);
     setActiveBossId(cfg.bossId);
     setActiveDifficulty(cfg.difficulty);
     setRunSeed(seed);
@@ -558,15 +579,16 @@ export function App() {
     }));
   }, []);
 
-  const handleLaunchSoloHunt = useCallback((bossId: BossId, difficulty: BossDifficulty) => {
+  const handleLaunchSoloHunt = useCallback((bossId: BossId, difficulty: BossDifficulty, toDen = false) => {
     soundEngine.unlock();
+    prepareApproach(bossId, difficulty, toDen);
     setCoopSession(null);
     setActiveBossId(bossId);
     setActiveDifficulty(difficulty);
     setRunSeed(Math.floor(Date.now() % 1000000) + 100);
     setRunSummary(null);
     setScreen("ARENA");
-  }, []);
+  }, [prepareApproach]);
 
   const handleLaunchTraining = useCallback(() => {
     soundEngine.unlock();
@@ -577,6 +599,25 @@ export function App() {
     setRunSummary(null);
     setScreen("ARENA");
   }, []);
+
+  const handlePrize = useCallback(
+    (prize: PrizeClaim) => {
+      if (activeBossId === "TRAINING_DUMMY") return;
+      const seed = (runSeed ^ hashStringSeed(localPeerIdRef.current)) >>> 0;
+      const gains = rollPrize({ seed, bossId: activeBossId, difficulty: activeDifficulty, prize });
+      prizeGainsRef.current = [...prizeGainsRef.current, ...gains];
+      setProfile((prev) =>
+        applyPrize(prev, {
+          bossId: activeBossId,
+          difficulty: activeDifficulty,
+          prizeId: prize.id,
+          gains,
+          isOwnDraw: coopSession?.role !== "GUEST",
+        })
+      );
+    },
+    [activeBossId, activeDifficulty, runSeed, coopSession?.role]
+  );
 
   const handleRunComplete = useCallback(
     (payload: RunCompletePayload) => {
@@ -595,7 +636,7 @@ export function App() {
         clears: cur,
       });
       setProfile((prev) => applyHuntResult(prev, result));
-      setRunSummary(result);
+      setRunSummary({ result, prizes: prizeGainsRef.current, reachedBoss: payload.reachedBoss });
     },
     [activeBossId, activeDifficulty, runSeed]
   );
@@ -667,19 +708,24 @@ export function App() {
             setScreen("HUB");
           }}
           onRunComplete={handleRunComplete}
+          onPrize={handlePrize}
+          approach={approachSetup}
         />
       )}
 
       {runSummary && (
         <RunSummaryModal
-          result={runSummary}
+          result={runSummary.result}
+          prizes={runSummary.prizes}
+          startsAtDen={!runSummary.result.victory && runSummary.reachedBoss}
           profile={profile}
           onHuntAgain={() => {
+            const toDen = !runSummary.result.victory && runSummary.reachedBoss;
             setRunSummary(null);
             if (coopSession?.role === "HOST") {
-              handleStartCoopHunt();
+              handleStartCoopHunt(toDen);
             } else {
-              handleLaunchSoloHunt(activeBossId, activeDifficulty);
+              handleLaunchSoloHunt(activeBossId, activeDifficulty, toDen);
             }
           }}
           onReturnToHub={() => {
@@ -710,7 +756,7 @@ export function App() {
           onToggleReady={handleToggleReady}
           onUpdateRoomConfig={handleUpdateRoomConfig}
           onChangeLatencyProfile={handleChangeLatencyProfile}
-          onStartCoopHunt={handleStartCoopHunt}
+          onStartCoopHunt={() => handleStartCoopHunt()}
           onClose={() => setCoopModalOpen(false)}
         />
       )}

@@ -494,6 +494,69 @@ export const SIM_CONFIG = {
   grappleAllyPullImpulse: 5200,
 } as const;
 
+/** Escorts and what they do together. */
+export const ESCORT_CONFIG = {
+  hpMult: { NORMAL: 1.0, HARD: 1.4, NIGHTMARE: 1.85 },
+  coopHpMult: 1.25,
+  /** How many may wind up or attack at once, and how many of those with a zone or a ring. */
+  attackTokens: { NORMAL: 2, HARD: 3, NIGHTMARE: 4 },
+  zoneTokens: { NORMAL: 1, HARD: 2, NIGHTMARE: 2 },
+  coopExtraTokens: 1,
+  minTicksBetweenRings: 96,
+  /** Hot trails that may lie at once. */
+  maxTrails: { NORMAL: 2, HARD: 3, NIGHTMARE: 3 },
+  wakeRadius: 260,
+  seeRadius: 600,
+  wakeAfterSeenTicks: 360,
+  restTicks: 55,
+  burrowWarnTicks: 42,
+  /** A burrow stays shut while a hunter is this close. */
+  burrowClearRadius: 260,
+  trailDamageFrac: 0.04,
+  trailCooldownTicks: 30,
+  /** What trails, barrages, lures and bursts do to escorts. */
+  trailDamageToEscorts: 40,
+  hazardDamageToEscorts: 60,
+} as const;
+
+export const ELITE_CONFIG = {
+  /** Share of hunts with an elite, or with a large glimmer where there are no waves. */
+  chance: { NORMAL: 0.4, HARD: 0.5, NIGHTMARE: 0.6 },
+  hpMult: 2,
+  sizeMult: 1.15,
+  platedOpenTicks: 180,
+  platedRearArcRad: (150 * Math.PI) / 180,
+  volatileDelayTicks: 60,
+  volatileRadius: 140,
+  volatileDamageFrac: 0.15,
+  splitCount: 2,
+  splitHpFrac: 0.35,
+  splitDamageMult: 0.5,
+  splitSizeMult: 0.72,
+  relentlessGapTicks: 18,
+  relentlessRestMult: 2,
+  linkedCount: 4,
+  linkedSpreadPx: 120,
+} as const;
+
+/** The way to a boss: healing, the current of the Rift, and what it carries. */
+export const APPROACH_CONFIG = {
+  healTicks: 240,
+  healTicksOnKnownGround: 60,
+  /** Boss kills on a tier after which its approach starts further in. */
+  killsForKnownGround: 2,
+  carryVerticalSpeed: 150,
+  currentEndsBeforePx: 320,
+  wreckDamageFrac: 0.08,
+  cableDamageFrac: 0.055,
+  glimmerRadius: 26,
+  pursuerAbovePx: 300,
+  pursuerActEveryTicks: 210,
+  pursuerFollowSpeed: 420,
+  /** It stays away until the hunters have sunk this far. */
+  pursuerArrivesAfterPx: 1000,
+} as const;
+
 export function getOrganRankRadiusMult(organId: OrganId, rank: 1 | 2 | 3 = 1): number {
   if (rank <= 1) return 1.0;
   const step = rank === 3 ? 2 : 1;

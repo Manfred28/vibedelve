@@ -49,8 +49,6 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
     HARD: 3.10,
     NIGHTMARE: 2.95,
   },
-  waveCount: 2,
-  minorEnemyKinds: ["VENT_SPITTER", "REEF_SCUTTLER"],
   breakables: [
     {
       id: "siphon_mortar_battery",
