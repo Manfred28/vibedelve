@@ -85,7 +85,7 @@ Why: Hard takes away the straight line. Nightmare turns the lesson into a test.
 
 ## 8. Intended counter-organs
 
-- **Recoil Spitter** breaks the Mortar Battery from outside.
+- **Recoil Spitter** (Lancer) breaks the Mortar Battery from outside its close blasts; **Crusher Maul** (Bastion) does it up close.
 - **Piercing Lunge** and **Grapple** close distance.
 - **Chitin Plate** and **Thorn Buckler** make parrying the volley easier or more rewarding.
 

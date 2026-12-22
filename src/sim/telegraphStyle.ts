@@ -1,7 +1,7 @@
 /** The telegraph color language of docs/BOSS_DESIGN.md. Every style also has its own shape cue. */
 import type { BossMoveSpec, BossTelegraph } from "./types.ts";
 
-export type TelegraphMeaning = "PARRYABLE" | "UNPARRYABLE" | "DASH_THROUGH" | "STACK" | "SPREAD";
+export type TelegraphMeaning = "PARRYABLE" | "UNPARRYABLE" | "DASH_THROUGH" | "STACK" | "SPREAD" | "UNSTOPPABLE";
 
 export interface TelegraphStyle {
   meaning: TelegraphMeaning;
@@ -48,6 +48,14 @@ export const TELEGRAPH_STYLES: Readonly<Record<TelegraphMeaning, TelegraphStyle>
     hint: "Outward arrows on each hunter: split up.",
     dashedBorder: false,
   },
+  UNSTOPPABLE: {
+    meaning: "UNSTOPPABLE",
+    // Its bone rim. The area itself fills with black
+    color: "#EDE6D6",
+    label: "Unstoppable",
+    hint: "Fills with black inside a spiked rim: nothing cancels it. Do what the attack asks.",
+    dashedBorder: false,
+  },
 };
 
 /** How strongly the floor inside a warning is tinted: all of it, and the part the fill has reached. */
@@ -58,8 +66,9 @@ export const HAZARD_EDGE_COLOR = "#CC79A7";
 
 /** Style comes from data only: the parryable flag first, then the move's answer. */
 export function getTelegraphStyle(
-  move: Pick<BossMoveSpec | BossTelegraph, "parryable" | "answer">
+  move: Pick<BossMoveSpec | BossTelegraph, "parryable" | "answer"> & Pick<BossTelegraph, "unstoppable">
 ): TelegraphStyle {
+  if (move.unstoppable) return TELEGRAPH_STYLES.UNSTOPPABLE;
   if (move.parryable) return TELEGRAPH_STYLES.PARRYABLE;
   if (move.answer === "DASH_THROUGH") return TELEGRAPH_STYLES.DASH_THROUGH;
   if (move.answer === "STACK") return TELEGRAPH_STYLES.STACK;

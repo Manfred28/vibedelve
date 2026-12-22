@@ -37,6 +37,7 @@ import {
   wrapAngleRad,
 } from "./physics.ts";
 import { SeededPRNG } from "./prng.ts";
+import { burstOwnBlister, dischargeVoltaic, endDecoy, feedBlisters, interruptBoss, leaveDecoy, plantBlister, stepBlisters } from "./abilityEffects.ts";
 import { addRally, evaluateGuard, stepCreatureGuard, stepRally } from "./guard.ts";
 import { DEN_CONFIG, DenRuntime, type DenPlan } from "./den.ts";
 import { isSlotHeld } from "./loadout.ts";
@@ -77,6 +78,7 @@ import { createMinorRuntime, stepMinorEnemiesAI, type MinorEnemyRuntime } from "
 import type {
   ArenaMapId,
   ArenaToyEntity,
+  BlisterImplant,
   BossBreakableState,
   BossDifficulty,
   BossId,
@@ -184,6 +186,13 @@ function createEmptyMatchStats(): CreatureMatchStats {
   };
 }
 
+/** Acid thins out on its way. */
+function getProjectileFalloff(p: ProjectileEntity): number {
+  if (!p.falloff || p.ticksRemaining >= p.falloff.fromTicks) return 1;
+  const { fromTicks, farDamageMult } = p.falloff;
+  return farDamageMult + (1 - farDamageMult) * (p.ticksRemaining / fromTicks);
+}
+
 export class ArenaSimulation {
   readonly seed: number;
   readonly bossId: BossId;
@@ -198,7 +207,7 @@ export class ArenaSimulation {
   private nextCueId = 1;
   /** @internal */ hitStopTicks = 0;
   private maxPenetrationSeen = 0;
-  private runPhase: RunPhase = "TRAINING";
+  /** @internal */ runPhase: RunPhase = "TRAINING";
   private bossFightStartTick = 0;
   private waveBannerTicks = 0;
   private waveBannerLabel = "";
@@ -275,6 +284,9 @@ export class ArenaSimulation {
   /** @internal */ threatStickyTicks = 0;
   /** @internal Set while a weapon counters a perfect parry. */
   counterHit: Pick<PendingRiposte, "partId" | "partDamageMult"> | null = null;
+  /** @internal Set while a hit gets through shell, guard and parts. */ ignoresArmor = false;
+  /** @internal */ wasLastHitWeakPoint = false;
+  /** @internal */ implants: BlisterImplant[] = [];
   /** @internal */ hazardCooldownByPlayerId = new Map<number, number>();
   /** @internal The player whose hit on the guard the boss is about to answer. */
   bossRiposteTargetId: number | null = null;
@@ -664,6 +676,10 @@ export class ArenaSimulation {
       rearWidenTicks: 0,
       challengerId: null,
       challengeTicks: 0,
+      reelTicks: 0,
+      interruptImmuneTicks: 0,
+      armorWornTicks: 0,
+      decoy: null,
       ...(this.modifier ? { modifier: createModifierState(this.modifier) } : {}),
       seabedHazards: [],
       crowdedFrac: 0,
@@ -795,6 +811,27 @@ export class ArenaSimulation {
     return this.getActiveBossSpec().turnSpeed * (this.bossState?.phase2PlatesShed ? 1.35 : 1);
   }
 
+  /** @internal Ends the attack under way, with everything queued behind it and left by it. */
+  dropBossAttack(boss: CreatureEntity): void {
+    const bs = this.bossState;
+    if (!bs) return;
+    bs.activeMoveId = null;
+    bs.activeMoveName = null;
+    bs.activeMoveAnswer = null;
+    bs.burrowSubmerged = false;
+    bs.burrowCrashRecovery = false;
+    bs.relocateTargetX = undefined;
+    bs.relocateTargetY = undefined;
+    this.bossBarrageZones = [];
+    this.bossGrabTethers = [];
+    this.bossComboFollowUpId = null;
+    this.bossForcedFollowUpId = null;
+    this.bossBeat = null;
+    closeFortressVents(this);
+    this.telegraphs = this.telegraphs.filter((t) => t.bossCreatureId !== boss.id);
+    this.bossMoveHitPlayerIds.clear();
+  }
+
   /** @internal */ applyBossStagger(boss: CreatureEntity, amount: number, wx: number, wy: number): void {
     if (!boss.isBoss || !this.bossState || amount <= 0) return;
     if (this.bossState.stage === "STAGGERED") return;
@@ -805,25 +842,12 @@ export class ArenaSimulation {
       this.bossToppledSinceForm = true;
       this.bossState.stage = "STAGGERED";
       this.bossState.staggerCount = (this.bossState.staggerCount ?? 0) + 1;
-      this.bossState.activeMoveId = null;
-      this.bossState.activeMoveName = null;
-      this.bossState.activeMoveAnswer = null;
-      this.bossState.burrowSubmerged = false;
-      this.bossState.burrowCrashRecovery = false;
+      this.bossState.reelTicks = 0;
       const toppleTicks = SIM_CONFIG.bossStaggerToppleTicks + getStaggerExtensionTicks(this);
       this.bossState.staggeredTicks = toppleTicks;
       this.bossState.stageTicksRemaining = toppleTicks;
       this.bossState.stageTotalTicks = toppleTicks;
-      this.bossState.relocateTargetX = undefined;
-      this.bossState.relocateTargetY = undefined;
-      this.bossBarrageZones = [];
-      this.bossGrabTethers = [];
-      this.bossComboFollowUpId = null;
-      this.bossForcedFollowUpId = null;
-      this.bossBeat = null;
-      closeFortressVents(this);
-      this.telegraphs = this.telegraphs.filter((t) => t.bossCreatureId !== boss.id);
-      this.bossMoveHitPlayerIds.clear();
+      this.dropBossAttack(boss);
       this.hitStopTicks = Math.max(this.hitStopTicks, 4);
       this.emitCue(
         "BOSS_STAGGER",
@@ -850,6 +874,7 @@ export class ArenaSimulation {
     if (breakable.broken || rawDmg <= 0) return;
     breakable.hp = Math.max(0, breakable.hp - rawDmg);
     breakable.flashTicks = 10;
+    if (attacker?.isPlayer) feedBlisters(this, boss, rawDmg);
 
     if (breakable.hp <= 0 && this.bossState) {
       breakable.broken = true;
@@ -938,7 +963,7 @@ export class ArenaSimulation {
       const { submergedDamageMult, bareFrontMult } = this.getActiveBossSpec();
       const isBuried = submergedDamageMult !== undefined;
       for (const b of this.bossState.breakables) {
-        if (isBuried || b.broken || (fortress && b.id !== fortress.vent.id)) continue;
+        if (this.ignoresArmor || isBuried || b.broken || (fortress && b.id !== fortress.vent.id)) continue;
         const d = Math.hypot(sourceX - b.worldX, sourceY - b.worldY);
         if (d <= b.radius + 16 && d < bestBreakDist) {
           bestBreakDist = d;
@@ -975,6 +1000,8 @@ export class ArenaSimulation {
       } else if (submergedDamageMult !== undefined) {
         dmg *= submergedDamageMult;
         effectiveStagger = 0;
+      } else if (this.ignoresArmor) {
+        // Lightning finds a way in from any side
       } else if (isRearArmored && this.bossState.burrowCrashRecovery) {
         // On its back after a crash: the underside is the weak point, from every side
         dmg *= this.bossState.staggeredDamageMult;
@@ -1047,7 +1074,8 @@ export class ArenaSimulation {
               ? getRaisedGuardDamageMult(this.bossState, guard)
               : this.bossState.shellDamageMult;
             const frontStaggerMult = isRaised ? guard.raisedStaggerMult : 0.45;
-            const pierce = Math.max(0, Math.min(1, armorPierceFrac));
+            const worn = this.bossState.armorWornTicks > 0 ? SIM_CONFIG.grinderWornPierceFrac : 0;
+            const pierce = Math.max(0, Math.min(1, armorPierceFrac + worn));
             dmg *= frontMult + (1 - frontMult) * pierce;
             effectiveStagger *= frontStaggerMult + (1 - frontStaggerMult) * pierce;
             if (guard) this.fillBossGuard(target, guardFill, attacker);
@@ -1101,6 +1129,13 @@ export class ArenaSimulation {
     if (attacker?.isPlayer) {
       const isWeapon = sourceOrganId !== undefined && ORGAN_SPECS[sourceOrganId].slot === "WEAPON";
       dmg *= getSkillDamageMult(attacker, { isWeapon, isWeakPoint: isWeakPointHit });
+      if (isWeapon && attacker.ambushTicks > 0) {
+        attacker.ambushTicks = 0;
+        dmg *= SIM_CONFIG.ambushDamageMult;
+        this.emitCue("CALLOUT", attacker.x, attacker.y - attacker.coreRadius - 14, 1.0, undefined, "#d8b4fe", "AMBUSH!", attacker.id, target.id);
+      }
+      const isTrickOver = isWeapon && target.isBoss && !isWeakPointHit && this.bossState?.stage !== "STAGGERED";
+      if (isTrickOver && this.bossState?.decoy?.ownerId === attacker.id) endDecoy(this, "TRICK OVER");
       if (isWeakPointHit) noteWeakPointHit(attacker);
       if (hasApexTrait(sourceNode, "ABYSSAL_ANGLER")) this.feedHunger(attacker);
     } else if (target.isPlayer) {
@@ -1119,6 +1154,8 @@ export class ArenaSimulation {
     }
     target.hp = Math.max(0, target.hp - applied);
     target.hitFlashTicks = 8;
+    this.wasLastHitWeakPoint = isWeakPointHit;
+    if (attacker?.isPlayer) feedBlisters(this, target, applied);
     if (isAoEBlast) {
       target.recentBlastHitTicks = SIM_CONFIG.aoeBlastDampenWindowTicks;
     }
@@ -1186,6 +1223,7 @@ export class ArenaSimulation {
         target.guardTicks = 0;
         target.rallyHp = 0;
         target.cloakTicks = 0;
+        target.ambushTicks = 0;
         target.reviveProgressTicks = 0;
         this.bossGrabTethers = this.bossGrabTethers.filter((g) => g.targetCreatureId !== target.id);
         this.emitCue(
@@ -1233,6 +1271,7 @@ export class ArenaSimulation {
     if (hasApexTrait(target.organs.find((o) => o.node.organId === "INK_CLOAK")?.node, "ABYSSAL_ANGLER")) {
       this.feedHunger(target);
     }
+    leaveDecoy(this, target, attacker);
     this.emitCue(
       "CLOAK_NEGATE",
       target.x,
@@ -1344,6 +1383,12 @@ export class ArenaSimulation {
   /** @internal */ createOrganHookContext(): OrganHookContext {
     return {
       creatures: this.creatures,
+      boss: this.bossState,
+      wasWeakPoint: () => this.wasLastHitWeakPoint,
+      interruptBoss: (boss, by, extraReelTicks) => interruptBoss(this, boss, by, extraReelTicks),
+      plantBlister: (owner, organ) => plantBlister(this, owner, organ),
+      burstBlister: (owner) => burstOwnBlister(this, owner),
+      dischargeVoltaic: (owner, organ) => dischargeVoltaic(this, owner, organ),
       bossBreakables: this.bossState?.breakables ?? [],
       applyDamage: (t, dmg, part, sx, sy, atk, isAoE, orgId, stag, pierce) =>
         this.applyDamage(t, dmg, part, sx, sy, atk, isAoE, orgId, stag, pierce),
@@ -1366,125 +1411,8 @@ export class ArenaSimulation {
       requestHitStop: (ticks) => {
         if (ticks > this.hitStopTicks) this.hitStopTicks = ticks;
       },
-      triggerVoltaicDischarge: (owner, organ) => this.triggerVoltaicDischarge(owner, organ),
       releaseGrapple: (owner) => this.releaseGrapple(owner),
     };
-  }
-
-  private triggerVoltaicDischarge(
-    owner: CreatureEntity,
-    organ: MountedOrganState
-  ): boolean {
-    const spec = ORGAN_SPECS.VOLTAIC_NODE;
-    const rank = organ.node.rank ?? 1;
-    const rangeMult = rank === 3 ? 1.44 : rank === 2 ? 1.22 : 1.0;
-    const range = (spec.voltaicZapRange ?? 280) * rangeMult;
-    const candidates: Array<{ target: CreatureEntity; dist: number }> = [];
-
-    for (const other of this.creatures) {
-      if (!other.alive || other.id === owner.id) continue;
-      if (owner.isPlayer && other.isPlayer) continue;
-      const d = Math.hypot(other.x - organ.worldX, other.y - organ.worldY) - other.coreRadius;
-      if (d <= range) {
-        candidates.push({ target: other, dist: d });
-      }
-    }
-
-    if (candidates.length === 0) return false;
-    candidates.sort((a, b) => a.dist - b.dist || a.target.id - b.target.id);
-    const bestTarget = candidates[0].target;
-
-    const organMult = getEffectiveOrganPowerMult(
-      organ.node.rank,
-      organ.node.ilvl,
-      organ.node.isApex
-    );
-    const chargeFrac = (organ.charge ?? 0) / 100;
-    const dmg = (spec.voltaicZapDamage ?? 46) * chargeFrac * organMult * (owner.damageMult ?? 1);
-    const stag =
-      (spec.voltaicZapStagger ?? 16) * chargeFrac * organMult * (owner.staggerMult ?? 1);
-    organ.cooldownTicks = scaleOrganCooldown(owner, organ, spec.cooldownTicks, 10);
-    organ.maxCooldownTicks = organ.cooldownTicks;
-    organ.charge = 0;
-    organ.flashTicks = 12;
-
-    const hitPart = findFacingPart(bestTarget, organ.worldX, organ.worldY);
-    this.applyDamage(
-      bestTarget,
-      dmg,
-      hitPart,
-      organ.worldX,
-      organ.worldY,
-      owner,
-      false,
-      "VOLTAIC_NODE",
-      stag
-    );
-
-    this.electricArcs.push({
-      id: this.nextEntityId++,
-      sourceCreatureId: owner.id,
-      x1: organ.worldX,
-      y1: organ.worldY,
-      x2: bestTarget.x,
-      y2: bestTarget.y,
-      kind: "DISCHARGE",
-      ticksRemaining: 10,
-      color: "#818cf8",
-    });
-
-    // Rank 3 Voltaic Node functional upgrade: chain-zap to a 2nd target within 85% range
-    if (rank >= 3 && candidates.length >= 2) {
-      let chainTarget: CreatureEntity | null = null;
-      let chainDist = range * 0.85;
-      for (let i = 1; i < candidates.length; i++) {
-        const cand = candidates[i].target;
-        const cd2 = Math.hypot(cand.x - bestTarget.x, cand.y - bestTarget.y) - cand.coreRadius;
-        if (cd2 <= chainDist) {
-          chainDist = cd2;
-          chainTarget = cand;
-        }
-      }
-      if (chainTarget) {
-        const chainHit = findFacingPart(chainTarget, bestTarget.x, bestTarget.y);
-        this.applyDamage(
-          chainTarget,
-          dmg * 0.6,
-          chainHit,
-          bestTarget.x,
-          bestTarget.y,
-          owner,
-          false,
-          "VOLTAIC_NODE",
-          stag * 0.6
-        );
-        this.electricArcs.push({
-          id: this.nextEntityId++,
-          sourceCreatureId: owner.id,
-          x1: bestTarget.x,
-          y1: bestTarget.y,
-          x2: chainTarget.x,
-          y2: chainTarget.y,
-          kind: "DISCHARGE",
-          ticksRemaining: 10,
-          color: "#a5b4fc",
-        });
-      }
-    }
-
-    this.emitCue(
-      "VOLTAIC_ZAP",
-      bestTarget.x,
-      bestTarget.y,
-      1.0,
-      undefined,
-      "#818cf8",
-      rank >= 3 ? "CHAIN ZAP!" : undefined,
-      owner.id,
-      bestTarget.id,
-      "VOLTAIC_NODE"
-    );
-    return true;
   }
 
   /** @internal */ clampArenaPoint(x: number, y: number, margin = 60): { x: number; y: number } {
@@ -1745,7 +1673,7 @@ export class ArenaSimulation {
 
         this.applyDamage(
           target,
-          p.damage,
+          p.damage * getProjectileFalloff(p),
           hitPart,
           p.x,
           p.y,
@@ -2025,7 +1953,7 @@ export class ArenaSimulation {
 
       if (!bodyA.downed && ev.partA.kind === "ORGAN" && ev.partA.organIndex !== null) {
         const orgA = bodyA.organs[ev.partA.organIndex];
-        if (orgA && orgA.disabledTicks <= 0) {
+        if (orgA) {
           const plugin = ORGAN_PLUGINS[orgA.node.organId];
           plugin?.onContact?.(hookCtx, bodyA, orgA, bodyB, ev.partB, ev);
         }
@@ -2033,7 +1961,7 @@ export class ArenaSimulation {
 
       if (!bodyB.downed && ev.partB.kind === "ORGAN" && ev.partB.organIndex !== null) {
         const orgB = bodyB.organs[ev.partB.organIndex];
-        if (orgB && orgB.disabledTicks <= 0) {
+        if (orgB) {
           const plugin = ORGAN_PLUGINS[orgB.node.organId];
           plugin?.onContact?.(hookCtx, bodyB, orgB, bodyA, ev.partA, ev);
         }
@@ -2087,13 +2015,18 @@ export class ArenaSimulation {
       if (!c.alive) continue;
       if (c.hitFlashTicks > 0) c.hitFlashTicks--;
       if (c.recentBlastHitTicks > 0) c.recentBlastHitTicks--;
-      if (c.cloakTicks > 0) c.cloakTicks--;
+      if (c.ambushTicks > 0) c.ambushTicks--;
+      if (c.cloakTicks > 0 && --c.cloakTicks === 0) {
+        // No hit came
+        const cloak = c.organs.find((o) => o.node.organId === "INK_CLOAK");
+        if (cloak) cloak.cooldownTicks = Math.max(1, cloak.cooldownTicks - Math.round(cloak.maxCooldownTicks * SIM_CONFIG.cloakMissRefundFrac));
+        this.emitCue("ABILITY_WHIFF", c.x, c.y, 0.5, c.coreRadius + 24, "#6b21a8", undefined, c.id, undefined, "INK_CLOAK");
+      }
       stepRally(c);
       if (c.riposteTicks > 0) c.riposteTicks--;
       c.wobblePhase += 0.14;
 
       const plan = CORE_BODY_PLANS[c.coreBodyPlan];
-      let massChanged = false;
       for (let oi = 0; oi < c.organs.length; oi++) {
         const org = c.organs[oi];
         if (org.flashTicks > 0) org.flashTicks--;
@@ -2105,15 +2038,7 @@ export class ArenaSimulation {
             org.readyPulseTicks = 16;
           }
         }
-        if (org.disabledTicks > 0) {
-          org.disabledTicks--;
-          if (org.disabledTicks === 0) {
-            org.readyPulseTicks = 20;
-            massChanged = true;
-          }
-        }
       }
-      if (massChanged) recomputeMassProperties(c);
 
       const input = inputsByCreatureId.get(c.id) ?? NEUTRAL_INPUT;
       c.lastThrottle = input.throttle;
@@ -2157,14 +2082,13 @@ export class ArenaSimulation {
           const slotIsWeapon = ORGAN_SPECS[org.node.organId].slot === "WEAPON";
           const isDown = isSlotHeld(c.coreBodyPlan, org.node.nodeId, input);
           const held =
-            isDown && !(slotIsWeapon && c.guardTicks > 0);
+            isDown && !(slotIsWeapon && c.guardTicks > 0 && !ORGAN_SPECS[org.node.organId].worksBehindGuard);
           const trigger = {
             held,
             pressed: held && !org.triggerHeld,
             released: !isDown && org.triggerHeld,
           };
           org.triggerHeld = isDown;
-          if (org.disabledTicks > 0) continue;
           // Pressing or letting go both count as the strike, so a charge held through the parry lands it
           if (slotIsWeapon && c.guardTicks === 0 && (trigger.pressed || trigger.released) && tryRiposte(this, c, org)) continue;
           ORGAN_PLUGINS[org.node.organId]?.onTickActive?.(hookCtx, c, org, trigger, input);
@@ -2255,7 +2179,6 @@ export class ArenaSimulation {
         if (!creature.downed) {
           for (let oi = 0; oi < creature.organs.length; oi++) {
             const org = creature.organs[oi];
-            if (org.disabledTicks > 0) continue;
             const plugin = ORGAN_PLUGINS[org.node.organId];
             plugin?.onSubstepForce?.(creature, org, input);
           }
@@ -2280,6 +2203,7 @@ export class ArenaSimulation {
     this.stepProjectiles();
     this.stepTethers();
     this.stepElectricArcs();
+    stepBlisters(this);
 
     for (const toy of this.arenaToys) {
       if (toy.flashTicks > 0) toy.flashTicks--;
@@ -2332,8 +2256,10 @@ export class ArenaSimulation {
             ...this.bossState,
             breakables: this.bossState.breakables.map((b) => ({ ...b })),
             seabedHazards: this.bossState.seabedHazards.map((h) => ({ ...h })),
+            decoy: this.bossState.decoy && { ...this.bossState.decoy },
           }
         : null,
+      implants: this.implants.map((b) => ({ ...b })),
       approach: this.approach?.getView() ?? null,
       winnerId: this.runPhase === "VICTORY" ? "PLAYERS" : this.runPhase === "DEFEAT" ? "BOSS" : null,
       matchStatsByCreatureId: statsRecord,

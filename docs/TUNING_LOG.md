@@ -476,3 +476,19 @@ Asked for by the designer: Normal fights overstayed their welcome. Aim: about 75
 - **Gate:** length window on Normal `100–180s` → `45–100s`.
 - **Result, realistic bots:** Normal 10 of 10 wins with both classes on every boss, 53–93s; duo 72–81s. Hard and Nightmare results are identical to before, except with Submerged.
 - **Open:** a parked Bastion beats the Normal Angler in expected gear 7 of 10 times (3 before); at damage ×2 it would be about 3 of 30, but every hit would then cost twice as much. Normal hits now cost more than the same hits on Hard. Crab materials per minute rise by about half; costs were left alone.
+
+### After V2 — Class weapons and abilities for the right moment
+Asked for by the designer: weapons of their own for each class, abilities that visibly change the fight, and a Spitter with a limited range. Design in `WEAPON_DESIGN.md` and `ABILITY_DESIGN.md`. Tuned on the tuning seeds of the balance gate, realistic bots.
+
+- **Recoil Spitter:** range about `840px` → `420px`, full damage for the first half, then down to `45%` (new). Damage per shot `18` → `21`.
+- **Bone Spike:** `spikeBaseDamage` `9.8` → `7`. A dash now loads a full charge, and abilities add more damage in openings; at 9.8, Hard fights took 88–100s against a floor of 100s.
+- **Good parry ripostes** `goodRiposteMult` `0.45` → `0.6`, with Pincer Gauntlet's own riposte at `84` (proposed 105). A Bastion parrying from one spot lives off perfect parries, honest ones off good ones. This trade took parked wins on Normal Crab from 5 to 1–2 of 10 and kept Nightmare Bastion alive.
+- **Pincer Gauntlet:** jabs `13 / 13 / 25` → `12 / 12 / 21`, their stagger `5 / 5 / 12` → `4 / 4 / 9` (the crab spent too much of the fight toppled), part damage `0.6` → `0.75` (at 0.6 the Boulder modifier dragged on), guard-meter damage `1` → `0.9`.
+- **Razor Fins:** cut `13` → `9`, tear per cut `17` → `14`. At the first values they beat the Siphon in 61s.
+- **Crusher Maul:** full slam `56` → `68`, part damage `1` → `1.2`. The guard stayed down for the whole 40 tick recovery at first, and the bot lost 10 of 10 on Crab Hard. Now `14` ticks after a hit, `40` after a miss, less for a light swing.
+- **Grinder Maw:** bite `12.2` → `12.5`, now with a ramp of 3s to full speed.
+- **Volatile Blister:** burst `50 / 100 / 160` → `38 / 76 / 122`.
+- **Boss health, all tiers:** Siphon `1870` → `2040`, Angler `2310` → `2400`. Abilities shorten fights by up to 20%, and only these two fell under the 100s floor on Hard and Nightmare.
+- **Fortress loadouts** changed with the class split: Lancer's Maul became a Spitter, Bastion's Spikes a Maul and a Gauntlet.
+- **Result:** all 201 gated cells pass. Many crab cells with modifiers sit close to their limits (parked Bastion on Boulder up to 6 of 40, limit 8; standing still 77%, limit 78%), so small changes can tip them.
+- **Open:** a parked Bastion beats the Angler on every tier (10, 6 and 10 of 10 on Normal, Hard and Nightmare, report only; 7, 0 and 6 before). Its lunges are all parryable, and the Gauntlet can punish them without moving.

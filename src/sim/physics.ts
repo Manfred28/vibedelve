@@ -90,7 +90,7 @@ export function computeEffectiveDashParams(body: CreatureEntity): {
   let cdReduceRaw = 0;
   for (let i = 0; i < body.organs.length; i++) {
     const org = body.organs[i];
-    if (org.node.organId !== "JET_FLAGELLA" || org.disabledTicks > 0) continue;
+    if (org.node.organId !== "JET_FLAGELLA") continue;
     const rank = org.node.rank ?? 1;
     const rankDistExtra = rank === 3 ? 0.06 : rank === 2 ? 0.03 : 0;
     const rankCdExtra = rank === 3 ? 0.03 : 0;
@@ -169,7 +169,6 @@ export function createCreatureEntity(params: {
         cooldownTicks: 0,
         maxCooldownTicks: spec.cooldownTicks,
         readyPulseTicks: 0,
-        disabledTicks: 0,
         flashTicks: 0,
         tipSpeed: 0,
         triggerHeld: false,
@@ -238,6 +237,7 @@ export function createCreatureEntity(params: {
     rallyTicks: 0,
     riposteTicks: 0,
     cloakTicks: 0,
+    ambushTicks: 0,
     lungeChargeTicks: 0,
     lungeActive: false,
     lungePower: 0,
@@ -331,7 +331,6 @@ export function recomputeMassProperties(body: CreatureEntity): void {
 
   for (let i = 0; i < body.organs.length; i++) {
     const organ = body.organs[i];
-    if (organ.disabledTicks > 0) continue;
     const distSq = organ.localX * organ.localX + organ.localY * organ.localY;
     totalMass += organ.mass;
     inertia += organ.mass * (0.5 * organ.radius * organ.radius + distSq);
@@ -1180,7 +1179,6 @@ function collectColliders(body: CreatureEntity): CircleCollider[] {
   }
   for (let i = 0; i < body.organs.length; i++) {
     const org = body.organs[i];
-    if (org.disabledTicks > 0) continue;
     list.push({
       part: {
         kind: "ORGAN",

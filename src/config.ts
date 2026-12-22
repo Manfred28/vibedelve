@@ -84,6 +84,12 @@ export interface OrganSpec {
   /** Part materials in the recipe. They may come from several bosses. */
   recipeParts: readonly MaterialId[];
   slot: SlotType;
+  /** Weapons belong to one class. Everything else fits any body with the slot. */
+  body?: CoreBodyPlanId;
+  /** Weapons only: also strikes while the guard is up. */
+  worksBehindGuard?: boolean;
+  /** Weapons only: the guard cannot be raised during its swing, or while it is attached to an enemy. */
+  dropsGuard?: "SWING" | "ATTACHED";
   role: string;
   keybindHint: string;
   description: string;
@@ -107,7 +113,6 @@ export interface OrganSpec {
   bumperBlastRadius?: number;
   bumperBlastImpulse?: number;
   bumperBlastDamage?: number;
-  bumperBlastStagger?: number;
   grappleSpeed?: number;
   grappleRangeTicks?: number;
   grappleTetherTicks?: number;
@@ -127,10 +132,16 @@ export interface OrganSpec {
   spitterGlobTicks?: number;
   spitterRecoilImpulse?: number;
   spitterStagger?: number;
+  jabDamage?: readonly [number, number, number];
+  jabStagger?: readonly [number, number, number];
+  jabReachPx?: number;
+  finReachPx?: number;
+  finCutDamage?: number;
+  finCutStagger?: number;
+  finTearDamagePerCut?: number;
   grinderDamagePerHit?: number;
   grinderStaggerPerHit?: number;
   grinderClampImpulse?: number;
-  grinderTickCooldown?: number;
   maulChargeTicks?: number;
   /** Swim speed while the weapon is being charged. */
   chargeMoveSpeedMult?: number;
@@ -140,12 +151,10 @@ export interface OrganSpec {
   maulMaxDamage?: number;
   maulMinStagger?: number;
   maulMaxStagger?: number;
-  blisterExplosionRadius?: number;
-  blisterExplosionImpulse?: number;
-  blisterSelfRecoilImpulse?: number;
-  blisterExplosionDamage?: number;
-  blisterExplosionStagger?: number;
-  blisterRegrowTicks?: number;
+  blisterReachPx?: number;
+  /** Burst damage when small, swollen and full. */
+  blisterDamage?: readonly [number, number, number];
+  blisterStagger?: number;
   guardGoodTicksBonus?: number;
   guardReductionBonus?: number;
   guardPerfectTicksBonus?: number;
@@ -154,7 +163,6 @@ export interface OrganSpec {
   voltaicZapRange?: number;
   voltaicZapDamage?: number;
   voltaicZapStagger?: number;
-  voltaicMinChargeToFire?: number;
   cloakTicks?: number;
 }
 
@@ -378,7 +386,7 @@ export const SIM_CONFIG = {
   perfectParryPerMoveCapMult: 1.15,       // Max stagger per boss move from perfect parries (two Bastions)
   goodParryStagger: 12,
   unarmedCounterDamage: 60,
-  goodRiposteMult: 0.45,                  // Riposte strength after a good parry instead of a perfect one
+  goodRiposteMult: 0.6,                   // Riposte strength after a good parry instead of a perfect one
   riposteWindowTicks: 75,                 // 1.25s to land the strike a parry earned
   riposteReachPx: 110,                    // How far a riposte lunges for its target
   riposteHitStopTicks: 6,
@@ -393,14 +401,13 @@ export const SIM_CONFIG = {
   lungeArmorPierceFrac: 0.65,
 
   // Weapon ripostes
-  counterSpikeDamage: 160,
-  counterSpikeArmorPierceFrac: 0.65,
-  counterGrinderDamage: 110,
+  counterGauntletDamage: 84,
+  counterGauntletPressureMult: 0.9,       // Extra riposte damage at full Pressure
+  counterGauntletArmorPierceFrac: 0.65,
+  counterGrinderDamage: 100,
   counterGrinderGuardFill: 80,            // Added straight to a guard meter
   counterMaulDamage: 125,
   counterMaulStagger: 26,
-  counterMaulRadius: 150,
-  counterSpitterDamage: 130,
   boltParryStagger: 9,                    // A perfectly parried bolt, whatever the weapon
 
   // Positional slop correction (Baumgarte-style)
@@ -458,7 +465,89 @@ export const SIM_CONFIG = {
   spikeThrustCooldownTicks: 30,
   spikeRamMinSpeed: 200,          // Slower contact is leaning, not ramming
   spikeThrustAnimTicks: 9,        // The visible part of the thrust, at the start of its recharge
+  spikeDashRefundFrac: 0.25,      // Rank 3: a full thrust into the weak point gives back this much of a dash
+
+  // Recoil Spitter
+  spitterFullDamageFrac: 0.5,     // Share of the flight at full damage
+  spitterFarDamageMult: 0.45,     // At the end of its range
+  spitterScatterPellets: 5,
+  spitterScatterSpreadRad: 0.85,
+  spitterScatterTicks: 15,
+  spitterScatterDamageMult: 0.6,
+  spitterScatterRecoilMult: 2.6,
+
+  // Razor Fins
+  finMinSpeed: 190,               // Slower than this the fins do nothing
+  finFullSpeed: 420,
+  finCutEveryTicks: 14,
+  finMaxCuts: 5,
+  finCutFadeTicks: [360, 600, 600] as readonly [number, number, number],
+  finFlareTicks: 20,              // A press spreads the fins for this long
+  finFlareReachMult: 2,
+  finFlareDamageMult: 1.6,
+  finTearReachPx: 44,
+  finTearStagger: 26,
+  finTearPartFrac: 0.6,           // Rank 3: a full tear also hits the nearest part for this share
+
+  // Pincer Gauntlet
+  jabCooldownTicks: [15, 15, 32] as readonly [number, number, number],
+  jabComboTicks: 45,              // Wait longer and the combo starts over
+  jabGuardingDamageMult: 0.5,
+  jabMaxPressure: 5,
+  jabPressureFadeTicks: 300,
+  jabPullReachPx: 70,             // Rank 2: how much further the third jab reaches, pulling you along
+
+  // Crusher Maul
+  maulEchoDamageMult: 0.45,       // Rank 3: the second shockwave of a full slam on a toppled boss
+  /** How long a full slam keeps the guard down: when it lands, and when it hits nothing. Light swings are shorter. */
+  maulSwingTicks: 14,
+  maulMissTicks: 40,
+  maulEchoRadiusMult: 1.7,
+
+  // Grinder Maw
   grinderClampReachPx: 26,
+  grinderSlowTicks: 17,           // Between bites when it has just latched on
+  grinderFastTicks: 9,            // ...and once it is up to speed
+  grinderRampTicks: 180,
+  grinderKeepFrac: 0.5,           // Rank 2: speed kept for a while after letting go
+  grinderKeepTicks: 120,
+  grinderWornTicks: 90,           // Rank 3: how long a bite at full speed wears the armor down
+  grinderWornPierceFrac: 0.25,
+
+  // Bumper Sac: knocking a boss out of its attack
+  interruptReelTicks: 60,
+  interruptClutchTicks: 18,       // Pressed this late in the wind-up, it is a clutch interrupt
+  interruptClutchReelTicks: 108,
+  interruptReelRankTicks: 30,
+  interruptImmuneTicks: 360,
+  interruptKnockbackPx: 46,
+  interruptStaggerFrac: 0.15,     // Shares of the current stagger bar
+  interruptClutchStaggerFrac: 0.25,
+  bumperStaggerFrac: 0.05,
+  bumperWhiffRefundFrac: 0.5,
+  bumperClutchRefundTicks: 300,
+  interruptHitStopTicks: 5,
+  interruptClutchHitStopTicks: 8,
+
+  // Volatile Blister
+  blisterFuseTicks: 240,
+  blisterFullFeedDamage: 165,     // Damage that swells it to full, before the blister's own power
+  blisterSwollenFrac: 0.45,
+  blisterFullHitStopTicks: 7,
+  blisterSplashRadius: 120,       // Escorts next to the burst are caught in it
+
+  // Voltaic Node
+  voltaicChargeTicks: 480,        // Time spent moving for one full charge
+  voltaicMovingSpeed: 60,
+  voltaicMaxEscorts: 3,
+  voltaicBreakRefund: 50,
+  voltaicHitStopTicks: 4,
+
+  // Ink Cloak
+  cloakMissRefundFrac: 0.4,
+  decoyTicks: 240,
+  ambushTicks: 240,
+  ambushDamageMult: 1.4,
 
   // Difficulty Scaling (single source of truth for engine, UI, and docs)
   // Combines meaningful damage, faster cadence, combo follow-ups, and calibrated HP (not pure HP sponges!)
@@ -573,6 +662,7 @@ export function getOrganRankRadiusMult(organId: OrganId, rank: 1 | 2 | 3 = 1): n
   switch (organId) {
     case "BONE_SPIKE":
       return 1 + 0.18 * step; // 1.18x / 1.36x longer & thicker lance
+    case "PINCER_GAUNTLET":
     case "GRINDER_MAW":
     case "CRUSHER_MAUL":
       return 1 + 0.14 * step; // 1.14x / 1.28x wider jaw or maul head
@@ -590,22 +680,51 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     sourceBoss: "CARAPACE_TYRANT",
     recipeParts: ["PINCER_BLADE"],
     slot: "WEAPON",
-    role: "Burst Melee",
+    body: "LANCER",
+    role: "One Perfect Thrust",
     keybindHint: "Tap LMB to jab · hold and release to thrust",
     description:
-      "Calcified horn. Tap to jab, or hold and release for a lunging thrust that hits just as hard for a slow hunter. Ramming at speed also hurts. Riposte: a thrust that pierces armor.",
+      "Calcified horn. Tap to jab, or hold and release for a lunging thrust. A dash charges it fully at once. Best into the weak point: the shell wastes it.",
     rankPhysicalDesc: [
       "R2: +18% longer spike",
-      "R3: +36% longer spike & faster strikes",
+      `R3: +36% longer spike & a full thrust into the weak point gives back ${Math.round(SIM_CONFIG.spikeDashRefundFrac * 100)}% of a dash`,
     ],
     accentColor: "#f8fafc",
     mass: 2.2,
     radius: 11,
     restitution: 0.4,
     cooldownTicks: 14,
-    spikeBaseDamage: 9.8,
+    spikeBaseDamage: 7,
     spikeSpeedScale: 0.036,
     spikeStaggerBase: 9.5,
+  },
+  PINCER_GAUNTLET: {
+    id: "PINCER_GAUNTLET",
+    name: "Pincer Gauntlet",
+    shortLabel: "Gauntlet",
+    sourceBoss: "CARAPACE_TYRANT",
+    recipeParts: ["PINCER_BLADE"],
+    slot: "WEAPON",
+    body: "BASTION",
+    role: "Jabs Behind the Guard",
+    keybindHint: "LMB: three jabs, also while guarding",
+    description:
+      `Three quick jabs, the third heavier. You can jab while guarding, at ${Math.round(SIM_CONFIG.jabGuardingDamageMult * 100)}% damage. Each jab that lands adds Pressure, up to ${SIM_CONFIG.jabMaxPressure}. Riposte: a crushing grab that spends it all. Very short reach, and poor against parts and guards.`,
+    rankPhysicalDesc: [
+      "R2: the third jab reaches further and pulls you along",
+      "R3: Pressure no longer fades",
+    ],
+    accentColor: "#f97316",
+    mass: 3.4,
+    radius: 14,
+    restitution: 0.3,
+    cooldownTicks: 15,
+    partDamageMult: 0.75,
+    guardFillMult: 0.9,
+    worksBehindGuard: true,
+    jabDamage: [12, 12, 21],
+    jabStagger: [4, 4, 9],
+    jabReachPx: 24,
   },
   CHITIN_PLATE: {
     id: "CHITIN_PLATE",
@@ -637,23 +756,22 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     sourceBoss: "CARAPACE_TYRANT",
     recipeParts: ["PINCER_BLADE"],
     slot: "ABILITY",
-    role: "Stagger Shockwave",
-    keybindHint: "Ability button",
+    role: "Break Its Attack",
+    keybindHint: "Ability button during a wind-up",
     description:
-      "Pressurized bladder that fires a short-range shockwave: heavy stagger on a boss, throws minor enemies back, and bumps an ally clear of danger.",
+      `A shockwave that knocks a boss out of its wind-up and leaves it reeling for ${(SIM_CONFIG.interruptReelTicks / 60).toFixed(0)}s. At the last moment it reels for ${(SIM_CONFIG.interruptClutchReelTicks / 60).toFixed(1)}s. Black attacks cannot be stopped. Also throws small enemies back.`,
     rankPhysicalDesc: [
-      "R2: +20% shockwave radius & +12% push",
-      "R3: +40% shockwave radius & +24% push",
+      `R2: the boss reels ${(SIM_CONFIG.interruptReelRankTicks / 60).toFixed(1)}s longer`,
+      `R3: a last-moment interrupt gives back ${SIM_CONFIG.bumperClutchRefundTicks / 60}s of cooldown`,
     ],
     accentColor: "#f59e0b",
     mass: 2.6,
     radius: 14,
     restitution: 0.95,
-    cooldownTicks: 360,
-    bumperBlastRadius: 195,
+    cooldownTicks: 20 * 60,
+    bumperBlastRadius: 210,
     bumperBlastImpulse: 8800,
     bumperBlastDamage: 20,
-    bumperBlastStagger: 30,
     guardFillMult: 2.2,
   },
   CRUSHER_MAUL: {
@@ -663,23 +781,26 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     sourceBoss: "CARAPACE_TYRANT",
     recipeParts: ["CRUSHER_CLAW"],
     slot: "WEAPON",
+    body: "BASTION",
     role: "Guard Breaker",
     keybindHint: "Hold LMB, release to slam",
     description:
-      "A crab claw on a haft. Hold to raise it, which slows you down, and release to slam the marked circle: huge stagger. Fills guard meters fastest. Riposte: a ground-slam shockwave.",
-    rankPhysicalDesc: ["R2: +14% wider slam", "R3: +28% wider slam & 15% faster wind-up"],
+      "A crab claw on a haft. Hold to raise it, which slows you down, and release to slam the marked circle: huge stagger. Best against parts and guards. No guarding from the raise until the swing is over, and a miss leaves you open longer. Riposte: one full slam at once, where you aim it.",
+    rankPhysicalDesc: ["R2: +14% wider slam", "R3: +28% wider slam & a full slam on a toppled boss sends a second shockwave"],
     accentColor: "#d97706",
     mass: 6.5,
     radius: 19,
     restitution: 0.2,
     cooldownTicks: 40,
+    partDamageMult: 1.2,
     guardFillMult: 1.8,
+    dropsGuard: "SWING",
     maulChargeTicks: 42,
     chargeMoveSpeedMult: 0.55,
     maulReachPx: 46,
     maulSlamRadius: 58,
     maulMinDamage: 16,
-    maulMaxDamage: 56,
+    maulMaxDamage: 68,
     maulMinStagger: 6,
     maulMaxStagger: 36,
   },
@@ -764,10 +885,11 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     sourceBoss: "SIEGE_SIPHON",
     recipeParts: ["MORTAR_BLADDER"],
     slot: "WEAPON",
-    role: "Ranged Part-Breaker",
+    body: "LANCER",
+    role: "Mid-Range Part-Breaker",
     keybindHint: "LMB, aims at cursor",
     description:
-      "Fires acid globs at the cursor with real recoil. Less damage than melee, but +50% to breakable parts, from any distance. Riposte: a point-blank blast.",
+      `Fires acid at the cursor, and every shot pushes you the other way. +50% to breakable parts. Loses strength in the second half of its short range. Out of a dash it fires a close scatter that throws you clear.`,
     rankPhysicalDesc: [
       "R2: +20% larger glob & pierces +1 target",
       "R3: Twin shot (2 angled piercing globs)",
@@ -776,14 +898,14 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     mass: 2.4,
     radius: 13,
     restitution: 0.35,
-    cooldownTicks: 32,
+    cooldownTicks: 30,
     partDamageMult: 1.5,
     spitterGlobSpeed: 740,
     spitterGlobRadius: 9,
-    spitterGlobDamage: 18,
+    spitterGlobDamage: 21,
     spitterGlobKnockback: 1800,
-    spitterGlobTicks: 68,
-    spitterRecoilImpulse: 2200,
+    spitterGlobTicks: 34,
+    spitterRecoilImpulse: 2900,
     spitterStagger: 4,
   },
   VOLATILE_BLISTER: {
@@ -793,29 +915,51 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     sourceBoss: "SIEGE_SIPHON",
     recipeParts: ["MORTAR_BLADDER"],
     slot: "ABILITY",
-    role: "Cooldown Burst",
-    keybindHint: "Ability button",
+    role: "Plant a Bomb",
+    keybindHint: "Ability button, close to the enemy",
     description:
-      "Detonates on command for a big burst of damage around you, then regrows.",
+      `Sticks to the enemy or part you are next to. Damage you and your ally deal swells it, and it bursts after ${SIM_CONFIG.blisterFuseTicks / 60}s, or at once when full. A full one does more than three times the damage of a small one, so plant it when an opening starts.`,
     rankPhysicalDesc: [
-      "R2: +18% blast radius & -1s regrow time",
-      "R3: +36% blast radius & -2s regrow time",
+      "R2: press again to burst it early",
+      "R3: its fuse waits while the boss reels or is toppled",
     ],
     accentColor: "#ef4444",
     mass: 2.0,
     radius: 13,
     restitution: 0.4,
-    cooldownTicks: 24,
-    blisterExplosionRadius: 185,
-    blisterExplosionImpulse: 7400,
-    blisterSelfRecoilImpulse: 2400,
-    blisterExplosionDamage: 60,
-    blisterExplosionStagger: 22,
-    blisterRegrowTicks: 8 * 60,
-    guardFillMult: 1.4,
+    cooldownTicks: 18 * 60,
+    blisterReachPx: 95,
+    blisterDamage: [38, 76, 122],
+    blisterStagger: 22,
   },
 
   // === Abyssal Angler ===
+  RAZOR_FINS: {
+    id: "RAZOR_FINS",
+    name: "Razor Fins",
+    shortLabel: "Fins",
+    sourceBoss: "ABYSSAL_ANGLER",
+    recipeParts: ["TENDRIL_BARB", "PINCER_BLADE"],
+    slot: "WEAPON",
+    body: "LANCER",
+    role: "Cut, Then Tear",
+    keybindHint: "Swim past · LMB spreads the fins",
+    description:
+      `Blades along your sides. Swimming fast past an enemy cuts it, and LMB spreads them for a wider cut. Each cut on a boss stays open, up to ${SIM_CONFIG.finMaxCuts}. Dashing past tears them all open. No speed, no damage.`,
+    rankPhysicalDesc: [
+      `R2: cuts stay open for ${SIM_CONFIG.finCutFadeTicks[1] / 60}s instead of ${SIM_CONFIG.finCutFadeTicks[0] / 60}s`,
+      "R3: tearing all five cuts also hits the nearest part",
+    ],
+    accentColor: "#67e8f9",
+    mass: 2.0,
+    radius: 11,
+    restitution: 0.35,
+    cooldownTicks: 60,
+    finReachPx: 30,
+    finCutDamage: 9,
+    finCutStagger: 4,
+    finTearDamagePerCut: 14,
+  },
   GRINDER_MAW: {
     id: "GRINDER_MAW",
     name: "Grinder Maw",
@@ -823,25 +967,26 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     sourceBoss: "ABYSSAL_ANGLER",
     recipeParts: ["TENDRIL_BARB", "CRUSHER_CLAW"],
     slot: "WEAPON",
-    role: "Sustained Shredder",
-    keybindHint: "Contact · Hold LMB to clamp",
+    body: "BASTION",
+    role: "Bite and Hold On",
+    keybindHint: "Hold LMB to bite on",
     description:
-      "Heavy mandibles that chew for as long as they stay in contact and wear armor down. Hold the weapon button to clamp on. Riposte: a bite that cracks armor.",
+      `Hold to bite on and be carried along. It chews faster the longer you hold, up to full speed after ${SIM_CONFIG.grinderRampTicks / 60}s. No guarding while attached: let go, or take the hit and win it back. Riposte: latches on at full speed.`,
     rankPhysicalDesc: [
-      "R2: +14% wider jaws & faster chew",
-      "R3: +28% wider jaws & rapid shred",
+      `R2: letting go keeps half the speed for ${SIM_CONFIG.grinderKeepTicks / 60}s`,
+      "R3: at full speed it wears the armor down for everyone",
     ],
     accentColor: "#fb7185",
     mass: 5.5,
     radius: 21,
     restitution: 0.25,
     cooldownTicks: 12,
-    partDamageMult: 1.25,
+    partDamageMult: 1.15,
     guardFillMult: 1.3,
-    grinderDamagePerHit: 12.2,
-    grinderStaggerPerHit: 8.5,
+    dropsGuard: "ATTACHED",
+    grinderDamagePerHit: 12.5,
+    grinderStaggerPerHit: 7.5,
     grinderClampImpulse: 600,
-    grinderTickCooldown: 12,
   },
   GRAPPLE: {
     id: "GRAPPLE",
@@ -876,23 +1021,22 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     sourceBoss: "ABYSSAL_ANGLER",
     recipeParts: ["LURE_FILAMENT"],
     slot: "ABILITY",
-    role: "Momentum Bolt",
+    role: "Strike Every Part",
     keybindHint: "Ability button when charged",
     description:
-      "Charges while you move fast, then discharges a bolt into the nearest enemy. The fuller the charge, the harder it hits.",
+      `Charges over ${SIM_CONFIG.voltaicChargeTicks / 60}s of moving, at any speed. Then lightning hits the boss and every unbroken part at once, from any side and through a raised guard. Standing still pauses the charge.`,
     rankPhysicalDesc: [
-      "R2: +22% range & +20% faster charge",
-      "R3: +44% range & chains to a 2nd target",
+      "R2: holds a second charge",
+      "R3: a part broken by it gives back half a charge",
     ],
     accentColor: "#818cf8",
     mass: 1.6,
     radius: 10.5,
     restitution: 0.35,
-    cooldownTicks: 60,
-    voltaicZapRange: 280,
-    voltaicZapDamage: 46,
-    voltaicZapStagger: 16,
-    voltaicMinChargeToFire: 50,
+    cooldownTicks: 30,
+    voltaicZapRange: 340,
+    voltaicZapDamage: 45,
+    voltaicZapStagger: 12,
   },
   INK_CLOAK: {
     id: "INK_CLOAK",
@@ -901,13 +1045,13 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     sourceBoss: "ABYSSAL_ANGLER",
     recipeParts: ["LURE_FILAMENT"],
     slot: "ABILITY",
-    role: "Negate One Hit",
-    keybindHint: "Ability button",
+    role: "Make It Hit a Ghost",
+    keybindHint: "Ability button, just before a hit",
     description:
-      "Wraps you in ink for 1.5s: the next hit in that time is negated completely. Long cooldown.",
+      `For 1.5s the next hit is negated and leaves a double of ink, which the boss attacks next instead of you. Hitting the boss anywhere but its weak point breaks the trick. If no hit comes, ${Math.round(SIM_CONFIG.cloakMissRefundFrac * 100)}% of the cooldown comes back.`,
     rankPhysicalDesc: [
-      "R2: +0.25s cloak & -2s CD",
-      "R3: +0.5s cloak & -4s CD",
+      "R2: the double lasts for one more attack",
+      `R3: your first weapon hit after the trick deals +${Math.round((SIM_CONFIG.ambushDamageMult - 1) * 100)}%`,
     ],
     accentColor: "#a855f7",
     mass: 2.1,

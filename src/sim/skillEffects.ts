@@ -103,7 +103,7 @@ export function isAnchored(body: CreatureEntity): boolean {
   return body.guardTicks > 0 && hasSkill(body, "anchor");
 }
 
-function refundDash(body: CreatureEntity, frac: number): void {
+export function refundDash(body: CreatureEntity, frac: number): void {
   if (body.dashCharges >= body.dashMaxCharges) return;
   body.dashRechargeTicks = Math.max(1, body.dashRechargeTicks - body.dashMaxRechargeTicks * frac);
 }

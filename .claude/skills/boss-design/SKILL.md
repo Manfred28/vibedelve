@@ -52,7 +52,7 @@ In this order. A later point does not make up for an earlier one. A second phase
 | One move fills the fight | Tail Slam was 47% of the crab's attacks against Lancer, which lives behind it | Ask what each class sees from where it stands. Give side-only moves long cooldowns |
 | Nothing to learn | The crab picked single moves at random, so players only left circles | Use strings, and let the last beat pay |
 | Parry, parry, parry | Bastion beat a motionless crab from one spot | Attacks that cannot be parried, movement, and a riposte that needs a step in |
-| Weapon built for one class | Bone Spike lived off speed, which Bastion lacks | Each weapon makes its own damage in either body |
+| Ability tied to one class | Voltaic Node charged from speed, which Bastion lacks | Charge from time or actions. Weapons do belong to a class, see `docs/WEAPON_DESIGN.md` |
 | Too many small payoffs | Two jabs per string opened the guard twice, and Bastion fights ended 20–60s early | Opening and riposte on the last beat only. Light hits pay less (`riposteMult`) |
 | A fast, wide wave | It ran along with a fleeing Bastion for longer than a step protects | Slower and narrower. Test swimming straight away, which is what people do first |
 | HP cut weakens the gear check | Vent HP is a share of boss HP, so it shrank as well | Scale `vent.maxHpFrac` back up |

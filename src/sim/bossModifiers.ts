@@ -164,7 +164,7 @@ export function stepBossModifier(sim: ArenaSimulation, boss: CreatureEntity): bo
   const state = bs.modifier;
   const spec = getModifierSpec(bs.bossId, state?.id);
   if (!state || !spec || !bs.autoCycleMoves) return false;
-  const isIdle = bs.stage === "IDLE";
+  const isIdle = bs.stage === "IDLE" && bs.reelTicks <= 0;
   const justToppled = isIdle && sim.bossToppledSinceForm;
   if (isIdle) sim.bossToppledSinceForm = false;
 

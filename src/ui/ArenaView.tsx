@@ -214,7 +214,7 @@ export const ArenaView: React.FC<ArenaViewProps> = (props) => {
       particles.ingestSnapshot(snap, localId);
       for (const cue of snap.cues) {
         readout.noteCue(cue);
-        if (cue.kind === "BOSS_MOVE_HIT" || cue.kind === "BOSS_STAGGER" || cue.kind === "BOSS_PART_BREAK" || cue.kind === "BOSS_GUARD_OPEN") {
+        if (cue.kind === "BOSS_MOVE_HIT" || cue.kind === "BOSS_STAGGER" || cue.kind === "BOSS_INTERRUPT" || cue.kind === "BLISTER_EXPLODE" || cue.kind === "FIN_TEAR" || cue.kind === "BOSS_PART_BREAK" || cue.kind === "BOSS_GUARD_OPEN") {
           shake = Math.max(shake, 8 * cue.intensity);
         }
         soundEngine.play(cue.kind, cue.intensity);

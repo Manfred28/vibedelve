@@ -259,7 +259,7 @@ function checkFortress(): void {
   const spec = getBossSpec("CARAPACE_TYRANT", "NIGHTMARE", 2);
   const auto = new ArenaSimulation({
     seed: 4,
-    playerBlueprint: buildLoadoutBlueprint("BASTION", { weapon: "BONE_SPIKE", guard: "CHITIN_PLATE" }),
+    playerBlueprint: buildLoadoutBlueprint("BASTION", { weapon: "PINCER_GAUNTLET", guard: "CHITIN_PLATE" }),
     playerModifiers: { ...NO_MODS, hpMult: 1000 },
     bossId: "CARAPACE_TYRANT",
     difficulty: "NIGHTMARE",

@@ -52,7 +52,7 @@ const WISHES: Record<CoreBodyPlanId, ReadonlyArray<readonly [slotId: string, org
     ["ability1", "VOLATILE_BLISTER"],
   ],
   BASTION: [
-    ["weapon", "BONE_SPIKE"],
+    ["weapon", "PINCER_GAUNTLET"],
     ["guard", "CHITIN_PLATE"],
     ["ability1", "BUMPER_SAC"],
     ["ability2", "VOLATILE_BLISTER"],

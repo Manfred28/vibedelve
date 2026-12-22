@@ -4,7 +4,7 @@ import { consumeGuard, evaluateGuard, getGuardParams, getParryCounterMult } from
 import { getBreakerMult } from "./organPower.ts";
 import { SKILL_CONFIG } from "./skills.ts";
 import { hasSkill, notePerfectParry, reflectProjectile } from "./skillEffects.ts";
-import { findWeaponTarget, ORGAN_PLUGINS } from "./organs.ts";
+import { findWeaponTarget, ORGAN_PLUGINS, pullToward } from "./organs.ts";
 import { pushBossBack } from "./bossMovement.ts";
 import { echoParryIntoVent } from "./bossFortress.ts";
 import { getNextBeat } from "./bossStrings.ts";
@@ -155,10 +155,7 @@ export function tryRiposte(sim: ArenaSimulation, body: CreatureEntity, weapon: M
 
   body.riposteTicks = 0;
   sim.pendingRipostes.delete(body.id);
-  // Closes the gap to the target
-  const gap = Math.hypot(hit.x - weapon.worldX, hit.y - weapon.worldY);
-  const impulse = gap * SIM_CONFIG.directionalSwimBrakeRate * body.totalMass;
-  ctx.applyKnockback(body, Math.cos(weapon.worldAngle) * impulse, Math.sin(weapon.worldAngle) * impulse, body.x, body.y);
+  pullToward(ctx, body, weapon, hit);
   sim.counterHit = riposte;
   strike(ctx, body, weapon, hit.target, riposte.powerMult);
   sim.counterHit = null;

@@ -20,11 +20,17 @@ export type Loadout = Readonly<Record<string, OrganId>>;
 
 export const STARTER_LOADOUTS: Readonly<Record<CoreBodyPlanId, Loadout>> = {
   LANCER: { weapon: "BONE_SPIKE", mobility1: "JET_FLAGELLA" },
-  BASTION: { weapon: "BONE_SPIKE", guard: "CHITIN_PLATE" },
+  BASTION: { weapon: "PINCER_GAUNTLET", guard: "CHITIN_PLATE" },
 };
 
 export function getHardpoint(body: CoreBodyPlanId, slotId: string): HardpointSpec | undefined {
   return CORE_BODY_PLANS[body].hardpoints.find((h) => h.slotId === slotId);
+}
+
+/** Whether an organ belongs to a class: weapons are made for one body, the rest for any with the slot. */
+export function isMadeFor(body: CoreBodyPlanId, organId: OrganId): boolean {
+  const spec = ORGAN_SPECS[organId];
+  return (spec.body ?? body) === body && CORE_BODY_PLANS[body].hardpoints.some((h) => h.type === spec.slot);
 }
 
 /** Builds the node for an organ on a hardpoint. Position and facing come only from the hardpoint. */
@@ -60,6 +66,7 @@ export function getEquipError(
   const spec = ORGAN_SPECS[organId];
   if (!spec) return "Unknown organ";
   if (spec.slot !== hardpoint.type) return `${spec.name} does not fit a ${hardpoint.label} slot`;
+  if (!isMadeFor(blueprint.coreBodyPlan, organId)) return `${spec.name} is not made for ${CORE_BODY_PLANS[blueprint.coreBodyPlan].name}`;
   if (blueprint.organs.some((o) => o.organId === organId && o.nodeId !== slotId)) {
     return `Only one ${spec.name} per build`;
   }

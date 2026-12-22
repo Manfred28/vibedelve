@@ -58,7 +58,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
   {
     id: "classes",
     title: "Lancer Flanks, Bastion Parries",
-    summary: `Lancer has a weapon, two mobility organs and one ability, and wins by being where the boss is not looking. Bastion has a weapon, a guard and two abilities, and stands its ground. Press right-click or R just before a yellow attack lands: up to ${ms(GUARD.perfectTicks)}ms early is perfect and stops the hit. Up to ${ms(GUARD.goodTicks)}ms early is good, and takes off ${pct(GUARD.goodDamageReduction)} of the damage. Either one earns a riposte: your next weapon strike within ${sec(SIM_CONFIG.riposteWindowTicks, 2)}s lunges in and hits very hard, at ${pct(SIM_CONFIG.goodRiposteMult)} strength after a good parry.`,
+    summary: `Each class has weapons of its own. Lancer has a weapon, two mobility organs and one ability, and wins by being where the boss is not looking. Bastion has a weapon, a guard and two abilities, and stands its ground. Press right-click or R just before a yellow attack lands: up to ${ms(GUARD.perfectTicks)}ms early is perfect and stops the hit. Up to ${ms(GUARD.goodTicks)}ms early is good, and takes off ${pct(GUARD.goodDamageReduction)} of the damage. Either one earns a riposte: your next weapon strike within ${sec(SIM_CONFIG.riposteWindowTicks, 2)}s lunges in and hits very hard, at ${pct(SIM_CONFIG.goodRiposteMult)} strength after a good parry.`,
     lookFor: "The attacker flashes yellow when a perfect parry is possible. Two white blades in front of your hunter mean a riposte is waiting; they close as time runs out. After a good parry, the health you lost turns grey.",
     howToUse: `Deal damage within ${sec(SIM_CONFIG.rallyWindowTicks)}s to win grey health back. A press that stops nothing locks your guard for ${sec(GUARD.whiffLockoutTicks, 1)}s. Holding the guard only blocks ${pct(GUARD.heldDamageReduction)}.`,
     stats: `Perfect ${ms(GUARD.perfectTicks)}ms · Good ${ms(GUARD.goodTicks)}ms`,
@@ -67,7 +67,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     id: "telegraphs",
     title: "Reading Attacks",
     summary:
-      "Watch the body first, then the floor. The mark on the floor fills up and the attack lands when the fill reaches the border. Color and border tell you the answer: yellow and solid can be parried or dodged, orange and dashed must be left, blue double rings are dashed through. Each answer also has its own sound.",
+      "Watch the body first, then the floor. The mark on the floor fills up and the attack lands when the fill reaches the border. Color and border tell you the answer: yellow and solid can be parried or dodged, orange and dashed must be left, blue double rings are dashed through. Black ones with a rim of bone spikes cannot be stopped by anything: do what the attack asks. Each answer also has its own sound.",
     lookFor:
       "In co-op, green circles with arrows pointing in want both of you inside. Circles with arrows pointing out want you apart. Alone, these attacks show the orange mark instead: leave. Purple edges with teeth are not a warning: that ground hurts for as long as it is there.",
     howToUse:
@@ -88,7 +88,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     title: "Weak Points, Parts and Stagger",
     summary: `The front of a boss is armored and its rear is soft. Hits on the rear, broken parts, perfect parries and heavy weapons fill the Topple bar under its health. When it is full the boss topples for ${sec(SIM_CONFIG.bossStaggerToppleTicks, 1)}s and takes far more damage. Every topple makes the next one harder to reach.`,
     lookFor: "The bright arc at the rear, the rings around breakable parts, and a boss lying on its back.",
-    howToUse: `Breaking a part takes one of the boss's attacks away until it regrows after ${REGROW_SEC}s. Save your abilities for a topple.`,
+    howToUse: `Breaking a part takes one of the boss's attacks away until it regrows after ${REGROW_SEC}s. Plant a Volatile Blister as an opening starts.`,
     stats: `Rear up to ${BEST_REAR_MULT}x damage · Topple up to ${BEST_TOPPLE_MULT}x`,
   },
   {
@@ -130,6 +130,14 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     lookFor: "Hexagonal pylons and rocks. Both stop you, and both can be hooked. Rocks stop a boss as well: it has to walk around them.",
     howToUse: `Hook a pylon to leave a danger zone, or the boss to close in. Stay next to a downed ally for ${sec(SIM_CONFIG.allyReviveTicks, 1)}s to revive them. Alone, you get back up once per fight.`,
     stats: "Grapple goes in a Lancer mobility slot",
+  },
+  {
+    id: "abilities",
+    title: "Abilities and Interrupts",
+    summary: `An ability is one button saved for the right moment. ${ORGAN_SPECS.BUMPER_SAC.name} breaks a wind-up. ${ORGAN_SPECS.VOLATILE_BLISTER.name} sticks to the boss and grows with the damage you both deal. ${ORGAN_SPECS.VOLTAIC_NODE.name} charges while you swim, at the same pace for everyone, and strikes the boss and all its parts through any armor. ${ORGAN_SPECS.INK_CLOAK.name} turns one hit into a double that the boss attacks instead.`,
+    lookFor: `The organ glows when it is ready. An interrupted boss reels for ${sec(SIM_CONFIG.interruptReelTicks, 1)}s, or ${sec(SIM_CONFIG.interruptClutchReelTicks, 1)}s when you press at the last moment.`,
+    howToUse: `Every attack can be interrupted except a black one. After an interrupt the boss cannot be interrupted again for ${sec(SIM_CONFIG.interruptImmuneTicks)}s, by you or your ally. Hitting a weak point keeps the ink double alive; other hits give it away.`,
+    stats: `Recharge: ${sec(ORGAN_SPECS.BUMPER_SAC.cooldownTicks)}s Bumper · ${sec(ORGAN_SPECS.VOLATILE_BLISTER.cooldownTicks)}s Blister · ${sec(ORGAN_SPECS.INK_CLOAK.cooldownTicks)}s Cloak`,
   },
   {
     id: "crafting",

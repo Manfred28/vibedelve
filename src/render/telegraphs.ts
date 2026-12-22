@@ -5,6 +5,7 @@
  * - Unparryable: dashed border + outward chevrons
  * - Dash through: double ring
  * - Stack: inward arrows, Spread: outward arrows
+ * - Unstoppable: pale ash that fills with black, a rim of bone spikes, and cracks that reach the rim on impact
  */
 import { TELEGRAPH_FILL_ALPHA, TELEGRAPH_STYLES, getTelegraphStyle, type TelegraphStyle } from "../sim/telegraphStyle.ts";
 import type { BossTelegraph, CreatureEntity } from "../sim/types.ts";
@@ -44,6 +45,132 @@ export function drawShieldGlyph(ctx: CanvasRenderingContext2D, size: number, col
   ctx.lineJoin = "round";
   ctx.stroke();
   ctx.restore();
+}
+
+const ASH = "214, 206, 196";
+const BLACK = "9, 6, 9";
+const BONE = "#EDE6D6";
+const CRACK = "#E11D48";
+
+/** A repeatable value from 0 to 1. */
+function noise(n: number): number {
+  const v = Math.sin(n * 127.1) * 43758.5453;
+  return v - Math.floor(v);
+}
+
+/** Jagged glowing cracks from one radius to another. `frac` says how far they have come. */
+export function drawCracks(ctx: CanvasRenderingContext2D, from: number, to: number, frac: number, count: number, alpha = 1): void {
+  const steps = 7;
+  const width = Math.max(2.4, Math.min(6, Math.abs(to - from) * 0.018));
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  for (let k = 0; k < count; k++) {
+    let a = (k / count) * Math.PI * 2 + noise(k) * 0.4;
+    const reach = steps * Math.min(1, frac * (0.85 + noise(k + 50) * 0.15) + (frac >= 1 ? 1 : 0));
+    const at = (i: number): [number, number] => {
+      const r = from + ((to - from) * i) / steps;
+      return [Math.cos(a) * r, Math.sin(a) * r];
+    };
+    ctx.moveTo(...at(0));
+    for (let i = 1; i <= Math.ceil(reach); i++) {
+      a += (noise(k * 9 + i) - 0.5) * 0.24;
+      const [x, y] = at(Math.min(i, reach));
+      ctx.lineTo(x, y);
+      if (i % 3 === 1 && i < reach) {
+        const r = from + ((to - from) * (i + 0.8)) / steps;
+        const side = a + (noise(k * 5 + i) > 0.5 ? 0.16 : -0.16);
+        ctx.lineTo(Math.cos(side) * r, Math.sin(side) * r);
+        ctx.moveTo(x, y);
+      }
+    }
+  }
+  ctx.globalAlpha *= alpha;
+  ctx.strokeStyle = "rgba(225, 29, 72, 0.35)";
+  ctx.lineWidth = width * 3;
+  ctx.stroke();
+  ctx.strokeStyle = CRACK;
+  ctx.lineWidth = width;
+  ctx.stroke();
+  ctx.strokeStyle = "#ffe4e6";
+  ctx.lineWidth = width * 0.3;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** A ring of bone with teeth on one side: 1 points them out, -1 in. */
+function drawSpikedRim(ctx: CanvasRenderingContext2D, radius: number, side: 1 | -1): void {
+  const count = Math.max(12, Math.round(radius / 11));
+  const half = (Math.PI / count) * 0.42;
+  const tip = radius + side * Math.min(26, 10 + radius * 0.05);
+  ctx.beginPath();
+  for (let k = 0; k < count; k++) {
+    const a = (k / count) * Math.PI * 2;
+    ctx.moveTo(Math.cos(a - half) * radius, Math.sin(a - half) * radius);
+    ctx.lineTo(Math.cos(a) * tip, Math.sin(a) * tip);
+    ctx.lineTo(Math.cos(a + half) * radius, Math.sin(a + half) * radius);
+    ctx.closePath();
+  }
+  ctx.fillStyle = BONE;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(${BLACK}, 0.85)`;
+  ctx.lineWidth = 11;
+  ctx.stroke();
+  ctx.strokeStyle = BONE;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+}
+
+/** An unstoppable attack: pale ash that fills with black while cracks run toward the bone rim. */
+function drawBlackTelegraph(ctx: CanvasRenderingContext2D, t: BossTelegraph, timeSec: number): void {
+  const p = Math.max(0, Math.min(1, t.progress));
+  const isActive = t.stage === "ACTIVE";
+  const pulse = 0.8 + Math.sin(timeSec * (4 + p * 14)) * 0.2;
+  const disc = (r: number, fill: string, hole = 0): void => {
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    if (hole > 0) ctx.arc(0, 0, hole, 0, Math.PI * 2, true);
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+
+  if (t.safeRadius !== undefined) {
+    // Everything but the water around the boss: the black closes in on the one safe place
+    const safe = t.safeRadius;
+    const front = safe + (t.radius - safe) * (1 - p);
+    disc(t.radius, `rgba(${ASH}, ${isActive ? 0 : 0.2})`, safe);
+    disc(t.radius, `rgba(${BLACK}, ${isActive ? 0.8 : 0.62})`, isActive ? safe : front);
+    if (!isActive) drawCracks(ctx, t.radius, safe + 6, p, 18, pulse);
+    // Calm water, so that the one safe place never looks like more of the dark
+    disc(safe, "rgba(186, 230, 253, 0.2)");
+    drawSpikedRim(ctx, safe, 1);
+    if (isActive) return;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      for (let i = 0; i < 4; i++) {
+        const r = safe + 60 + i * 130 - ((timeSec * 130) % 130);
+        if (r > safe + 34) drawChevron(ctx, Math.cos(a) * r, Math.sin(a) * r, a + Math.PI, 14);
+      }
+    }
+    return;
+  }
+
+  if (t.answer === "BREAK_ORGAN") {
+    // It hits the whole arena, so there is no zone to leave: the disc around the boss is the clock
+    disc(t.radius, `rgba(${BLACK}, ${isActive ? 0.8 * (1 - p) : 0.08 + p * 0.34})`);
+    if (isActive) return;
+  }
+  const radius = t.answer === "BREAK_ORGAN" ? 200 : t.radius;
+  disc(radius, `rgba(${ASH}, 0.3)`);
+  disc(isActive ? radius : radius * p, `rgba(${BLACK}, 0.72)`);
+  drawCracks(ctx, radius * 0.12, radius - 4, isActive ? 1 : p, 13, pulse);
+  drawSpikedRim(ctx, radius, 1);
 }
 
 /** Traces the danger area. `frac` shrinks it toward the attacker (or the middle) for the fill. */
@@ -356,80 +483,6 @@ function drawGrabTether(ctx: CanvasRenderingContext2D, t: BossTelegraph, timeSec
   ctx.fillText(label, dx * 0.5, dy * 0.5);
 }
 
-/** A charge that will hit the whole arena: a countdown around the boss, not a zone to leave. */
-function drawArenaCharge(ctx: CanvasRenderingContext2D, t: BossTelegraph, style: TelegraphStyle, timeSec: number): void {
-  const radius = 190;
-  if (t.stage === "ACTIVE") {
-    ctx.fillStyle = rgba(style.color, 0.45 * (1 - t.progress));
-    ctx.beginPath();
-    ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
-    ctx.fill();
-    return;
-  }
-  ctx.fillStyle = rgba(style.color, 0.06 + t.progress * 0.1);
-  ctx.beginPath();
-  ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.lineCap = "butt";
-  ctx.strokeStyle = "rgba(4, 11, 18, 0.6)";
-  ctx.lineWidth = 16;
-  ctx.beginPath();
-  ctx.arc(0, 0, radius, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = t.progress > 0.8 && Math.sin(timeSec * 22) > 0 ? "#ffffff" : style.color;
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  ctx.arc(0, 0, radius, -Math.PI / 2, -Math.PI / 2 + t.progress * Math.PI * 2);
-  ctx.stroke();
-  // Waves gather inward toward the shell
-  ctx.lineWidth = 2.5;
-  for (let k = 0; k < 3; k++) {
-    const wave = 1 - ((timeSec * 0.5 + k / 3) % 1);
-    ctx.strokeStyle = rgba(style.color, 0.5 * (1 - wave));
-    ctx.beginPath();
-    ctx.arc(0, 0, radius + 420 * wave, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-}
-
-/** A blast that spares the water around the boss: danger everywhere, and a calm ring to swim into. */
-function drawSafeRingBlast(ctx: CanvasRenderingContext2D, t: BossTelegraph, style: TelegraphStyle, timeSec: number): void {
-  const safe = t.safeRadius!;
-  const active = t.stage === "ACTIVE";
-  ctx.fillStyle = rgba(style.color, active ? 0.6 * (1 - t.progress * 0.6) : 0.08 + t.progress * 0.26);
-  ctx.beginPath();
-  ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
-  ctx.arc(0, 0, safe, 0, Math.PI * 2, true);
-  ctx.fill();
-
-  ctx.strokeStyle = "rgba(4, 11, 18, 0.6)";
-  ctx.lineWidth = 12;
-  ctx.beginPath();
-  ctx.arc(0, 0, safe, 0, Math.PI * 2);
-  ctx.stroke();
-  // Solid and pale: a dashed border would say "get out" about the one safe place
-  ctx.strokeStyle = active ? "#ffffff" : "rgba(226, 240, 250, 0.45)";
-  ctx.lineWidth = 5;
-  ctx.stroke();
-  if (active) return;
-  // Countdown on the ring, and arrows leading in
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.arc(0, 0, safe, -Math.PI / 2, -Math.PI / 2 + t.progress * Math.PI * 2);
-  ctx.stroke();
-  ctx.lineWidth = 5;
-  ctx.lineCap = "round";
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * Math.PI * 2;
-    for (let i = 0; i < 4; i++) {
-      const r = safe + 50 + i * 130 - ((timeSec * 130) % 130);
-      if (r < safe + 16) continue;
-      drawChevron(ctx, Math.cos(a) * r, Math.sin(a) * r, a + Math.PI, 14);
-    }
-  }
-}
-
 /** Streaks rushing toward the mouth while a boss drags hunters in. */
 function drawPull(ctx: CanvasRenderingContext2D, t: BossTelegraph, timeSec: number): void {
   ctx.strokeStyle = "rgba(199, 210, 254, 0.5)";
@@ -458,9 +511,8 @@ export function drawBossTelegraphs(
     ctx.translate(t.x, t.y);
     if (t.isPulling) drawPull(ctx, t, timeSec);
     if (t.isFiringLane) drawFiringLane(ctx, t, style, timeSec);
+    else if (t.unstoppable) drawBlackTelegraph(ctx, t, timeSec);
     else if (t.shape === "TETHER") drawGrabTether(ctx, t, timeSec);
-    else if (t.answer === "BREAK_ORGAN") drawArenaCharge(ctx, t, style, timeSec);
-    else if (t.safeRadius !== undefined) drawSafeRingBlast(ctx, t, style, timeSec);
     else if (t.shape === "RING") drawRingTelegraph(ctx, t, style, timeSec);
     else drawAreaTelegraph(ctx, t, style, timeSec);
     ctx.restore();

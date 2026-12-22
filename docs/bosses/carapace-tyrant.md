@@ -158,7 +158,7 @@ How each piece works. All of it is data: the `tiers` patches in `carapaceTyrant.
 ## 8. Intended counter-organs
 
 - **Crusher Maul** and other heavy hits fill the guard meter fastest.
-- **Volatile Blister** and **Bumper Sac** give burst for the guard meter and Shell Fortress.
+- **Volatile Blister** gives burst for the guard meter and Shell Fortress. **Bumper Sac** cuts a claw string short, but not Shell Fortress: that warning is black.
 - **Recoil Spitter** breaks claws from a distance.
 - **Grapple** closes in after Burrow Charge and escapes grab range.
 

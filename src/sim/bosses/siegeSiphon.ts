@@ -27,7 +27,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   subtitle: "Thermal Caldera Artillery",
   color: "#ef4444",
   mapId: "SIPHON_CALDERA",
-  maxHp: 1870,
+  maxHp: 2040,
   difficultyHpMultOverride: { HARD: 3.1818, NIGHTMARE: 3.9091 },
   coreRadius: 70,
   moveSpeed: 0, // Planted by design; Pylon Relocate is its only movement
@@ -237,8 +237,8 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
     },
   ],
   intendedCounters: {
-    HARD: ["RECOIL_SPITTER", "PIERCING_LUNGE", "GRAPPLE", "THORN_BUCKLER"],
-    NIGHTMARE: ["RECOIL_SPITTER", "PIERCING_LUNGE", "GRAPPLE", "THORN_BUCKLER"],
+    HARD: ["RECOIL_SPITTER", "CRUSHER_MAUL", "PIERCING_LUNGE", "GRAPPLE", "THORN_BUCKLER"],
+    NIGHTMARE: ["RECOIL_SPITTER", "CRUSHER_MAUL", "PIERCING_LUNGE", "GRAPPLE", "THORN_BUCKLER"],
   },
   tiers: {
     // "The caldera wakes"
