@@ -38,6 +38,7 @@ const getMove = (spec: BossSpec, id: string) => spec.moves.find((m) => m.id === 
 
 const { LANCER, BASTION } = CORE_BODY_PLANS;
 const GUARD = BASTION.guard!;
+const CRAB_MODIFIERS = (CARAPACE_TYRANT_SPEC.modifiers ?? []).map((m) => `${m.name}: ${m.hint}`).join(" ");
 const CRAB_GUARD = CARAPACE_TYRANT_SPEC.guard!;
 const REGROW_SEC = sec(SIM_CONFIG.bossBreakableRegrowTicks);
 const TAIL_DWELL_SEC = sec(getMove(CARAPACE_TYRANT_SPEC, "carapace_tail_slam").minBehindTicks!, 1);
@@ -137,6 +138,17 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     lookFor: "The pale arc across its front. It fills with the meter.",
     howToUse: `Up close it attacks in fixed strings: ${CRAB_STRINGS}. Learn them by how they start, and riposte after the last hit. The hammer is held high before it falls and costs ${pct(HAMMER_DAMAGE)} of your health, so wait for it. Breaking a claw takes its hits out of the strings. Burrow Charge aims at you until its lane shows: lead it onto a rock or the rim, then sidestep, and the crash stuns it.`,
     stats: `Hard: it hits back at the guard, molts, and grabs, which no parry stops · Nightmare: break the vent in Shell Fortress within ${FORTRESS_SEC}s`,
+  },
+  {
+    id: "modifiers",
+    tab: "Changes",
+    title: "Carapace Tyrant: Something New Every Hunt",
+    category: "BOSS 1",
+    icon: Swords,
+    summary: "The first kill is always the plain fight. After that, every hunt changes one thing, the same on all tiers. The hunt card tells you which one is next, and it stays the same until you win.",
+    lookFor: "The orange tag next to the boss's name. It lights up while the change is happening.",
+    howToUse: CRAB_MODIFIERS,
+    stats: `Broken shell: it stays soft until it dies · Diving crab: stunned by rocks and the rim`,
   },
   {
     id: "siphon",

@@ -427,6 +427,33 @@ The arena is now a choice in `BOSS_DESIGN.md`, from Backdrop to Central. The cra
 - **Checks:** the wave check for a Bastion that swims straight away now runs without rocks, because it measures the wave. With them, a Bastion that flees into the 60px shell is pinned: the step window on Nightmare falls to 1 tick. The check that some direction gets away still runs with the rocks in place. The skitter check also moved to open water.
 - Bug found by the new rock check: circling led the crab back the way it came, so it stayed on one side of a rock for good.
 
+### Phase 9 — Crab modifiers
+Realistic bots, tuning seeds. Gates: 100–180s, 7 of 10 wins, a parked Bastion wins at most 2 of 10.
+
+- **Submerged, first dive:** `30s` → `70s`. With `30s` every fight saw two dives or more, and Lancer on Hard took 269s.
+- **Submerged, health and damage:** `hpMult` `1` → `0.93`, damage taken under the sand `0.25` → `0.65`, stagger does not drain during a dive. Lower health than that let a parked Bastion win 3–4 of 10 on Hard, because it won before the first dive.
+- **Submerged, elites:** health `2` → `0.75` of a normal Scuttler, and killing both ends the dive. This fixed the length without lowering the boss's health further. Volatile is not used: its burst only exists on the way to a boss.
+- **Cast Off:** damage to the front `1.4` → `0.9`, and Burrow Charge at any range every 5s. A soft front let a parked Bastion win 4–5 of 10 on Hard.
+- **Rage:** pause `16` → `40` ticks, circling speed `240` → `330`, `hpMult` `1` → `1.04`, front damage `0.9` → `0.8`. With no pauses it stood still for 80% of the fight.
+
+### Merge of the crab modifiers with the solid shells
+No values changed. Cast Off's slip now stops at rocks, like every other movement of the crab.
+
+- **Four modifier gates fail after the merge,** though both branches passed alone: Normal Rage Bastion stands still for just over 78% (tuning and holdout), and a parked Bastion wins 3 of 10 on Hard Boulder and 5 of 10 on Nightmare Cast Off (limit 2).
+- **They sit on their limits; the merge did not move them.** Over 100 other seeds, modifiers branch → merged: Rage stands still `77.7%` → `77.7%`, parked wins on Boulder `8` → `10`, on Cast Off `34` → `34`.
+- **Open:** Nightmare Cast Off is too easy for a parked Bastion (34% against 9% without a modifier). The ten tuning seeds hid it before the merge.
+
+### Crab modifiers, second pass
+Swept on 80–160 seeds of their own, then confirmed on the gate. This closes the failures and the open point above.
+
+- **Cause:** a parked Bastion won because Rage and Cast Off were mostly strings of parryable claws, and because breaking the cast-off shell takes Shell Fortress away on Nightmare. It won every fight in which the shell broke.
+- **Cast Off:** shell health `0.07` → `0.12` of the boss's, `stringShare` `0.75` → `0.3`, Burrow Charge every `300` → `160` ticks, front damage `0.9` → `0.8`. Parked wins on Nightmare: `34%` → about `11%` (9% without a modifier). Lancer breaking the shell on Nightmare: `103s` → `123s`.
+- **Rage:** `stringShare` `1` → `0.5`, pause `40` → `50` ticks. It circles during pauses, so it stands still less: Normal Bastion `78%` → `76%`. Parked wins on Hard: `17%` → about `7%`.
+- **Submerged:** `hpMult` `0.93` → `0.94`, next dive after `60s` → `120s`. Parked wins on Hard went from 9 to 8 of 40. More health pushed Lancer on Hard past 180s.
+- **Boulder:** unchanged. More health did not lower parked wins and made duo Lancer on Hard too slow.
+- **Gate:** the parked cells of modifiers run 40 seeds instead of 10, with the same limit of 20% (8 of 40). With ten seeds, luck decided.
+- **Watch:** Boulder and Submerged on Hard sit exactly at 8 of 40. The crab without a modifier on Hard also loses to a parked Bastion about 20% of the time (40 of 180); its own gate still uses ten seeds and passes at 2.
+
 ### After V2 — Burrow Charge can be led into walls
 Asked for by the designer: a longer wind-up, and an aim that follows the player, so that baiting works reliably.
 
@@ -434,5 +461,5 @@ Asked for by the designer: a longer wind-up, and an aim that follows the player,
 - **Wind-up:** `60 / 52 / 42` → `84 / 74 / 64` ticks (Normal runs 10% longer).
 - **Damage:** `27%` → `35%`. On Normal it now winds up like a heavy attack, and those cost at least 35%. The value is shared by all tiers.
 - **Baiting:** a script that leads the aim toward the nearest shell and sidesteps once the lane shows, 52 starting points per cell. Crashes, Normal / Hard / Nightmare: Lancer `13 / 10 / 10` → `49 / 36 / 29`, Bastion `10 / 10 / 10` → `34 / 23 / 18`. Hits taken by a Nightmare Bastion: `41` → `1`.
-- **Result, realistic bots:** 10 of 10 on every tier, tuning and holdout, at 113–166s. The bots do not bait into shells on purpose.
+- **Result, realistic bots,** after merging with the crab modifiers: solo 10 of 10 on every tier, tuning and holdout, at 113–164s; duo 9–10 of 10. The bots do not bait into shells on purpose. All modifier gates pass with their values unchanged.
 - **Entry gear on Nightmare**, 45 seeds, old and new charge on the same seeds: Lancer 26 → 27 wins, Bastion 28 → 31.

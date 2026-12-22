@@ -4,7 +4,7 @@ import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import type { Loadout } from "../sim/loadout.ts";
 import { wrapAngleRad } from "../sim/physics.ts";
 import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
-import { getBossSpec } from "../sim/bosses/tiers.ts";
+import { getCurrentBossSpec } from "../sim/bosses/tiers.ts";
 import { getTellTicks } from "../sim/moveTiming.ts";
 import { getHazardExit, getRimHazards, isOnSeabedHazard } from "../sim/arenaHazards.ts";
 import { computePlayerModifiers } from "../sim/progression.ts";
@@ -98,10 +98,14 @@ function circleVolley(tg: BossTelegraph, boss: { x: number; y: number }, p: Crea
   };
 }
 
+/** Whether a bot goes for the shell a boss left behind or for the boss itself. */
+export type ShellChoice = "SHELL" | "BOSS";
+
 /** Escorts worth chasing. A charging named check comes first. */
-function getMinorTargets(snap: SimSnapshot): CreatureEntity[] {
+function getMinorTargets(snap: SimSnapshot, shellChoice: ShellChoice): CreatureEntity[] {
   if (snap.telegraphs.some((tg) => tg.answer === "BREAK_ORGAN")) return [];
-  return snap.creatures.filter((c) => Boolean(c.minorEnemyKind) && c.alive);
+  const shellId = shellChoice === "BOSS" ? snap.boss?.modifier?.shellId : undefined;
+  return snap.creatures.filter((c) => Boolean(c.minorEnemyKind) && c.alive && c.id !== shellId);
 }
 
 /** How long a wind-up still runs, from what is on screen. */
@@ -134,7 +138,7 @@ function planBossFight(
   rearAngle: number
 ): FightPlan {
   const bs = snap.boss!;
-  const spec = getBossSpec(bs.bossId, bs.difficulty, bs.phase);
+  const spec = getCurrentBossSpec(bs);
   const body = { x: boss.x, y: boss.y, radius: boss.coreRadius, angle: rearAngle };
 
   const ventId = spec.moves.find((m) => m.id === bs.activeMoveId)?.fortress?.vent.id;
@@ -158,9 +162,10 @@ function planBossFight(
       return { ...body, style: "FLANK", angle: outward };
     }
   }
-  if (bs.guardMeterMax > 0 && bs.guardOpenTicks <= 0) {
+  if (spec.guard && bs.guardOpenTicks <= 0) {
     const parts = bs.breakables.filter((b) => !b.broken);
-    const part = parts[0];
+    // What it carries comes first: it covers the front, and breaking it opens the guard
+    const part = parts.find((b) => !spec.breakables.some((s) => s.id === b.id)) ?? parts[0];
     if (part) return { x: part.worldX, y: part.worldY, radius: part.radius, style: "FRONT", angle: rearAngle };
   }
   return { ...body, style: "FRONT" };
@@ -220,7 +225,7 @@ function steerAroundHazards(
     move.x += exit.x * 2.2;
     move.y += exit.y * 2.2;
   }
-  const spec = getBossSpec(bs.bossId, bs.difficulty, bs.phase);
+  const spec = getCurrentBossSpec(bs);
   const bossR = Math.hypot(boss.x, boss.y);
   if (!spec.isRearArmored) {
     // Drag the fight back toward the open middle
@@ -276,7 +281,8 @@ export function computeHunterBotInput(
   p: CreatureEntity,
   ally: CreatureEntity | undefined,
   t: number,
-  orbitSign: number
+  orbitSign: number,
+  shellChoice: ShellChoice = "SHELL"
 ): ControlInput {
   if (!p.alive) return NEUTRAL_INPUT;
 
@@ -292,7 +298,7 @@ export function computeHunterBotInput(
   }
 
   const boss = snap.creatures.find((c) => c.isBoss && c.alive);
-  const minors = getMinorTargets(snap);
+  const minors = getMinorTargets(snap, shellChoice);
 
   // Prioritize reviving a downed ally when safe (dodging rings, lines & zones so rescuer stays up)
   if (ally && ally.downed) {
@@ -644,13 +650,14 @@ export function computeRealisticHunterBotInput(
   delayedSnap: SimSnapshot,
   liveSelf: CreatureEntity,
   t: number,
-  delayTicks: number
+  delayTicks: number,
+  shellChoice: ShellChoice = "SHELL"
 ): ControlInput {
   if (!liveSelf.alive) return NEUTRAL_INPUT;
   if (liveSelf.downed) return makeInput({ dash: true });
 
   const boss = delayedSnap.creatures.find((c) => c.isBoss && c.alive);
-  const minors = getMinorTargets(delayedSnap);
+  const minors = getMinorTargets(delayedSnap, shellChoice);
 
   const canGuard = CORE_BODY_PLANS[liveSelf.coreBodyPlan].guard !== null;
   let targetX = 0;
@@ -952,6 +959,8 @@ export interface BotTrialParams {
   realisticDelayTicks?: number;
   /** The parry-only bot: shows whether a boss can be beaten standing still. */
   parked?: boolean;
+  modifierId?: string;
+  shellChoice?: ShellChoice;
 }
 
 export interface BotTrialResult {
@@ -973,6 +982,8 @@ export interface BotTrialResult {
   picks: Record<string, number>;
   perfectParries: number;
   goodParries: number;
+  /** Seconds into the fight at which the boss entered each form. */
+  formsAt: number[];
 }
 
 export function runBotTrial(params: BotTrialParams): BotTrialResult {
@@ -987,6 +998,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     bossId: params.bossId,
     difficulty: params.difficulty,
     skipApproach: true,
+    modifierId: params.modifierId,
   });
 
   const maxTicks = 60 * (params.maxSec ?? 290);
@@ -999,6 +1011,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
   let recoveryTicks = 0;
   let stillTicks = 0;
   const picks: Record<string, number> = {};
+  const formsAt: number[] = [];
 
   for (let t = 0; t < maxTicks; t++) {
     if (bossStartTick < 0 && snap.runPhase === "BOSS") {
@@ -1007,6 +1020,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     if (phase2StartTick < 0 && snap.boss?.phase === 2) {
       phase2StartTick = snap.tick;
     }
+    if ((snap.boss?.modifier?.timesStarted ?? 0) > formsAt.length) formsAt.push((snap.tick - bossStartTick) / 60);
     if (snap.boss?.stage === "RECOVERY") recoveryTicks++;
     for (const c of snap.cues) {
       if (c.kind === "BOSS_GUARD_OPEN") guardOpens++;
@@ -1017,11 +1031,11 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     let in1: ControlInput;
     if (delayTicks > 0) {
       const delayed = snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)];
-      in1 = computeRealisticHunterBotInput(delayed, p1, t, delayTicks);
+      in1 = computeRealisticHunterBotInput(delayed, p1, t, delayTicks, params.shellChoice);
     } else {
-      in1 = computeHunterBotInput(snap, p1, p2, t, 1);
+      in1 = computeHunterBotInput(snap, p1, p2, t, 1, params.shellChoice);
     }
-    const in2 = p2 ? computeHunterBotInput(snap, p2, p1, t, -1) : undefined;
+    const in2 = p2 ? computeHunterBotInput(snap, p2, p1, t, -1, params.shellChoice) : undefined;
     if (params.parked) in1 = computeParkedBotInput(snap, p1, in1);
     const stageBefore = snap.boss?.stage;
     const bossBefore = snap.creatures.find((c) => c.isBoss);
@@ -1059,5 +1073,6 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     stillFrac: bossSec > 0 ? stillTicks / 60 / bossSec : 0,
     perfectParries: p1Stats?.perfectParries ?? 0,
     goodParries: p1Stats?.goodParries ?? 0,
+    formsAt,
   };
 }

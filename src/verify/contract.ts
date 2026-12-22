@@ -46,6 +46,7 @@ import { getApproachPlan } from "../sim/levels/approach.ts";
 import { getWaterDepth } from "../sim/levels/geometry.ts";
 import { runApproachChecks } from "./approachChecks.ts";
 import { runBossDesignChecks } from "./bossDesignChecks.ts";
+import { runModifierChecks } from "./modifierChecks.ts";
 import { runSkillChecks } from "./skillChecks.ts";
 
 interface BodyFeelMetrics {
@@ -1756,6 +1757,7 @@ runApproachChecks();
 runTierChecks();
 runBossPatternChecks();
 runBossDesignChecks();
+runModifierChecks();
 runEconomyChecks();
 runSkillChecks();
 

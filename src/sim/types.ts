@@ -436,6 +436,8 @@ export interface BossMoveSpec {
   tracksUntilMarker?: boolean;
   /** Walks toward the target at this speed while it still aims. */
   stalkSpeed?: number;
+  /** Travels under the sand to the shell it cast off, during the wind-up, and comes up beneath it. */
+  returnsToShell?: boolean;
 }
 
 /** One attack of a string. */
@@ -458,12 +460,70 @@ export interface BossStringSpec {
 
 /** What a tier changes. Tiers stack, so Nightmare also gets every Hard change. */
 export interface BossTierPatch
-  extends Partial<Omit<BossSpec, "id" | "moves" | "guard" | "tiers">> {
-  guard?: Partial<BossGuardSpec>;
+  extends Partial<Omit<BossSpec, "id" | "moves" | "guard" | "tiers" | "modifiers">> {
+  /** `null` takes the guard away. */
+  guard?: Partial<BossGuardSpec> | null;
   /** Changes to single moves, by move id. */
   moveChanges?: Readonly<Record<string, Partial<BossMoveSpec>>>;
+  /** Moves it cannot use. */
+  withoutMoves?: readonly string[];
   /** Further changes once phase 2 starts. */
   phase2?: Omit<BossTierPatch, "phase2">;
+}
+
+/** One announced change to a boss for one hunt. Rules: docs/BOSS_DESIGN.md, "Modifiers". */
+export interface BossModifierSpec {
+  id: string;
+  name: string;
+  /** What to do about it, in one line. */
+  hint: string;
+  /** Keeps the fight as long as it is without the modifier. */
+  hpMult: number;
+  /** When the boss enters its form. Whichever comes first. */
+  starts: {
+    afterTicks?: number;
+    /** Counts from the end of the last form. Without it, the form comes once. */
+    againAfterTicks?: number;
+    /** When it gets up from a topple with at most this share of its health left. */
+    onToppleBelowHpFrac?: number;
+    atHpFrac?: number;
+  };
+  form: {
+    ticks: number;
+    startLabel: string;
+    endLabel?: string;
+    /** What the boss is like meanwhile. */
+    changes: Omit<BossTierPatch, "phase2">;
+    /** This move ends the form. Without one it simply ends between two attacks. */
+    endMoveId?: string;
+  };
+  /** Moves that only a boss with this modifier has. */
+  moves?: readonly BossMoveSpec[];
+  /** Something it holds in front of itself. Breaking it opens the guard and ends the form. */
+  carries?: BossBreakableSpec;
+  /** It leaves its shell behind. While the shell is broken the form never ends. */
+  castsShell?: { kind: MinorEnemyKind; hpFrac: number; coopHpMult: number; slipPx: number };
+  /** Elites that come up when the form starts. Killing them all ends it. They pay nothing, so they have less health than those on the way. */
+  elites?: { kind: MinorEnemyKind; count: number; hpMult: number; affixes: readonly EliteAffix[] };
+}
+
+/** The modifier of this hunt while the fight runs. */
+export interface BossModifierState {
+  id: string;
+  /** The boss is in its form. */
+  isActive: boolean;
+  /** Left of the form. 0 while it is not active, or when it no longer ends. */
+  ticksRemaining: number;
+  /** Until it may start again. */
+  waitTicks: number;
+  timesStarted: number;
+  /** Its shell was broken, so the form lasts until the boss dies. */
+  isForGood: boolean;
+  /** The shell it left behind. */
+  shellId: number | null;
+  slip?: { dirX: number; dirY: number; ticks: number };
+  /** Where the thing it carries is about to land. */
+  throwAt?: { x: number; y: number };
 }
 
 export interface BossSpec {
@@ -497,6 +557,10 @@ export interface BossSpec {
   moves: readonly BossMoveSpec[];
   /** The rear takes shell damage. The weak point is the underside: a stagger break or a crash exposes it. */
   isRearArmored?: boolean;
+  /** Without a guard, hits in front deal this much instead of shell damage. */
+  bareFrontMult?: number;
+  /** It stays under the sand: no parts to hit, no stagger, and the body takes this share of the damage. */
+  submergedDamageMult?: number;
   strings?: readonly BossStringSpec[];
   /** How often it uses a string rather than a single move, when one fits. */
   stringShare?: number;
@@ -509,6 +573,7 @@ export interface BossSpec {
   /** Escorts that join the boss fight at a steady pace. */
   reinforcements?: { kind: MinorEnemyKind; count: number; everyTicks: number };
   tiers?: Partial<Record<BossDifficulty, BossTierPatch>>;
+  modifiers?: readonly BossModifierSpec[];
   /** Organs the boss file names as answers. Each must be craftable before the tier that needs it. */
   intendedCounters?: Partial<Record<BossDifficulty, readonly OrganId[]>>;
 }
@@ -522,7 +587,8 @@ export type MinorEnemyKind =
   | "SPARK_EEL"
   | "GULPER"
   | "ANGLER_SHADE"
-  | "SHELL_PLUG";
+  | "SHELL_PLUG"
+  | "CAST_SHELL";
 
 export interface MinorEnemySpec {
   kind: MinorEnemyKind;
@@ -673,6 +739,8 @@ export interface BossRuntimeState {
   challengeTicks: number;
   relocateTargetX?: number;
   relocateTargetY?: number;
+  /** Set when this hunt has a modifier. */
+  modifier?: BossModifierState;
   seabedHazards: SeabedHazard[];
   /** How close the boss is to breaking away from hunters who stay near it, 0–1. */
   crowdedFrac: number;

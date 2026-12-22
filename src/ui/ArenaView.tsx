@@ -31,7 +31,8 @@ import {
 } from "../render/canvasRenderer.ts";
 import { ParticlePool } from "../render/particles.ts";
 import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
-import { getBossSpec } from "../sim/bosses/tiers.ts";
+import { getBossSpec, getCurrentBossSpec } from "../sim/bosses/tiers.ts";
+import { getModifierSpec } from "../sim/bossModifiers.ts";
 import { getApproachPlan } from "../sim/levels/approach.ts";
 import type { ApproachKey } from "../sim/levels/types.ts";
 import { TRAINING_DUMMY_SPEC } from "../sim/bosses/trainingDummy.ts";
@@ -192,6 +193,11 @@ function getApproachNote(snap: SimSnapshot, p: CreatureEntity): HudSnapshot["app
   return { place: plan.name, detail: awake > 0 ? `${awake} hostile${awake === 1 ? "" : "s"}` : "Go on to the still water" };
 }
 
+function getHudModifier(bs: BossRuntimeState | null): HudSnapshot["bossModifier"] {
+  const spec = bs?.modifier && getModifierSpec(bs.bossId, bs.modifier.id);
+  return spec ? { name: spec.name, hint: spec.hint, isActive: bs.modifier!.isActive } : null;
+}
+
 function getBossGuard(bs: BossRuntimeState | null, spec: BossSpec): HudSnapshot["bossGuard"] {
   if (!bs || !spec.guard || bs.guardMeterMax <= 0) return null;
   const isBroken = getGuardBrokenFrac(bs, spec.guard) >= 1;
@@ -241,6 +247,8 @@ interface HudSnapshot {
   skillNote: string | null;
   bossPresent: boolean;
   bossName: string;
+  /** The one change of this hunt, and whether it is happening right now. */
+  bossModifier: { name: string; hint: string; isActive: boolean } | null;
   bossHp: number;
   bossMaxHp: number;
   bossPhase: 1 | 2;
@@ -340,6 +348,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
     skillNote: null,
     bossPresent: isTraining,
     bossName: bossSpec.name,
+    bossModifier: null,
     bossHp: bossSpec.maxHp,
     bossMaxHp: bossSpec.maxHp,
     bossPhase: 1,
@@ -786,11 +795,12 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               skillNote: getSkillNote(p),
               bossPresent: Boolean(bossCreature && bossState),
               bossName: bossState?.name ?? bossSpec.name,
+              bossModifier: getHudModifier(bossState),
               bossHp: Math.ceil(bossCreature?.hp ?? 0),
               bossMaxHp: Math.ceil(bossCreature?.maxHp ?? bossSpec.maxHp),
               bossPhase: bossState?.phase ?? 1,
               bossEnraged: Boolean(bossState?.enraged),
-              bossGuard: getBossGuard(bossState, getBossSpec(bossId, difficulty, bossState?.phase ?? 1)),
+              bossGuard: getBossGuard(bossState, bossState ? getCurrentBossSpec(bossState) : bossSpec),
               bossStagger: Math.round(bossState?.stagger ?? 0),
               bossMaxStagger: bossState?.maxStagger ?? bossSpec.maxStagger,
               bossState: bossState?.stage ?? "IDLE",
@@ -965,6 +975,17 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                 <span className="font-display font-bold text-sm tracking-wide text-slate-50 drop-shadow">
                   {hud.bossName}
                 </span>
+                {hud.bossModifier && (
+                  <span
+                    className={`text-[10px] font-mono font-bold uppercase px-1.5 rounded border ${
+                      hud.bossModifier.isActive
+                        ? "bg-orange-400 text-slate-950 border-orange-300"
+                        : "text-orange-300 border-orange-400/50"
+                    }`}
+                  >
+                    {hud.bossModifier.name}
+                  </span>
+                )}
                 {hud.bossPhase === 2 && (
                   <span className="text-[10px] font-mono font-bold text-orange-300 uppercase">
                     Phase 2
@@ -980,6 +1001,10 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                 {hud.bossHp} / {hud.bossMaxHp}
               </span>
             </div>
+
+            {hud.bossModifier?.isActive && (
+              <div className="w-full px-0.5 text-[11px] text-orange-200 drop-shadow">{hud.bossModifier.hint}</div>
+            )}
 
             {/* Boss HP Bar */}
             <div className="w-full h-3 rounded-full bg-[#040b12]/90 border border-slate-700/80 overflow-hidden shadow-lg">

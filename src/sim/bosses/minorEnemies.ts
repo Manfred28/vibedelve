@@ -272,4 +272,18 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
     prop: { burstRadius: 170, flipTicks: 120 },
     moves: [],
   },
+  /** What a crab leaves behind. Its size and health come from the boss. */
+  CAST_SHELL: {
+    kind: "CAST_SHELL",
+    name: "Empty Shell",
+    color: "#78350f",
+    accentColor: "#d97706",
+    coreRadius: 72,
+    maxHp: 100,
+    moveSpeed: 0,
+    preferredRange: 0,
+    attackRange: 0,
+    prop: { burstRadius: 170, flipTicks: 120 },
+    moves: [],
+  },
 };
