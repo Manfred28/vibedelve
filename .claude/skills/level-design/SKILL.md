@@ -10,6 +10,7 @@ The contract is `docs/LEVEL_DESIGN.md`. Read it, `docs/ENEMIES.md`, the boss's f
 ## 1. Find the sentence and the structure
 
 - Copy the boss's question from its file. Write: "The player learns to ___ because the place ___." If the second half would fit another boss, keep looking.
+- **Check the sentence against the boss file.** The place must rehearse the answer the fight wants, using moves the boss really has. The Caldera taught hiding for five versions while its boss asks for circling, and the Rift taught a feint its boss does not have. Neither could be repaired with details.
 - Choose how wave and boss share the minute. Taken: duel (wave, then the boss at a door), siege (the boss fires from the start), pursuit (the boss comes down behind you). Find another before you reuse one.
 
 ## 2. Find the moment
@@ -37,6 +38,7 @@ Test each cast on paper:
 - Delete the terrain. Does the cast still play the same? Rework it.
 - Swim past everything, or take the side way. What does that cost? If nothing, it is not a wave.
 - Play it as Bastion, as Lancer, then with a second hunter.
+- Play it badly on purpose: stand still, or swim straight on without looking. Both must cost something, and reading it well must cost nothing.
 
 ## 5. Read the code for every number you lean on
 
@@ -61,7 +63,7 @@ python3 .claude/skills/level-design/scripts/level_tool.py docs/levels/<level>.md
 
 Look at the picture too: `--zoom <space id>` and `--cast 1` show one space and one cast.
 
-It checks reach, gaps, spawns, known-ground variety, Knot range, time per class and views. State your own promises in the layout so that it checks them as well: `reach` for any distance the text relies on, `near_in_every_cast` for a thing that needs a target, `gun` for a boss that shoots into a space, `ways` for routes that should differ. **When a reviewer finds an error that arithmetic could have found, add the check before you fix the level.**
+It checks reach, gaps, spawns, known-ground variety, Knot range, time per class and views. State your own promises in the layout so that it checks them as well: `reach` for any distance the text relies on, `near_in_every_cast` for a thing that needs a target, `gun` for a boss that shoots into a space (it plays the crossing from 18 starting moments, blind and well read), `ways` for routes that should differ. **When a reviewer finds an error that arithmetic could have found, add the check before you fix the level.**
 
 It finds impossible levels, not dull ones.
 
@@ -91,4 +93,6 @@ Wait for both before you edit. Fix what both name first. Log the version and bot
 - A reward too small to beat skipping the level. Work out parts per minute for slow, normal and strong gear.
 - A bait spot nobody can stand in, because one rule needs you near and another needs you far.
 - The best idea kept for Nightmare.
+- A side way with nobody in it. Mark its guard `optional` if the wave should not wait for it.
+- A pursuer slower than its prey.
 - The same room shape, the same order and the same minute in every level.
