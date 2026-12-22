@@ -21,6 +21,7 @@ ENEMIES = {
     "SKATE": (4.0, "zone"), "EEL": (6.5, "zone"), "GULPER": (5.0, "melee"),
 }
 CELL = 20
+ELITE = ("SCUTTLER", "SKATE", "SPITTER", "EEL")
 
 
 def seg_dist(px, py, x1, y1, x2, y2):
@@ -129,6 +130,21 @@ def sweep_run(g, solids, path, v, body, phase, blind=False, parries=0):
     return None
 
 
+def ride(ch, seg, body, steer=None, via=None):
+    """Share of the starting points across the top of a stretch from which it can be steered clean. Worked out from the bottom up, all starts at once."""
+    side = 10 * (ch["steer"] / ch["speed"] if steer is None else steer); lim = ch["width"] / 2 - body
+    xs = [i * 10 for i in range(-50, 51) if abs(i * 10) <= lim]
+    def bad(x, y):
+        return any(-depth_in(s, x, y) < body for s in seg.get("solid", []) + seg.get("live", [])) or any(math.dist((x, y), l) < 100 for l in seg.get("lures", []))
+    step = lambda y: side * (y // 10 + 1) // 10 - side * (y // 10) // 10  # Whole cells per row, exact over many rows
+    ok = set(xs)
+    for y in range(1000, -1, -10):
+        n = int(step(y))
+        ok = {x for x in xs if not bad(x, y) and any(x + 10 * k in ok for k in range(-n, n + 1))}
+        if via and abs(y - via[1]) < 6: ok = {x for x in ok if abs(x - via[0]) <= 60}
+    return len(ok) / len(xs)
+
+
 def check(level):
     fails, notes = [], []
     spaces = {s["id"]: s for s in level["water"]}
@@ -200,6 +216,15 @@ def check(level):
                 if n < 3: fails.append(f"{cast['id']}: the Spitter reaches only {n} covers with its lob")
         if g["range"] < max(math.dist(g["at"], q) for q in g["stops"]): fails.append("gun: bolts end before the first cover")
         if hidden / pts > g["max_hidden"]: fails.append(f"gun: {hidden / pts:.0%} of {g['into']} is a permanent safe spot")
+    ch = level.get("chase")
+    if ch:
+        print(f"Chase: {ch['draws']} of {len(ch['segments'])} stretches, {ch['draws'] * 1000 / ch['speed']:.0f}s; known ground {ch['known_draws'] * 1000 / ch['speed']:.0f}s; at the fastest tier {ch['draws'] * 1000 / ch['tier_speed'][-1]:.0f}s")
+        for seg in ch["segments"]:
+            r = CLASSES["Bastion"][1]; ok, blind, far = ride(ch, seg, r), 1 - ride(ch, seg, r, steer=0), ride(ch, seg, r, via=seg["glimmer"])
+            if ok < 1: fails.append(f"chase {seg['id']}: only {ok:.0%} of the starts can be steered clean")
+            if blind < 0.25: fails.append(f"chase {seg['id']}: drifting blind hits only {blind:.0%}")
+            if far < 0.5: fails.append(f"chase {seg['id']}: only {far:.0%} of the starts can fetch the glimmer clean")
+            print(f"  {seg['id']:<16} clean from {ok:4.0%}, drifting blind hits {blind:4.0%}, glimmer clean from {far:4.0%}")
     # Interactions the text promises: distances between named points
     for r in level.get("reach", []):
         d = math.dist(r["from"], r["to"]); lo, hi = r.get("min", 0), r.get("max", 1e9)
@@ -256,7 +281,7 @@ def check(level):
     print("Travel, start to den:")
     lens = {}
     for name, pts in level["paths"].items():
-        d = sum(math.dist(a, b) for a, b in zip(pts, pts[1:])); lens[name] = d
+        d = sum(math.dist(a, b) for a, b in zip(pts, pts[1:])) - (ch["draws"] * 1000 if ch else 0); lens[name] = d  # The chase carries you
         for a, b in zip(pts, pts[1:]):
             n = max(1, int(math.dist(a, b) // 20))
             for i in range(n + 1):
@@ -282,28 +307,31 @@ def check(level):
                 near = [s for s in cast["spawns"] if s.get("beat", 1) <= b]
                 for kn in (s for s in near if s["kind"] == "KNOT"):
                     if not any(s is not kn and s["kind"] != "KNOT" and math.dist(s["at"], kn["at"]) <= KNOT_RANGE for s in near): fails.append(f"{gid}/{cast['id']}: the Knot at {kn['at']} reaches nobody")
+            for key in ("spawns", "known"):
+                n = [s for s in cast.get(key, []) if s.get("elite")]
+                if len(n) != 1 or n[0]["kind"] not in ELITE: fails.append(f"{gid}/{cast['id']}: {key} needs exactly one enemy that can become an elite ({', '.join(ELITE)})")
             sec.setdefault(gid, []).append(t)
             print(f"  {gid:<12}{cast['id']:<16}{t:5.1f}s  beats {'+'.join(str(beats[b]) for b in sorted(beats))}  " + ", ".join(f"{n} {k}" for k, n in kinds.items()))
     if len({len(c) for c in level.get("casts", {}).values()} - {3}) : fails.append("every ground needs three casts")
-    if sec:
+    if sec or ch:
         shared = [g for g in sec if not any(g in r["spaces"] for r in routes.values())]
         base = sum(sum(sec[g]) / len(sec[g]) for g in shared)
         print("Approach length, fights + travel + pauses (starter gear, Normal):")
         for name, d in lens.items():
             own = [g for g in routes.get(name, {"spaces": []})["spaces"] if g in sec]
-            f = base + sum(level.get("scenes", {}).values()) + sum(sum(sec[g]) / len(sec[g]) for g in own)
+            f = base + (ch["draws"] * 1000 / ch["speed"] if ch else 0) + sum(level.get("scenes", {}).values()) + sum(sum(sec[g]) / len(sec[g]) for g in own)
             tot = {c: f + d / v + level.get("pauses_sec", 0) for c, (v, _) in CLASSES.items()}
             print(f"  {name:<14}" + "  ".join(f"{c} {x:4.0f}s" for c, x in tot.items()))
             lo, hi = level.get("target_sec", [40, 60])
             if not all(lo <= x <= hi for x in tot.values()): fails.append(f"route {name}: approach outside {lo}-{hi}s")
     if "known_start" in level:
-        ks = level["known_start"]; t = [sum(ENEMIES[s["kind"]][0] for s in c["known"] if not s.get("optional")) for g in level["casts"].values() for c in g]
+        ks = level["known_start"]; t = [sum(ENEMIES[s["kind"]][0] for s in c["known"] if not s.get("optional")) for g in level.get("casts", {}).values() for c in g]
         rest = []
         for pts in level["paths"].values():
             i = min(range(len(pts)), key=lambda i: math.dist(pts[i], ks)); i += 1 if i < len(pts) - 1 else 0
             rest.append(math.dist(ks, pts[i]) + sum(math.dist(a, b) for a, b in zip(pts[i:], pts[i + 1:])))
         for c, (v, _) in CLASSES.items():
-            print(f"Known ground, {c}: {sum(t) / len(t) + min(rest) / v + sum(level['scenes'].values()) + level.get('pauses_sec', 0) / 4:.0f}s with two wounds")
+            print(f"Known ground, {c}: {(sum(t) / len(t) if t else ch['known_draws'] * 1000 / ch['speed']) + min(rest) / v + sum(level['scenes'].values()) + level.get('pauses_sec', 0) / 4:.0f}s with two wounds")
     for v in level.get("views", []):
         dx, dy = abs(v["to"][0] - v["from"][0]), abs(v["to"][1] - v["from"][1])
         ok = dx <= VIEW[0] and dy <= VIEW[1]
@@ -339,6 +367,18 @@ def draw(level, out, zoom=None, cast=0):
     for s in level.get("solid", []): shape(s, pal.get("rock", "#475569"))
     if not zoom:
         for name, pts in level["paths"].items(): d.line([T(*p) for p in pts], fill="#2f6f8a", width=2)
+    ch = level.get("chase")
+    if ch:
+        w = next(s for s in level["water"] if s["id"] == ch["into"])["lane"]
+        for i, sid in enumerate(ch["first_visit"]):
+            seg = next(s for s in ch["segments"] if s["id"] == sid); oy = ch["top"] + 1000 * i
+            mv = lambda s: {"circle": [s["circle"][0] + w[0], s["circle"][1] + oy, s["circle"][2]]} if "circle" in s else {"lane": [s["lane"][0] + w[0], s["lane"][1] + oy, s["lane"][2] + w[0], s["lane"][3] + oy, s["lane"][4]]}
+            for s in seg.get("solid", []): shape(mv(s), pal.get("rock", "#475569"))
+            for s in seg.get("live", []): shape(mv(s), "#5b6cf0")
+            for kind, col in (("lamps", "#fde68a"), ("lures", "#c084fc"), ("eels", "#818cf8"), ("ticks", "#fdba74")):
+                for q in seg.get(kind, []): x, y = T(q[0] + w[0], q[1] + oy); d.ellipse([x - 7, y - 7, x + 7, y + 7], fill=col)
+            x, y = T(seg["glimmer"][0] + w[0], seg["glimmer"][1] + oy); d.polygon([(x, y - 8), (x + 8, y), (x, y + 8), (x - 8, y)], fill="#ffffff")
+            d.text((T(w[0] - w[4] / 2, 0)[0] - 130, T(0, oy + 480)[1]), sid, fill="#9bd4f0", font=font)
     for p in level.get("props", []):
         x, y = T(*p["at"]); r = max(5, p.get("r", 30) * k); d.rectangle([x - r, y - r, x + r, y + r], outline="#56B4E9", width=2); d.text((x + r + 3, y - 8), p["id"], fill="#9bd4f0", font=font)
     for gid, casts in level.get("casts", {}).items():

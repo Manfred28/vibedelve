@@ -28,6 +28,18 @@ A gallery of 1350 × 500, open at the far end to the gate and the gun behind it.
 | Muzzle | In the whole level it fires from the center of the boss, so shadows and lanes are where they look |
 | Parry | Every bolt can be parried. Every third one glows, the one that flies down the middle (`shot % 3 == 2`). A perfect parry of a glowing one, with the guard raised at most 6 ticks before, swallows the next two as well |
 
+**The mortar.** While the gun turns, after every second sweep, the Siphon throws a Siege Barrage into the Trough: three shells, 110px, 22% each, normal tell.
+
+| Shell | Falls | Asks |
+|---|---|---|
+| First | On a hunter, where they are now | Move |
+| Second | Where that hunter will be if they swim on as they do | Not straight on |
+| Third | On the shadow of the block nearest to them | Not back into hiding either |
+
+- So one barrage about every 5s. The first comes after the second sweep.
+- Shells hurt escorts too, 60 damage. A barrage takes the one place for zone attacks: no Spitter lobs while it falls.
+- With two hunters the first two shells are for one and the third is for the other. No shells into the Drain.
+
 The clock starts when a hunter comes to the corner, x -4400. On the first visit the sweep starts at the wall you come from, so it moves away from you and shows you the way. Later it starts at either wall.
 
 **Four blocks of slag** stand staggered in the Trough and the gate, each a shadow in the sweep. A block falls after the fifth sweep, 13s in, all four at about the same time. So the level goes from cover, to less cover, to none, and by then you know that you never needed it.
@@ -43,6 +55,8 @@ The gun is part of every cast. An enemy's tell decides where you may stand, the 
 | Two batteries (first visit) | A Skate that comes for you at the first block, a Spitter behind the third | A Scuttler out of the Drain, behind you | The Spitter burns the shadow you stand in. Leave with this sweep, or the next? |
 | Hot trails | Two Skates, one from below, at once, one from above | A Scuttler that holds the third block | The trail lies where the sweep has just been, which is where you want to go. Lead the Skates so that they draw it elsewhere |
 | The stoker | A Knot in the Drain, armoring a Scuttler at its mouth | Three Ticks, that hop you out of the shadows. One bolt kills one | Fight the armored one in the quiet, or lure it up into the fire, away from its Knot? |
+
+**Elites:** in each cast one Skate or Scuttler can be one. The fire is your best friend against them: it hurts all four of a Linked pack.
 
 **Known ground:** the Skate and the Spitter; two Skates; the Knot, its Scuttler and one Tick.
 
@@ -94,11 +108,12 @@ Until the Siphon's first stage change:
 
 | | The Trough | The Gun Road |
 |---|---|---|
-| Hard | The sweep turns at 10°/s, and its third pass goes only halfway and turns back | Aim 28°/s. Every fifth bolt that hits the outer wall leaves a heat pool, 45px, for 6s, at most five at once |
+| Hard | A barrage after every sweep. The sweep turns at 10°/s, and its third pass goes only halfway and turns back | Aim 28°/s. Every fifth bolt that hits the outer wall leaves a heat pool, 45px, for 6s, at most five at once |
 | Nightmare | Each cast's `nightmare` spawns. Two barrels sweep against each other and cross in the middle: one dash or one parry gets anybody through | Two barrels. After the last wound it fires one more volley down the way out before it leaps. Weave through it, or parry it |
 
 ## 7. Sound and signs
 
+- A shell whistles down in the 0.9s of its tell, and the mortar coughs before it, once per shell.
 - The gun's rhythm is the music of the level: the drum of the sweep, a rising whine as it turns, the drum again. In stereo you hear which way it is going.
 - A block or screen shows glowing cracks for what it can still stop, and groans before it falls.
 - Every third bolt glows and rings higher.
@@ -158,9 +173,9 @@ Until the Siphon's first stage change:
  ],
  "props": [],
  "casts": {"trough": [
-  {"id": "two-batteries", "spawns": [{"kind": "SKATE", "at": [-3820, 170], "hold": false}, {"kind": "SPITTER", "at": [-3180, -110]}, {"kind": "SCUTTLER", "at": [-3820, 380], "beat": 2}, {"kind": "SCUTTLER", "at": [-3000, 605], "face": [-3400, 510], "optional": true}], "known": [{"kind": "SKATE", "at": [-3820, 170], "hold": false}, {"kind": "SPITTER", "at": [-3180, -110]}, {"kind": "SCUTTLER", "at": [-3000, 605], "face": [-3400, 510], "optional": true}], "duo": [{"kind": "SKATE", "at": [-3800, -170]}, {"kind": "SCUTTLER", "at": [-3500, 480], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3170, -10]}]},
-  {"id": "hot-trails", "spawns": [{"kind": "SKATE", "at": [-3820, 260], "hold": false}, {"kind": "SKATE", "at": [-3640, -150]}, {"kind": "SCUTTLER", "at": [-3100, -110], "beat": 2}, {"kind": "SCUTTLER", "at": [-3000, 605], "face": [-3400, 510], "optional": true}], "known": [{"kind": "SKATE", "at": [-3640, -150], "hold": false}, {"kind": "SKATE", "at": [-3300, 170]}, {"kind": "SCUTTLER", "at": [-3000, 605], "face": [-3400, 510], "optional": true}], "duo": [{"kind": "SPITTER", "at": [-3250, 170]}, {"kind": "SKATE", "at": [-3640, 190], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3640, -80]}]},
-  {"id": "the-stoker", "spawns": [{"kind": "KNOT", "at": [-3860, 395]}, {"kind": "SCUTTLER", "at": [-3820, 205], "face": [-3900, 0]}, {"kind": "TICK", "at": [-3640, 190], "beat": 2}, {"kind": "TICK", "at": [-3580, 170], "beat": 2}, {"kind": "TICK", "at": [-3640, -150], "beat": 2}], "known": [{"kind": "KNOT", "at": [-3860, 395]}, {"kind": "SCUTTLER", "at": [-3820, 205], "face": [-3900, 0]}, {"kind": "TICK", "at": [-3600, -60], "hold": false}], "duo": [{"kind": "SPITTER", "at": [-3150, 130]}, {"kind": "SCUTTLER", "at": [-3100, -110], "beat": 2}], "nightmare": [{"kind": "SKATE", "at": [-3400, -150]}]}
+  {"id": "two-batteries", "spawns": [{"kind": "SKATE", "at": [-3820, 170], "hold": false, "elite": true}, {"kind": "SPITTER", "at": [-3180, -110]}, {"kind": "SCUTTLER", "at": [-3820, 380], "beat": 2}, {"kind": "SCUTTLER", "at": [-3000, 605], "face": [-3400, 510], "optional": true}], "known": [{"kind": "SKATE", "at": [-3820, 170], "hold": false, "elite": true}, {"kind": "SPITTER", "at": [-3180, -110]}, {"kind": "SCUTTLER", "at": [-3000, 605], "face": [-3400, 510], "optional": true}], "duo": [{"kind": "SKATE", "at": [-3800, -170]}, {"kind": "SCUTTLER", "at": [-3500, 480], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3170, -10]}]},
+  {"id": "hot-trails", "spawns": [{"kind": "SKATE", "at": [-3820, 260], "hold": false, "elite": true}, {"kind": "SKATE", "at": [-3640, -150]}, {"kind": "SCUTTLER", "at": [-3100, -110], "beat": 2}, {"kind": "SCUTTLER", "at": [-3000, 605], "face": [-3400, 510], "optional": true}], "known": [{"kind": "SKATE", "at": [-3640, -150], "hold": false, "elite": true}, {"kind": "SKATE", "at": [-3300, 170]}, {"kind": "SCUTTLER", "at": [-3000, 605], "face": [-3400, 510], "optional": true}], "duo": [{"kind": "SPITTER", "at": [-3250, 170]}, {"kind": "SKATE", "at": [-3640, 190], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3640, -80]}]},
+  {"id": "the-stoker", "spawns": [{"kind": "KNOT", "at": [-3860, 395]}, {"kind": "SCUTTLER", "at": [-3820, 205], "face": [-3900, 0], "elite": true}, {"kind": "TICK", "at": [-3640, 190], "beat": 2}, {"kind": "TICK", "at": [-3580, 170], "beat": 2}, {"kind": "TICK", "at": [-3640, -150], "beat": 2}], "known": [{"kind": "KNOT", "at": [-3860, 395]}, {"kind": "SCUTTLER", "at": [-3820, 205], "face": [-3900, 0], "elite": true}, {"kind": "TICK", "at": [-3600, -60], "hold": false}], "duo": [{"kind": "SPITTER", "at": [-3150, 130]}, {"kind": "SCUTTLER", "at": [-3100, -110], "beat": 2}], "nightmare": [{"kind": "SKATE", "at": [-3400, -150]}]}
  ]},
  "views": [
   {"what": "the Siphon from the bottom of the road", "from": [-2150, 420], "to": [-2150, 0]},
@@ -176,4 +191,5 @@ Until the Siphon's first stage change:
 ## 9. Risks
 
 - **A gun from off screen.** The aim line and the camera lead must make every sweep readable. If players are hit by bolts they did not expect more than once per run, slow the sweep to 8°/s.
+- **Too much at once.** Sweep, barrage and wave together are the peak of this level. If players say they could not tell what hit them, drop the third shell first, then the second.
 - **Stand still and survive.** Behind a block nothing hits you for 13s, but the lobs, trails and Ticks of the casts do. If playtests still show waiting, let the blocks fall after the fourth sweep.

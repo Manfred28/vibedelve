@@ -50,3 +50,19 @@ What two roles ask together that neither asks alone.
 | **Skate** | The trail decides which side you can flank | — | The short way to the Knot is on fire | Trail and zone close a corner |
 | **Eel** | Dash through the ring, into the claw? | A ring clears no Ticks; save the dash | — | Which one gets your dash? |
 | **Gulper** | Knock the Scuttler into the trap | Ticks set the trap off for you | — | You dodge toward the light |
+
+## Elites
+
+When and what they pay: `LEVEL_DESIGN.md`. Twice the health, 15% larger, same tells and damage. One affix each, drawn from the seed among those the enemy can have.
+
+| Affix | What it does | How you beat it | Who |
+|---|---|---|---|
+| **Plated** | Takes no damage except from behind, or for 3s after its attack was perfectly parried or dashed through | Lancer: through it. Bastion: parry | Scuttler, Skate |
+| **Volatile** | 1.0s after it dies it bursts: 140px, 15%, and 60 damage to other escorts | Kill it, then leave. Better: kill it beside its friends | All |
+| **Splitting** | Breaks into two small ones with 35% of its normal health each and half its damage | Save your cooldown for the second half | Scuttler, Skate, Eel |
+| **Relentless** | Attacks twice in a row, the second with its full tell, 0.3s after the first. Then it rests twice as long | Wait for the second one | All |
+| **Linked** | Not one but **a pack of four normal ones that share one health bar**. A hit on any of them counts, a hit on three counts three times. When the bar is empty all four die | Bring them together and sweep. Chasing them one by one works too, only slower | Scuttler, Skate |
+
+- **Linked in numbers:** the bar holds 300 for Scuttlers, 240 for Skates. The other three come up in clear water within 120px of the first. A bright strand runs between them and jerks when one is hit. The attack tokens stay as they are, so never more than two attack at once on Normal.
+- The bar of an elite is drawn above it, for a pack once, above its middle.
+- Yellow stays reserved for parries. Affixes are told by shape: plates, a pulsing core, a crack down the middle, a double outline, a strand.

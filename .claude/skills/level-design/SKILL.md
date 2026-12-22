@@ -88,6 +88,9 @@ Wait for both before you edit. Fix what both name first. Log the version and bot
 ## Mistakes already made
 
 - Three similar rooms behind a fork. A sign is not a choice; make the player choose by playing.
+- Speed that differs per class in a chase. One class is then never caught, or always. Let the place carry everyone, and show that it does.
+- A chase nobody measured. Put it in `chase` in the layout: the checker steers through every stretch from every start.
+- An elite in every hunt, or one that pays later. It is rare, optional, and pays when it dies.
 - An elite that imitates the boss. The boss itself is better and costs less.
 - A side route that is as short as the main one and safer. Everyone takes it, always.
 - A reward too small to beat skipping the level. Work out parts per minute for slow, normal and strong gear.
