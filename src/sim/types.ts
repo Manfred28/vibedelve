@@ -432,6 +432,8 @@ export interface BossMoveSpec {
   stringOnly?: boolean;
   /** Keeps aiming at the target for this share of the wind-up. */
   trackFrac?: number;
+  /** A burrowing charge keeps aiming at the target until its floor marker shows, then the lane is fixed. */
+  tracksUntilMarker?: boolean;
   /** Walks toward the target at this speed while it still aims. */
   stalkSpeed?: number;
   /** Travels under the sand to the shell it cast off, during the wind-up, and comes up beneath it. */

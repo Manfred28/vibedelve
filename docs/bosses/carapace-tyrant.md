@@ -86,7 +86,7 @@ Not built: shells that break in a crash and open the guard. Decide after a playt
 | Hammer Drop | Crusher | `MOVE_OUT` | Walk to the flank while it is held up | Wait, then parry; or step aside | Yes |
 | Crusher Grab (Hard) | Crusher | `BREAK_LINE` | Dash free | Step away. Once caught: parry a crush, or step free | No |
 | Tail Slam | Body | `MOVE_OUT` | Leave the rear after the dwell warning | Same; mostly a Lancer problem | No |
-| Burrow Charge | Body, locomotion | `MOVE_OUT` | Sidestep the trench line; bait it into rocks | Step aside; bait it into rocks | No |
+| Burrow Charge | Body, locomotion | `MOVE_OUT` | Lead its aim onto a rock, sidestep once the lane shows | Same, with a step aside | No |
 | Shell Quake (phase 2) | Body | `DASH_THROUGH` | Dash through the ring, or outrun it | Step through the ring, in any direction | No |
 
 - **Strings.** Three out of four attacks against a target in front, within reach, are one of these fixed phrases. They are the same on every tier that has them.
@@ -101,12 +101,12 @@ Not built: shells that break in a crash and open the guard. Decide after a playt
   - Getting behind the crab ends the string. A broken claw drops its beats.
   - The same string never comes twice in a row. When only one fits, single moves come more often.
 - **Pose first, floor second.** The floor marker shows for the last 36 / 33 / 30 ticks. Claw poses are complete by 45% of the wind-up. Shell Quake and Shell Fortress mark the floor from the start.
-- **Hammer Drop** is the slow end of the tempo. The claw goes up, is held, and drops. It follows its target for the first 60% of the wind-up. It costs half again as much as the next hardest hit of the base kit, and then the claw is stuck for 84 ticks.
+- **Hammer Drop** is the slow end of the tempo. The claw goes up, is held, and drops. It follows its target for the first 60% of the wind-up. It is the hardest hit of the base kit, and then the claw is stuck for 84 ticks.
 - **Shell Quake** travels at about 500 px/s in a narrow band. It must let a Bastion that swims straight away step through it, because that is what players do first. A faster, wider wave ran along with them for longer than the step protects.
 - **Crusher Grab** is the attack in front that a parry does not answer. It keeps a Bastion's feet moving.
 - Tail Slam fires only after a player stays behind for about 0.8s, so flanking is a rhythm and not a camp. It has a 6s cooldown: in between, the crab turns and skitters to face the flanker again.
 - The Pincer Jab is a snap and the Crusher Grab a heavy reach. Their wind-ups differ by more than the perfect-parry window on every tier.
-- Burrow Charge crashing into a rock or the rim stuns the crab: long recovery and bonus stagger.
+- **Burrow Charge** has a long wind-up, and its aim follows its target until the floor marker shows. From then on the lane is fixed. So you lead the aim onto a shell or the rim, and sidestep once the lane shows. The crash stuns the crab: long recovery and bonus stagger.
 - The rim carries urchin beds; Crusher Grab throws toward them.
 
 ### Timings
@@ -121,7 +121,7 @@ Damage is a share of the class's health before Essence, so Core Vitality always 
 | Claw Sweep | 50 / 48 / 40 | 10 | 50 | 20% |
 | Crusher Grab | 58 / 50 / 40 | 14 | 54 | 22%, then crush ticks and a 10% throw |
 | Tail Slam | 48 / 40 / 32 | 10 | 52 | 20% |
-| Burrow Charge | 60 / 52 / 42 | 24 | 58, or 132 after a crash | 27% |
+| Burrow Charge | 84 / 74 / 64 | 24 | 58, or 132 after a crash | 35% |
 | Shell Quake | 62 / 54 / 44 | 44 | 54 | 28% |
 | Shell-Snap (Hard) | 36 / 32 (H / NM) | 12 | 50 | 20% |
 | Rubble Spit (Hard) | 44 / 36 (H / NM) | 10 | 54 | 17% |
@@ -178,15 +178,15 @@ Realistic bot, solo, wins and average boss phase on tuning / holdout seeds:
 
 | | Lancer | Bastion | Duo (Lancer / Bastion host) |
 |---|---|---|---|
-| Normal, starting gear | 10 / 10, 143s / 137s | 10 / 10, 141s / 133s | 10, 149s / 137s |
-| Hard, Expected gear | 10 / 10, 166s / 169s | 10 / 10, 111s / 113s | 10, 157s / 133s |
-| Nightmare, Expected gear | 10 / 10, 140s / 140s | 10 / 10, 135s / 131s | 10, 158s / 138s |
+| Normal, starting gear | 10 / 10, 130s / 137s | 10 / 10, 144s / 137s | 10, 152s / 138s |
+| Hard, Expected gear | 10 / 10, 161s / 164s | 10 / 10, 113s / 115s | 10, 166s / 136s |
+| Nightmare, Expected gear | 10 / 10, 148s / 141s | 10 / 10, 136s / 132s | 10 / 9, 154s / 142s |
 
-- **Other gear.** Entry gear wins 9 (Lancer) and 10 (Bastion) of 10 on Hard. On Nightmare, over 45 seeds, it wins 29 (Lancer) and 25 (Bastion). Overgeared fights last 83–89s.
+- **Other gear.** Entry gear wins 10 of 10 with both classes on Hard. On Nightmare, over 45 seeds, it wins 27 (Lancer) and 31 (Bastion). Overgeared fights last 80–86s.
 - **Shell Fortress.** All six gated loadouts win Nightmare 9 or 10 of 10.
 - **Standing still.** The crab is motionless for 70–79% of the fight, mostly wind-ups and recoveries. The aim was 60%.
 - **Parked Bastion.** Perfect parries from one spot win at most 2 of 10.
-- **Class gap.** On Hard, Lancer takes 1.5 times as long as Bastion, at the edge of the limit.
+- **Class gap.** On Hard, Lancer takes 1.4 to 1.5 times as long as Bastion, near the edge of the limit.
 
 ## 11. Modifiers
 
@@ -195,32 +195,32 @@ The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). The first kill
 | | Rage | Boulder | Submerged | Cast Off |
 |---|---|---|---|---|
 | In short | Drops its guard and hardly pauses | Carries a rock as a shield, then throws it | Hunts from under the sand while elites attack | Leaves its shell and fights soft and fast |
-| Starts | Every time it gets up from a topple, or after 40s without one | After 12s, then 30s after the last one | After 70s, then 60s after it surfaced | Once: at the first topple below 60% health, or by itself at 45% |
+| Starts | Every time it gets up from a topple, or after 40s without one | After 12s, then 30s after the last one | After 70s, then 120s after it surfaced | Once: at the first topple below 60% health, or by itself at 45% |
 | Lasts | 14s | 12s, or until the rock breaks | 15s, or until it crashes or both elites are dead | 12s, or for good if its shell breaks |
-| Health | ×1.04 | ×1 | ×0.93 | ×1 |
+| Health | ×1.04 | ×1 | ×0.94 | ×1 |
 | Lancer | Hit it from any side | Go around: the rock only covers the front | Kill the elites; bait it into a rock or the rim | Chase it, or break the shell |
 | Bastion | More attacks to parry, and no guard to open | Break the rock: the guard falls with it | Parry the elites; bait it into a rock or the rim | Hold the shell and parry it when it comes |
 
-- **Rage.** The front takes 80% damage. Wind-ups stay as they are, so what you learned still works; only the pauses go.
+- **Rage.** The front takes 80% damage. Wind-ups stay as they are, so what you learned still works; the pauses get shorter. Half its attacks are strings, the rest single moves you mostly have to leave.
 - **Boulder.** The rock is a part with its own health bar. Breaking it opens the guard and adds stagger. If it still has it after 12s, it throws the rock where you stand. Breaking the rock while it winds up topples the crab.
 - **Submerged.** Its body takes 65% damage and has no parts to hit. It only charges. Two elite Scuttlers come up, each Plated, Splitting or Relentless, with 75% of a normal Scuttler's health. A crash into a rock or the rim stuns it and ends the dive; so does killing both elites. Its stagger bar neither fills nor drains. Elites called by a boss pay nothing.
-  - The first dive comes at 70s and not at 30s. At 30s every fight saw at least two dives. Now about a third of won fights see a second one.
-- **Cast Off.** It slips out and leaves the shell lying there. Out of it: the front takes 90% damage and the rear stays soft, no guard, no Hammer Drop, no Tail Slam, and quick claw strings. Then it dives and comes up under its shell, which hits everyone near it and cannot be parried.
+  - The first dive comes at 70s and not at 30s. At 30s every fight saw at least two dives. Now almost none sees a second one.
+- **Cast Off.** It slips out and leaves the shell lying there. Out of it: the front takes 80% damage and the rear stays soft, no guard, no Hammer Drop, no Tail Slam, quick claws and frequent Burrow Charges, which cannot be parried. Then it dives and comes up under its shell, which hits everyone near it and cannot be parried.
   - **Hit the crab,** and it gets its shell and guard back in the end.
-  - **Break the shell,** and it stays soft and fast until it dies. Breaking it while the crab is on its way back also topples it.
+  - **Break the shell** (12% of the boss's health), and it stays soft and fast until it dies. Breaking it while the crab is on its way back also topples it.
   - On Nightmare a crab without a shell cannot use Shell Fortress.
 
-Fight length in seconds, realistic bots, Normal / Hard / Nightmare. Without a modifier: Lancer 136 / 159 / 134, Bastion 138 / 112 / 134.
+Fight length in seconds, realistic bots, Normal / Hard / Nightmare. Without a modifier: Lancer 143 / 166 / 140, Bastion 141 / 111 / 135.
 
 | | Lancer | Bastion |
 |---|---|---|
-| Rage | 140 / 172 / 146 | 142 / 117 / 142 |
-| Boulder | 138 / 166 / 146 | 153 / 121 / 143 |
-| Submerged | 146 / 168 / 146 | 147 / 116 / 132 |
-| Cast Off, breaking the shell | 148 / 143 / 103 | 143 / 120 / 128 |
-| Cast Off, ignoring the shell | 138 / 161 / 131 | 140 / 116 / 139 |
+| Rage | 140 / 167 / 144 | 140 / 124 / 139 |
+| Boulder | 136 / 163 / 146 | 155 / 123 / 145 |
+| Submerged | 147 / 168 / 144 | 146 / 117 / 147 |
+| Cast Off, breaking the shell | 156 / 163 / 123 | 155 / 124 / 143 |
+| Cast Off, ignoring the shell | 139 / 164 / 139 | 149 / 118 / 140 |
 
-Watch in playtests: breaking the shell is clearly faster for Lancer on Hard and Nightmare, so there the choice is weak.
+Watch in playtests: breaking the shell is still faster for Lancer on Nightmare (123s against 139s), because the crab then cannot use Shell Fortress.
 
 ## 12. Risks and tuning history
 

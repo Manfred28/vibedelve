@@ -271,15 +271,16 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       sideRequirement: "ANY",
       weight: 3.4,
       cooldownTicks: 600,     // Capped to once per 10.0s so ranged fights mix Rubble Spit & Grab!
-      tellTicks: 60,          // 1000ms
-      hardTellTicks: 52,      // 867ms
-      nightmareTellTicks: 42, // 700ms
+      tellTicks: 84,          // 1400ms: long enough to lead its aim onto a shell or the rim
+      hardTellTicks: 74,      // 1233ms
+      nightmareTellTicks: 64, // 1067ms
+      tracksUntilMarker: true,
       activeTicks: 24,        // 24 ticks * (1100 / 60) = 440px EXACT travel matching radius!
       recoveryTicks: 58,      // 967ms normal recovery (extends to 132 ticks / 2.2s on rock/rim crash!)
       shape: "LINE",
       radius: 440,
       width: 112,             // Exact ±56px hitbox matching drawn dirt lane
-      damageFrac: 0.27,
+      damageFrac: 0.35,        // A heavy wind-up costs at least this much
       knockbackSpeed: 390,
       staggerOnPerfectParry: 46,
       targetFarthest: true,
@@ -437,8 +438,8 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
         changes: {
           guard: null,
           bareFrontMult: 0.8,
-          idlePauseTicks: 40,
-          stringShare: 1,
+          idlePauseTicks: 50,
+          stringShare: 0.5,       // More strings would make it a parry exercise
           skitter: { speed: 320, turnRateRad: 2.6, phase2Mult: 1.1, circle: { speed: 330, withinPx: 400 } },
         },
       },
@@ -489,9 +490,9 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       id: "submerged",
       name: "Submerged",
       hint: "It dives while elites attack. Kill them, or bait it into a rock, to bring it up.",
-      hpMult: 0.93,
-      // Late enough that only a slow kill sees a second dive
-      starts: { afterTicks: 4200, againAfterTicks: 3600 },
+      hpMult: 0.94,
+      // Late enough that hardly any fight sees a second dive
+      starts: { afterTicks: 4200, againAfterTicks: 7200 },
       form: {
         ticks: 900,
         startLabel: "IT DIVES! ELITES!",
@@ -538,7 +539,8 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
         endMoveId: "carapace_homecoming",
         changes: {
           guard: null,
-          bareFrontMult: 0.9,
+          bareFrontMult: 0.8,
+          stringShare: 0.3,       // Strings can all be parried, so more of them pay whoever stands still
           isRearArmored: false,
           moveSpeed: 210,
           idlePauseTicks: 34,
@@ -553,7 +555,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
             "carapace_shell_fortress",
           ],
           // It darts at whoever stands still, and a parry does not stop that
-          moveChanges: { carapace_burrow_charge: { rangeBand: "ANY", cooldownTicks: 300 } },
+          moveChanges: { carapace_burrow_charge: { rangeBand: "ANY", cooldownTicks: 160 } },
           strings: [
             {
               id: "snip_snip_sweep",
@@ -577,7 +579,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
           ],
         },
       },
-      castsShell: { kind: "CAST_SHELL", hpFrac: 0.07, coopHpMult: 1.7, slipPx: 260 },
+      castsShell: { kind: "CAST_SHELL", hpFrac: 0.12, coopHpMult: 1.7, slipPx: 260 },
       moves: [
         {
           id: "carapace_homecoming",

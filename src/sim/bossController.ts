@@ -982,7 +982,9 @@ function stepBossTick(sim: ArenaSimulation): void {
           sim.bossLockedAngle = Math.atan2(lockedPt.y - boss.y, lockedPt.x - boss.x);
         }
       } else if (activeMove.isBurrowCharge) {
-        if (progress < 0.22) {
+        const markerTicks = getMarkerTicks(spec, activeMove, sim.difficulty, bs.stageTotalTicks);
+        const isAiming = activeMove.tracksUntilMarker ? bs.stageTicksRemaining > markerTicks : progress < 0.22;
+        if (isAiming) {
           sim.bossLockedAngle = Math.atan2(trackTarget.y - boss.y, trackTarget.x - boss.x);
         }
         sim.bossChargeOriginX = boss.x;

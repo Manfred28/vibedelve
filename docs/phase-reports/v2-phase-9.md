@@ -15,8 +15,8 @@
 - In the browser: hunt card and health bar, and rendered frames of every form. Co-op was checked with bots only.
 
 ## Known issues
-- About a third of won Submerged fights see a second dive, most of them Lancer on Hard.
-- Breaking the shell is clearly faster than ignoring it for Lancer on Hard and Nightmare.
+- Breaking the shell is faster than ignoring it for Lancer on Nightmare.
+- Values were tuned again after the merge with the solid shells: see `docs/TUNING_LOG.md`.
 - Only the crab has modifiers.
 - `sim:balance` takes longer now, because of the new cells. Use `--only='\+'` for the modifiers or `--only='^(?!.*\+)'` for the rest.
 - Bots cannot judge feel: whether the chase in Cast Off is fun needs a playtest.

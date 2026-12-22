@@ -23,6 +23,7 @@ import { buildLoadoutBlueprint, createStarterBlueprint, equipOrgan } from "../si
 import { getEffectiveOrganPowerMult } from "../sim/organPower.ts";
 import { ORGAN_PLUGINS } from "../sim/organs.ts";
 import { createArenaToyEntity, getBaseMaxHp, wrapAngleRad } from "../sim/physics.ts";
+import { getTellTicks } from "../sim/moveTiming.ts";
 import type {
   ControlInput,
   CoreBodyPlanId,
@@ -1301,6 +1302,9 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
   );
 
   // 19B. Burrow Charge exact hitbox width (±56px) + Rock Crash extended recovery + stagger
+  // The whole charge, on Normal: wind-up, dash and the start of the recovery
+  const burrowMove = BOSS_SPECS.CARAPACE_TYRANT.moves.find((m) => m.id === "carapace_burrow_charge")!;
+  const BURROW_TEST_TICKS = getTellTicks(burrowMove, "NORMAL") + burrowMove.activeTicks + 6;
   const burrowDodgeSim = new ArenaSimulation({
     seed: 9952,
     playerBlueprint: createStarterBlueprint("LANCER"),
@@ -1322,7 +1326,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
   // During TELL, step cleanly to cross = 92px off the locked burrow line
   let sawSubmerged = false;
   let sawBurrowTrail = false;
-  for (let t = 0; t < 95; t++) {
+  for (let t = 0; t < BURROW_TEST_TICKS; t++) {
     const snap = burrowDodgeSim.getSnapshot();
     const tg = snap.telegraphs.find((g) => g.isBurrowTrail);
     if (tg) sawBurrowTrail = true;
@@ -1347,6 +1351,39 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
     burrowDodgeSim.getPlayer().hp === hpBeforeSide,
     `Player standing outside ±56px Burrow Charge lane took damage (${hpBeforeSide} -> ${burrowDodgeSim.getPlayer().hp})`
   );
+
+  // The aim follows a hunter who swims across it, and the lane never moves once it shows
+  for (const difficulty of ["NORMAL", "HARD", "NIGHTMARE"] as const) {
+    const aimSim = new ArenaSimulation({
+      seed: 9954,
+      playerBlueprint: createStarterBlueprint("LANCER"),
+      bossId: "CARAPACE_TYRANT",
+      difficulty,
+      skipApproach: true,
+      autoCycleBossMoves: false,
+    });
+    const bearing = () => {
+      const p = aimSim.getPlayer();
+      const boss = aimSim.getSnapshot().creatures.find((c) => c.isBoss)!;
+      return Math.atan2(p.y - boss.y, p.x - boss.x);
+    };
+    const startBearing = bearing();
+    aimSim.triggerBossMove("carapace_burrow_charge");
+    let laneAngle: number | null = null;
+    for (let t = 0; t < getTellTicks(burrowMove, difficulty); t++) {
+      const before = bearing();
+      const snap = aimSim.step(makeInput({ moveY: 1, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
+      const lane = snap.telegraphs.find((g) => g.isBurrowTrail);
+      if (!lane) continue;
+      if (laneAngle === null) {
+        laneAngle = lane.angle;
+        assert(Math.abs(wrapAngleRad(laneAngle - startBearing)) > 0.25, `${difficulty}: the hunter must have moved for this check`);
+        assert(Math.abs(wrapAngleRad(laneAngle - before)) < 0.08, `${difficulty}: Burrow Charge must aim at the hunter until its lane shows`);
+      }
+      assert(lane.angle === laneAngle, `${difficulty}: the Burrow Charge lane moved after it showed`);
+    }
+    assert(laneAngle !== null, `${difficulty}: Burrow Charge never showed its lane`);
+  }
 
   // Bait Burrow Charge straight into the (-330, -230) Reef Rock on CARAPACE_TRENCH
   const rockCrashSim = new ArenaSimulation({
@@ -1373,8 +1410,10 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
   rockCrashSim.triggerBossMove("carapace_burrow_charge");
   let sawRockCrash = false;
   let crashRecoveryTicks = 0;
-  for (let t = 0; t < 95; t++) {
-    const snap = rockCrashSim.step(makeInput({ moveY: -1, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
+  for (let t = 0; t < BURROW_TEST_TICKS; t++) {
+    // The aim follows until the lane shows, so wait behind the rock and leave only then
+    const isLaneShown = rockCrashSim.getSnapshot().telegraphs.some((g) => g.isBurrowTrail);
+    const snap = rockCrashSim.step(makeInput({ moveY: isLaneShown ? -1 : 0, aimWorldX: 0, aimWorldY: 0, hasAimTarget: true }));
     if (snap.cues.some((c) => c.label?.includes("CRASH!"))) {
       sawRockCrash = true;
       crashRecoveryTicks = snap.boss?.stageTotalTicks ?? 0;
