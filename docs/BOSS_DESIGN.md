@@ -44,7 +44,7 @@ Each boss asks one main question with two or three valid answers, and teaches it
 
 ## Moves
 
-1. **Count.** 3–4 signature moves on Normal, plus at most one new move per phase. Most moves belong to the body. A move tied to a part is one that a break disables or weakens.
+1. **Count.** No fixed number: every boss has a complexity budget (`.claude/skills/boss-design/references/design-process.md`). Three involved moves can be a whole boss. A second phase is optional, and only counts as one if moves change or combine differently, or the answer changes. Most moves belong to the body. A move tied to a part is one that a break disables or weakens.
 2. **Tell, active, recovery.** All three are data. Minimum tell: 600ms (36 ticks) on Normal and Hard (Normal then runs 10% longer than written), 450ms (27 ticks) on Nightmare. Minimum recovery: 800ms (48 ticks) on every tier. Tells show on the boss body first, then on the floor. With `markerTicks` the floor marker shows only for the last part of the wind-up, at least 30 ticks. Waves, target zones and named checks mark the floor from the start, because no pose can say where they go.
    A beat inside a string may be quicker, down to 24 ticks, if it is not the first, can be parried and deals at most 12%.
 3. **One canonical answer:** `MOVE_OUT`, `DASH_THROUGH`, `GET_BEHIND`, `GET_CLOSE`, `BREAK_LINE`, `BREAK_ORGAN`, `SPREAD` or `STACK`.
@@ -104,7 +104,7 @@ Colors are Okabe-Ito. Every cue also has a distinct shape or pattern, so color i
 
 - **Normal** teaches the question with the core kit.
 - **Hard** changes behavior: new moves or combos, terrain that changes during the fight, faster part regrowth, adds.
-- **Nightmare** adds a second act and a named check: a phase-2 twist that changes the answer, plus a gear-sensitive mechanic.
+- **Nightmare** adds a named check, and may add a twist that changes the answer.
 
 Tells may shorten within the minimums, and numbers scale. Readability never drops.
 
@@ -114,7 +114,7 @@ Tells may shorten within the minimums, and numbers scale. Readability never drop
 | Hard | 120–150s | 70% or more |
 | Nightmare | 120–150s | 70% or more; 50% or more at Entry gear; starting gear loses |
 
-- The length is the boss phase, averaged over both classes. `sim:balance` allows one class 100–180s. A harder tier asks more in the same time; it is not a longer fight.
+- 120–150s is a working value and may still be tuned. The length is the boss phase, averaged over both classes. `sim:balance` allows one class 100–180s. A harder tier asks more in the same time; it is not a longer fight.
 - A named check that is a health bar (a vent) keeps its own HP when boss HP changes.
 - Soft enrage starts at twice the target. A boss file may replace it with its own enrage if it declares it.
 - Each boss file sets a floor for overgeared fights, about half the target.
@@ -144,7 +144,7 @@ Every boss gets `docs/bosses/<boss>.md`, written before its code and kept curren
 
 ## Process for a new boss
 
-1. Write the boss file, checking it against the foundational rules and the availability ledger.
+1. Design it on paper with the `boss-design` skill (`references/design-process.md`), then write the boss file, checking it against the foundational rules and the availability ledger.
 2. Implement the data file, the render module and the arena.
 3. Run `npm run sim:contract`. Its boss design checks cover every registered boss without extra code. If one fails, change the boss, not the limit.
 4. Run the bot suites for every class and gear profile on tuning seeds. Tune. Confirm on holdout seeds. While tuning, `npm run sim:balance -- --only=<regex>` runs a few cells.
@@ -183,6 +183,7 @@ Only your eyes can check these. Look at the frames without the telegraphs in min
 | Recovery about 25% of the fight | 30–37% on Normal, 34–43% on Hard and Nightmare. The Siphon fires and the Angler keeps gliding during most of it, so it is no longer idle time | Tuning after the playtest |
 | Nightmare at Entry gear, 50% wins or more | Met, except Lancer against the Angler (4 of 10) | Tuning after the playtest |
 | Starting gear loses on Nightmare | A realistic Bastion beats the Angler in it, in about 5 minutes. The crab holds. Not measured on the Siphon | Tuning after the playtest |
+| A second phase changes the moves or the answer | All three bosses only add a ring wave and speed. The crab's molt on Hard is the exception | Proposed: drop phase 2 |
 | Strings to learn on every boss | Only the crab has them | Next, once the crab is playtested |
 
 Tests enforce the [design review](#design-review) limits, the timing minimums, the single answer, break and regrow behavior, determinism, and zero NaN or out-of-bounds (`npm run sim:contract`).

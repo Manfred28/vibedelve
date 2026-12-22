@@ -5,13 +5,15 @@ description: Design, build, change or review a boss, minor enemy, boss move, are
 
 # Boss design
 
+**New boss, or a big rework?** Start with [`references/design-process.md`](references/design-process.md): theme, challenges, moves, patterns, weak point, complexity budget. Then come back here to build it.
+
 [`docs/BOSS_DESIGN.md`](../../../docs/BOSS_DESIGN.md) holds every rule and limit. Read it in full first; this file only gives the order of work and the traps. If the two disagree, the doc wins.
 
 [`references/genre-lessons.md`](references/genre-lessons.md) compares us with popular boss games and lists what we still lack. Read it for a new boss, or when a fight feels flat.
 
 ## What a good fight needs
 
-In this order. A later point does not make up for an earlier one.
+In this order. A later point does not make up for an earlier one. A second phase is not on the list: it is optional.
 
 1. **A question** with two or three answers, one that suits each class with any weapon. If a class only has one verb here, the fight is dull for that class.
 2. **Phrases to learn.** Two or three beats, always in the same order (`strings`). Each opens with its own pose and ends in an opening. Leaving circles is not learning.
@@ -19,8 +21,8 @@ In this order. A later point does not make up for an earlier one.
 4. **Body first, floor second.** The pose names the attack. The floor marker confirms where (`markerTicks`).
 5. **A reason to move.** The boss moves, or its attacks move you. Standing in front and parrying must lose.
 6. **A payoff.** Every answered phrase gives a moment to hit back, larger after a harder answer.
-7. **An arc.** Phase 2 changes the answer, not only the speed. Parts, terrain and the boss's body show that the fight has moved on.
-8. **The right length.** 120–150s on every tier. Harder means more is asked in the same time.
+7. **Within budget.** A few involved moves beat many small ones. Combine before adding.
+8. **The right length.** 120–150s on every tier is the working value and may still change. Harder means more is asked in the same time.
 9. **Light gear needs.** Skill decides. Nightmare wants some crafting, but no farming wall.
 
 ## Order of work
@@ -53,6 +55,8 @@ In this order. A later point does not make up for an earlier one.
 | Too many small payoffs | Two jabs per string opened the guard twice, and Bastion fights ended 20–60s early | Opening and riposte on the last beat only. Light hits pay less (`riposteMult`) |
 | A fast, wide wave | It ran along with a fleeing Bastion for longer than a step protects | Slower and narrower. Test swimming straight away, which is what people do first |
 | HP cut weakens the gear check | Vent HP is a share of boss HP, so it shrank as well | Scale `vent.maxHpFrac` back up |
+| A phase in name only | All three bosses get a ring wave and more speed at 55% HP and call it phase 2 | Change or recombine the moves, or have no phase |
+| Too much for a first boss | The crab scores 19 on the complexity budget, the last boss 9 | Score it on paper first |
 | Slow class, big circle | Bastion cannot swim out of most zones | Plan the timed step as the answer, and leave 90 ticks between two of them |
 | One class has no opening | The Siphon had little to parry up close. Bastion dealt half of Lancer's damage there and took 1.6 to 1.8 times as long | Give each class an opening. A perfect parry can open the boss: `parryOpensGuard`, `parryCracksShellTicks` |
 | Co-op warning for one player | Thermal Vent told a lone hunter to stand in it | Use `coopMechanic`. Shared code then shows `MOVE_OUT` to a lone hunter |
