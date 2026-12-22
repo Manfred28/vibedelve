@@ -41,18 +41,18 @@ It never moves during a tell whose floor shape is attached to its body.
 | Lure Flash | Normal | `MOVE_OUT` | Leave the circle | Leave on the tell | No |
 | Maw Lunge | Normal | `GET_BEHIND` | Sidestep, then hit the beached rear | Parry | Yes |
 | Pylon Arc Wave (phase 2) | Normal | `DASH_THROUGH` | Dash through the ring | Step through | No |
-| Rift Discharge | Hard | `SPREAD` | Leave it alone, split up in co-op | Same | No |
+| Rift Discharge | Hard | `SPREAD`, alone `MOVE_OUT` | Leave it alone, split up in co-op | Same | No |
 | Abyssal Maw | Nightmare | `BREAK_LINE` | Swim out of the pull | Parry the bite | Yes |
 
 Damage is a share of the class's health before Essence.
 
 | Move | Tell N / H / NM | Active | Recovery | Damage |
 |---|---|---|---|---|
-| Abyssal Harpoon | 46 / 40 / 32 | 14 | 48 | 24% |
-| Lure Flash | 44 / 44 / 38 | 12 | 48 | 20% |
-| Maw Lunge | 45 / 39 / 30 | 22 | 84, or 48 inside a frenzy | 24% |
-| Pylon Arc Wave | 50 / 43 / 33 | 32 | 48 | 25% |
-| Rift Discharge | 48 / 38 (H / NM) | 12 | 48 | 18% |
+| Abyssal Harpoon | 58 / 50 / 42 | 14 | 48 | 24% |
+| Lure Flash | 48 / 45 / 38 | 12 | 48 | 20% |
+| Maw Lunge | 40 / 36 / 28 | 22 | 84, or 48 inside a frenzy | 24% |
+| Pylon Arc Wave | 64 / 54 / 44 | 32 | 48 | 25% |
+| Rift Discharge | 56 / 46 (H / NM) | 12 | 48 | 18% |
 | Abyssal Maw | 210 (NM) | 10 | 84 | 55% |
 
 ## 7. Tier remix
@@ -87,13 +87,13 @@ None may be mandatory.
 
 The tier targets in `BOSS_DESIGN.md` apply unchanged.
 
-Measured in phase 6 with bots, ten fights each, solo at Expected gear. Wins and boss-phase seconds, tuning then holdout:
+Measured with bots after the Bastion speed change, ten fights each, solo at Expected gear. Wins and boss-phase seconds, tuning then holdout:
 
 | | Lancer | Bastion |
 |---|---|---|
-| Normal | 10 and 10 wins, 171s and 194s | 10 and 10 wins, 118s and 115s |
-| Hard | 10 and 10 wins, 191s and 183s | 7 and 8 wins, 182s and 191s |
-| Nightmare | 8 and 7 wins, 228s and 228s | 10 and 10 wins, 227s and 221s |
+| Normal | 10 and 10 wins, 162s and 157s | 10 and 10 wins, 106s and 108s |
+| Hard | 10 and 10 wins, 180s and 182s | 10 and 10 wins, 189s and 184s |
+| Nightmare | 10 and 9 wins, 228s and 227s | 10 and 10 wins, 223s and 221s |
 
 Open: Lancer takes about 1.5× as long as Bastion on Normal, at the edge of the class spread. Recovery is 32–43% of the fight, most of it spent gliding.
 

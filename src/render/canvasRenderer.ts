@@ -21,6 +21,7 @@ import { drawSiegeSiphonBoss } from "./bosses/siegeSiphon.ts";
 import { drawTrainingDummyBoss } from "./bosses/trainingDummy.ts";
 import type { ParticlePool } from "./particles.ts";
 import { TELEGRAPH_STYLES } from "../sim/telegraphStyle.ts";
+import { HAZARD_EDGE_COLOR } from "../sim/telegraphStyle.ts";
 import { drawBossTelegraphs, drawParryWindowFlash, drawSlamMark } from "./telegraphs.ts";
 
 export interface CameraState {
@@ -569,13 +570,14 @@ function drawAbyssalStage(
       ctx.fill();
 
       // High-contrast warning inner boundary line
-      ctx.strokeStyle = `rgba(251, 113, 133, ${(0.55 + pulse * 0.35).toFixed(2)})`;
+      ctx.globalAlpha = 0.55 + pulse * 0.35;
+      ctx.strokeStyle = HAZARD_EDGE_COLOR;
       ctx.lineWidth = 3.0;
-      ctx.setLineDash([12, 8]);
       ctx.beginPath();
       ctx.arc(0, 0, innerR, startA, endA);
       ctx.stroke();
-      ctx.setLineDash([]);
+      drawToothedEdge(ctx, arcTeeth(innerR, startA, endA, 1));
+      ctx.globalAlpha = 1;
 
       // Spiky Abyssal Sea Urchin clusters along the hazard band
       const urchinCount = Math.round(7 * (hz.arcRad / 0.62));
@@ -615,11 +617,35 @@ function drawUrchin(ctx: CanvasRenderingContext2D, x: number, y: number, radius:
   ctx.stroke();
 }
 
-const HAZARD_COLORS: Record<SeabedHazardKind, { fill: string; border: string }> = {
-  URCHIN: { fill: "rgba(127, 18, 77, 0.5)", border: "rgba(251, 113, 133, 0.85)" },
-  THERMAL: { fill: "rgba(154, 52, 18, 0.55)", border: "rgba(251, 146, 60, 0.9)" },
-  LIVE_WIRE: { fill: "rgba(67, 56, 202, 0.45)", border: "rgba(199, 210, 254, 0.9)" },
+const HAZARD_FILLS: Record<SeabedHazardKind, string> = {
+  URCHIN: "rgba(127, 18, 77, 0.5)",
+  THERMAL: "rgba(52, 24, 44, 0.88)",
+  LIVE_WIRE: "rgba(67, 56, 202, 0.45)",
 };
+
+/**
+ * The edge of a lingering hazard: a solid line with teeth pointing in. Warnings never have teeth, and
+ * hazards never have the dashes, arrows or fill of a warning, so "stay out" and "about to hit" differ.
+ */
+function drawToothedEdge(ctx: CanvasRenderingContext2D, points: ReadonlyArray<{ x: number; y: number; nx: number; ny: number }>): void {
+  ctx.fillStyle = HAZARD_EDGE_COLOR;
+  for (const { x, y, nx, ny } of points) {
+    ctx.beginPath();
+    ctx.moveTo(x - ny * 7, y + nx * 7);
+    ctx.lineTo(x + nx * 11, y + ny * 11);
+    ctx.lineTo(x + ny * 7, y - nx * 7);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function arcTeeth(r: number, from: number, to: number, side: 1 | -1): Array<{ x: number; y: number; nx: number; ny: number }> {
+  const n = Math.max(3, Math.round((Math.abs(to - from) * r) / 26));
+  return Array.from({ length: n }, (_, k) => {
+    const a = from + ((k + 0.5) / n) * (to - from);
+    return { x: Math.cos(a) * r, y: Math.sin(a) * r, nx: side * Math.cos(a), ny: side * Math.sin(a) };
+  });
+}
 
 /** Damaging strips and pools. They grow while arming and fade in their last second. */
 function drawSeabedHazards(ctx: CanvasRenderingContext2D, hazards: readonly SeabedHazard[], timeSec: number): void {
@@ -630,7 +656,6 @@ function drawSeabedHazards(ctx: CanvasRenderingContext2D, hazards: readonly Seab
     const life = Math.min(1, h.ticksRemaining / 60);
     const grow = isArming ? 0.45 : 0.4 + 0.6 * life;
     const half = h.width * 0.5;
-    const { fill, border } = HAZARD_COLORS[h.kind];
     ctx.save();
     ctx.translate(h.x1, h.y1);
     ctx.rotate(Math.atan2(h.y2 - h.y1, h.x2 - h.x1));
@@ -638,13 +663,19 @@ function drawSeabedHazards(ctx: CanvasRenderingContext2D, hazards: readonly Seab
     ctx.beginPath();
     if (isPool) ctx.arc(0, 0, half, 0, Math.PI * 2);
     else ctx.rect(0, -half, len, h.width);
-    ctx.fillStyle = fill;
+    ctx.fillStyle = HAZARD_FILLS[h.kind];
     ctx.fill();
-    ctx.strokeStyle = border;
+    ctx.strokeStyle = HAZARD_EDGE_COLOR;
     ctx.lineWidth = 3;
-    ctx.setLineDash([12, 8]);
     ctx.stroke();
-    ctx.setLineDash([]);
+    if (isPool) {
+      drawToothedEdge(ctx, arcTeeth(half, 0, Math.PI * 2, -1));
+    } else {
+      const n = Math.max(2, Math.round(len / 26));
+      for (const side of [-1, 1]) {
+        drawToothedEdge(ctx, Array.from({ length: n }, (_, k) => ({ x: ((k + 0.5) / n) * len, y: side * half, nx: 0, ny: -side })));
+      }
+    }
     if (h.kind === "URCHIN") {
       const count = Math.max(2, Math.round(len / 46));
       for (let k = 0; k < count; k++) {
@@ -652,7 +683,17 @@ function drawSeabedHazards(ctx: CanvasRenderingContext2D, hazards: readonly Seab
         drawUrchin(ctx, ((k + 0.5) / count) * len, y, (11 + (k % 3) * 2) * grow, timeSec * 0.35 + k);
       }
     } else if (h.kind === "THERMAL") {
-      // Bubbles rising through the hot water
+      // Cracked crust over the heat, and bubbles rising through it
+      ctx.strokeStyle = "rgba(251, 146, 60, 0.75)";
+      ctx.lineWidth = 2.4;
+      for (let k = 0; k < 5; k++) {
+        const a = k * 1.257 + h.x1;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * half * 0.12, Math.sin(a) * half * 0.12);
+        ctx.lineTo(Math.cos(a + 0.35) * half * 0.42, Math.sin(a + 0.35) * half * 0.42);
+        ctx.lineTo(Math.cos(a) * half * 0.72, Math.sin(a) * half * 0.72);
+        ctx.stroke();
+      }
       ctx.lineWidth = 2;
       for (let k = 0; k < 9; k++) {
         const t = (timeSec * 0.8 + k * 0.37) % 1;
@@ -1157,7 +1198,28 @@ function drawCreature(
     ctx.restore();
   }
 
-  // 0b. Lancer Dash-Strike empowered edge ring (bonus stagger window after dash)
+  // 0b. Speed burst after a dash: wake lines behind the direction of travel
+  const boost = CORE_BODY_PLANS[creature.coreBodyPlan].dashBoost;
+  if (boost && creature.dashBoostTicks > 0) {
+    const r = creature.coreRadius;
+    ctx.save();
+    ctx.translate(creature.x, creature.y);
+    ctx.rotate(Math.atan2(creature.vy, creature.vx));
+    ctx.globalAlpha = Math.min(1, creature.dashBoostTicks / (boost.ticks * 0.5));
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.8)";
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    for (const [y, length] of [[-0.75, 26], [0, 40], [0.75, 26]]) {
+      const start = -r * 1.15 - ((timeSec * 160 + y * 20 + 40) % 14);
+      ctx.beginPath();
+      ctx.moveTo(start, y * r);
+      ctx.lineTo(start - length, y * r);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 0b2. Lancer Dash-Strike empowered edge ring (bonus stagger window after dash)
   if (creature.dashStrikeTicks > 0 && creature.coreBodyPlan === "LANCER") {
     const ringR = Math.max(creature.coreRadius + 10, creature.boundingRadius * 0.78);
     ctx.save();
@@ -2881,6 +2943,7 @@ export function renderBlueprintPreviewCanvas(
     dashTargetSpeed: 0,
     dashWasPressed: false,
     iframeTicks: 0,
+    dashBoostTicks: 0,
     dashStrikeTicks: 0,
     guardTicks: 0,
     guardBlocked: false,

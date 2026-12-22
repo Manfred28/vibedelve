@@ -143,7 +143,7 @@ function planBossFight(
     const angle = Math.atan2(vent.worldY - boss.y, vent.worldX - boss.x);
     return { x: vent.worldX, y: vent.worldY, radius: vent.radius, style: "FLANK", angle };
   }
-  if (bs.stage === "STAGGERED" || (spec.isRearArmored && bs.burrowCrashRecovery)) return { ...body, style: "RUSH" };
+  if (bs.stage === "STAGGERED" || bs.shellCrackedTicks > 0 || (spec.isRearArmored && bs.burrowCrashRecovery)) return { ...body, style: "RUSH" };
   if (flanks && !spec.isRearArmored) return { ...body, style: "FLANK" };
 
   if (spec.isRearArmored) {
@@ -238,6 +238,8 @@ function steerAroundHazards(
 
 /** Distance from the rim to keep. */
 const RIM_MARGIN = 185;
+/** Farther than this from the target, a step that ends in a speed burst is worth spending on the chase. */
+const CHASE_STEP_DIST = 330;
 
 /** Slot buttons: the weapon in reach, abilities up close, Piercing Lunge from a safe moment. */
 function useSlots(
@@ -863,6 +865,19 @@ export function computeRealisticHunterBotInput(
     moveY = zoneEscY / zl;
   }
 
+  // A step that starts a speed burst also closes distance, when no zone or wave needs it
+  if (
+    CORE_BODY_PLANS[liveSelf.coreBodyPlan].dashBoost &&
+    boss &&
+    !inDanger &&
+    !bolt &&
+    dist > CHASE_STEP_DIST &&
+    liveSelf.dashCharges > 0 &&
+    !delayedSnap.telegraphs.some((tg) => tg.shape === "RING" || tg.shape === "TARGET_ZONE")
+  ) {
+    wantDash = true;
+  }
+
   const ml = Math.hypot(moveX, moveY);
   if (ml > 1) {
     moveX /= ml;
@@ -920,6 +935,8 @@ export interface BotTrialResult {
   guardOpens: number;
   /** Share of the boss fight spent in recovery, 0..1. */
   recoveryFrac: number;
+  /** Moves the boss picked freely, by id. Combo steps are not picks. */
+  picks: Record<string, number>;
   perfectParries: number;
   goodParries: number;
 }
@@ -946,6 +963,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
   let phase2StartTick = -1;
   let guardOpens = 0;
   let recoveryTicks = 0;
+  const picks: Record<string, number> = {};
 
   for (let t = 0; t < maxTicks; t++) {
     if (bossStartTick < 0 && snap.runPhase === "BOSS") {
@@ -969,7 +987,10 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
       in1 = computeHunterBotInput(snap, p1, p2, t, 1);
     }
     const in2 = p2 ? computeHunterBotInput(snap, p2, p1, t, -1) : undefined;
+    const stageBefore = snap.boss?.stage;
     snap = sim.step(in1, in2);
+    const pickedId = stageBefore === "IDLE" && snap.boss?.stage === "TELL" ? snap.boss.activeMoveId : null;
+    if (pickedId) picks[pickedId] = (picks[pickedId] ?? 0) + 1;
     if (delayTicks > 0) {
       snapQueue.push(snap);
       if (snapQueue.length > delayTicks + 4) snapQueue.shift();
@@ -995,6 +1016,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     staggers: snap.boss?.staggerCount ?? 0,
     damageTaken: p1Stats?.damageTaken ?? 0,
     guardOpens,
+    picks,
     recoveryFrac: bossSec > 0 ? recoveryTicks / 60 / bossSec : 0,
     perfectParries: p1Stats?.perfectParries ?? 0,
     goodParries: p1Stats?.goodParries ?? 0,

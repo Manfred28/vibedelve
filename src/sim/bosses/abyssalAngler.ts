@@ -31,7 +31,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   shellDamageMult: 0.22,
   weakPointDamageMult: 1.55,
   staggeredDamageMult: 1.6,
-  maxStagger: 190,
+  maxStagger: 220,
   idlePauseTicks: 32,
   phase2HpFrac: 0.55,
   targetDurationSec: {
@@ -79,8 +79,9 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       rangeBand: "FAR",
       weight: 3.6,
       cooldownTicks: 155,
-      tellTicks: 46,          // 767ms (>=600ms aim-line tell)
-      nightmareTellTicks: 32, // 533ms
+      tellTicks: 58,          // 967ms
+      hardTellTicks: 50,      // 833ms
+      nightmareTellTicks: 42, // 700ms
       activeTicks: 14,
       recoveryTicks: 48,
       shape: "LINE",
@@ -99,10 +100,10 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       answer: "MOVE_OUT",
       parryable: false,
       rangeBand: "CLOSE",
-      weight: 3.0,
-      cooldownTicks: 120,
-      tellTicks: 44,          // 733ms
-      hardTellTicks: 44,      // 733ms
+      weight: 1.9,
+      cooldownTicks: 240,
+      tellTicks: 48,          // 800ms
+      hardTellTicks: 45,      // 750ms
       nightmareTellTicks: 38, // 633ms
       activeTicks: 12,
       recoveryTicks: 48,
@@ -121,9 +122,9 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       rangeBand: "MID",
       weight: 3.2,
       cooldownTicks: 130,
-      tellTicks: 45,          // 750ms
-      hardTellTicks: 39,      // 650ms
-      nightmareTellTicks: 30, // 500ms
+      tellTicks: 40,          // 667ms
+      hardTellTicks: 36,      // 600ms
+      nightmareTellTicks: 28, // 467ms
       activeTicks: 22,
       recoveryTicks: 84,
       shape: "LINE",
@@ -145,9 +146,9 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       rangeBand: "ANY",
       weight: 2.8,
       cooldownTicks: 185,
-      tellTicks: 50,          // 833ms
-      hardTellTicks: 43,      // 717ms
-      nightmareTellTicks: 33, // 550ms
+      tellTicks: 64,          // 1067ms
+      hardTellTicks: 54,      // 900ms
+      nightmareTellTicks: 44, // 733ms
       activeTicks: 32,
       recoveryTicks: 48,
       shape: "RING",
@@ -171,8 +172,9 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       rangeBand: "ANY",
       weight: 2.1,
       cooldownTicks: 205,
-      tellTicks: 54,          // 900ms
-      nightmareTellTicks: 38, // 633ms
+      tellTicks: 60,          // 1000ms
+      hardTellTicks: 56,      // 933ms
+      nightmareTellTicks: 46, // 767ms
       activeTicks: 12,
       recoveryTicks: 48,
       shape: "TARGET_ZONE",

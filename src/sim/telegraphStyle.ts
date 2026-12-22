@@ -50,6 +50,12 @@ export const TELEGRAPH_STYLES: Readonly<Record<TelegraphMeaning, TelegraphStyle>
   },
 };
 
+/** How strongly the floor inside a warning is tinted: all of it, and the part the fill has reached. */
+export const TELEGRAPH_FILL_ALPHA = { area: 0.24, progress: 0.34 } as const;
+
+/** Edge of everything that stays on the seabed and hurts on touch. No warning uses this color. */
+export const HAZARD_EDGE_COLOR = "#CC79A7";
+
 /** Style comes from data only: the parryable flag first, then the move's answer. */
 export function getTelegraphStyle(
   move: Pick<BossMoveSpec | BossTelegraph, "parryable" | "answer">

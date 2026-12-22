@@ -50,7 +50,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   },
   difficultyHpMultOverride: {
     HARD: 1.9,
-    NIGHTMARE: 2.86,
+    NIGHTMARE: 2.75,
   },
   coopHpMultByDifficulty: {
     NORMAL: 2.20,
@@ -94,9 +94,9 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       sideRequirement: "FRONT",
       weight: 2.9,
       cooldownTicks: 155,     // ~2.6s keeps front route varied instead of non-stop sweep spam
-      tellTicks: 42,          // 700ms
-      hardTellTicks: 38,      // 633ms
-      nightmareTellTicks: 29, // 483ms
+      tellTicks: 44,          // 733ms
+      hardTellTicks: 41,      // 683ms
+      nightmareTellTicks: 32, // 533ms
       activeTicks: 10,
       recoveryTicks: 50,      // 833ms
       shape: "CONE",
@@ -140,9 +140,9 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       sideRequirement: "FRONT",
       weight: 3.0,
       cooldownTicks: 360,     // Hard 6.0s cooldown cap so front-line fights stay varied!
-      tellTicks: 46,          // 767ms
-      hardTellTicks: 40,      // 667ms
-      nightmareTellTicks: 30, // 500ms
+      tellTicks: 58,          // 967ms
+      hardTellTicks: 50,      // 833ms
+      nightmareTellTicks: 40, // 667ms
       activeTicks: 14,
       recoveryTicks: 54,      // 900ms
       shape: "LINE",
@@ -195,10 +195,10 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       minBehindTicks: 48,     // Punishes rear camping after ~0.8s
       noPivot: true,          // Never pivots its soft rear toward a front player!
       weight: 5.5,
-      cooldownTicks: 105,
-      tellTicks: 44,          // 733ms
-      hardTellTicks: 38,      // 633ms
-      nightmareTellTicks: 30, // 500ms
+      cooldownTicks: 360,     // It turns to face a flanker in between instead of slamming again
+      tellTicks: 48,          // 800ms
+      hardTellTicks: 40,      // 667ms
+      nightmareTellTicks: 32, // 533ms
       activeTicks: 10,
       recoveryTicks: 52,      // 867ms
       shape: "CONE",
@@ -222,7 +222,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       cooldownTicks: 260,     // ~4.33s cadence so flanking earns real punish windows without endless camping
       tellTicks: 38,          // 633ms (>=600ms min tell)
       hardTellTicks: 36,      // 600ms
-      nightmareTellTicks: 28, // 467ms (>=450ms min tell)
+      nightmareTellTicks: 32, // 533ms, so a second step is ready after Burrow Charge
       activeTicks: 12,        // Clamps rear vents, shock-jolts around body, skitters sideways & snaps 180°!
       recoveryTicks: 50,      // 833ms (>=800ms min recovery)
       shape: "CIRCLE",
@@ -241,9 +241,9 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       sideRequirement: "ANY",
       weight: 3.4,
       cooldownTicks: 600,     // Capped to once per 10.0s so ranged fights mix Rubble Spit & Grab!
-      tellTicks: 48,          // 800ms (crab submerges + marks exact dirt trail)
-      hardTellTicks: 42,      // 700ms
-      nightmareTellTicks: 32, // 533ms
+      tellTicks: 60,          // 1000ms
+      hardTellTicks: 52,      // 867ms
+      nightmareTellTicks: 42, // 700ms
       activeTicks: 24,        // 24 ticks * (1100 / 60) = 440px EXACT travel matching radius!
       recoveryTicks: 58,      // 967ms normal recovery (extends to 132 ticks / 2.2s on rock/rim crash!)
       shape: "LINE",
@@ -269,9 +269,9 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       sideRequirement: "ANY",
       weight: 2.8,
       cooldownTicks: 185,
-      tellTicks: 48,          // 800ms
-      hardTellTicks: 42,      // 700ms
-      nightmareTellTicks: 34, // 567ms
+      tellTicks: 62,          // 1033ms
+      hardTellTicks: 54,      // 900ms
+      nightmareTellTicks: 44, // 733ms
       activeTicks: 32,
       recoveryTicks: 54,      // 900ms
       shape: "RING",

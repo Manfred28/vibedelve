@@ -41,6 +41,7 @@ import { runEconomyChecks } from "./economyChecks.ts";
 import { runHunterChecks } from "./hunterChecks.ts";
 import { runTierChecks } from "./tierChecks.ts";
 import { runBossPatternChecks } from "./bossPatternChecks.ts";
+import { runBossDesignChecks } from "./bossDesignChecks.ts";
 import { runSkillChecks } from "./skillChecks.ts";
 
 interface BodyFeelMetrics {
@@ -930,6 +931,8 @@ runCheck("Invariant 15: Solo 1 self-revive per fight, co-op 2.0s ally revive cha
     );
     if (snap.creatures[0].downed) {
       p1Downed = true;
+      // This is about the revive: a scripted ally that never dodges must not lose it to a lucky hit
+      coopSim.getBossState()!.autoCycleMoves = false;
       if (!snap.creatures[1].downed) {
         assert(snap.runPhase !== "DEFEAT", "Co-op run must NOT fail while ally is still standing");
       }
@@ -1403,7 +1406,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
     let sawCrush = false;
     let sawThrow = false;
     let sawBreak = false;
-    for (let t = 0; t < 175; t++) {
+    for (let t = 0; t < 190; t++) {
       const b = gSim.getBoss()!;
       const p = gSim.getPlayer();
       const awayX = p.x - b.x;
@@ -1708,6 +1711,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
 runHunterChecks();
 runTierChecks();
 runBossPatternChecks();
+runBossDesignChecks();
 runEconomyChecks();
 runSkillChecks();
 

@@ -27,7 +27,12 @@ interface Gate {
   minWins?: number;
   maxWins?: number;
   bossSec?: readonly [min: number, max: number];
+  /** Largest share of the boss's free picks that one move may take. */
+  maxPickShare?: number;
 }
+
+/** Every move is worth seeing, so none may fill a fight, whichever side a class fights from. */
+const MAX_PICK_SHARE = 0.35;
 
 interface Cell {
   label: string;
@@ -79,8 +84,8 @@ function buildCells(): Cell[] {
             label: `${bossId} ${difficulty} ${body} ${bot} (${set})`,
             params: { ...base, mode: "SOLO", body, realisticDelayTicks: delay },
             seeds,
-            // Holdout gets one win of slack for ten-seed noise. Experts may finish early.
-            gate: { minWins: set === "holdout" ? 6 : 7, bossSec: delay > 0 ? bossSec : undefined },
+            // Holdout gets one win and 5 points of pick share as slack for ten-seed noise. Experts may finish early.
+            gate: { minWins: set === "holdout" ? 6 : 7, bossSec: delay > 0 ? bossSec : undefined, maxPickShare: delay > 0 ? MAX_PICK_SHARE + (set === "holdout" ? 0.05 : 0) : undefined },
           });
         }
       }
@@ -151,7 +156,9 @@ function buildCells(): Cell[] {
       });
     }
   }
-  return cells;
+  // `npm run sim:balance -- --only=<regex>` runs a few cells while tuning. The full run is the gate.
+  const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
+  return only ? cells.filter((c) => new RegExp(only).test(c.label)) : cells;
 }
 
 function runCell(cell: Cell): BotTrialResult[] {
@@ -165,7 +172,7 @@ function runCellsInParallel(cells: readonly Cell[]): Promise<BotTrialResult[][]>
   let done = 0;
   return new Promise((resolve, reject) => {
     const workers = Array.from({ length: Math.min(availableParallelism(), cells.length) }, () =>
-      fork(fileURLToPath(import.meta.url), ["--worker"])
+      fork(fileURLToPath(import.meta.url), ["--worker", ...process.argv.slice(2)])
     );
     const fail = (err: Error): void => {
       for (const w of workers) w.kill();
@@ -194,7 +201,16 @@ function mean(values: readonly number[]): number {
   return values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : 0;
 }
 
-function gateViolations(cell: Cell, wins: number, bossSec: number): string[] {
+/** The move the boss picked most over all fights of a cell, and its share of the picks. */
+function topPick(trials: readonly BotTrialResult[]): { id: string; share: number } {
+  const totals: Record<string, number> = {};
+  for (const { picks } of trials) for (const [id, n] of Object.entries(picks)) totals[id] = (totals[id] ?? 0) + n;
+  const all = Object.values(totals).reduce((a, b) => a + b, 0);
+  const [id, n] = Object.entries(totals).sort((a, b) => b[1] - a[1])[0] ?? ["none", 0];
+  return { id, share: n / Math.max(1, all) };
+}
+
+function gateViolations(cell: Cell, wins: number, bossSec: number, top: { id: string; share: number }): string[] {
   const { gate } = cell;
   if (!gate) return [];
   const out: string[] = [];
@@ -207,6 +223,9 @@ function gateViolations(cell: Cell, wins: number, bossSec: number): string[] {
   }
   if (gate.bossSec && (bossSec < gate.bossSec[0] || bossSec > gate.bossSec[1])) {
     out.push(`${cell.label}: ${bossSec.toFixed(0)}s boss phase, needs ${gate.bossSec.join("-")}s`);
+  }
+  if (gate.maxPickShare !== undefined && top.share > gate.maxPickShare) {
+    out.push(`${cell.label}: ${top.id} is ${(top.share * 100).toFixed(0)}% of picks, allows at most ${gate.maxPickShare * 100}%`);
   }
   return out;
 }
@@ -234,17 +253,18 @@ async function main(): Promise<void> {
   const violations = idleHunterSurvivors().map((b) => `${b}: an idle hunter survived 65s`);
 
   console.log("\n=== Balance matrix (averages over wins; damage and staggers per win) ===");
-  console.log("| Cell                                                       | Wins  | Boss (s) | P2 (s) | Dmg | Stags | Breaks | Guard | Parry P/G | Gate |");
-  console.log("|------------------------------------------------------------|-------|----------|--------|-----|-------|--------|-------|-----------|------|");
+  console.log("| Cell                                                       | Wins  | Boss (s) | P2 (s) | Dmg | Stags | Breaks | Guard | Parry P/G | Top pick                    | Gate |");
+  console.log("|------------------------------------------------------------|-------|----------|--------|-----|-------|--------|-------|-----------|-----------------------------|------|");
   cells.forEach((cell, i) => {
     const wins = results[i].filter((r) => r.victory);
     const avg = (pick: (r: BotTrialResult) => number): number => mean(wins.map(pick));
     const bossSec = avg((r) => r.bossSec);
-    const failed = gateViolations(cell, wins.length, bossSec);
+    const top = topPick(results[i]);
+    const failed = gateViolations(cell, wins.length, bossSec, top);
     violations.push(...failed);
     const status = !cell.gate ? "-" : failed.length > 0 ? "FAIL" : "ok";
     console.log(
-      `| ${cell.label.padEnd(58)} | ${`${wins.length}/${cell.seeds.length}`.padStart(5)} | ${bossSec.toFixed(0).padStart(8)} | ${avg((r) => r.phase2Sec).toFixed(0).padStart(6)} | ${avg((r) => r.damageTaken).toFixed(0).padStart(3)} | ${avg((r) => r.staggers).toFixed(1).padStart(5)} | ${avg((r) => r.breaks).toFixed(1).padStart(6)} | ${avg((r) => r.guardOpens).toFixed(1).padStart(5)} | ${`${avg((r) => r.perfectParries).toFixed(1)}/${avg((r) => r.goodParries).toFixed(1)}`.padStart(9)} | ${status.padEnd(4)} |`
+      `| ${cell.label.padEnd(58)} | ${`${wins.length}/${cell.seeds.length}`.padStart(5)} | ${bossSec.toFixed(0).padStart(8)} | ${avg((r) => r.phase2Sec).toFixed(0).padStart(6)} | ${avg((r) => r.damageTaken).toFixed(0).padStart(3)} | ${avg((r) => r.staggers).toFixed(1).padStart(5)} | ${avg((r) => r.breaks).toFixed(1).padStart(6)} | ${avg((r) => r.guardOpens).toFixed(1).padStart(5)} | ${`${avg((r) => r.perfectParries).toFixed(1)}/${avg((r) => r.goodParries).toFixed(1)}`.padStart(9)} | ${`${top.id.slice(top.id.indexOf("_") + 1)} ${(top.share * 100).toFixed(0)}%`.padEnd(27)} | ${status.padEnd(4)} |`
     );
   });
 
