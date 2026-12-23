@@ -5,13 +5,14 @@
 import { SIM_CONFIG } from "../config.ts";
 import type { Capsule } from "./levels/types.ts";
 import type { HuntBossId } from "./materials.ts";
-import { LINEAR_HUNT_STEPS, isHuntUnlocked } from "./progression.ts";
+import { LINEAR_HUNT_STEPS, SIDE_HUNTS, isHuntUnlocked } from "./progression.ts";
 import type { ArenaCurrentLane, BossDifficulty, BossRuntimeState, CreatureEntity } from "./types.ts";
 
 /** The shaft under the den. Gates sit on its two walls, later hunts deeper. */
 const HALL_HALF_WIDTH = 300;
-const FIRST_GATE_Y = 780;
-const GATE_GAP = 180;
+const FIRST_GATE_Y = 650;
+/** A mouth is about 250px tall, and a side hunt puts its own right below another one. */
+const GATE_GAP = 230;
 const LAST_GATE_Y = FIRST_GATE_Y + (LINEAR_HUNT_STEPS.length - 1) * GATE_GAP;
 /** Water under the last gate, so that its mouth stays on a straight wall. */
 const SHAFT_END_Y = LAST_GATE_Y + 150;
@@ -28,6 +29,7 @@ export const DEN_CONFIG = {
     { x: -330, y: -190 },
     { x: -185, y: -235 },
     { x: 185, y: -235 },
+    { x: 330, y: -222 },
   ],
   reachPx: 150,
   /** How near a gate counts as standing at it. */
@@ -37,7 +39,7 @@ export const DEN_CONFIG = {
   /** After this long without a hit the dummy mends. */
   dummyMendAfterTicks: 3 * SIM_CONFIG.tickRate,
   mendFracPerTick: 0.004,
-  currentForce: 15000,
+  currentForce: 19000,
 } as const;
 
 export interface DenGate {
@@ -49,6 +51,8 @@ export interface DenGate {
   x: number;
   y: number;
   isOpen: boolean;
+  /** The hunt that has to be won first. */
+  after?: { bossId: HuntBossId; difficulty: BossDifficulty };
 }
 
 export interface DenPlan {
@@ -64,20 +68,24 @@ export function getGateId(bossId: string, difficulty: BossDifficulty): string {
 }
 
 export function createDenPlan(progressionStep: number): DenPlan {
-  const gates = LINEAR_HUNT_STEPS.map((step, i): DenGate => {
-    const side = i % 2 === 0 ? 1 : -1;
-    const x = side * HALL_HALF_WIDTH;
-    const y = FIRST_GATE_Y + i * GATE_GAP;
+  /** `row` counts down the shaft. A side hunt hangs across from the hunt that opens it. */
+  const createGate = (hunt: { bossId: HuntBossId; difficulty: BossDifficulty }, row: number, isAcross: boolean): DenGate => {
+    const side = (row % 2 === 0) !== isAcross ? 1 : -1;
     return {
-      id: getGateId(step.bossId, step.difficulty),
-      bossId: step.bossId,
-      difficulty: step.difficulty,
+      id: getGateId(hunt.bossId, hunt.difficulty),
+      bossId: hunt.bossId,
+      difficulty: hunt.difficulty,
       side,
-      x,
-      y,
-      isOpen: isHuntUnlocked(progressionStep, step.bossId, step.difficulty),
+      x: side * HALL_HALF_WIDTH,
+      y: FIRST_GATE_Y + row * GATE_GAP,
+      isOpen: isHuntUnlocked(progressionStep, hunt.bossId, hunt.difficulty),
+      after: LINEAR_HUNT_STEPS[isAcross ? row : row - 1],
     };
-  });
+  };
+  const gates = [
+    ...LINEAR_HUNT_STEPS.map((step, i) => createGate(step, i, false)),
+    ...SIDE_HUNTS.map((hunt) => createGate(hunt, hunt.opensAtStep - 1, true)),
+  ];
   const alcoves = gates
     .filter((gate) => gate.isOpen)
     .map(({ side, x, y }): Capsule => ({ x1: x - side * 60, y1: y, x2: x + side * 70, y2: y, r: 80 }));

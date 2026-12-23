@@ -72,6 +72,9 @@ const TUNED_TIERS: ReadonlyArray<{
   { bossId: "ABYSSAL_ANGLER", difficulty: "NORMAL", gear: "EXPECTED" },
   { bossId: "ABYSSAL_ANGLER", difficulty: "HARD", gear: "EXPECTED" },
   { bossId: "ABYSSAL_ANGLER", difficulty: "NIGHTMARE", gear: "EXPECTED" },
+  { bossId: "HOLLOW_CANTOR", difficulty: "NORMAL", gear: "EXPECTED" },
+  { bossId: "HOLLOW_CANTOR", difficulty: "HARD", gear: "EXPECTED" },
+  { bossId: "HOLLOW_CANTOR", difficulty: "NIGHTMARE", gear: "EXPECTED" },
 ];
 
 /** The named check must not ask for one build: three full loadouts per class have to pass it. */
@@ -121,6 +124,14 @@ function buildCells(): Cell[] {
       params: { bossId, difficulty, gear, mode: "SOLO", body: "BASTION", parked: true, maxSec: MAX_FIGHT_SEC[difficulty], realisticDelayTicks: REALISTIC_DELAY_TICKS },
       seeds: TUNING_SEEDS,
       gate: maxStillShare !== undefined ? { maxWins: 2, minBossHpLeft: 0.12 } : undefined,
+    });
+  }
+  // A boss that hears has to reward silence: whoever ignores its ears is compared with the realistic cells above
+  for (const { bossId, difficulty, gear } of TUNED_TIERS.filter((c) => BOSS_SPECS[c.bossId].hearing)) {
+    cells.push({
+      label: `${bossId} ${difficulty} LANCER noisy`,
+      params: { bossId, difficulty, gear, mode: "SOLO", body: "LANCER", noisy: true, maxSec: MAX_FIGHT_SEC[difficulty], realisticDelayTicks: REALISTIC_DELAY_TICKS },
+      seeds: TUNING_SEEDS,
     });
   }
   // A modifier must not make a hunt longer, harder or a parry exercise

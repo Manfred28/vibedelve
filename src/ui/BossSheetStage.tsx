@@ -50,6 +50,9 @@ function drawMove(sheet: CanvasRenderingContext2D, bossId: BossId, tier: BossDif
     p.y = boss.y + Math.sin(side + 0.2) * 230;
     p.vx = p.vy = 0;
     p.hp = p.maxHp;
+    // A boss that hears attacks what it has heard
+    const { hearing } = sim.getBossState()!;
+    if (hearing) [hearing.x, hearing.y, hearing.ticksSinceNoise] = [p.x, p.y, 0];
   };
   const step = (): SimSnapshot => {
     const snap = sim.step({ ...NEUTRAL_INPUT, aimWorldX: boss.x, aimWorldY: boss.y, hasAimTarget: true });

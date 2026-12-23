@@ -235,6 +235,12 @@ export class SoundEngine {
       case "WEAK_POINT_HIT":
         if (this.canTrigger(cue.kind, 0.07)) this.synthEvadeChime(gainScale * 0.9);
         break;
+      case "BELL_RING":
+        if (this.canTrigger(cue.kind, 0.12)) this.synthBell(gainScale, cue.intensity > 1.7 ? 92 : cue.intensity > 1.2 ? 138 : 196);
+        break;
+      case "BOSS_LISTEN":
+        if (this.canTrigger(cue.kind, 0.25)) this.synthBreathIn(gainScale, cue.intensity >= 1);
+        break;
       case "REEF_BOUNCE":
         if (this.canTrigger(cue.kind, 0.08)) this.synthReefKnock(gainScale);
         break;
@@ -377,6 +383,41 @@ export class SoundEngine {
       default:
         break;
     }
+  }
+
+  /** A church bell under water: partials that are not quite in tune, the higher ones gone first. */
+  private synthBell(vol: number, pitch: number): void {
+    const ctx = this.ctx!;
+    const now = ctx.currentTime;
+    for (const [ratio, level, seconds] of [[0.5, 0.5, 2.4], [1, 1, 1.9], [1.19, 0.6, 1.4], [1.5, 0.35, 1], [2.01, 0.5, 0.7], [2.98, 0.22, 0.35]]) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(pitch * ratio, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.16 * vol * level, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
+      osc.connect(gain).connect(this.getOutput());
+      osc.start(now);
+      osc.stop(now + seconds + 0.05);
+    }
+  }
+
+  /** It holds its breath: falling to a hush while it listens, rising and hard once it has heard something. */
+  private synthBreathIn(vol: number, isAlarm: boolean): void {
+    const ctx = this.ctx!;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = isAlarm ? "sawtooth" : "sine";
+    osc.frequency.setValueAtTime(isAlarm ? 180 : 330, now);
+    osc.frequency.exponentialRampToValueAtTime(isAlarm ? 420 : 110, now + (isAlarm ? 0.16 : 0.6));
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.12 * vol, now + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + (isAlarm ? 0.24 : 0.7));
+    osc.connect(gain).connect(this.getOutput());
+    osc.start(now);
+    osc.stop(now + 0.75);
   }
 
   /** A rising tone that reaches its top as the perfect parry window opens onto the hit. */

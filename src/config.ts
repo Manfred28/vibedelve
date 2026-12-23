@@ -584,6 +584,7 @@ export const SIM_CONFIG = {
   apexStaggerBonus: 0.25,        // Crab trait: stagger, part damage and guard-meter fill
   apexHungerHealFrac: 0.025,     // Angler trait: heal on hit
   apexHungerCooldownTicks: 180,
+  apexHushRefundFrac: 0.5,       // Cantor trait: share of the cooldown back when the organ negates a hit
   hostDodgeRewindCapMs: 150,   // Guest dashes and parries
   guestReconcileBlendMs: 100,
   guestReconcileSnapPx: 160,
@@ -1042,8 +1043,8 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     id: "INK_CLOAK",
     name: "Ink Cloak",
     shortLabel: "Cloak",
-    sourceBoss: "ABYSSAL_ANGLER",
-    recipeParts: ["LURE_FILAMENT"],
+    sourceBoss: "HOLLOW_CANTOR",
+    recipeParts: ["THROAT_REED"],
     slot: "ABILITY",
     role: "Make It Hit a Ghost",
     keybindHint: "Ability button, just before a hit",
@@ -1076,7 +1077,11 @@ export const APEX_TRAITS: Record<OrganSpec["sourceBoss"], { name: string; descri
   },
   ABYSSAL_ANGLER: {
     name: "Hunger",
-    description: `Hitting with it, latching on or negating a hit heals ${SIM_CONFIG.apexHungerHealFrac * 100}% of your max HP, at most once every ${SIM_CONFIG.apexHungerCooldownTicks / 60}s.`,
+    description: `Hitting with it or latching on heals ${SIM_CONFIG.apexHungerHealFrac * 100}% of your max HP, at most once every ${SIM_CONFIG.apexHungerCooldownTicks / 60}s.`,
+  },
+  HOLLOW_CANTOR: {
+    name: "Hush",
+    description: `Negating a hit gives back ${SIM_CONFIG.apexHushRefundFrac * 100}% of its cooldown.`,
   },
 };
 

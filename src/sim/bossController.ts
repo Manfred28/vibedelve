@@ -22,6 +22,7 @@ import { CLOSE_IN_GAP_PX, prowlAroundTarget, skitterToTarget, slideBoss, startBo
 import { closeFortressVents, startFortress } from "./bossFortress.ts";
 import { getGuardBrokenFrac } from "./bossGuard.ts";
 import { getCastShell, noteBossMoveLanded, stepBossModifier } from "./bossModifiers.ts";
+import { getNearestHunter, getWholeBells, leaveRinging, stepHearing, stepListening, strikeBells, answerStaleSpot } from "./bossHearing.ts";
 import type { ArenaSimulation } from "./engine.ts";
 
 /**
@@ -39,6 +40,9 @@ function selectBossTarget(
   // An ink double takes the hunters' place until the trick is over
   const decoy = sim.bossState?.decoy;
   if (decoy) return { x: decoy.x, y: decoy.y, creatureId: null };
+  // A blind boss attacks what it heard, wherever the hunters are
+  const hearing = sim.bossState?.hearing;
+  if (hearing) return { x: hearing.x, y: hearing.y, creatureId: null };
   const challenger = alivePlayers.find((c) => c.id === sim.bossForcedTargetId) ?? sim.getChallenger();
   if (alivePlayers.length === 1 || challenger) {
     const p = challenger ?? alivePlayers[0];
@@ -683,6 +687,7 @@ function buildBossTelegraphs(
       radius: effRadius,
       innerRadius: move.innerRadius,
       safeRadius: move.safeRadius,
+      safeBehind: move.safeBehindBells ? getWholeBells(sim).map(({ x, y, radius }) => ({ x, y, radius })) : undefined,
       isPulling: move.pullAccel !== undefined && stage === "TELL",
       currentRadius: move.shape === "RING" ? currentRingRadius : effRadius,
       ringWidth: move.ringWidth,
@@ -726,6 +731,13 @@ function stepBossGuard(sim: ArenaSimulation, boss: CreatureEntity, spec: BossSpe
       const off = wrapAngleRad(Math.atan2(p.y - boss.y, p.x - boss.x) - boss.angle);
       return Math.abs(off) < Math.PI - bs.rearWeakArcRad * 0.5;
     });
+}
+
+/** It has heard nothing for too long. */
+function startSearch(sim: ArenaSimulation, boss: CreatureEntity, spec: BossSpec): void {
+  const string = spec.strings?.find((s) => s.id === spec.hearing!.searchStringId);
+  const move = spec.moves.find((m) => m.id === string?.beats[0].moveId);
+  if (string && move) startBossMove(sim, move, null, { string, index: 0 });
 }
 
 const COMBO_COOLDOWN_TICKS = 390;
@@ -873,6 +885,7 @@ function stepBossTick(sim: ArenaSimulation): void {
     else sim.bossMoveCooldowns.delete(id);
   }
 
+  stepHearing(sim, boss);
   const target = selectBossTarget(sim, boss, false);
   bs.targetCreatureId = target.creatureId;
 
@@ -883,9 +896,13 @@ function stepBossTick(sim: ArenaSimulation): void {
   const toTargetDist = Math.hypot(toTargetDx, toTargetDy);
   const toTargetAng = Math.atan2(toTargetDy, toTargetDx);
   const rearAngle = wrapAngleRad(boss.angle + Math.PI);
-  const isBehind =
-    Math.abs(wrapAngleRad(toTargetAng - rearAngle)) <= bs.rearWeakArcRad * 0.55 &&
-    toTargetDist <= 380;
+  // It hears a mark, but it feels a hunter behind it
+  const felt = bs.hearing ? getNearestHunter(sim, boss) : target;
+  const isAtRear = (at: { x: number; y: number }): boolean =>
+    Math.abs(wrapAngleRad(Math.atan2(at.y - boss.y, at.x - boss.x) - rearAngle)) <= bs.rearWeakArcRad * 0.55 &&
+    Math.hypot(at.x - boss.x, at.y - boss.y) <= 380;
+  const isBehind = felt !== undefined && isAtRear(felt);
+  const isTargetBehind = isAtRear(target);
   if (isBehind && bs.stage !== "STAGGERED") {
     bs.targetBehindTicks = (bs.targetBehindTicks ?? 0) + 1;
   } else {
@@ -964,9 +981,18 @@ function stepBossTick(sim: ArenaSimulation): void {
     const dy = toTargetDy;
     const dist = toTargetDist;
 
+    if (bs.hearing) {
+      const result = stepListening(sim, boss);
+      if (result === "LISTENING") return;
+      if (result === "SEARCH") {
+        startSearch(sim, boss, spec);
+        return;
+      }
+    }
+
     if (spec.skitter) {
       skitterToTarget(sim, boss, spec.skitter, toTargetAng, dist);
-    } else if (spec.prowl && target.creatureId !== null) {
+    } else if (spec.prowl && (bs.hearing || target.creatureId !== null)) {
       prowlAroundTarget(sim, boss, spec.prowl, target, 1);
     } else {
       sim.bossLockedAngle = toTargetAng;
@@ -1023,9 +1049,17 @@ function stepBossTick(sim: ArenaSimulation): void {
       ) {
         bs.stageTicksRemaining = Math.min(bs.stageTicksRemaining, 5);
       }
-      bs.stageTicksRemaining--;
+      // It turns to where it heard something before it strikes there
+      const isFacing = !bs.hearing || Math.abs(wrapAngleRad(toTargetAng - boss.angle)) < 0.7;
+      if (bs.stageTicksRemaining > 1 || isFacing) bs.stageTicksRemaining--;
       if (bs.stageTicksRemaining <= 0) {
-        const beat = isBehind ? null : pickString(sim, dist);
+        const stale = answerStaleSpot(sim);
+        if (stale) {
+          if (stale === "SEARCH") startSearch(sim, boss, spec);
+          else startBossMove(sim, stale);
+          return;
+        }
+        const beat = isBehind && !bs.hearing ? null : pickString(sim, dist);
         const nextMove = beat
           ? spec.moves.find((m) => m.id === getBeatSpec(beat).moveId)
           : pickNextBossMove(sim, boss, dist, toTargetAng);
@@ -1061,7 +1095,12 @@ function stepBossTick(sim: ArenaSimulation): void {
     } else if (!activeMove.isPylonRelocate && !activeMove.noPivot && !activeMove.isRearCounterPivot) {
       const trackTarget = selectBossTarget(sim, boss, Boolean(activeMove.targetFarthest));
       if (activeMove.shape === "TARGET_ZONE" && !activeMove.isMultiBarrage) {
-        if (progress < 0.28) {
+        if (progress < (activeMove.trackFrac ?? 0.28)) {
+          const gap = Math.hypot(trackTarget.x - boss.x, trackTarget.y - boss.y);
+          if (activeMove.stalkSpeed && gap > boss.coreRadius + CLOSE_IN_GAP_PX) {
+            const pace = activeMove.stalkSpeed / gap;
+            walkBoss(sim, boss, (trackTarget.x - boss.x) * pace, (trackTarget.y - boss.y) * pace);
+          }
           const lockedPt = sim.clampArenaPoint(trackTarget.x, trackTarget.y, 60);
           sim.bossLockedTargetX = lockedPt.x;
           sim.bossLockedTargetY = lockedPt.y;
@@ -1238,6 +1277,7 @@ function stepBossTick(sim: ArenaSimulation): void {
 
     if (!activeMove.volley) {
       resolveBossMoveHits(sim, boss, activeMove, currentRadius);
+      strikeBells(sim, boss, activeMove);
     } else if (!stepVolley(sim, boss, activeMove.volley, target, elapsed)) {
       if (bs.burrowCrashRecovery) {
         sim.bossMoveCooldowns.set(activeMove.id, activeMove.cooldownTicks);
@@ -1277,6 +1317,7 @@ function stepBossTick(sim: ArenaSimulation): void {
       const tierScale = SIM_CONFIG.difficultyScaling[sim.difficulty];
       if (activeMove.isChargeDash) leaveTrench(sim, boss, activeMove);
       if (!activeMove.barrageStepTicks) leavePools(sim, activeMove);
+      leaveRinging(sim, activeMove);
       noteBossMoveLanded(sim, boss, activeMove.id);
       const nextBeat = getNextBeat(sim);
       if (activeMove.carry && !nextBeat && target.creatureId !== null) startBossCarry(sim, boss, activeMove.carry, target);
@@ -1324,6 +1365,8 @@ function stepBossTick(sim: ArenaSimulation): void {
         endCombo(sim);
       }
       noteAttackOver(sim);
+      const deafTicks = bs.hearing?.deafTicks ?? 0;
+      if (deafTicks > bs.stageTicksRemaining) bs.stageTicksRemaining = bs.stageTotalTicks = deafTicks;
     }
     return;
   }
@@ -1339,7 +1382,8 @@ function stepBossTick(sim: ArenaSimulation): void {
       // A string goes on unless its target got behind the boss, which is what ends it early, or hangs in its claw
       const beat = getNextBeat(sim);
       const beatMove = beat && spec.moves.find((m) => m.id === getBeatSpec(beat).moveId);
-      if (beatMove && !(isBehind && beatMove.sideRequirement === "FRONT") && sim.bossGrabTethers.length === 0) {
+      // One that hears only stops for a hunter it heard there: it goes on striking empty water before a silent one
+      if (beatMove && !(isTargetBehind && beatMove.sideRequirement === "FRONT") && sim.bossGrabTethers.length === 0) {
         startBossMove(sim, beatMove, null, beat);
         return;
       }

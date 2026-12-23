@@ -458,3 +458,137 @@ export function drawIronPylon(ctx: CanvasRenderingContext2D, toy: ArenaToyEntity
   ctx.arc(0, 0, r * 0.3, 0, TAU);
   ctx.stroke();
 }
+
+interface BelfryPaths {
+  flags: Path2D;
+  planks: Path2D;
+  arches: Path2D;
+  silt: Path2D;
+  wall: Path2D;
+  windows: Path2D;
+}
+
+const belfryByRadius = new Map<number, BelfryPaths>();
+
+function getBelfryPaths(arenaR: number): BelfryPaths {
+  const cached = belfryByRadius.get(arenaR);
+  if (cached) return cached;
+  const p: BelfryPaths = {
+    flags: new Path2D(), planks: new Path2D(), arches: new Path2D(),
+    silt: new Path2D(), wall: new Path2D(), windows: new Path2D(),
+  };
+  // Flagstones laid in rings, many of them gone
+  for (let ring = 1; ring < 11; ring++) {
+    const [inner, outer] = [ring * 84 + 5, (ring + 1) * 84 - 5];
+    const count = 6 + ring * 4;
+    for (let i = 0; i < count; i++) {
+      if (inner > arenaR || hash(ring * 61 + i) > 0.7) continue;
+      const from = ((i + (ring & 1) * 0.5) / count) * TAU + 0.008;
+      const to = from + TAU / count - 0.016;
+      p.flags.moveTo(Math.cos(from) * inner, Math.sin(from) * inner);
+      p.flags.arc(0, 0, inner, from, to);
+      p.flags.arc(0, 0, outer, to, from, true);
+      p.flags.closePath();
+    }
+  }
+  // Beams of the fallen roof, lying where they came down
+  for (let i = 0; i < 9; i++) {
+    const at = hash(i + 510) * TAU;
+    const d = arenaR * (0.3 + hash(i + 520) * 0.56);
+    const dir = hash(i + 530) * TAU;
+    const len = 90 + hash(i + 540) * 150;
+    const [x, y] = [Math.cos(at) * d, Math.sin(at) * d];
+    const [dx, dy] = [Math.cos(dir), Math.sin(dir)];
+    p.planks.moveTo(x - dx * len, y - dy * len);
+    p.planks.lineTo(x + dx * len, y + dy * len);
+  }
+  // Ribs of the vault, in the pavement
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU + TAU / 12;
+    p.arches.moveTo(Math.cos(a) * 130, Math.sin(a) * 130);
+    p.arches.lineTo(Math.cos(a) * (arenaR - 20), Math.sin(a) * (arenaR - 20));
+  }
+  for (let i = 0; i < 26; i++) {
+    const a = hash(i + 600) * TAU;
+    const d = arenaR * Math.sqrt(hash(i + 640));
+    const w = 40 + hash(i + 680) * 90;
+    p.silt.moveTo(Math.cos(a) * d + w, Math.sin(a) * d);
+    p.silt.ellipse(Math.cos(a) * d, Math.sin(a) * d, w, w * 0.42, a, 0, TAU);
+  }
+  const piers = 12;
+  for (let i = 0; i < piers; i++) {
+    const [a, step] = [(i / piers) * TAU, TAU / piers];
+    // Every pier stands out into the hall, and a tall window lies between two of them
+    for (const [f, d] of [[0, 4], [0.2, 4], [0.2, 30], [1, 30]] as const) {
+      const [x, y] = [Math.cos(a + f * step) * (arenaR + d), Math.sin(a + f * step) * (arenaR + d)];
+      if (i === 0 && f === 0) p.wall.moveTo(x, y);
+      else p.wall.lineTo(x, y);
+    }
+    const [from, to] = [a + step * 0.38, a + step * 0.82];
+    p.windows.moveTo(Math.cos(from) * (arenaR + 56), Math.sin(from) * (arenaR + 56));
+    p.windows.arc(0, 0, arenaR + 56, from, to);
+    p.windows.lineTo(Math.cos((from + to) / 2) * (arenaR + 150), Math.sin((from + to) / 2) * (arenaR + 150));
+    p.windows.closePath();
+  }
+  p.wall.closePath();
+  p.wall.moveTo(arenaR + WALL_DEPTH, 0);
+  p.wall.arc(0, 0, arenaR + WALL_DEPTH, 0, TAU, true);
+  belfryByRadius.set(arenaR, p);
+  return p;
+}
+
+/** The floor of a bell tower that sank whole. The caller clips to the arena. */
+export function drawBelfryFloor(ctx: CanvasRenderingContext2D, arenaR: number, timeSec: number): void {
+  const p = getBelfryPaths(arenaR);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.fillStyle = "rgba(176, 196, 200, 0.05)";
+  ctx.fill(p.flags);
+  ctx.strokeStyle = "rgba(3, 6, 8, 0.55)";
+  ctx.lineWidth = 3;
+  ctx.stroke(p.flags);
+  ctx.strokeStyle = "rgba(3, 6, 8, 0.5)";
+  ctx.lineWidth = 20;
+  ctx.stroke(p.arches);
+  ctx.strokeStyle = "rgba(188, 204, 204, 0.09)";
+  ctx.lineWidth = 9;
+  ctx.stroke(p.arches);
+  ctx.fillStyle = "rgba(122, 138, 132, 0.045)";
+  ctx.fill(p.silt);
+  for (const [color, width] of [["rgba(3, 6, 8, 0.6)", 24], ["rgba(72, 60, 46, 0.55)", 16], ["rgba(150, 130, 100, 0.12)", 4]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke(p.planks);
+  }
+  // Moonlight falls through the broken roof, dimly: nothing on the floor may compete with a warning
+  const drift = Math.sin(timeSec * 0.25) * 30;
+  for (const [x, y, size] of [[-210, -120, 330], [330, 190, 260]] as const) {
+    const light = ctx.createRadialGradient(x + drift, y, 10, x + drift, y, size);
+    light.addColorStop(0, "rgba(186, 214, 220, 0.07)");
+    light.addColorStop(1, "rgba(186, 214, 220, 0)");
+    ctx.fillStyle = light;
+    ctx.fillRect(x + drift - size, y - size, size * 2, size * 2);
+  }
+  ctx.restore();
+}
+
+/** Masonry around the hall, with tall windows onto black water. */
+export function drawBelfryWall(ctx: CanvasRenderingContext2D, arenaR: number): void {
+  const p = getBelfryPaths(arenaR);
+  ctx.save();
+  const body = ctx.createRadialGradient(0, 0, arenaR, 0, 0, arenaR + WALL_DEPTH);
+  body.addColorStop(0, "#46504f");
+  body.addColorStop(0.4, "#232b2c");
+  body.addColorStop(1, "#070a0b");
+  ctx.fillStyle = body;
+  ctx.fill(p.wall);
+  ctx.fillStyle = "#05090c";
+  ctx.fill(p.windows);
+  ctx.strokeStyle = "rgba(148, 166, 164, 0.4)";
+  ctx.lineWidth = 4;
+  ctx.stroke(p.windows);
+  ctx.strokeStyle = "rgba(196, 210, 206, 0.6)";
+  ctx.lineWidth = 3.5;
+  ctx.stroke(p.wall);
+  ctx.restore();
+}

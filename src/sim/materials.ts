@@ -29,6 +29,12 @@ export const MATERIAL_SPECS: Record<MaterialId, MaterialSpec> = {
   TENDRIL_BARB: { name: "Tendril Barb", bossId: "ABYSSAL_ANGLER", kind: "PART", partId: "angler_harpoon_tendril" },
   LIVING_FILAMENT: { name: "Living Filament", bossId: "ABYSSAL_ANGLER", kind: "RARE", partId: "angler_voltaic_lure" },
   PERFECT_BARB: { name: "Perfect Barb", bossId: "ABYSSAL_ANGLER", kind: "RARE", partId: "angler_harpoon_tendril" },
+
+  CANTOR_BONE: { name: "Cantor Bone", bossId: "HOLLOW_CANTOR", kind: "SHARD" },
+  THROAT_REED: { name: "Throat Reed", bossId: "HOLLOW_CANTOR", kind: "PART", partId: "cantor_throat_drum" },
+  CLAPPER_BONE: { name: "Clapper Bone", bossId: "HOLLOW_CANTOR", kind: "PART", partId: "cantor_tail_clapper" },
+  SINGING_REED: { name: "Singing Reed", bossId: "HOLLOW_CANTOR", kind: "RARE", partId: "cantor_throat_drum" },
+  UNCRACKED_CLAPPER: { name: "Uncracked Clapper", bossId: "HOLLOW_CANTOR", kind: "RARE", partId: "cantor_tail_clapper" },
 };
 
 export const ALL_MATERIAL_IDS = Object.keys(MATERIAL_SPECS) as MaterialId[];

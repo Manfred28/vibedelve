@@ -23,10 +23,12 @@ export interface ArenaMapSpec {
   palette: ArenaPalette;
   rocks: ReadonlyArray<{ x: number; y: number; radius: number }>;
   pylons: ReadonlyArray<{ x: number; y: number; radius: number }>;
+  /** Solid, and they ring when struck. For bosses that hear. */
+  bells?: ReadonlyArray<{ x: number; y: number; radius: number }>;
   currents: ReadonlyArray<ArenaCurrentLane>;
   rimHazards?: ReadonlyArray<ArenaRimHazardSpec>;
   /** Its own floor, rim and rocks in `src/render/arenaStage.ts`. Without one it is open water. */
-  scenery?: "MOLTING_DEN" | "CALDERA";
+  scenery?: "MOLTING_DEN" | "CALDERA" | "BELFRY";
 }
 
 export const ARENA_MAPS: Record<ArenaMapId, ArenaMapSpec> = {
@@ -148,6 +150,35 @@ export const ARENA_MAPS: Record<ArenaMapId, ArenaMapSpec> = {
       { x: 360, y: 0, radius: SIM_CONFIG.anchorPylonRadius },
       { x: 0, y: 360, radius: SIM_CONFIG.anchorPylonRadius },
       { x: -360, y: 0, radius: SIM_CONFIG.anchorPylonRadius },
+    ],
+    currents: [],
+  },
+  DROWNED_BELFRY: {
+    id: "DROWNED_BELFRY",
+    bossId: "HOLLOW_CANTOR",
+    name: "Drowned Belfry",
+    tagline: "The nave of a drowned tower. Three of its bells still hang, and something in it listens.",
+    scenery: "BELFRY",
+    accentColor: "#e7d3a1",
+    arenaRadius: 920,
+    currentStartRadius: 820,
+    palette: {
+      bgCenter: "#141a1e",
+      bgEdge: "#090d10",
+      outerVoid: "#040608",
+      gridColor: "rgba(214, 205, 180, 0.05)",
+      rimStroke: "rgba(231, 211, 161, 0.4)",
+      currentGlow: "rgba(231, 211, 161, 0.14)",
+      rockFill: "#2b2f30",
+      rockStroke: "#6b6757",
+    },
+    rocks: [],
+    pylons: [],
+    // Every one of them is within a string's walk of the middle
+    bells: [
+      { x: 0, y: 480, radius: 50 },
+      { x: -416, y: -240, radius: 50 },
+      { x: 416, y: -240, radius: 50 },
     ],
     currents: [],
   },

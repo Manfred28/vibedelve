@@ -39,7 +39,7 @@ function roundImplant(b: BlisterImplant): BlisterImplant {
   return { ...b, localX: r1(b.localX), localY: r1(b.localY), worldX: r1(b.worldX), worldY: r1(b.worldY), fed: r2(b.fed) };
 }
 
-const TOY_KINDS: readonly ArenaToyKind[] = ["REEF_ROCK", "ANCHOR_PYLON"];
+const TOY_KINDS: readonly ArenaToyKind[] = ["REEF_ROCK", "ANCHOR_PYLON", "BELL"];
 const PROJ_KINDS: readonly ProjectileKind[] = [
   "ACID_GLOB",
   "BOSS_BOLT",
@@ -104,6 +104,8 @@ const CUE_KINDS: readonly SimEventCueKind[] = [
   "SKILL_PROC",
   "PROJECTILE_DEFLECT",
   "CALLOUT",
+  "BELL_RING",
+  "BOSS_LISTEN",
 ];
 
 const ORGAN_ID_TO_IDX = new Map<OrganId, number>(ALL_ORGAN_IDS.map((id, idx) => [id, idx]));

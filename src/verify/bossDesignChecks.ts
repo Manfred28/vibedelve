@@ -8,6 +8,7 @@ import { BOSS_SPECS, REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
 import { isInTier, pickString } from "../sim/bossStrings.ts";
 import { startBossMove } from "../sim/bossController.ts";
+import { makeNoise } from "../sim/bossHearing.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
 import { createStarterBlueprint } from "../sim/loadout.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
@@ -116,6 +117,9 @@ function escapes(
   p.x = boss.x + Math.cos(side) * dist;
   p.y = boss.y + Math.sin(side) * dist;
   p.vx = p.vy = 0;
+  // A boss that hears has to have heard this hunter, or it attacks empty water
+  const { hearing } = sim.getBossState()!;
+  if (hearing) [hearing.x, hearing.y] = [p.x, p.y];
   sim.triggerBossMove(move.id);
   const hp = p.hp;
   const reactionTick = getReactionTick(bossId, difficulty, move);
@@ -314,6 +318,8 @@ function checkStringEndings(): void {
         p.y = boss.y + Math.sin(boss.angle + flank) * 150;
         p.vx = p.vy = 0;
         p.hp = p.maxHp;
+        // One that hears has to hear them there
+        if (flank) makeNoise(sim, p);
         if (!moves[beat].parryable) p.iframeTicks = 5;
         const guards = moves[beat].parryable && bs.stage === "TELL" && bs.stageTicksRemaining <= 5;
         sim.step(makeInput({ aimWorldX: boss.x, aimWorldY: boss.y, hasAimTarget: true, altFire: guards }));

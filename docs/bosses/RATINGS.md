@@ -10,9 +10,13 @@ No person has played the second Siphon yet. A playtest overrules these numbers.
 | Siege Siphon, second design (phase 12) | 9.8 / 8.8 / 7.6 / 8.6 / 8.3 | 8.6 | 7.9 / 7.2 / 7.7 / 7.6 / 6.9 | 7.5 | **8.0** |
 | Carapace Tyrant, reviewed next to the first Siphon | 6.9 / 9.4 / 7.0 / 7.3 / 8.1 | 7.8 | 8.1 / 7.8 / 7.4 / 7.8 / 7.3 | 7.7 | **7.7** |
 | Carapace Tyrant, unchanged, reviewed next to the second | same | 7.8 | 7.7 / 7.2 / 6.6 / 7.4 / 6.7 | 7.1 | **7.4** |
+| Hollow Cantor, first build (phase 13) | 9.2 / 8.9 / 5.6 / 8.7 / 8.2 | 8.1 | 8.6 / 7.5 / 7.4 / 7.9 / 7.3 | 7.7 | **7.6** |
+| Carapace Tyrant, unchanged, reviewed next to the Cantor | | | 7.9 / 7.6 / 7.2 / 7.6 / 7.1 | 7.5 | |
 | Abyssal Angler | | 5.4 | not judged | | |
 
 **Since that review** the Siphon was merged with the class weapons and retuned: a cracked hull takes less damage and Blister Pop cannot be parried. Measured again: 8.1 (9.7 / 7.6 / 7.4 / 7.9 / 8.0). The judged half was not repeated; with the old one the total would be about 7.8.
+
+**The Cantor** would have 7.9, but no total may be more than two points above the lowest line (M3, parking). Its reviewers' main points were then built. Measured again: 8.4 (9.8 / 8.9 / 5.8 / 9.0 / 8.5). The judged half was not repeated, so 7.6 stands.
 
 **How far to trust it.** The crab did not change and still moved by 0.3, so smaller differences mean nothing. Scores also shift with the boss that is reviewed alongside. The bots learned to use the new openings in the same round, which helps the Siphon's measured half.
 

@@ -8,6 +8,7 @@ import { findWeaponTarget, ORGAN_PLUGINS, pullToward } from "./organs.ts";
 import { pushBossBack } from "./bossMovement.ts";
 import { echoParryIntoVent } from "./bossFortress.ts";
 import { getNextBeat } from "./bossStrings.ts";
+import { deafen, makeNoise } from "./bossHearing.ts";
 import type { ArenaSimulation } from "./engine.ts";
 import type { BossMoveSpec, CreatureEntity, MountedOrganState, ProjectileEntity } from "./types.ts";
 
@@ -79,6 +80,8 @@ export function resolvePerfectParry(
     if (move.parryOpensGuard && !getNextBeat(sim)) {
       sim.openBossGuard(attacker, target, sim.getActiveBossSpec().guard?.parryOpenTicks);
     }
+    if (!getNextBeat(sim)) deafen(sim, attacker, "DEAFENED!");
+    makeNoise(sim, target);
     if (move.parryCracksShellTicks) sim.crackBossShell(attacker, target, move.parryCracksShellTicks, move.crackLabel);
     if (move.parryKnockbackPx) pushBossBack(sim, attacker, target, move.parryKnockbackPx);
   }
@@ -178,6 +181,8 @@ export function announceGoodParry(
   if (stats) stats.goodParries++;
   if (attacker.isBoss) {
     sim.applyBossStagger(attacker, stagger, target.x, target.y);
+    if (move && !getNextBeat(sim)) deafen(sim, attacker, "DEAFENED!", "GOOD_PARRY");
+    makeNoise(sim, target);
   }
   const at = popupPoint(target, attacker);
   sim.emitCue(

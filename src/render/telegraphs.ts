@@ -161,6 +161,47 @@ function drawBlackTelegraph(ctx: CanvasRenderingContext2D, t: BossTelegraph, tim
     return;
   }
 
+  if (t.safeBehind) {
+    // Everything but the calm behind the bells
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+    const wedges = t.safeBehind.map((bell) => {
+      const [dx, dy] = [bell.x - t.x, bell.y - t.y];
+      const d = Math.max(bell.radius + 1, Math.hypot(dx, dy));
+      return { a: Math.atan2(dy, dx), half: Math.asin(bell.radius / d), from: d };
+    });
+    const traceWedge = ({ a, half, from }: (typeof wedges)[number]): void => {
+      ctx.moveTo(Math.cos(a - half) * from, Math.sin(a - half) * from);
+      ctx.lineTo(Math.cos(a - half) * t.radius, Math.sin(a - half) * t.radius);
+      ctx.arc(0, 0, t.radius, a - half, a + half);
+      ctx.lineTo(Math.cos(a + half) * from, Math.sin(a + half) * from);
+      ctx.closePath();
+    };
+    wedges.forEach(traceWedge);
+    ctx.clip("evenodd");
+    disc(t.radius, `rgba(${ASH}, ${isActive ? 0 : 0.2})`);
+    disc(isActive ? t.radius : Math.min(t.radius, 1300) * p, `rgba(${BLACK}, ${isActive ? 0.8 : 0.62})`);
+    if (!isActive) drawCracks(ctx, 90, Math.min(t.radius, 1300), p, 18, pulse);
+    ctx.restore();
+    ctx.beginPath();
+    wedges.forEach(traceWedge);
+    ctx.fillStyle = "rgba(186, 230, 253, 0.2)";
+    ctx.fill();
+    ctx.strokeStyle = BONE;
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    if (isActive) return;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    for (const { a, from } of wedges) {
+      const r = from + 82 - ((timeSec * 40) % 16);
+      drawChevron(ctx, Math.cos(a) * r, Math.sin(a) * r, a + Math.PI, 13);
+    }
+    return;
+  }
+
   if (t.answer === "BREAK_ORGAN") {
     // It hits the whole arena, so there is no zone to leave: the disc around the boss is the clock
     disc(t.radius, `rgba(${BLACK}, ${isActive ? 0.8 * (1 - p) : 0.08 + p * 0.34})`);

@@ -12,7 +12,7 @@ import { DEN_CONFIG, createDenPlan, getGateEntered, getGateId, getGateNear, type
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import type { HuntBossId } from "../sim/materials.ts";
 import { getApproachKey } from "../sim/progression.ts";
-import { SKILL_ROWS } from "../sim/skills.ts";
+import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import type { BossDifficulty, CreatureBlueprint, CreatureEntity, PlayerModifiers, PlayerProfile } from "../sim/types.ts";
 import { makeModel } from "./body/bodyArt.ts";
 import { useWaterView, type WaterViewProps } from "./useWaterView.ts";
@@ -344,7 +344,7 @@ function drawDenWords(scene: WordsScene): void {
   const hook = hooks.findIndex(isNear);
   if (hook >= 0 && isInspecting) {
     const [x, y] = toScreen(hooks[hook].x, hooks[hook].y + 92);
-    say(ctx, describeTrophy(SKILL_ROWS[hook], props.profile.firstClears), x, y);
+    say(ctx, describeTrophy(REAL_BOSS_IDS[hook], props.profile.firstClears), x, y);
     return;
   }
   if (isInspecting && isNear(dummy)) {
@@ -364,7 +364,7 @@ function drawGateWords(scene: WordsScene, gate: DenGate): void {
   const [x, above] = toScreen(gate.x - gate.side * 20, gate.y - 190);
   const y = Math.max(40, above);
   if (!gate.isOpen) {
-    const before = plan.gates[plan.gates.indexOf(gate) - 1];
+    const before = gate.after;
     say(ctx, "Overgrown", x, y, { size: 21, weight: 700 });
     if (isInspecting && before) {
       say(ctx, `Opens after ${getBossSpec(before.bossId, before.difficulty).name}, ${TIER_WORDS[before.difficulty]}`, x, y + 28);

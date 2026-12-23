@@ -27,7 +27,9 @@ import {
   getCableHazards,
   getNextGoal,
 } from "./approachStage.ts";
-import { drawCalderaFloor, drawCalderaWall, drawDenFloor, drawDenWall, drawIronPylon, drawOldShell } from "./arenaStage.ts";
+import { drawHollowCantorBoss } from "./bosses/hollowCantor.ts";
+import { drawBell, drawHeardFigure, drawRingingWater } from "./hearing.ts";
+import { drawBelfryFloor, drawBelfryWall, drawCalderaFloor, drawCalderaWall, drawDenFloor, drawDenWall, drawIronPylon, drawOldShell } from "./arenaStage.ts";
 import { BOSS_SPECS } from "../sim/bosses/registry.ts";
 import { drawEscortStrands, drawMinorEnemy, drawPackBars } from "./bosses/minorEnemies.ts";
 import { drawSiegeSiphonBoss } from "./bosses/siegeSiphon.ts";
@@ -190,6 +192,8 @@ export function drawBossBody(ctx: CanvasRenderingContext2D, boss: CreatureEntity
       return drawSiegeSiphonBoss(ctx, boss, state, timeSec);
     case "ABYSSAL_ANGLER":
       return drawAbyssalAnglerBoss(ctx, boss, state, timeSec);
+    case "HOLLOW_CANTOR":
+      return drawHollowCantorBoss(ctx, boss, state, timeSec);
     default:
       return drawTrainingDummyBoss(ctx, boss, state, timeSec);
   }
@@ -286,10 +290,11 @@ export function renderArenaSnapshot(
   }
 
   // 2. Physical Arena Geometry (Reef Rocks & Anchor Pylons)
-  drawArenaToys(ctx, snapshot.arenaToys, timeSec, mapSpec);
+  drawArenaToys(ctx, snapshot, timeSec, mapSpec);
 
   // 3. Trenches, pools and live wires on the seabed
   if (snapshot.boss && snapshot.runPhase !== "VICTORY") drawSeabedHazards(ctx, snapshot.boss.seabedHazards, timeSec);
+  if (snapshot.boss?.hearing) drawRingingWater(ctx, snapshot.boss.hearing, timeSec);
 
   // 4. Grapple and grab cables
   drawTethers(ctx, snapshot, timeSec);
@@ -552,9 +557,11 @@ function drawAbyssalStage(
   }
 
   const isDen = mapSpec.scenery === "MOLTING_DEN" && !isTestDrive;
+  const isBelfry = mapSpec.scenery === "BELFRY" && !isTestDrive;
   const isCaldera = mapSpec.scenery === "CALDERA" && !isTestDrive;
   if (isDen) drawDenFloor(ctx, arenaR, timeSec);
   else if (isCaldera) drawCalderaFloor(ctx, arenaR, timeSec);
+  else if (isBelfry) drawBelfryFloor(ctx, arenaR, timeSec);
   else drawOpenFloor(ctx, arenaR, currentR, mapSpec, timeSec, isTestDrive);
   ctx.restore();
 
@@ -651,6 +658,7 @@ function drawAbyssalStage(
   }
   if (isDen) drawDenWall(ctx, arenaR);
   if (isCaldera) drawCalderaWall(ctx, arenaR);
+  if (isBelfry) drawBelfryWall(ctx, arenaR);
 
   // Arena Rim Hazards (e.g. Carapace Trench Abyssal Urchin Beds — punishing edge/throw zones)
   // Once the boss is dead nothing here hurts any more, and the way home may lead across
@@ -880,6 +888,10 @@ function drawBossTargetReticle(
 ): void {
   const boss = snapshot.boss;
   if (!boss) return;
+  if (boss.hearing) {
+    if (snapshot.runPhase !== "VICTORY") drawHeardFigure(ctx, boss.hearing, timeSec);
+    return;
+  }
 
   let tx: number | null = null;
   let ty: number | null = null;
@@ -915,17 +927,21 @@ function drawBossTargetReticle(
 
 function drawArenaToys(
   ctx: CanvasRenderingContext2D,
-  toys: readonly ArenaToyEntity[],
+  snapshot: SimSnapshot,
   timeSec: number,
   mapSpec: ArenaMapSpec | undefined
 ): void {
+  const toys = snapshot.arenaToys;
+  const hearing = snapshot.boss?.hearing ?? null;
   for (let i = 0; i < toys.length; i++) {
     const toy = toys[i];
     if (toy.kind === "WALL") continue;
     ctx.save();
     ctx.translate(toy.x, toy.y);
 
-    if (toy.kind === "REEF_ROCK" && mapSpec?.scenery === "MOLTING_DEN") {
+    if (toy.kind === "BELL") {
+      drawBell(ctx, toy, hearing, (mapSpec && BOSS_SPECS[mapSpec.bossId].hearing?.bellMuteTicks) ?? 1, timeSec);
+    } else if (toy.kind === "REEF_ROCK" && mapSpec?.scenery === "MOLTING_DEN") {
       drawOldShell(ctx, toy);
     } else if (toy.kind === "ANCHOR_PYLON" && mapSpec?.scenery === "CALDERA") {
       drawIronPylon(ctx, toy, BOSS_SPECS[mapSpec.bossId].recoilCrash?.sinkTicks ?? 1);

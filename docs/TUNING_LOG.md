@@ -517,3 +517,24 @@ Asked for by the designer: rate the second boss and improve it. Scores are in `d
 - **HP** `1600` → `1745`, the same 9% the class weapons added to the old Siphon.
 - **Co-op HP** `2.8 / 2.6 / 2.7` → `2.3 / 2.1 / 2.2`, as Normal duos had gone from about 72s to 110s.
 - **Result:** parked wins on Normal 9 of 40. Ten seeds gave anything from 1 to 8 of 10 for nearly the same boss, so judge parked cells on 40.
+
+## V2 phase 13: Hollow Cantor
+
+A new boss, so "before" is the paper design. Realistic bots, Expected gear. Values were compared on tuning seeds and on 24 extra seeds (6100 and up). Holdout cells were looked at after each round, and a narrow miss there (Nightmare Lancer 96s, Bastion 182s) was the reason for the last round, so they are not a fully independent check any more.
+
+- **Cupped ears** `0.8×` → plain shell. At `0.8×` a Lancer that ignored hearing won twice as fast as a quiet one, so the whole question could be skipped.
+- **Shell** `0.25` → `0.1`, **ears** `2.2×` → `3.6×` (Hard `2.2×`, Nightmare `1.72×`). Damage has to fall into openings. With `2.5×` on Nightmare a quiet Lancer needed only 88s, at `2×` a noisy one was as fast (122s against 131s on other seeds).
+- **Trail goes cold after** 150 ticks → `75 / 185 / 220`. Slower tiers slow only the Lancer, who was far ahead of Bastion there. **Ears close in** 72 → `110 / 48 / 40`.
+- **HP** `2100`, Hard ×2.3, Nightmare ×2.33. **Topple** at `500`, on Hard `420`.
+- **Damage ×1.45** on Normal, ×1.5 above (`difficultyDamageMult`). At ×1 mistakes cost nothing in a fight this short.
+- **Riposte to the front** `1` → `0.6`, topple per perfect parry `6 / 15 / 10`. A Bastion that parried from one spot won every fight. Now 14 of 20 on Normal, 1 of 10 on Hard, 0 on Nightmare.
+- **Deaf** 150 → 240 ticks, 65% of it after a good parry, cooldown 600 → 480. Bastion walks around a big body first.
+- **Old spots** 150px → 130px. Sounding fills in while Boom is on cooldown.
+- **Sounding** 60 → 88 ticks to cross the arena, damage `10%` → `15%`. At 110 a fleeing Bastion had 5 ticks to step through it.
+- **Boom** `36%` → `45%`, cooldown 480. **Snap** cooldown 260, weight 1.4 → 1.2: it was over 35% of all picks.
+- **Close swimming is loud** (new): over 90 px/s within 70px. The Lancer bot circled at its side unheard.
+- **Ink Cloak** is now the Cantor's organ: Throat Reed instead of Lure Filament.
+- **Den:** gates 180px → 230px apart, because a side hunt puts its gate between two others. First gate at 780 → 650px and current 15000 → 19000, so that Bastion still reaches the last one within 5s.
+- **Bots:** they know silence, the mark, bells and the shadow behind a bell. A noisy Lancer that ignores all of it is a new report-only cell.
+- **After the review**, strings run out before a silent hunter. The quiet Lancer then waited longer, and on Normal the noisy one was as fast. Ears that pay more and close later, with more health and a harder topple, brought the gap back: 69s against 83s on 24 seeds. The check now uses 12 fights instead of 6.
+- **A rung bell** holds the mark for 45 → 120 ticks. The boss could pause for longer than that and never strike the bell.

@@ -1,6 +1,7 @@
 import type { BossDifficulty, BossId, BossSpec } from "../types.ts";
 import { ABYSSAL_ANGLER_SPEC } from "./abyssalAngler.ts";
 import { CARAPACE_TYRANT_SPEC } from "./carapaceTyrant.ts";
+import { HOLLOW_CANTOR_SPEC } from "./hollowCantor.ts";
 import { SIEGE_SIPHON_SPEC } from "./siegeSiphon.ts";
 import { TRAINING_DUMMY_SPEC } from "./trainingDummy.ts";
 
@@ -9,12 +10,14 @@ export const BOSS_SPECS: Record<BossId, BossSpec> = {
   CARAPACE_TYRANT: CARAPACE_TYRANT_SPEC,
   SIEGE_SIPHON: SIEGE_SIPHON_SPEC,
   ABYSSAL_ANGLER: ABYSSAL_ANGLER_SPEC,
+  HOLLOW_CANTOR: HOLLOW_CANTOR_SPEC,
 };
 
 export const REAL_BOSS_IDS: readonly Exclude<BossId, "TRAINING_DUMMY">[] = [
   "CARAPACE_TYRANT",
   "SIEGE_SIPHON",
   "ABYSSAL_ANGLER",
+  "HOLLOW_CANTOR",
 ];
 
 export const ALL_BOSS_IDS: readonly BossId[] = [
@@ -22,6 +25,7 @@ export const ALL_BOSS_IDS: readonly BossId[] = [
   "CARAPACE_TYRANT",
   "SIEGE_SIPHON",
   "ABYSSAL_ANGLER",
+  "HOLLOW_CANTOR",
 ];
 
 export const DIFFICULTY_ORDER: Record<BossDifficulty, number> = {

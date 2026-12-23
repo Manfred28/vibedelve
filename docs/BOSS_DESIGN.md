@@ -231,8 +231,8 @@ These are the minimum. How good a boss is, and how to have it rated, is in [`BOS
 | Nightmare at Entry gear, 50% wins or more | Met, except Lancer against the Angler (4 of 10) | Tuning after the playtest |
 | Starting gear loses on Nightmare | A realistic Bastion beats the Angler in it, in about 5 minutes. The crab holds. Not measured on the Siphon | Tuning after the playtest |
 | A second phase changes the moves or the answer | The Siphon's strings and recoil change. The crab (before its molt on Hard) and the Angler only add a ring wave and speed | Proposed: drop phase 2 |
-| Every boss file names its arena level | The crab's and the Siphon's (both Active). The Angler only has pylons on a bare floor | With its redesign |
+| Every boss file names its arena level | The crab's and the Siphon's (both Active). So does the Cantor's (Active). The Angler only has pylons on a bare floor | With its redesign |
 | Modifiers on every boss | Only the crab has them | After the crab's are playtested |
-| Strings to learn on every boss | The crab and the Siphon have them, the Angler does not | With its redesign |
+| Strings to learn on every boss | The crab, the Siphon and the Cantor have them, the Angler does not | With its redesign |
 
 Tests enforce the [design review](#design-review) limits, the timing minimums, the single answer, break and regrow behavior, determinism, and zero NaN or out-of-bounds (`npm run sim:contract`).

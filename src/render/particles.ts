@@ -720,6 +720,27 @@ export class ParticlePool {
         break;
       }
       case "BUMPER_BOING":
+      case "BELL_RING":
+      case "BOSS_LISTEN": {
+        const rings = cue.kind === "BELL_RING" ? 3 : 1;
+        for (let i = 0; i < rings; i++) {
+          this.spawn({
+            kind: "RING",
+            x: cue.x,
+            y: cue.y,
+            vx: 0,
+            vy: 0,
+            radius: 24 + i * 14,
+            maxRadius: (cue.radius ?? 90) * (1 + i * 0.35),
+            maxLife: 0.5 + i * 0.16,
+            color: cue.color ?? "#e7d3a1",
+            alpha: 0.6 - i * 0.14,
+            drag: 1,
+            lineWidth: 4 - i,
+          });
+        }
+        break;
+      }
       case "REEF_BOUNCE": {
         const col = cue.kind === "REEF_BOUNCE" ? "#94a3b8" : "#fbbf24";
         this.spawn({

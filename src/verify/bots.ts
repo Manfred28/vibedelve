@@ -6,6 +6,7 @@ import { wrapAngleRad } from "../sim/physics.ts";
 import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
 import { getBossSpec, getCurrentBossSpec } from "../sim/bosses/tiers.ts";
 import { isCrashedOpen, isRearOpen } from "../sim/bossRear.ts";
+import { areEarsOpen } from "../sim/bossHearing.ts";
 import { getTellTicks } from "../sim/moveTiming.ts";
 import { getHazardExit, getRimHazards, isOnSeabedHazard } from "../sim/arenaHazards.ts";
 import { computePlayerModifiers } from "../sim/progression.ts";
@@ -152,7 +153,7 @@ function planBossFight(
   }
   if (bs.stage === "STAGGERED" || bs.shellCrackedTicks > 0 || isCrashedOpen(bs)) return { ...body, style: "RUSH" };
   // The shutter is open: everyone goes round
-  if (spec.rearShutter && isRearOpen(bs)) return { ...body, style: "FLANK" };
+  if ((spec.rearShutter || spec.hearing) && isRearOpen(bs)) return { ...body, style: "FLANK" };
   if (flanks && !spec.isRearArmored) return { ...body, style: "FLANK" };
   // It swung past and shows its back: hit that instead of walking around to the front
   const bearing = Math.atan2(p.y - boss.y, p.x - boss.x);
@@ -293,6 +294,11 @@ function useSlots(
   };
 }
 
+/** The boss rests, or listens with its ears open. */
+function isOpening(snap: SimSnapshot): boolean {
+  return snap.boss?.stage === "RECOVERY" || (snap.boss?.hearing != null && areEarsOpen(snap.boss));
+}
+
 function isBossOpen(snap: SimSnapshot): boolean {
   const bs = snap.boss;
   return !bs || bs.stage === "RECOVERY" || bs.stage === "STAGGERED" || bs.reelTicks > 0;
@@ -337,7 +343,7 @@ function wantsAbility(snap: SimSnapshot, p: CreatureEntity, organ: MountedOrganS
       return left - delayTicks < 24;
     }
     case "VOLATILE_BLISTER":
-      return gap < 90 && (bs?.stage === "STAGGERED" || (bs?.reelTicks ?? 0) > 0 || (bs?.stage === "RECOVERY" && bs.stageTicksRemaining > 40));
+      return gap < 90 && (bs?.stage === "STAGGERED" || (bs?.reelTicks ?? 0) > 0 || (isOpening(snap) && (bs?.hearing?.isListening || bs!.stageTicksRemaining > 40)));
     case "VOLTAIC_NODE":
       return (organ.charge ?? 0) >= 100 && gap < 260;
     case "INK_CLOAK":
@@ -371,6 +377,71 @@ function steerForWeapon(
   move.y = Math.cos(ang) * side + Math.sin(ang) * radial;
   // A full set of cuts is worth a dash
   return isFins && (weapon!.charge ?? 0) >= 80 && p.dashCharges > 0 && Math.abs(gapOff) < 40;
+}
+
+/** The way to the nearest place with a bell between it and the boss. It slides round the bell, not into it. */
+function getWayBehindBell(tg: BossTelegraph, p: CreatureEntity): { x: number; y: number; distance: number } {
+  const spots = tg.safeBehind!.map((bell) => {
+    const out = Math.atan2(bell.y - tg.y, bell.x - tg.x);
+    const clear = bell.radius + p.boundingRadius + 14;
+    return { bell, x: bell.x + Math.cos(out) * clear, y: bell.y + Math.sin(out) * clear };
+  });
+  const far = (s: { x: number; y: number }): number => Math.hypot(s.x - p.x, s.y - p.y);
+  const best = spots.sort((a, b) => far(a) - far(b))[0];
+  const distance = far(best);
+  if (distance < 10) return { x: 0, y: 0, distance };
+  let [x, y] = [(best.x - p.x) / distance, (best.y - p.y) / distance];
+  const [bx, by] = [best.bell.x - p.x, best.bell.y - p.y];
+  const gap = Math.hypot(bx, by);
+  if (gap < best.bell.radius + p.boundingRadius + 40 && (x * bx + y * by) / gap > 0.3) {
+    const side = Math.sign(bx * y - by * x) || 1;
+    [x, y] = [(-by / gap) * side, (bx / gap) * side];
+  }
+  return { x, y, distance };
+}
+
+/** Weapons that gather strength in silence and are heard when let go. */
+const CHARGED_WEAPONS: ReadonlySet<string> = new Set(["BONE_SPIKE", "CRUSHER_MAUL"]);
+
+/** Keeps the sideways part of a move and replaces the rest with keeping a distance. */
+function holdRange(input: ControlInput, outX: number, outY: number, away: number): { x: number; y: number } {
+  const side = -input.moveX * outY + input.moveY * outX;
+  const out = Math.max(-1, Math.min(1, away));
+  return { x: outX * out - outY * side, y: outY * out + outX * side };
+}
+
+/**
+ * How to fight a boss that hears. Whoever flanks goes quiet until its ears open, and dashes only out of danger.
+ * Whoever guards stands on the mark, to be where the next blow lands.
+ */
+function mindTheNoise(snap: SimSnapshot, p: CreatureEntity, input: ControlInput): ControlInput {
+  const bs = snap.boss;
+  const boss = snap.creatures.find((c) => c.isBoss && c.alive);
+  if (!bs?.hearing || !boss || p.downed || snap.creatures.some((c) => c.minorEnemyKind && c.alive)) return input;
+  if (areEarsOpen(bs) || bs.stage === "STAGGERED" || p.riposteTicks > 0) return input;
+  const isInDanger = snap.telegraphs.some((tg) => tg.safeBehind || tg.shape === "RING" || isInTelegraph(p, tg, 50));
+  if (CORE_BODY_PLANS[p.coreBodyPlan].guard) {
+    if (isInDanger || bs.hearing.isListening) return input;
+    const [dx, dy] = [bs.hearing.x - p.x, bs.hearing.y - p.y];
+    const d = Math.hypot(dx, dy);
+    return d > 40 ? { ...input, moveX: dx / d, moveY: dy / d, dash: false } : input;
+  }
+  const weapon = p.organs.find((o) => ORGAN_SPECS[o.node.organId].slot === "WEAPON");
+  // Close up even swimming is heard, so it waits behind, a little way off
+  const [ox, oy] = [p.x - boss.x, p.y - boss.y];
+  const far = Math.max(1, Math.hypot(ox, oy));
+  const away = (boss.coreRadius + p.coreRadius + 105 - far) / 40;
+  const steer = isInDanger ? { x: input.moveX, y: input.moveY } : holdRange(input, ox / far, oy / far, away);
+  return {
+    ...input,
+    moveX: steer.x,
+    moveY: steer.y,
+    dash: input.dash && isInDanger,
+    firePrimary: weapon !== undefined && CHARGED_WEAPONS.has(weapon.node.organId),
+    altFire: false,
+    slotQ: false,
+    slotE: p.lungeChargeTicks > 0,
+  };
 }
 
 export function computeHunterBotInput(
@@ -582,6 +653,13 @@ export function computeHunterBotInput(
       }
       continue;
     }
+    if (tg.safeBehind) {
+      const way = getWayBehindBell(tg, p);
+      inImmediateDanger = true;
+      [moveX, moveY] = [way.x, way.y];
+      if (way.distance > 240 && p.dashCharges > 0) wantDash = true;
+      continue;
+    }
     if (tg.safeRadius !== undefined) {
       // The whole arena is about to burn except the water next to the boss
       const d = Math.hypot(p.x - tg.x, p.y - tg.y);
@@ -706,7 +784,7 @@ export function computeHunterBotInput(
       p.dashCharges >= 2 &&
       dist > 110 &&
       dist < 250 &&
-      (snap.boss?.stage === "RECOVERY" || snap.boss?.stage === "STAGGERED")
+      (isOpening(snap) || snap.boss?.stage === "STAGGERED")
     ) {
       wantDash = true;
       moveX = dirX;
@@ -738,7 +816,7 @@ export function computeHunterBotInput(
       p,
       dist,
       targetRadius,
-      !inImmediateDanger && (snap.boss?.stage === "RECOVERY" || isStaggeredBoss),
+      !inImmediateDanger && (isOpening(snap) || isStaggeredBoss),
       wantGuard
     ),
     aimWorldX: aimX,
@@ -898,6 +976,13 @@ export function computeRealisticHunterBotInput(
       }
       continue;
     }
+    if (tg.safeBehind) {
+      const way = getWayBehindBell(tg, liveSelf);
+      inDanger = true;
+      [moveX, moveY] = [way.x, way.y];
+      if (way.distance > 240 && liveSelf.dashCharges > 0) wantDash = true;
+      continue;
+    }
     if (tg.safeRadius !== undefined) {
       // The whole arena is about to burn except the water next to the boss
       const d = Math.hypot(liveSelf.x - tg.x, liveSelf.y - tg.y);
@@ -1028,7 +1113,7 @@ export function computeRealisticHunterBotInput(
       liveSelf,
       dist,
       targetRadius,
-      !inDanger && (delayedSnap.boss?.stage === "RECOVERY" || delayedSnap.boss?.stage === "STAGGERED"),
+      !inDanger && (isOpening(delayedSnap) || delayedSnap.boss?.stage === "STAGGERED"),
       wantGuard,
       delayTicks
     ),
@@ -1073,6 +1158,8 @@ export interface BotTrialParams {
   realisticDelayTicks?: number;
   /** The parry-only bot: shows whether a boss can be beaten standing still. */
   parked?: boolean;
+  /** Fights a boss that hears like any other: shows whether being quiet pays. */
+  noisy?: boolean;
   modifierId?: string;
   shellChoice?: ShellChoice;
   /** Filled with one line per attack, opening and hit, for reading a fight. */
@@ -1173,7 +1260,8 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     } else {
       in1 = computeHunterBotInput(snap, p1, p2, t, 1, params.shellChoice);
     }
-    const in2 = p2 ? computeHunterBotInput(snap, p2, p1, t, -1, params.shellChoice) : undefined;
+    const in2 = p2 ? mindTheNoise(snap, p2, computeHunterBotInput(snap, p2, p1, t, -1, params.shellChoice)) : undefined;
+    if (!params.noisy) in1 = mindTheNoise(delayTicks > 0 ? snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)] : snap, p1, in1);
     if (params.parked) in1 = computeParkedBotInput(snap, p1, in1);
     const stageBefore = snap.boss?.stage;
     const bossBefore = snap.creatures.find((c) => c.isBoss);
