@@ -77,6 +77,20 @@ Two reviewers who start fresh score these (step 3 below). Score against shipped,
 
 What this cannot tell you is whether the boss is fun. Bots and readers do not feel a fight. A score earned this way is a reason to ask for a playtest, not a substitute for one. When a player disagrees with the score, the player is right: write down which line missed it.
 
+## Growth (Hard and Nightmare only)
+
+Is the grown boss a better fight, or only a longer one? This is a **second number beside the total**, never part of it, so that old totals stay comparable. It matters more once bosses are fed ([`PROGRESSION_DESIGN.md`](PROGRESSION_DESIGN.md)): growing has to be worth paying for.
+
+| Line | Metric or question | Anchors |
+|---|---|---|
+| G1 New | Moves this tier adds over the one below | 0 → 3, 1 → 5, 2 → 7, 3 → 9, 4 → 10 |
+| G2 Question (judged) | Does something you did on the tier below stop working? | 5: the same fight with more health · 7: one habit has to go · 9: you learn the boss anew |
+| G3 Body (judged) | Can you tell the tier from a still picture, without words? | 5: size or color only · 7: a new shape · 9: you see what is new in the fight before it happens |
+
+Growth is the mean of the three. **Target: 7 or more, no line under 5.** A boss may earn G1 without a new move: a changed rule that asks for a new answer counts as one, if both reviewers agree.
+
+Today, G1 only: crab 9 on Hard and 5 on Nightmare, Siphon and Angler 5 and 5, Cantor 3 and 5 (on Hard it hears differently, which reviewers may count).
+
 ## The reviewer's brief
 
 Give both reviewers the same text and change only the parts in brackets:
@@ -84,7 +98,7 @@ Give both reviewers the same text and change only the parts in brackets:
 > You are an experienced, demanding action-game boss designer. Rate two bosses of a top-down 2D co-op boss hunter on [TIER]: [BOSS] and [REFERENCE BOSS]. Judge independently; do not guess what anyone hopes to hear. Read only, change no files.
 >
 > Everything is in [FROZEN COPY]. Look at nothing outside it: no git history, no other folders.
-> 1. `docs/BOSS_REVIEW.md`: score only the judged lines J1 to J5, 1 to 10, decimals allowed.
+> 1. `docs/BOSS_REVIEW.md`: score only the judged lines J1 to J5, and G2 and G3 above Normal, 1 to 10, decimals allowed.
 > 2. `docs/BOSS_DESIGN.md`: skim.
 > 3. The boss files in `docs/bosses/` and the data in `src/sim/bosses/`. What the code does counts, not what the doc promises.
 > 4. [EVIDENCE]: the measured tables and one logged fight per class for both bosses.

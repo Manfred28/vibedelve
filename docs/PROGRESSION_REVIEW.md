@@ -1,0 +1,127 @@
+# Progression review
+
+How to score what makes a hunter stronger and what opens the next tier. [`PROGRESSION_DESIGN.md`](PROGRESSION_DESIGN.md) says how it should work; this file says how good it is and **when it is done**.
+
+There are three separate questions, each with its own score. They ship separately, and a good score in one never makes up for another.
+
+| Question | Scored | Review it again when |
+|---|---|---|
+| **Stats:** is what I buy with Essence worth having? | Per class, here | A stat, weapon, ability or guard changes |
+| **Ladder:** is the way to the next tier fair, and does it need what I farm? | Once for the game, here | A boss is added, or prices, rewards or crafting change |
+| **Growth:** is a fed boss a better fight, not only a longer one? | Per boss and tier, in [`BOSS_REVIEW.md`](BOSS_REVIEW.md) | The boss gets a new tier or is reworked |
+
+How it is shown and handled is scored with the feature card in [`UI_DESIGN.md`](UI_DESIGN.md).
+
+## Done means
+
+1. Every gate below passes.
+2. **Stats: 8.0 or more for each class. Ladder: 8.0 or more.** No line under 6.
+3. The UI card has 12 of 16 or more, with no 0 in its questions 1 to 3.
+4. No boss's measured half drops by more than 0.3 on any tier. That is the noise in boss reviews.
+5. Then a playtest. **A player overrules the score:** write down which line missed it.
+
+The total is `0.5 × mean(measured) + 0.5 × mean(judged)`, never more than two points above the lowest line. The scale is the one in `BOSS_REVIEW.md`: 5 works but is flat, 7 is a good first take, 8 is shippable without excuses, 9 is a solid game.
+
+## Rules that keep the number honest
+
+- **The rubric is fixed before the work it scores.** Never change a line, an anchor or a target in the same round. If a line turns out wrong, finish the round, write down why, then change it and score the old version again.
+- **Measure with the game's own rules.** Gear comes from `gearProfiles.ts`. Bots must feed and buy the way a sensible player would.
+- **Do not tune on holdout seeds.**
+- **Say how sure a number is.** If its 95% range could move a line by more than a point, run more fights.
+- **Bots are bad judges of speed and comfort.** A stat that scores low only there may stay for one round, if a playtest is planned for it and the reason is written down.
+
+## Stats
+
+Score each class alone. Classes may have entirely different stats.
+
+**Strength** is damage dealt per second divided by the share of health lost per second, compared with the same hunter without the stat. Realistic solo bots, all bosses, Hard and Nightmare, at least 100 fights per number.
+
+### Gates
+
+- Every level of a stat gives the same gain, and shows it before you pay.
+- Respec returns exactly what was paid.
+- No stat lets a parked Bastion pass the parked limit in `sim:balance`.
+- No stat removes the need to answer a move. It may soften a mistake.
+
+### Measured
+
+| Line | Metric | Anchors (value → score) |
+|---|---|---|
+| S1 Worth | Strength per Essence of the worst stat ÷ the best | 0 → 2, 0.25 → 4, 0.5 → 7, 0.75 → 9, 1 → 10 |
+| S2 Felt | Strength gained by one level, for the stat where that is least | 1% → 2, 3% → 5, 5% → 7, 8% → 9, 10% → 10 |
+| S3 Builds | Spend one tier's expected Essence in four ways, each filling another stat first. Strength of the best ÷ the worst | 1 → 10, 1.1 → 8, 1.25 → 5, 1.5 → 2 |
+
+### Judged
+
+| Line | Ask | 5 | 7 | 9 |
+|---|---|---|---|---|
+| SJ1 Class | Could another class have this set? | The same list for everyone | One or two stats belong to the class | Read the stats and you know how the class plays |
+| SJ2 Decision | Would two good players buy differently, and would you change it for a boss? | There is one right order | Taste decides | The next boss makes you think again |
+| SJ3 Feel | Do you notice a level in the fight? | Only on paper | In a direct comparison | In the first minute |
+
+## Ladder
+
+### Gates
+
+- No hunter can hunt a tier before beating every boss of the one below. Playing as a co-op guest is the one exception.
+- Food can always be taken back in full before a win.
+- **Adding a boss takes nothing away** from an existing hunter: no hunt, no level, no Essence. Check it with a made-up extra boss.
+- Classes share nothing: a hunt by one changes nothing for the other.
+- No dead end: a hunter without any Essence can always earn some.
+
+### Measured
+
+**A rushed hunter** kills every boss once per tier, feeds and moves on. **An expected hunter** kills each three times. Both spend everything sensibly.
+
+| Line | Metric | Anchors (value → score) |
+|---|---|---|
+| L1 Gate | Rushed hunter, realistic bot, wins on the next tier | 0.1 → 3, 0.3 → 7, 0.4 → 10, 0.6 → 10, 0.75 → 7, 0.9 → 3 |
+| | Same hunter, perfect-reaction bot: skill must be a way through | 0.3 → 2, 0.6 → 6, 0.8 → 9, 0.9 → 10 |
+| L2 Pace | Kills per boss until a realistic bot wins 85% on the next tier, worse class | 1 → 3, 2 → 8, 3 → 10, 4 → 8, 6 → 4, 8 → 2 |
+| L3 Use | Share of a tier's levels an expected hunter owns when it moves on | 0.3 → 2, 0.5 → 6, 0.65 → 10, 0.8 → 10, 0.9 → 6, 1 → 3 |
+| | Share of all Essence earned up to the last hunt that had a use | 0.4 → 2, 0.7 → 6, 0.9 → 9, 1 → 10 |
+| L4 No runaway | An expected hunter beats one boss a tier up ten times and spends all of it. How much shorter are fights with that tier's other bosses? | 5% → 10, 15% → 8, 30% → 5, 50% → 2 |
+
+### Judged
+
+| Line | Ask | 5 | 7 | 9 |
+|---|---|---|---|---|
+| LJ1 Decision | Is it a real question whom to feed, and whether to feed or get stronger? | A toll you pay | You think about it once a tier | You argue about it with your friend |
+| LJ2 Getting stuck | After three defeats, is it clear what to do, and does it feel like your idea? | "Farm more" | Two or three sensible ways on | Being stuck makes a plan |
+| LJ3 Event | Is a boss growing a moment you remember? | A number goes up | You see it swell | You feed it and regret it |
+
+## Where today's game stands
+
+Measured on `main` with four bosses. Lines without a number need the scoring script.
+
+| Line | Today | Score |
+|---|---|---|
+| S1 Worth | Lancer 0.19, Bastion 0.07 | 3.5 and 2.6 |
+| S2 Felt | No levels, only a slow flow | – |
+| L1 Gate, realistic bot | 85% on Hard, 84% on Nightmare | about 4.5 |
+| L3 Use, levels owned | 100%: every stat is full before Hard | 3 |
+| L3 Use, Essence with a use | 69% at four kills per hunt | 5.9 |
+
+**L1 matters most: today nothing really gates a tier.** One kill of each boss already makes an average bot win 84–85% on the next.
+
+These rows used the profiles that exist: S1 has three bosses and includes Normal, and L1 counts 160 fights.
+
+## The process
+
+1. Build the scoring script, `scripts/progression-rating.mts`, before the feature. Complete the table above with it.
+2. Build. Tune against the measured lines and tuning seeds.
+3. Two fresh reviewers score the judged lines from a frozen copy, as in `BOSS_REVIEW.md`: no earlier scores, no target. Give them the class sheets, the price tables and a recording of feeding.
+4. Add a row to the history below. Fix what both named, then the lowest line. New reviewers each round.
+5. Stop at the target and ask for a playtest.
+
+## Adding something later
+
+- **A stat:** write what it changes, for whom, its price and its expected strength per level. It ships when its class still has 8.0 and S1 did not drop below 6.
+- **A boss:** the ladder still scores 8.0 with it, and the economy table in the design file is updated.
+- **A class:** its own stats at 8.0, and the ladder scored with it as the worse class where a line asks for one.
+
+## History
+
+| Date | What | Measured | Judged | Total |
+|---|---|---|---|---|
+| | | | | |

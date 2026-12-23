@@ -1,13 +1,15 @@
 # Progression design: hunters, feeding and Essence
 
-**Status: agreed direction, not built.** The game still works as described in `AGENTS.md` section 3. Numbers marked *(proposed)* are first drafts to test, not decisions. Endgame past Nightmare is out of scope for now.
+**Status: agreed direction, not built.** The game still works as described in `AGENTS.md` section 3. Numbers are the agreed starting point for tuning. Endgame past Nightmare is out of scope for now.
+
+**Two features, built and scored separately:** the ladder with feeding (parts 2 and 3) and the stats (part 4). What a boss gains by growing belongs to the boss and its own review. When each is done is defined in [`PROGRESSION_REVIEW.md`](PROGRESSION_REVIEW.md).
 
 ## In short
 
 - **Lancer and Bastion are two separate hunters.** Changing class is changing character: nothing earned carries over.
 - **Essence opens harder tiers.** You feed a beaten boss, and it grows into its Hard and later its Nightmare form.
 - **A tier must be finished before the next one opens.** No hunter is ever more than one tier ahead of a boss it has not beaten.
-- **Four stats with countable levels** replace six stats on a flattening curve. Respec is free.
+- **Each class has its own four stats with countable levels,** instead of six shared ones on a flattening curve. Respec is free.
 
 ## Why change it
 
@@ -51,7 +53,7 @@ Every boss counts, the Hollow Cantor included. `SIDE_HUNTS` goes away, and the C
 
 ## 3. Feeding
 
-| To open | Price per boss *(proposed)* | About |
+| To open | Price per boss | About |
 |---|---|---|
 | Hard | 150 Essence | 1 Normal kill |
 | Nightmare | 250 Essence | 1 Hard kill |
@@ -61,27 +63,28 @@ Every boss counts, the Hollow Cantor included. `SIDE_HUNTS` goes away, and the C
 - **The first win at the new size uses it up** and opens that hunt for good. Refights are free, and smaller sizes stay open for farming.
 - Feeding and stats share one purse: go deeper, or get stronger.
 
-**The price is a light gate on purpose.** The real gate is being strong enough, and skill can stand in for part of that: against a boss about 17% healthier and 10% harder-hitting than the gear was meant for, average bots still won 93%, and 71% at three such steps.
+**The price is a light gate on purpose.** The real gate is being strong enough. Today there is hardly one: a hunter with one kill of each boss wins 84–85% on the next tier with an average bot. Skill can stand in for part of the strength: against a boss about 17% healthier and 10% harder-hitting than the gear was meant for, average bots still won 93%, and 71% at three such steps.
 
-**Co-op** *(proposed)*: the host's ladder decides what can be hunted, and the guest pays nothing. A guest keeps its loot, but a win on a hunt its own ladder has not opened does not count as a clear. Loot of a higher tier than the guest has reached is an open question below.
+**Co-op:** the host's ladder decides what can be hunted, and the guest pays nothing. **A guest keeps all of its loot, whatever its own tier.** A friend can therefore carry a hunter ahead in gear, and that is accepted. A guest's win counts as a clear only if its own ladder had opened that hunt.
 
 ## 4. Stats
 
-Four instead of six. Numbers are *(proposed)*.
+**Stats belong to a class and may differ completely.** The first version shares three because they measured well, not because they have to be shared. A new class brings its own list.
 
-| Stat | One level | Levels per tier | Price: Normal / Hard / Nightmare |
-|---|---|---|---|
-| **Vitality** | +5% health | 3 | 200 / 320 / 480 |
-| **Power** | +5% damage and stagger | 2 | 300 / 480 / 720 |
-| **Cadence** | -8% organ cooldowns and weapon charge time | 1 | 400 / 640 / 960 |
-| **Agility** | -12% dash recharge, +8% swim speed | 1 | 400 / 640 / 960 |
+| Stat | Class | One level | Levels per tier | Price: Normal / Hard / Nightmare |
+|---|---|---|---|---|
+| **Vitality** | Both | +5% health | 3 | 200 / 320 / 480 |
+| **Power** | Both | +5% damage and stagger | 2 | 300 / 480 / 720 |
+| **Cadence** | Both | -8% organ cooldowns and weapon charge time | 1 | 400 / 640 / 960 |
+| **Agility** | Lancer | -12% dash recharge, +8% swim speed | 1 | 400 / 640 / 960 |
+| **Bulwark** | Bastion | Good parries and held blocks stop 4 points more of the damage | 1 | 400 / 640 / 960 |
 
 - Normal's levels are open from the start. Beating every boss on a tier opens the next tier's levels.
 - Every level of a stat gives the same gain. Prices follow the Essence income of the tier.
 - **Respec is free** in the body view and returns exactly what was paid.
 - With all three tiers' levels: +45% health, +30% damage, -24% cooldowns. For health and damage those are the ceilings that Nightmare is tuned around today.
 
-**Why these four** (Hard and Nightmare, all four bosses, 112 fights per number, each change alone):
+**Why these** (Hard and Nightmare, all four bosses, 112 fights per number, each change alone):
 
 | Change | Lancer | Bastion |
 |---|---|---|
@@ -90,12 +93,17 @@ Four instead of six. Numbers are *(proposed)*.
 | Dash recharge -36% | +23% | +5% |
 | Swim speed +24% | +12% | +5% |
 | Stagger +60% | +2% | +4% |
+| Good parries and blocks stop 25 points more | – | +77% |
+| Perfect parry window +50% | – | +90% |
+| Rally heals 60% more, for longer | – | 0% |
+| Missed parries recover four times faster | – | +1% |
 
-Figures combine damage dealt and damage taken. Bastion's are good to about ±7 points, Lancer's to about ±30 at worst. Bots may undervalue speed.
+Figures combine damage dealt and damage taken. Bastion's are good to about ±7 points for the smaller ones, Lancer's to about ±30 at worst. Bots may undervalue speed, and they almost never miss a parry on purpose the way a player does.
 
 - **Stagger is no longer sold alone,** since even +60% did almost nothing. Power now includes it.
 - **Cadence must shorten charging,** which it does not today for the Bone Spike and Crusher Maul.
-- **Agility joins dash and swim** and is still weak on Bastion. See the open questions.
+- **Bulwark is a small step of a strong effect.** 4 points a level should be worth about as much as a level of Cadence; this is an estimate to measure first. Perfect parries stay the better answer. The caps in `getGuardParams` must leave room for it.
+- **A wider perfect window is not for sale.** It is the strongest of all, but it would sell the skill the class is about.
 
 ## 5. Does it add up?
 
@@ -121,26 +129,21 @@ Each of these needs a feature card and a score in [`UI_DESIGN.md`](UI_DESIGN.md)
 
 ## 7. Old saves
 
-- Both hunters receive a copy of all materials and shared organs. Weapons go to the class that can wear them.
-- Both keep every hunt that is open today, as already grown, and the tier reached so far.
-- All Essence put into stats comes back, unspent.
-- Skills and clears per class stay as they are.
-
-This follows earlier migrations, where splitting something gave both classes the full amount.
+**They are reset.** Saves from before this change start over, and the migrations up to version 8 are deleted with their checks. This is a one-time exception to the rule in `AGENTS.md`; from the new version on, saves are migrated again.
 
 ## 8. Order of work
 
-1. Split the save per hunter, with its migration.
-2. Replace the stats. Give Cadence its effect on charging.
-3. Add feeding and the finished-tier rule. Make the Cantor a full boss, with its skill rows.
-4. New UI for glands, gates and the two bodies.
-5. Teach `gearProfiles.ts` to feed and buy levels, then retune Hard and Nightmare. Hunters will arrive with somewhat less than now.
+1. **Scoring script,** and today's game scored with it.
+2. **Split the save per hunter** and reset old saves.
+3. **Stats,** until both classes reach their target. Measure Bulwark first.
+4. **Ladder and feeding,** with the Cantor as a full boss and its skill rows, until the ladder reaches its target. `gearProfiles.ts` learns to feed and buy levels, and Hard and Nightmare are retuned.
+5. **Growth of the bosses,** one at a time, each with its own review.
 
-## 9. Open questions
+The UI for each step is part of that step, starting with its feature card.
 
-1. **What does Agility do for Bastion?** One idea: faster recovery after a missed parry.
-2. **Can a guest bring home loot above its own tier?** If yes, a friend can carry a hunter past the gate. Proposal: it receives the same loot at the highest tier it has opened.
-3. **What do Essence and wins buy after Nightmare?** Parked.
+## 9. Parked
+
+What Essence and wins buy after Nightmare.
 
 ## Later, not in the first version
 
