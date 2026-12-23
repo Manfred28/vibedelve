@@ -13,6 +13,7 @@ import { getTellTicks } from "../src/sim/moveTiming.ts";
 import type { BossDifficulty, BossId } from "../src/sim/types.ts";
 import { runBotTrial, type BotTrialResult } from "../src/verify/bots.ts";
 import type { GearLevel } from "../src/verify/gearProfiles.ts";
+import { mean, scoreOn, type Anchors } from "../src/verify/rubric.ts";
 
 /** The seeds of `sim:balance`: ten to tune with, ten held out. */
 const SEEDS = [
@@ -23,19 +24,6 @@ const TARGET_SEC: Record<BossDifficulty, number> = { NORMAL: 60, HARD: 135, NIGH
 const MAX_SEC: Record<BossDifficulty, number> = { NORMAL: 285, HARD: 390, NIGHTMARE: 420 };
 const CLASSES = ["LANCER", "BASTION"] as const;
 
-type Anchors = readonly (readonly [value: number, score: number])[];
-
-function score(value: number, anchors: Anchors): number {
-  const pts = [...anchors].sort((a, b) => a[0] - b[0]);
-  if (value <= pts[0][0]) return pts[0][1];
-  for (let i = 1; i < pts.length; i++) {
-    const [[x0, y0], [x1, y1]] = [pts[i - 1], pts[i]];
-    if (value <= x1) return y0 + ((value - x0) / (x1 - x0)) * (y1 - y0);
-  }
-  return pts[pts.length - 1][1];
-}
-
-const mean = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0) / Math.max(1, v.length);
 const sum = (rs: readonly BotTrialResult[], pick: (r: BotTrialResult) => number): number => rs.reduce((a, r) => a + pick(r), 0);
 
 interface Metric {
@@ -86,7 +74,7 @@ function rate(bossId: BossId, difficulty: BossDifficulty): { line: string; metri
     })
   );
   const pct = (v: number): string => `${(v * 100).toFixed(0)}%`;
-  const metric = (name: string, value: number, text: string, anchors: Anchors): Metric => ({ name, value, text, score: score(value, anchors) });
+  const metric = (name: string, value: number, text: string, anchors: Anchors): Metric => ({ name, value, text, score: scoreOn(value, anchors) });
   const share = sum(all, (r) => r.phraseAttacks) / Math.max(1, sum(all, (r) => r.attacks));
   const still = mean(all.map((r) => r.stillFrac));
   const hpLeft = mean(parked.map((r) => r.bossHpFrac));

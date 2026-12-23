@@ -73,6 +73,7 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 7. **Skills:** a row per class at the first, third and fifth boss (`SKILL_ROWS`: Crab, Angler, Wyrm), opened by that class's own Normal clear (`clearsByBody`), holding one of two nodes. Hard and Nightmare clears each allow one of the node's two modifiers. Data and text in `src/sim/skills.ts`, behavior in `src/sim/skillEffects.ts`, one check per node in `src/verify/skillChecks.ts`.
 8. **Planned, not built:** [`docs/PROGRESSION_DESIGN.md`](docs/PROGRESSION_DESIGN.md) separates the two classes completely, opens harder tiers by feeding bosses Essence, and replaces the six Essence stats with four. Read it before changing progression.
 8. **Planned, not built:** [`docs/PROGRESSION_DESIGN.md`](docs/PROGRESSION_DESIGN.md) separates the two classes completely, opens harder tiers by feeding bosses Essence, and gives each class its own four Essence stats. Read it before changing progression. [`docs/PROGRESSION_REVIEW.md`](docs/PROGRESSION_REVIEW.md) scores stats and ladder and says when they are done.
+8. **Planned, not built:** [`docs/PROGRESSION_DESIGN.md`](docs/PROGRESSION_DESIGN.md) separates the two classes completely, opens harder tiers by feeding bosses Essence, and gives each class its own four Essence stats. Read it before changing progression. [`docs/PROGRESSION_REVIEW.md`](docs/PROGRESSION_REVIEW.md) scores stats and ladder and says when they are done. Its scripts: `scripts/progression-rating.mts`, and player profiles in `src/verify/playerSkill.ts` (frozen).
 
 ---
 

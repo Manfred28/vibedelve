@@ -22,20 +22,22 @@ import type {
   CreatureEntity,
   MountedOrganState,
   PlayerModifiers,
+  PlayerProfile,
   SimSnapshot,
 } from "../sim/types.ts";
 import { getGearProfile, type GearLevel } from "./gearProfiles.ts";
 import { makeInput } from "./harness.ts";
+import { PLAYER_SKILLS, PlayerEyes, type PlayerSkill, type PlayerSkillId } from "./playerSkill.ts";
 
 function makeBuild(
   body: CoreBodyPlanId,
-  params: Pick<BotTrialParams, "bossId" | "difficulty" | "gear">,
+  params: Pick<BotTrialParams, "bossId" | "difficulty" | "gear" | "profile" | "modifiers">,
   loadout?: Loadout
 ): { blueprint: CreatureBlueprint; modifiers: PlayerModifiers } {
-  const profile = getGearProfile(body, params.bossId, params.difficulty, params.gear, loadout);
+  const profile = params.profile ?? getGearProfile(body, params.bossId, params.difficulty, params.gear, loadout);
   return {
     blueprint: profile.blueprintsByBody[body],
-    modifiers: computePlayerModifiers(profile, body),
+    modifiers: { ...computePlayerModifiers(profile, body), ...params.modifiers },
   };
 }
 
@@ -974,7 +976,8 @@ export function computeRealisticHunterBotInput(
   liveSelf: CreatureEntity,
   t: number,
   delayTicks: number,
-  shellChoice: ShellChoice = "SHELL"
+  shellChoice: ShellChoice = "SHELL",
+  parryPressTicks: PlayerSkill["parryPressTicks"] = [3, 27]
 ): ControlInput {
   if (!liveSelf.alive) return NEUTRAL_INPUT;
   if (liveSelf.downed) return makeInput({ dash: true });
@@ -1101,11 +1104,13 @@ export function computeRealisticHunterBotInput(
     if (left === null) return false;
     return left - delayTicks <= 2 + (((delayedSnap.tick + left) * 7919) % 8);
   };
+  const pressMin = parryPressTicks[0];
+  const pressSpread = parryPressTicks[1] - pressMin + 1;
   const bolt = findIncomingBolt(delayedSnap, liveSelf, delayTicks);
   if (bolt && canGuard) {
     aimX = liveSelf.x + Math.cos(bolt.angle) * 200;
     aimY = liveSelf.y + Math.sin(bolt.angle) * 200;
-    if (bolt.ticks <= 3 + ((delayedSnap.tick * 7919) % 14) && liveSelf.guardTicks === 0) wantGuard = true;
+    if (bolt.ticks <= pressMin + ((delayedSnap.tick * 7919) % Math.round(pressSpread * 0.56)) && liveSelf.guardTicks === 0) wantGuard = true;
   } else if (bolt) {
     moveX = bolt.x * 1.4 + moveX * 0.5;
     moveY = bolt.y * 1.4 + moveY * 0.5;
@@ -1147,11 +1152,11 @@ export function computeRealisticHunterBotInput(
       const ticksLeft = getTellTicksLeft(delayedSnap, tg);
       if (ticksLeft !== null) {
         const ticksToImpact = ticksLeft - delayTicks;
-        // Presses land 3-27 ticks before impact, differently for each wind-up
+        // Presses come early by a different amount for each wind-up
         const impactTick = delayedSnap.tick + ticksLeft;
         // It felt the hit land, so it does not press for one that is only still coming in its late view
         const isStillComing = ticksToImpact >= 0;
-        if (isStillComing && ticksToImpact <= 3 + ((impactTick * 7919) % 25) && liveSelf.guardTicks === 0) wantGuard = true;
+        if (isStillComing && ticksToImpact <= pressMin + ((impactTick * 7919) % pressSpread) && liveSelf.guardTicks === 0) wantGuard = true;
       }
     } else if (tg.shape === "RING" && (tg.stage === "ACTIVE" || (getTellTicksLeft(delayedSnap, tg) ?? 99) <= delayTicks + 4)) {
       const db = Math.hypot(liveSelf.x - tg.x, liveSelf.y - tg.y);
@@ -1291,13 +1296,20 @@ export interface BotTrialParams {
   bossId: BossId;
   difficulty: BossDifficulty;
   mode: "SOLO" | "DUO";
-  gear: GearLevel;
+  /** A number is the kills of every earlier hunt. */
+  gear: GearLevel | number;
   seed: number;
   /** Player 1's class. In DUO the ally is always a Bastion with the same gear level. */
   body: CoreBodyPlanId;
   /** Replaces player 1's usual organs. */
   loadout?: Loadout;
   maxSec?: number;
+  /** Player 1 fights with exactly this profile instead of the gear of a level. */
+  profile?: PlayerProfile;
+  /** Replaces single stats of both players, to measure what one is worth. */
+  modifiers?: Partial<PlayerModifiers>;
+  /** Player 1 makes the mistakes of this kind of player. Replaces `realisticDelayTicks`. */
+  skill?: PlayerSkillId;
   /** 0 = expert bot (perfect information). 15 = realistic bot (~250ms reaction delay). */
   realisticDelayTicks?: number;
   /** The parry-only bot: shows whether a boss can be beaten standing still. */
@@ -1347,7 +1359,7 @@ function getFixedFollowUps(bossId: BossId, difficulty: BossDifficulty): Map<stri
 
 export function runBotTrial(params: BotTrialParams): BotTrialResult {
   const p1Build = makeBuild(params.body, params, params.loadout);
-  const p2Build = params.mode === "DUO" ? makeBuild("BASTION", params) : undefined;
+  const p2Build = params.mode === "DUO" ? makeBuild("BASTION", { ...params, profile: undefined }) : undefined;
   const sim = new ArenaSimulation({
     seed: params.seed,
     playerBlueprint: p1Build.blueprint,
@@ -1361,7 +1373,9 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
   });
 
   const maxTicks = 60 * (params.maxSec ?? 290);
-  const delayTicks = params.realisticDelayTicks ?? 0;
+  const skill = params.skill && PLAYER_SKILLS[params.skill];
+  const eyes = skill && new PlayerEyes(skill.mistakes[params.body], params.seed);
+  const delayTicks = skill?.reactionTicks ?? params.realisticDelayTicks ?? 0;
   let snap = sim.getSnapshot();
   const snapQueue: SimSnapshot[] = [snap];
   let bossStartTick = -1;
@@ -1400,7 +1414,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     let in1: ControlInput;
     if (delayTicks > 0) {
       const delayed = snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)];
-      in1 = computeRealisticHunterBotInput(delayed, p1, t, delayTicks, params.shellChoice);
+      in1 = computeRealisticHunterBotInput(eyes?.read(delayed) ?? delayed, p1, t, delayTicks, params.shellChoice, skill?.parryPressTicks);
     } else {
       in1 = computeHunterBotInput(snap, p1, p2, t, 1, params.shellChoice);
     }

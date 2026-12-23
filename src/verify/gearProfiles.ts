@@ -35,6 +35,12 @@ import type {
  */
 export type GearLevel = "STARTER" | "ENTRY" | "EXPECTED" | "OVERGEARED";
 
+interface FarmedHunt {
+  bossId: Exclude<BossId, "TRAINING_DUMMY">;
+  difficulty: BossDifficulty;
+  stepIndex: number;
+}
+
 const KILLS_PER_HUNT: Record<Exclude<GearLevel, "STARTER">, number> = {
   ENTRY: 1,
   EXPECTED: 4,
@@ -134,12 +140,49 @@ function pickSkills(start: PlayerProfile, body: CoreBodyPlanId): PlayerProfile {
 
 const cache = new Map<string, PlayerProfile>();
 
-/** The profile of a player about to start a hunt. `loadout` replaces the class's usual wishes. */
+function killRepeatedly(start: PlayerProfile, hunt: FarmedHunt, body: CoreBodyPlanId, kills: number, firstKill = 0): PlayerProfile {
+  let profile = start;
+  for (let kill = firstKill; kill < firstKill + kills; kill++) {
+    const result = rollHuntRewards({
+      seed: 4001 + hunt.stepIndex * 101 + kill,
+      bossId: hunt.bossId,
+      difficulty: hunt.difficulty,
+      victory: true,
+      breaksByPart: Object.fromEntries(BOSS_SPECS[hunt.bossId].breakables.map((b) => [b.id, BREAKS_PER_PART])),
+      durationSec: 150,
+      body,
+      clears: profile,
+    });
+    profile = applyHuntResult(profile, result);
+  }
+  return profile;
+}
+
+/** The same player after farming one more hunt and spending all of it. */
+export function farmMore(start: PlayerProfile, hunt: FarmedHunt, body: CoreBodyPlanId, kills: number): PlayerProfile {
+  const wishes = WISHES[body];
+  const crafted = craftWishes(killRepeatedly(start, hunt, body, kills), wishes);
+  return pickSkills(spendEssence(equipWishes(crafted, body, wishes), body), body);
+}
+
+/** The same player with all Essence spent again, filling the stats in the given order. */
+export function spendInOrder(start: PlayerProfile, body: CoreBodyPlanId, order: readonly EssenceStatId[]): PlayerProfile {
+  const { unspent, invested } = start.essenceByBody[body];
+  const total = unspent + Object.values(invested).reduce((a, b) => a + b, 0);
+  const none = Object.fromEntries(Object.keys(invested).map((id) => [id, 0])) as Record<EssenceStatId, number>;
+  const refunded = { ...start, essenceByBody: { ...start.essenceByBody, [body]: { unspent: total, invested: none } } };
+  return order.reduce((p, id) => investEssence(p, body, id, total), refunded);
+}
+
+/**
+ * The profile of a player about to start a hunt. `level` may be a number: the kills of every earlier hunt.
+ * `loadout` replaces the class's usual wishes.
+ */
 export function getGearProfile(
   body: CoreBodyPlanId,
   bossId: BossId,
   difficulty: BossDifficulty,
-  level: GearLevel,
+  level: GearLevel | number,
   loadout?: Loadout
 ): PlayerProfile {
   const key = JSON.stringify([body, bossId, difficulty, level, loadout ?? null]);
@@ -149,27 +192,14 @@ export function getGearProfile(
   const starter = Object.entries(STARTER_LOADOUTS[body]) as Array<[string, OrganId]>;
   const wishes = loadout ? [...starter, ...Object.entries(loadout)] as Array<[string, OrganId]> : WISHES[body];
   const finalWishes = loadout ? (Object.entries(loadout) as Array<[string, OrganId]>) : wishes;
+  const killsPerHunt = typeof level === "number" ? level : level === "STARTER" ? 0 : KILLS_PER_HUNT[level];
   let profile = createDefaultProfile();
   if (level !== "STARTER") {
     const target = LINEAR_HUNT_STEPS.findIndex((s) => s.bossId === bossId && s.difficulty === difficulty);
     // Farming more of the hunt itself is part of being overgeared
     const steps = LINEAR_HUNT_STEPS.slice(0, level === "OVERGEARED" ? target + 1 : target);
     for (const hunt of steps) {
-      for (let kill = 0; kill < KILLS_PER_HUNT[level]; kill++) {
-        const result = rollHuntRewards({
-          seed: 4001 + hunt.stepIndex * 101 + kill,
-          bossId: hunt.bossId,
-          difficulty: hunt.difficulty,
-          victory: true,
-          breaksByPart: Object.fromEntries(
-            BOSS_SPECS[hunt.bossId].breakables.map((b) => [b.id, BREAKS_PER_PART])
-          ),
-          durationSec: 150,
-          body,
-          clears: profile,
-        });
-        profile = applyHuntResult(profile, result);
-      }
+      profile = killRepeatedly(profile, hunt, body, killsPerHunt);
       profile = craftWishes(profile, finalWishes);
     }
   }

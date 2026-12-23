@@ -4,15 +4,13 @@
  * Every cell is measured and printed. Only cells with a `gate` can fail the run. Cells without one
  * describe content that the V2 design rebuilds; give them a gate when that content is retuned.
  */
-import { fork } from "node:child_process";
-import { availableParallelism } from "node:os";
-import { fileURLToPath } from "node:url";
 import { BOSS_SPECS, REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import { createStarterBlueprint, type Loadout } from "../sim/loadout.ts";
 import type { BossDifficulty, BossId } from "../sim/types.ts";
 import { runBotTrial, type BotTrialParams, type BotTrialResult, type ShellChoice } from "./bots.ts";
 import type { GearLevel } from "./gearProfiles.ts";
+import { isPoolWorker, runJobs, serveJobs } from "./pool.ts";
 
 const TUNING_SEEDS = [9501, 9517, 9533, 9551, 9577, 9593, 9611, 9629, 9647, 9661];
 /** Never tune against these. If you do, replace them with fresh seeds. */
@@ -240,38 +238,6 @@ function runCell(cell: Cell): BotTrialResult[] {
   return cell.seeds.map((seed) => runBotTrial({ ...cell.params, seed }));
 }
 
-/** Runs every cell across a pool of child processes. Each fight is seeded, so results do not depend on scheduling. */
-function runCellsInParallel(cells: readonly Cell[]): Promise<BotTrialResult[][]> {
-  const results: BotTrialResult[][] = new Array(cells.length);
-  let next = 0;
-  let done = 0;
-  return new Promise((resolve, reject) => {
-    const workers = Array.from({ length: Math.min(availableParallelism(), cells.length) }, () =>
-      fork(fileURLToPath(import.meta.url), ["--worker", ...process.argv.slice(2)])
-    );
-    const fail = (err: Error): void => {
-      for (const w of workers) w.kill();
-      reject(err);
-    };
-    for (const worker of workers) {
-      const dispatch = (): void => {
-        if (next < cells.length) worker.send(next++);
-        else worker.disconnect();
-      };
-      worker.on("message", (msg: { index: number; trials: BotTrialResult[] }) => {
-        results[msg.index] = msg.trials;
-        if (++done === cells.length) resolve(results);
-        dispatch();
-      });
-      worker.on("error", fail);
-      worker.on("exit", (code) => {
-        if (code !== 0) fail(new Error(`Balance worker exited with code ${code}`));
-      });
-      dispatch();
-    }
-  });
-}
-
 function mean(values: readonly number[]): number {
   return values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : 0;
 }
@@ -330,7 +296,7 @@ function idleHunterSurvivors(): BossId[] {
 
 async function main(): Promise<void> {
   const cells = buildCells();
-  const results = await runCellsInParallel(cells);
+  const results = await runJobs<BotTrialResult[]>(import.meta.url, cells.length);
   const violations = idleHunterSurvivors().map((b) => `${b}: an idle hunter survived 65s`);
 
   console.log("\n=== Balance matrix (averages over wins; damage and staggers per win) ===");
@@ -366,11 +332,9 @@ async function main(): Promise<void> {
   console.log(`\nBALANCE GATE PASSED (${gated} gated cells, ${cells.length - gated} report-only)\n`);
 }
 
-if (process.argv.includes("--worker")) {
+if (isPoolWorker) {
   const cells = buildCells();
-  process.on("message", (index: number) => {
-    process.send!({ index, trials: runCell(cells[index]) });
-  });
+  serveJobs((index) => runCell(cells[index]));
 } else {
   await main();
 }

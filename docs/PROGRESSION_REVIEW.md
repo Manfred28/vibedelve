@@ -68,7 +68,7 @@ Score each class alone. Classes may have entirely different stats.
 - **Adding a boss takes nothing away** from an existing hunter: no hunt, no level, no Essence. Check it with a made-up extra boss.
 - Classes share nothing: a hunt by one changes nothing for the other.
 - No dead end: a hunter without any Essence can always earn some.
-- **A harder tier is not a longer one.** With expected gear a fight lasts 60–80s on every tier.
+- **A harder tier is not a longer one.** With expected gear a fight lasts 60–80s on Normal, and only somewhat longer above it: 70–100s to start with. Two minutes is too long.
 - Two hunters who start together and always play together stay together: neither ever has to repeat a hunt alone to catch up.
 
 ### Measured
@@ -98,38 +98,53 @@ Score each class alone. Classes may have entirely different stats.
 
 One bot cannot say whether a gate is fair: a gate is about who gets through. Three profiles, plus the perfect bot as an upper bound. The idea comes from the playtest bots of Vibegrind.
 
-| Profile | Reacts after | Misses a warning | Parry timing | Attacks when it should leave |
+| Profile | Reacts after | Guard press before impact | Misses a warning: Lancer / Bastion | Reacts late out of greed: Lancer / Bastion |
 |---|---|---|---|---|
-| **Casual** | 350ms | 15% | Rarely perfect | Often |
-| **Average** | 250ms | 7% | Mixed, as the realistic bot today | Sometimes |
-| **Skilled** | 170ms | 2% | Mostly perfect | Hardly ever |
-| Perfect | 0 | Never | Always perfect | Never |
+| **Casual** | 350ms | 2–38 ticks | 30% / 6% | 35% / 8% |
+| **Average** | 250ms | 3–27 ticks | 22% / 4% | 25% / 5% |
+| **Skilled** | 170ms | 3–16 ticks | 18% / 4% | 25% / 5% |
+| Perfect | 0 | In the window | Never | Never |
 
-- **Reaction time alone does not work.** Rushed hunters on today's Hard and Nightmare won 84, 84 and 85 of 96 fights with 150, 250 and 350ms. Only 450ms (63) and 0ms (96) stood apart. The mistakes have to differ.
-- **Calibrate once, then freeze.** Starting values are above. Set them on the crab on Normal in starting gear, so that Casual wins about 40%, Average 75% and Skilled 95%, before any progression work. Changing them later means scoring everything again.
+The data is `src/verify/playerSkill.ts`. A press up to 11 ticks early is a perfect parry, up to 27 a good one.
+
+- **Reaction time alone does not work.** Rushed hunters on today's Hard and Nightmare won 84, 84 and 85 of 96 fights with 150, 250 and 350ms. The mistakes have to differ.
+- **Mistakes are set per class.** With the same chances, Casual won 79% on Lancer and 0% on Bastion. The bot, not the class, makes that difference: its Lancer shrugs off a missed warning and its Bastion cannot walk out late.
+- **Calibrated and frozen** on the crab on Normal in starting gear, 200 fights each (`npx tsx scripts/skill-calibration.mts`): Casual wins 44% (aim 40%), Average 78% (75%), Skilled 98% (95%), with both classes within 11 points. Changing them later means scoring everything again.
 - Mistakes are drawn from a seeded generator, so a fight can be repeated.
-- `sim:balance` and boss ratings use the Average profile once it exists. Until then they keep the realistic bot.
+- They are bots, not people. The aims were chosen, not observed. Compare them with real players at the first playtest.
+- `sim:balance` and boss ratings keep the realistic bot, which almost never makes a mistake. Move them to the Average profile when Hard and Nightmare are retuned.
 
 ## Where today's game stands
 
-Measured on `main` with four bosses. Lines without a number need the scoring script.
+Measured on four bosses with `scripts/progression-rating.mts`, before any change.
+
+| Line | Lancer | Bastion | Score |
+|---|---|---|---|
+| S1 Worth: worst stat ÷ best | 0 (Vitality +55%, Stagger -1%) | 0 (Vitality +48%, Dash -3%) | 2.0 and 2.0 |
+| S2 Felt | No levels, only a slow flow | | – |
+| S3 Builds: best ÷ worst | 1.04 | 1.09 | 9.1 and 8.2 |
+| **Stats, measured** | **5.6** | **5.1** | |
 
 | Line | Today | Score |
 |---|---|---|
-| S1 Worth | Lancer 0.19, Bastion 0.07 | 3.5 and 2.6 |
-| S2 Felt | No levels, only a slow flow | – |
-| L1 Gate, realistic bot, not yet a profile | 85% on Hard, 84% on Nightmare | about 4.5 |
-| L1 Gate, fight length | Rushed 201s, expected 129s, against a target of 60–80s | not a line, fails the gate |
-| L3 Use, levels owned | 100%: every stat is full before Hard | 3 |
-| L3 Use, Essence with a use | 69% at four kills per hunt | 5.9 |
+| L1 Rushed, Average wins | 38% | 9.3 |
+| L1 Rushed, Skilled wins | 66% | 6.8 |
+| L1 How much slower that is | 1.22x: 194s against 159s | 5.7 |
+| L1 Farmer, Casual wins | 55% | 7.8 |
+| L2 Kills per boss until Average wins 85% | Lancer more than 8, Bastion 6 | 2.0 |
+| L3 Levels owned when moving on | 100% | 3.0 |
+| L3 Essence that had a use | 89% | 8.9 |
+| L4 Fights shorter after ten kills a tier up | 28% | 5.4 |
+| **Ladder, measured** | | **5.2** |
 
-**L1 matters most: today nothing really gates a tier.** One kill of each boss already makes an average bot win 84–85% on the next.
-
-These rows used the profiles that exist: S1 has three bosses and includes Normal, and L1 counts 160 fights.
+- **The gate exists, but farming does not open it.** An Average Lancer wins 26% after one kill per boss, 51% after three and only 72% after eight.
+- **This corrects an earlier reading.** The realistic bot wins about 85% when rushed, which looked like no gate at all. It makes far fewer mistakes than a player.
+- **Length is a large part of it.** With the same gear at three kills per boss, an Average player wins 66% in 159s. If hunters dealt 1.3 times the damage and stagger, that would be 83% in 122s, and at 1.6 times 93% in 94s. So shorter fights alone nearly reach the pace this review asks for, and bosses can then hit harder.
+- **S3 flatters today's game.** All four ways to spend also reach Vitality and Power soon, so they end up alike. It says no way is wrong, not that there is a real choice. That is what SJ2 asks.
 
 ## The process
 
-1. Build and calibrate the player profiles, then the scoring script, `scripts/progression-rating.mts`, before the feature. Complete the table above with it.
+1. Measure with `npx tsx scripts/progression-rating.mts stats` and `... ladder`, a few minutes each.
 2. Build. Tune against the measured lines and tuning seeds.
 3. Two fresh reviewers score the judged lines from a frozen copy, as in `BOSS_REVIEW.md`: no earlier scores, no target. Give them the class sheets, the price tables and a recording of feeding.
 4. Add a row to the history below. Fix what both named, then the lowest line. New reviewers each round.
