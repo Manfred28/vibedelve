@@ -16,9 +16,9 @@ import {
   getStatLevel,
   takeBackStat,
 } from "../../sim/economy.ts";
-import { equipOrgan, unequipSlot } from "../../sim/loadout.ts";
+import { STARTER_LOADOUTS, equipOrgan, unequipSlot } from "../../sim/loadout.ts";
 import { materialKey, parseMaterialKey } from "../../sim/materials.ts";
-import { changeHunter, getActiveHunter, rebindHunter } from "../../sim/progression.ts";
+import { changeHunter, getActiveHunter, getGrowthLessons, rebindHunter, type GrowthLesson } from "../../sim/progression.ts";
 import { countUnspentSkills, getSkillModSlots, selectSkillNode, toggleSkillMod } from "../../sim/skills.ts";
 import type {
   CoreBodyPlanId,
@@ -30,7 +30,7 @@ import type {
   OrganId,
   PlayerProfile,
 } from "../../sim/types.ts";
-import { learn } from "../hints.ts";
+import { isLearned, learn } from "../hints.ts";
 import type { UiCommand } from "../useGameInput.ts";
 import { makeModel } from "./bodyArt.ts";
 import { drawBodyView, type BodyHints } from "./bodyDraw.ts";
@@ -71,6 +71,8 @@ export interface BodyOrigin {
   scale: number;
   angle: number;
 }
+
+export type LessonStep = GrowthLesson | "DIVE";
 
 export interface Mark {
   id: string;
@@ -120,6 +122,10 @@ export class BodyView {
   melted: string[] = [];
   /** Something new waits to be looked at. */
   isFresh = false;
+  /** The first growth: what is left of it. Until it is empty, only the thing it is about can be used. */
+  lesson: LessonStep[] = [];
+  /** The first growth is done, and the view waits to be closed for the first time. */
+  isLessonOver = false;
 
   private readonly host: BodyHost;
   private readonly reach: Partial<Record<OrganId, number>> = {};
@@ -129,6 +135,8 @@ export class BodyView {
   private flowSoundAt = 0;
   private pressedAt = 0;
   private wheelAt = -1;
+  /** A moment to look at what just grew. */
+  private lessonWaitUntil = 0;
   private readonly stillMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   constructor(host: BodyHost) {
@@ -242,8 +250,58 @@ export class BodyView {
 
   // ---------- moving through it ----------
 
+  /** The first kill is home, and its growth still has to be done. */
+  isLessonDue(): boolean {
+    return !isLearned("GROWTH") && getGrowthLessons(this.host.getProfile()).length > 0;
+  }
+
+  /** Opens by itself for the first growth (docs/UI_DESIGN.md). */
+  startLesson(): void {
+    const due = getGrowthLessons(this.host.getProfile());
+    this.toggle(true);
+    this.lesson = due.flatMap((step): LessonStep[] => (step === "GLAND" ? ["DIVE", "GLAND"] : [step]));
+    this.lessonWaitUntil = this.time + 0.5;
+  }
+
+  /** What the lesson is about right now. Nothing for a moment after each step. */
+  isLessonTarget(thing: Thing): boolean {
+    if (this.time < this.lessonWaitUntil) return false;
+    switch (this.lesson[0]) {
+      case "WEAPON":
+        return thing.kind === "bud" && ORGAN_SPECS[thing.organ].slot === "WEAPON";
+      case "DIVE":
+        return thing.kind === "core";
+      case "GLAND":
+        return thing.kind === "gland" && canBuyLevel(this.saved, thing.stat);
+      default:
+        return true;
+    }
+  }
+
+  private finishLessonStep(step: LessonStep): void {
+    if (this.lesson[0] !== step) return;
+    this.lesson = this.lesson.slice(1);
+    this.lessonWaitUntil = this.time + (step === "DIVE" ? 0.3 : 0.9);
+    if (this.lesson.length > 0) return;
+    learn("GROWTH");
+    this.isLessonOver = true;
+  }
+
+  /** Keeps the one thing that matters in focus, so that every device can use it at once. */
+  private stepLesson(): void {
+    if (this.lesson.length === 0 || this.isHolding || this.time < this.lessonWaitUntil) return;
+    const weapon = STARTER_LOADOUTS[this.body].weapon!;
+    if (this.lesson[0] === "WEAPON") this.openOrgan = weapon;
+    const focused = this.getFocused();
+    if (focused && this.isLessonTarget(focused)) return;
+    const target = this.getThings().find((t) => this.isLessonTarget(t));
+    if (target) this.focusOn(target);
+  }
+
   toggle(on = !this.isOpen): void {
     if (on === this.isOpen) return;
+    this.lesson = [];
+    this.isLessonOver = false;
     this.isOpen = on;
     this.isPulledBack = false;
     this.isInside = false;
@@ -303,7 +361,7 @@ export class BodyView {
     let best: Thing | null = null;
     let bestScore = Infinity;
     for (const t of things) {
-      if (t.id === this.focusId) continue;
+      if (t.id === this.focusId || !this.isLessonTarget(t)) continue;
       const x = t.x - from.x;
       const y = t.y - from.y;
       const along = x * dx + y * dy;
@@ -376,6 +434,7 @@ export class BodyView {
     switch (thing.kind) {
       case "core":
         this.dive(true);
+        this.finishLessonStep("DIVE");
         return true;
       case "light":
         return true;
@@ -422,6 +481,7 @@ export class BodyView {
 
   private press(): void {
     const thing = this.getFocused();
+    if (this.lesson.length > 0 && !(thing && this.isLessonTarget(thing))) return;
     if (!thing) {
       // With nothing in focus the body itself is what you strike
       if (this.isInside) this.dive(false);
@@ -437,7 +497,7 @@ export class BodyView {
   private release(): void {
     if (this.isHolding && this.time - this.pressedAt < TAP_SEC) {
       const thing = this.getFocused();
-      if (thing?.kind === "gland") this.shrink(thing);
+      if (thing?.kind === "gland" && this.lesson.length === 0) this.shrink(thing);
       else if (thing?.kind === "heap" && this.melted.some((k) => k.startsWith(`${thing.material}:`))) this.takeBack(thing.material);
     }
     this.isHolding = false;
@@ -479,6 +539,7 @@ export class BodyView {
     this.born = { id: thing.organ, at: this.time };
     soundEngine.play("BOSS_PART_BREAK", 0.7);
     soundEngine.play("ORGAN_SNAP");
+    this.finishLessonStep("WEAPON");
   }
 
   private grow(thing: Extract<Thing, { kind: "gland" }>, dt: number): void {
@@ -496,7 +557,8 @@ export class BodyView {
     this.hold = 0;
     this.growSec = GROW_NEXT_SEC;
     this.heal(thing);
-    if (!canBuyLevel(this.saved, thing.stat)) this.release();
+    if (this.lesson.length > 0 || !canBuyLevel(this.saved, thing.stat)) this.release();
+    this.finishLessonStep("GLAND");
   }
 
   private shrink(thing: Extract<Thing, { kind: "gland" }>): void {
@@ -536,6 +598,14 @@ export class BodyView {
 
   /** Returns true when the command belongs to the body view. */
   command(command: UiCommand): boolean {
+    if (this.lesson.length > 0) {
+      // It cannot be left, but the game can still be paused
+      if (command === "PAUSE") return false;
+      if (command === "BODY" || command === "DASH") {
+        soundEngine.play("REEF_BOUNCE", 0.4);
+        return true;
+      }
+    }
     if (command === "BODY") {
       this.toggle();
       return true;
@@ -575,6 +645,7 @@ export class BodyView {
     let best: Thing | null = null;
     let bestDistance = 78 * this.unit;
     for (const t of this.getThings()) {
+      if (!this.isLessonTarget(t)) continue;
       const d = Math.hypot(t.x - this.pointer.x, t.y - this.pointer.y);
       if (d >= bestDistance || (t.kind === "heap" && d > 38 * this.unit)) continue;
       [best, bestDistance] = [t, d];
@@ -584,7 +655,9 @@ export class BodyView {
 
   pointerMove(x: number, y: number): void {
     this.pointer = { x, y };
-    if (!this.drag && !this.isHolding) this.focusOn(this.pick() ?? this.keepOpen());
+    if (this.drag || this.isHolding) return;
+    const picked = this.pick();
+    if (picked || this.lesson.length === 0) this.focusOn(picked ?? this.keepOpen());
   }
 
   /** The way from an organ to its bud must not close it. */
@@ -598,6 +671,7 @@ export class BodyView {
   pointerDown(x: number, y: number): void {
     this.pointer = { x, y };
     const thing = this.pick();
+    if (!thing && this.lesson.length > 0) return;
     this.focusOn(thing);
     if (!thing) return;
     if (thing.kind === "organ" && thing.isOwned && !this.isPulledBack) {
@@ -623,7 +697,7 @@ export class BodyView {
   }
 
   wheel(deltaY: number): void {
-    if (this.time - this.wheelAt < 0.3) return;
+    if (this.lesson.length > 0 || this.time - this.wheelAt < 0.3) return;
     this.wheelAt = this.time;
     if (deltaY > 0) {
       if (this.isInside) this.dive(false);
@@ -653,6 +727,7 @@ export class BodyView {
       const now = this.shown > 0 ? (this.reach[id] ?? target) : target;
       this.reach[id] = now + (target - now) * Math.min(1, dt * 7);
     }
+    if (this.isOpen) this.stepLesson();
     if (this.isOpen && this.isHolding) this.stepHold(dt);
   }
 

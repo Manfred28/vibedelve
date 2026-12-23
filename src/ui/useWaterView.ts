@@ -145,6 +145,8 @@ export function useWaterView(props: WaterViewProps, canOpenBody: () => boolean) 
           inside: getHint("INSIDE"),
           pullBack: getHint("PULL_BACK"),
           details: getKey("INSPECT"),
+          strike: getKey("INSIDE"),
+          close: getKey("BODY"),
         });
       }
       const fade = fadeRef.current;

@@ -1,7 +1,7 @@
-/** A headless hunter that plays the way to a boss: fights what wakes, dodges, rides the current, heals, enters. */
+/** A headless hunter that plays the way to a boss: fights what wakes, dodges, rides the current, enters. */
 import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
-import { getApproachPlan } from "../sim/levels/approach.ts";
+import { getApproachPlan, getNextGoal } from "../sim/levels/approach.ts";
 import { NavGrid, getDepth, isWallBetween } from "../sim/levels/geometry.ts";
 import type { ApproachKey, ApproachPlan } from "../sim/levels/types.ts";
 import { isCarried } from "../sim/physics.ts";
@@ -17,7 +17,7 @@ type Vec = { x: number; y: number };
 export interface ApproachTrialResult {
   reachedDen: boolean;
   sec: number;
-  /** Share of maximum health lost before the den, healing not counted. */
+  /** Share of maximum health lost before the den. */
   damageFrac: number;
   deaths: number;
   prizes: PrizeClaim[];
@@ -94,8 +94,7 @@ function playTick(snap: SimSnapshot, plan: ApproachPlan, nav: NavGrid, p: Creatu
     const close = dist < target.coreRadius + p.coreRadius + 24;
     move = close ? { x: 0, y: 0 } : nav.getDirection(p.x, p.y, goal.x, goal.y);
   } else {
-    const mended = (view.mending[p.id] ?? 0) >= 1;
-    const goal = mended ? { x: 0, y: 0 } : plan.still;
+    const goal = getNextGoal(plan, p);
     move = Math.hypot(goal.x - p.x, goal.y - p.y) < 40 ? { x: 0, y: 0 } : nav.getDirection(p.x, p.y, goal.x, goal.y);
   }
 

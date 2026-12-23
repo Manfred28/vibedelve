@@ -18,7 +18,7 @@ It has two ingredients, a **ground** to cross (a wave of escorts, or something e
 | Siphon Caldera | **Siege:** the boss fires at you from the first seconds, through the wave and until you stand beside it | Storming a gun | How do you get around a gun that keeps firing? | Be where its fire has just been. First along a wall of fire, then around the gun itself |
 | Voltaic Rift | **Pursuit:** no wave at all. A current carries you down a shaft full of wreckage with the boss behind you, then you turn and face it | Being hunted | How do you fight something that will not hold still? | You cannot hold still either. What does hold still is a trap, until it is the boss that does |
 
-Each ends in still water: once the boss has left, one full heal and a look into the den. Then the den closes behind you.
+Each ends in still water: once the boss has left, a calm look into the den. Nothing heals there. The den closes behind you, and that gives everyone full health.
 
 A new boss gets a new structure, or a good reason to share one.
 
@@ -57,11 +57,11 @@ The rules, all of them:
 |---|---|
 | The boss travels from one place to another | The clock stands still |
 | Two hunters far apart | The first to cross a line starts what the line starts, for both |
-| A hunter in still water before the boss has left | No heal. The boss cannot see them, and nothing done from there wounds it |
+| A hunter in still water before the boss has left | The boss cannot see them, and nothing done from there wounds it |
 | The boss has no target | It holds its facing and its rhythm |
 | How it fights here | Its aim locks at 30% of a tell and it turns again when recovery begins. Between two attacks it rests as long as in the den, unless the level says otherwise |
 | A boss would appear on top of a hunter | 0.7s of warning, then a push of 200px without damage |
-| Known ground | The camera does not lead; still water takes 1s instead of 4s |
+| Known ground | The camera does not lead |
 
 **How a new player learns it:** a part that can be wounded right now shines. When you hit it, it cracks loudly and stays cracked, and its material shows for 2s. Nothing else needs explaining.
 

@@ -11,7 +11,10 @@ import { REAL_BOSS_IDS } from "./bosses/registry.ts";
 import {
   NO_STAT_EFFECTS,
   addEssence,
+  canAfford,
+  canBuyLevel,
   countTiersCleared,
+  getCraftRecipe,
   getMaxLevels,
   getOrganCosts,
   getOpenLevels,
@@ -141,6 +144,27 @@ export function createDefaultProfile(): PlayerProfile {
 
 export function getActiveHunter(profile: PlayerProfile): HunterProfile {
   return profile.hunters[profile.activeBody];
+}
+
+/** Whether nothing was hunted yet, not even without success. */
+export function isNewPlayer(profile: PlayerProfile): boolean {
+  return Object.values(profile.hunters).every((h) => h.huntsCompleted === 0 && h.essence.unspent === 0);
+}
+
+export type GrowthLesson = "WEAPON" | "GLAND";
+
+/** What the player's first kill ever still has to teach: grow the starting weapon, then spend Essence. */
+export function getGrowthLessons(profile: PlayerProfile): GrowthLesson[] {
+  const hunter = getActiveHunter(profile);
+  const kills = Object.values(profile.hunters).reduce((sum, h) => sum + h.huntsCompleted, 0);
+  if (kills !== 1 || hunter.huntsCompleted !== 1) return [];
+  const { weapon } = STARTER_LOADOUTS[hunter.body];
+  const recipe = getCraftRecipe(weapon!, hunter.organs[weapon!]);
+  const lessons: GrowthLesson[] = [];
+  if (recipe?.step === "GROWN" && canAfford(hunter.materials, recipe)) lessons.push("WEAPON");
+  const stats = CLASS_STATS[hunter.body];
+  if (stats.every((s) => getStatLevel(hunter, s) === 0) && stats.some((s) => canBuyLevel(hunter, s))) lessons.push("GLAND");
+  return lessons;
 }
 
 /** Changes one hunter and leaves the other alone. */

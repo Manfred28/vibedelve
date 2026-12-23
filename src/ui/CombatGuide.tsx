@@ -93,7 +93,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
   {
     id: "approach",
     title: "The Way to the Boss",
-    summary: `You can fight or slip past what guards the way. The green still water before the boss heals you in ${sec(APPROACH_CONFIG.healTicks)}s, and nothing follows you in. In the Rift, a current carries you down: steer sideways.`,
+    summary: `You can fight or slip past what guards the way. Nothing heals you on the way, but entering the boss's den gives you full health, and nothing follows you in. In the Rift, a current carries you down: steer sideways.`,
     lookFor: `A named health bar is an elite. Plated: hit its back. Volatile: leave the circle when it dies. Splitting: two small ones come out. Relentless: it attacks twice, then rests longer. Linked: ${ELITE_CONFIG.linkedCount} share one health bar.`,
     howToUse:
       "Elites and glimmers always pay materials, and you keep them even if you die later. Hanging lamps swing. A light that does not swing is a trap.",

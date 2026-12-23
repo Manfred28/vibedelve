@@ -164,7 +164,11 @@ export const ArenaView: React.FC<ArenaViewProps> = (props) => {
   const propsRef = useRef(props);
   propsRef.current = props;
   const carcassRef = useRef<Carcass | null>(null);
-  const view = useWaterView(props, () => carcassRef.current !== null && !view.isLeaving());
+  // The first growth starts by itself, once everything is out of the carcass
+  const view = useWaterView(
+    props,
+    () => carcassRef.current !== null && !view.isLeaving() && (carcassRef.current.isOpen || !props.bodyView.isLessonDue())
+  );
 
   useEffect(() => {
     const { bossId, difficulty, runSeed, approach, blueprint, modifiers, coopSession, bodyView, pendingRef } = propsRef.current;
@@ -273,6 +277,7 @@ export const ArenaView: React.FC<ArenaViewProps> = (props) => {
           soundEngine.play(event === "OPENED" ? "WAVE_CLEAR" : "REEF_BOUNCE", 0.7);
         }
       }
+      if (carcass.isOpen && !bodyView.isOpen && bodyView.isLessonDue()) bodyView.startLesson();
       if (carcass.isOpen && carcass.isAtExit(me) && !bodyView.isOpen) {
         view.leave(() => propsRef.current.onGoHome({ victory: true, reachedBoss: true }));
       }
@@ -353,7 +358,7 @@ export const ArenaView: React.FC<ArenaViewProps> = (props) => {
         readout.draw(ctx, snap, { width, height, camera, localId, isInspecting, getHint: view.getHint, getKey: view.getKey });
         const scale = getEffectiveWorldScale(width, height, snap.arenaRadius, false, camera);
         const toScreen = (x: number, y: number): [number, number] => [width / 2 + (x - camera.x) * scale, height / 2 + (y - camera.y) * scale];
-        if (carcass) drawCarcassWords(ctx, carcass, bodyView.isFresh && bodyView.hasNews() ? view.getKey("BODY") : null, me, toScreen);
+        if (carcass) drawCarcassWords(ctx, carcass, bodyView.isFresh && bodyView.hasNews() && !bodyView.isLessonDue() ? view.getKey("BODY") : null, me, toScreen);
         else drawWayWords(ctx, snap, me, (now - start) / 1000, width, height, toScreen);
       }
       view.endFrame(canvas, me, dt);

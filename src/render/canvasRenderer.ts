@@ -19,7 +19,7 @@ import type {
 } from "../sim/types.ts";
 import { drawAbyssalAnglerBoss, drawLooseLamp } from "./bosses/abyssalAngler.ts";
 import { drawCarapaceTyrantBoss } from "./bosses/carapaceTyrant.ts";
-import { getApproachPlan } from "../sim/levels/approach.ts";
+import { getApproachPlan, getNextGoal } from "../sim/levels/approach.ts";
 import { isCarried } from "../sim/physics.ts";
 import {
   CURRENT_CAMERA_LEAD_PX,
@@ -29,7 +29,6 @@ import {
   drawApproachWater,
   drawCurrent,
   getCableHazards,
-  getNextGoal,
 } from "./approachStage.ts";
 import { drawHollowCantorBoss } from "./bosses/hollowCantor.ts";
 import { drawBell, drawHeardFigure, drawRingingWater, drawSoundThread } from "./hearing.ts";
@@ -307,7 +306,7 @@ export function renderArenaSnapshot(
     const halfW = width / scale / 2 + 80;
     const halfH = height / scale / 2 + 80;
     const view = { left: camera.x - halfW, right: camera.x + halfW, top: camera.y - halfH, bottom: camera.y + halfH };
-    drawApproachWater(ctx, plan, snapshot.mapId, view, timeSec);
+    drawApproachWater(ctx, plan, snapshot.mapId, view);
     if (mapSpec?.scenery && view.right > -snapshot.arenaRadius) {
       ctx.save();
       ctx.beginPath();
@@ -2900,8 +2899,8 @@ function drawOffscreenPointers(
   const plan = approach && getApproachPlan(snapshot.mapId, snapshot.difficulty, approach.key);
   const local = snapshot.creatures.find((c) => (localCreatureId !== undefined ? c.id === localCreatureId : c.isPlayer));
   if (approach && plan && local) {
-    const goal = getNextGoal(plan, approach, local.id);
-    drawChevron(goal.x, goal.y, goal.color, true, false);
+    const goal = getNextGoal(plan, local);
+    drawChevron(goal.x, goal.y, "#f97316", true, false);
   }
   for (let i = 0; i < snapshot.creatures.length; i++) {
     const c = snapshot.creatures[i];
