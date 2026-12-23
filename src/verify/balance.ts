@@ -17,8 +17,8 @@ const TUNING_SEEDS = [9501, 9517, 9533, 9551, 9577, 9593, 9611, 9629, 9647, 9661
 const HOLDOUT_SEEDS = [81013, 81197, 81373, 81551, 81727, 81919, 82103, 82279, 82469, 82657];
 /** A parked Bastion wins some fights by luck, so ten seeds cannot tell 10% from 30%. */
 const PARKED_SEEDS = [...TUNING_SEEDS, ...Array.from({ length: 30 }, (_, i) => 9679 + i * 18)];
-/** Close to its limit by nature, and ten seeds cannot tell 80% from 60%. */
-const FORTRESS_SEEDS = [...TUNING_SEEDS, ...Array.from({ length: 10 }, (_, i) => 9679 + i * 18)];
+/** For limits that ten seeds cannot judge: 80% of wins from 60%, or a move's share of the picks to 10 points. */
+const TWENTY_SEEDS = [...TUNING_SEEDS, ...Array.from({ length: 10 }, (_, i) => 9679 + i * 18)];
 const MAX_PARKED_WIN_SHARE = 0.2;
 const REALISTIC_DELAY_TICKS = 15; // 250ms
 
@@ -50,10 +50,10 @@ interface Cell {
 
 /**
  * How long the boss phase may take. The aim is about 60s on Normal (75s on the first boss, in starter gear)
- * and 120-150s above it, averaged over both classes at the gear expected for the tier. One class alone may
- * be further off, but never by more than this.
+ * and 70-100s above it, averaged over both classes at the gear expected for the tier. Hard and Nightmare are
+ * still longer until their retune, so their upper limit is too. Upgrades may shorten a fight down to the aim.
  */
-const BOSS_SEC = { NORMAL: [45, 100], HARD: [100, 180], NIGHTMARE: [100, 180] } as const satisfies Record<BossDifficulty, readonly [number, number]>;
+const BOSS_SEC = { NORMAL: [45, 100], HARD: [70, 180], NIGHTMARE: [70, 180] } as const satisfies Record<BossDifficulty, readonly [number, number]>;
 
 /** Tiers rebuilt for V2. The rest is report-only. */
 const TUNED_TIERS: ReadonlyArray<{
@@ -100,13 +100,14 @@ function buildCells(): Cell[] {
     const base = { bossId, difficulty, gear, maxSec: MAX_FIGHT_SEC[difficulty] };
     for (const [set, seeds] of [["tuning", TUNING_SEEDS], ["holdout", HOLDOUT_SEEDS]] as const) {
       for (const [bot, delay] of [["realistic", REALISTIC_DELAY_TICKS], ["expert", 0]] as const) {
+        const isLong = set === "tuning" && delay > 0;
         for (const body of CLASSES) {
           cells.push({
             label: `${bossId} ${difficulty} ${body} ${bot} (${set})`,
             params: { ...base, mode: "SOLO", body, realisticDelayTicks: delay },
-            seeds,
+            seeds: isLong ? TWENTY_SEEDS : seeds,
             // Holdout gets one win and 5 points of pick share as slack for ten-seed noise. Experts may finish early.
-            gate: { minWins: set === "holdout" ? 6 : 7, bossSec: delay > 0 ? BOSS_SEC[difficulty] : undefined, maxPickShare: delay > 0 ? MAX_PICK_SHARE + (set === "holdout" ? 0.05 : 0) : undefined, maxStillShare: delay > 0 ? maxStillShare : undefined },
+            gate: { minWins: set === "holdout" ? 6 : isLong ? 14 : 7, bossSec: delay > 0 ? BOSS_SEC[difficulty] : undefined, maxPickShare: delay > 0 ? MAX_PICK_SHARE + (set === "holdout" ? 0.05 : 0) : undefined, maxStillShare: delay > 0 ? maxStillShare : undefined },
           });
         }
       }
@@ -185,8 +186,8 @@ function buildCells(): Cell[] {
           maxSec: MAX_FIGHT_SEC.NIGHTMARE,
           realisticDelayTicks: REALISTIC_DELAY_TICKS,
         },
-        seeds: FORTRESS_SEEDS,
-        gate: { minWins: FORTRESS_SEEDS.length * 0.7 },
+        seeds: TWENTY_SEEDS,
+        gate: { minWins: TWENTY_SEEDS.length * 0.7 },
       });
     });
   }

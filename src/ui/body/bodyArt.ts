@@ -1,6 +1,7 @@
 /** Small pictures the body view is made of: organs, glyphs, growth marks and light. */
 import { ALL_CORE_BODY_PLAN_IDS, CORE_BODY_PLANS, ORGAN_SPECS } from "../../config.ts";
 import { drawMountedOrgan } from "../../render/canvasRenderer.ts";
+import type { OrganStep } from "../../render/organForms.ts";
 import { buildSlotNode } from "../../sim/loadout.ts";
 import { createCreatureEntity } from "../../sim/physics.ts";
 import type { SkillNodeId } from "../../sim/skills.ts";
@@ -64,16 +65,25 @@ interface Sprite {
 }
 const sprites = new Map<string, Sprite>();
 
+/** Later steps are drawn smaller to fit, but still larger than the step before. */
+const SPRITE_SCALE: Record<OrganStep, number> = { FORM_1: 5, GROWN: 4.6, FORM_2: 3.9, FORM_3: 3.3 };
+const SPRITE_SHIFT_X: Partial<Record<OrganId, Partial<Record<OrganStep, number>>>> = {
+  BONE_SPIKE: { FORM_2: -22, FORM_3: -40 },
+  PINCER_GAUNTLET: { FORM_2: -20, FORM_3: -16 },
+  JET_FLAGELLA: { GROWN: 14, FORM_2: 20, FORM_3: 26 },
+};
+
 /** One organ by itself. A shadow is what you have not built. */
 export function getOrganSprite(
   organ: OrganId,
   isShadow: boolean,
   item: Pick<OwnedOrgan, "rank" | "isApex"> | undefined,
-  time: number
+  time: number,
+  step: OrganStep = "FORM_1"
 ): HTMLCanvasElement {
   const rank = item?.rank ?? 1;
   const isApex = Boolean(item?.isApex);
-  const key = `${organ}:${isShadow}:${rank}:${isApex}`;
+  const key = `${organ}:${isShadow}:${rank}:${isApex}:${step}`;
   let sprite = sprites.get(key);
   if (!sprite) {
     const canvas = document.createElement("canvas");
@@ -89,9 +99,12 @@ export function getOrganSprite(
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = "source-over";
   ctx.clearRect(0, 0, SPRITE_PX, SPRITE_PX);
-  ctx.setTransform(5, 0, 0, 5, SPRITE_PX / 2, SPRITE_PX / 2);
+  const scale = SPRITE_SCALE[step];
+  ctx.setTransform(scale, 0, 0, scale, SPRITE_PX / 2, SPRITE_PX / 2);
+  // A long organ sits further back in its picture, so that its tip still fits
+  ctx.translate(SPRITE_SHIFT_X[organ]?.[step] ?? 0, 0);
   ctx.save();
-  drawMountedOrgan(ctx, carrier, carrier.organs[0], 0, time);
+  drawMountedOrgan(ctx, carrier, carrier.organs[0], 0, time, step);
   ctx.restore();
   if (isShadow) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);

@@ -25,6 +25,7 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-23 | Harder tiers | "can last SOMEWHAT longer, but maybe 2 mins is too long" |
 | 2026-12-23 | Co-op | It should not "feel limiting": two players who start together progress together |
 | 2026-12-23 | Organ upgrades | Three forms (A) "is fine, but there should be an upgrade available on normal", and the first boss kill should pay for upgrading the starting weapon: "a smaller but visible boost" |
+| 2026-12-23 | Difficulty | "we can ease the game difficulty a bit, particularly if its a result of upgrades". So an upgrade that shortens a fight is not taken back by a stronger boss |
 
 ## Decided while you were away
 

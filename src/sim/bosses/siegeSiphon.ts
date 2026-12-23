@@ -48,7 +48,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   color: "#ef4444",
   mapId: "SIPHON_CALDERA",
   maxHp: 1745,
-  difficultyHpMultOverride: { HARD: 3.2, NIGHTMARE: 4.2 },
+  difficultyHpMultOverride: { HARD: 3.2, NIGHTMARE: 3.8 },
   coreRadius: 70,
   moveSpeed: 0, // It prowls instead
   prowl: { radiusPx: 310, speed: 95, turnRateRad: 2.4, phase2Mult: 1.15, recoveryMult: 0, reverseTicks: [150, 300] },

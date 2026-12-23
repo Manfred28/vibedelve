@@ -493,7 +493,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       id: "submerged",
       name: "Submerged",
       hint: "It dives while elites attack. Kill them, or bait it into a rock, to bring it up.",
-      hpMult: { NORMAL: 0.85, HARD: 0.94, NIGHTMARE: 0.94 },
+      hpMult: { NORMAL: 0.85, HARD: 0.94, NIGHTMARE: 0.78 },
       // By health, not by the clock, so that it comes halfway through on every tier
       starts: { atHpFrac: 0.5 },
       form: {
@@ -504,7 +504,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
           guard: null,
           submergedDamageMult: 0.65,
           strings: [],
-          idlePauseTicks: 80,
+          idlePauseTicks: 110,
           skitter: { speed: 300, turnRateRad: 3, phase2Mult: 1, circle: { speed: 210, withinPx: 420 } },
           withoutMoves: [
             "carapace_claw_sweep",
@@ -527,7 +527,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
           },
         },
       },
-      elites: { kind: "REEF_SCUTTLER", count: 2, hpMult: 0.75, affixes: ["PLATED", "SPLITTING", "RELENTLESS"] },
+      elites: { kind: "REEF_SCUTTLER", count: 2, hpMult: 0.6, affixes: ["PLATED", "SPLITTING", "RELENTLESS"] },
     },
     {
       id: "cast_off",

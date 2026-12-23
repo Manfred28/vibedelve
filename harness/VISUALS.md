@@ -40,6 +40,7 @@ First look by Claude in December 2026: the first moves on each boss sheet, three
 | Rank 2 and 3 in a fight | **1** | A thin grey or blue ring, and a slightly larger organ |
 | Apex in a fight | **1** | A golden ring |
 | Item level in a fight | **0** | Not visible at all |
+| Grown, Form II and Form III of Bone Spike, Pincer Gauntlet, Volatile Blister, Jet Flagella | **Built, not in use, not scored** | Waits for the designer. No rule knows the steps, so the game still draws Form I. See them with `?organSheet=steps`, `states`, `worn` or `blind`. Art is in `src/render/organForms.ts` |
 | **Arenas** | | |
 | Molting den, crater, Rift, Belfry, Gyre | 2 to 3 | Each has its own floor and its own objects |
 | The way to the boss | 2 | Plain walls and round rocks |

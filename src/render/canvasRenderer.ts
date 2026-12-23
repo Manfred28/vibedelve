@@ -58,12 +58,22 @@ import {
   drawImplant,
   drawInkDecoy,
   drawOpenCuts,
-  drawPincerGauntlet,
   drawRazorFins,
   drawReadyGlow,
   drawReelMarks,
   drawUnstoppableBody,
 } from "./arsenalArt.ts";
+import {
+  drawBlister,
+  drawBlisterBud,
+  drawBoneSpike,
+  drawJetFlagella,
+  drawPincerGauntlet,
+  getOutward,
+  getStepSize,
+  type OrganStep,
+  type OrganSteps,
+} from "./organForms.ts";
 import { TELEGRAPH_STYLES } from "../sim/telegraphStyle.ts";
 import { HAZARD_EDGE_COLOR } from "../sim/telegraphStyle.ts";
 import { drawBossTelegraphs, drawParryWindowFlash, drawSlamMark } from "./telegraphs.ts";
@@ -89,6 +99,8 @@ export interface RenderOptions {
   drawPlace?: (ctx: CanvasRenderingContext2D) => void;
   /** Drawn on the floor, below every creature. */
   drawBelow?: (ctx: CanvasRenderingContext2D) => void;
+  /** Upgrade steps to draw the hunters' organs in. Only the review sheet sets it: no rule knows steps yet. */
+  organSteps?: OrganSteps;
 }
 
 /**
@@ -399,10 +411,10 @@ export function renderArenaSnapshot(
     if (c.downed) {
       drawDownedReviveRing(ctx, c, timeSec);
     }
-    drawCreature(ctx, c, timeSec, isTestDrive || Boolean(opts.hideHpBars), isLocal, isAlly);
+    drawCreature(ctx, c, timeSec, isTestDrive || Boolean(opts.hideHpBars), isLocal, isAlly, opts.organSteps);
   }
 
-  for (const implant of snapshot.implants) drawImplant(ctx, implant, timeSec);
+  for (const implant of snapshot.implants) drawImplant(ctx, implant, timeSec, opts.organSteps?.VOLATILE_BLISTER);
   if (approach) drawPackBars(ctx, snapshot.creatures);
 
   // 7a. Attackers whose hit can be parried right now
@@ -1333,7 +1345,8 @@ export function drawCreature(
   timeSec: number,
   hideHpBar: boolean,
   isLocal = creature.isPlayer,
-  isAlly = false
+  isAlly = false,
+  organSteps: OrganSteps = {}
 ): void {
   ctx.save();
 
@@ -1623,7 +1636,8 @@ export function drawCreature(
       creature,
       org,
       i,
-      timeSec
+      timeSec,
+      organSteps[org.node.organId]
     );
   }
 
@@ -2136,36 +2150,27 @@ export function drawMountedOrgan(
   creature: CreatureEntity,
   organ: MountedOrganState,
   index: number,
-  timeSec: number
+  timeSec: number,
+  step: OrganStep = "FORM_1"
 ): void {
   const spec = ORGAN_SPECS[organ.node.organId];
   const isFlashing = organ.flashTicks > 0;
   // A planted Blister leaves an empty socket, in which the next one grows
   const isRegrowing = organ.node.organId === "VOLATILE_BLISTER" && organ.cooldownTicks > 0;
-  const r = organ.radius;
+  const size = getStepSize(organ.node.organId, step);
+  const outward = getOutward(creature, organ);
+  const r = organ.radius * size.ring;
   const isCoolingDown =
     organ.cooldownTicks > 0 && organ.maxCooldownTicks >= 20;
 
   ctx.save();
   ctx.translate(organ.worldX, organ.worldY);
   ctx.rotate(organ.worldAngle);
+  if (size.outPx > 0) ctx.translate(outward.x * size.outPx, outward.y * size.outPx);
 
   if (isRegrowing) {
     const progress = 1 - organ.cooldownTicks / Math.max(1, organ.maxCooldownTicks);
-    const budR = r * (0.42 + progress * 0.48);
-    const budGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, budR);
-    budGrad.addColorStop(0, "rgba(254, 202, 202, 0.35)");
-    budGrad.addColorStop(1, "rgba(239, 68, 68, 0.14)");
-    ctx.fillStyle = budGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, budR, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = "rgba(248, 113, 113, 0.8)";
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.82, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
-    ctx.stroke();
+    drawBlisterBud(ctx, progress, step, r, outward);
     ctx.restore();
     return;
   }
@@ -2197,12 +2202,13 @@ export function drawMountedOrgan(
   }
 
   if (spec.slot === "ABILITY" && organ.cooldownTicks === 0 && (organ.node.organId !== "VOLTAIC_NODE" || (organ.charge ?? 0) >= 100)) {
-    drawReadyGlow(ctx, r, hexToRgb(spec.accentColor), timeSec);
+    // The glow grows less than the organ, so that it never washes over a warning
+    drawReadyGlow(ctx, Math.min(r, organ.radius * 1.6), hexToRgb(spec.accentColor), timeSec);
   }
 
   switch (organ.node.organId) {
     case "PINCER_GAUNTLET":
-      drawPincerGauntlet(ctx, organ, timeSec);
+      drawPincerGauntlet(ctx, organ, timeSec, step, r);
       break;
 
     case "RAZOR_FINS":
@@ -2210,130 +2216,14 @@ export function drawMountedOrgan(
       break;
 
     case "JET_FLAGELLA": {
-      // Translucent siphon bell + 3 layered animated undulating cilia strands
-      const thrustActive =
-        Math.abs(creature.lastThrottle) > 0.08 || creature.dashActiveTicks > 0 || isFlashing;
-      const freq = thrustActive ? 25 : 9;
-      const amp = thrustActive ? 7.4 : 3.2;
-
-      // 3 tapered waving flagella ribbons (outer pair + delicate glowing central filament)
-      ctx.lineCap = "round";
-      const strands = [
-        { y: -4.4, width: thrustActive ? 2.8 : 2.0, len: 4.4, col: isFlashing ? "#ffffff" : "#38bdf8", phase: 0 },
-        { y: 0, width: thrustActive ? 2.1 : 1.4, len: 5.0, col: isFlashing ? "#ffffff" : "#bae6fd", phase: 1.4 },
-        { y: 4.4, width: thrustActive ? 2.8 : 2.0, len: 4.4, col: isFlashing ? "#ffffff" : "#38bdf8", phase: 2.8 },
-      ];
-      for (const st of strands) {
-        ctx.strokeStyle = st.col;
-        ctx.lineWidth = st.width;
-        ctx.beginPath();
-        ctx.moveTo(3, st.y);
-        for (let s = 1; s <= 6; s++) {
-          const sx = 3 + s * st.len;
-          const sy =
-            st.y + Math.sin(timeSec * freq - s * 0.92 + index + st.phase) * amp * (s / 6);
-          ctx.lineTo(sx, sy);
-        }
-        ctx.stroke();
-      }
-
-      // Peristaltic pressurized propulsion bell
-      const squeeze = thrustActive ? 1 + Math.sin(timeSec * 28 + index) * 0.08 : 1;
-      const bellGrad = ctx.createLinearGradient(-7, -9, 7, 9);
-      bellGrad.addColorStop(0, isFlashing ? "#f0f9ff" : "#075985");
-      bellGrad.addColorStop(0.55, isFlashing ? "#bae6fd" : "#0c4a6e");
-      bellGrad.addColorStop(1, "#082f49");
-      ctx.fillStyle = bellGrad;
-      ctx.strokeStyle = thrustActive ? "#7dd3fc" : "#38bdf8";
-      ctx.lineWidth = 1.9;
-      ctx.beginPath();
-      ctx.moveTo(-7, -6.2 * squeeze);
-      ctx.quadraticCurveTo(0, -8.8 * squeeze, 7, -9.4);
-      ctx.quadraticCurveTo(9, 0, 7, 9.4);
-      ctx.quadraticCurveTo(0, 8.8 * squeeze, -7, 6.2 * squeeze);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Glowing internal siphon intake band
-      ctx.strokeStyle = thrustActive ? "#e0f2fe" : "rgba(125, 211, 252, 0.55)";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(1.5, -5.8);
-      ctx.quadraticCurveTo(3.2, 0, 1.5, 5.8);
-      ctx.stroke();
+      const isThrusting = Math.abs(creature.lastThrottle) > 0.08 || creature.dashActiveTicks > 0 || isFlashing;
+      drawJetFlagella(ctx, isThrusting, isFlashing, index, timeSec, step, outward);
       break;
     }
 
-    case "BONE_SPIKE": {
-      // Fluted ivory predator lance with ossified root cuff
-      const idleBreath = 1 + Math.sin(timeSec * 5 + index) * 0.03;
-      ctx.scale(idleBreath, 1);
-
-      // Drawn back while it charges, then shot forward
-      const charge = (organ.charge ?? 0) / 100;
-      const sinceThrust = SIM_CONFIG.spikeThrustCooldownTicks - organ.actionTicks;
-      const isThrusting = organ.actionTicks > 0 && sinceThrust < SIM_CONFIG.spikeThrustAnimTicks;
-      if (isThrusting) {
-        ctx.translate(20 * (1 - sinceThrust / SIM_CONFIG.spikeThrustAnimTicks), 0);
-        ctx.scale(1.25, 1);
-      } else if (charge > 0) {
-        const tremble = charge >= 1 ? Math.sin(timeSec * 60) * 0.9 : 0;
-        ctx.translate(-9 * charge, tremble);
-        ctx.strokeStyle = charge >= 1 ? "#ffffff" : "rgba(103, 232, 249, 0.75)";
-        ctx.lineWidth = charge >= 1 ? 3.5 : 2.2;
-        ctx.beginPath();
-        ctx.arc(2, 0, r * 1.5, -Math.PI * charge, Math.PI * charge);
-        ctx.stroke();
-      }
-
-      // Ossified cartilage socket cuff
-      ctx.fillStyle = "#334155";
-      ctx.strokeStyle = "#64748b";
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.arc(-4, 0, r * 0.72, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Enamel ivory serrated lance blade
-      const bladeGrad = ctx.createLinearGradient(-6, -8, 23, 8);
-      if (isFlashing) {
-        bladeGrad.addColorStop(0, "#ffedd5");
-        bladeGrad.addColorStop(1, "#ffffff");
-      } else {
-        bladeGrad.addColorStop(0, "#cbd5e1");
-        bladeGrad.addColorStop(0.45, "#f8fafc");
-        bladeGrad.addColorStop(1, "#e2e8f0");
-      }
-      ctx.fillStyle = bladeGrad;
-      ctx.strokeStyle = "#64748b";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-6, -7.8);
-      ctx.lineTo(3, -6.5);
-      ctx.lineTo(6, -4.6);
-      ctx.lineTo(10, -5.2);
-      ctx.lineTo(23.5, 0);
-      ctx.lineTo(10, 5.2);
-      ctx.lineTo(6, 4.6);
-      ctx.lineTo(3, 6.5);
-      ctx.lineTo(-6, 7.8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Center specular fuller ridge
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 1.5;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(-2, 0);
-      ctx.lineTo(19.5, 0);
-      ctx.stroke();
-
+    case "BONE_SPIKE":
+      drawBoneSpike(ctx, organ, index, timeSec, step, r);
       break;
-    }
 
     case "BUMPER_SAC": {
       // Translucent amber hydrostatic bladder with inner suspended pressure nuclei & wet gloss
@@ -2554,46 +2444,9 @@ export function drawMountedOrgan(
       break;
     }
 
-    case "VOLATILE_BLISTER": {
-      // Translucent ruby plasma sac with swirling magma core & pulsing branched capillary veins
-      const pulse = 1 + Math.sin(timeSec * 9.5 + index) * 0.1;
-      const br = r * pulse;
-
-      const grad = ctx.createRadialGradient(0, -2, 2, 1, 0, br);
-      grad.addColorStop(0, "#ffedd5");
-      grad.addColorStop(0.32, "#fb923c");
-      grad.addColorStop(0.65, "#dc2626");
-      grad.addColorStop(1, "#7f1d1d");
-
-      ctx.fillStyle = grad;
-      ctx.strokeStyle = "#fca5a5";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(1, 0, br, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Pulsing branched plasma veins
-      ctx.strokeStyle = "rgba(254, 215, 170, 0.82)";
-      ctx.lineWidth = 1.3;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(-5, -5);
-      ctx.lineTo(1.5, 0);
-      ctx.lineTo(8, -3.5);
-      ctx.moveTo(1.5, 0);
-      ctx.lineTo(5.5, 6.5);
-      ctx.moveTo(1.5, 0);
-      ctx.lineTo(-4.5, 4.5);
-      ctx.stroke();
-
-      // Glossy top-left wet reflection
-      ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
-      ctx.beginPath();
-      ctx.ellipse(-2.5, -br * 0.38, br * 0.3, br * 0.15, -0.4, 0, Math.PI * 2);
-      ctx.fill();
+    case "VOLATILE_BLISTER":
+      drawBlister(ctx, index, timeSec, step, r, outward);
       break;
-    }
 
     case "CHITIN_PLATE": {
       // LARGE Chitin Bulwark (r: 20) — overlapping layered abyssal carapace plates + riveted ridge + sheen

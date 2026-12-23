@@ -1,7 +1,8 @@
-/** Art for docs/WEAPON_DESIGN.md and docs/ABILITY_DESIGN.md: marks weapons and abilities leave in the world, and the two newest weapons. */
+/** Art for docs/WEAPON_DESIGN.md and docs/ABILITY_DESIGN.md: marks weapons and abilities leave in the world, and the Razor Fins. */
 import { SIM_CONFIG } from "../config.ts";
 import { getBlisterSize } from "../sim/abilityEffects.ts";
 import type { BlisterImplant, BossRuntimeState, CreatureEntity, InkDecoy, MountedOrganState, SimSnapshot } from "../sim/types.ts";
+import { drawPlantedSac, type OrganStep } from "./organForms.ts";
 import { drawCracks } from "./telegraphs.ts";
 
 const TAU = Math.PI * 2;
@@ -83,7 +84,7 @@ function line(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number,
 }
 
 /** A planted blister. Its size says how much the burst will do, and it beats faster as the fuse runs out. */
-export function drawImplant(ctx: CanvasRenderingContext2D, implant: BlisterImplant, timeSec: number): void {
+export function drawImplant(ctx: CanvasRenderingContext2D, implant: BlisterImplant, timeSec: number, step: OrganStep = "FORM_1"): void {
   const size = getBlisterSize(implant.fed);
   const urgency = 1 - Math.min(1, implant.fuseTicks / SIM_CONFIG.blisterFuseTicks);
   const beat = 1 + Math.sin(timeSec * (7 + urgency * 26)) * (0.05 + urgency * 0.08);
@@ -97,29 +98,12 @@ export function drawImplant(ctx: CanvasRenderingContext2D, implant: BlisterImpla
   ctx.beginPath();
   ctx.arc(0, 0, r * 1.9, 0, TAU);
   ctx.fill();
-  const skin = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r);
-  skin.addColorStop(0, size === 2 ? "#fff1f2" : "#fecaca");
-  skin.addColorStop(0.45, "#ef4444");
-  skin.addColorStop(1, "#7f1d1d");
-  ctx.fillStyle = skin;
-  ctx.strokeStyle = "#2b0808";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, TAU);
-  ctx.fill();
-  ctx.stroke();
-  // Veins: one more for each size
-  ctx.strokeStyle = "rgba(255, 237, 213, 0.75)";
-  ctx.lineWidth = 2;
-  for (let i = 0; i <= size + 1; i++) {
-    const a = 0.6 + (i / (size + 2)) * TAU;
-    line(ctx, Math.cos(a) * r * 0.25, Math.sin(a) * r * 0.25, Math.cos(a + 0.25) * r * 0.8, Math.sin(a + 0.25) * r * 0.8);
-  }
+  const fuseRadius = drawPlantedSac(ctx, r, size, timeSec, step);
   // How long until it bursts
   ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
   ctx.lineWidth = 3.4;
   ctx.beginPath();
-  ctx.arc(0, 0, r + 7, -Math.PI / 2, -Math.PI / 2 + (1 - urgency) * TAU);
+  ctx.arc(0, 0, fuseRadius, -Math.PI / 2, -Math.PI / 2 + (1 - urgency) * TAU);
   ctx.stroke();
   ctx.restore();
 }
@@ -175,49 +159,6 @@ export function drawReadyGlow(ctx: CanvasRenderingContext2D, r: number, rgb: str
   ctx.beginPath();
   ctx.arc(0, 0, r * 1.75, 0, TAU);
   ctx.fill();
-}
-
-/** Two short claws on a thick arm. They shoot out on a jab, and glow a segment for each Pressure. */
-export function drawPincerGauntlet(ctx: CanvasRenderingContext2D, organ: MountedOrganState, timeSec: number): void {
-  const r = organ.radius;
-  const isJabbing = organ.flashTicks > 0;
-  const pressure = Math.round(((organ.charge ?? 0) / 100) * SIM_CONFIG.jabMaxPressure);
-  const isFull = pressure >= SIM_CONFIG.jabMaxPressure;
-  ctx.save();
-  ctx.translate(isJabbing ? organ.flashTicks * 1.6 : 0, 0);
-  ctx.lineJoin = "round";
-  // The arm
-  ctx.fillStyle = "#7c2d12";
-  ctx.strokeStyle = "#431407";
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.roundRect(-r * 1.1, -r * 0.62, r * 1.5, r * 1.24, r * 0.4);
-  ctx.fill();
-  ctx.stroke();
-  // The claws: open at rest, shut on a jab
-  const gape = isJabbing ? 0.06 : 0.3 + Math.sin(timeSec * 3) * 0.04;
-  for (const side of [-1, 1]) {
-    ctx.save();
-    ctx.translate(r * 0.2, side * r * 0.2);
-    ctx.rotate(side * gape);
-    ctx.fillStyle = isJabbing || isFull ? "#fed7aa" : "#ea580c";
-    ctx.strokeStyle = "#431407";
-    ctx.beginPath();
-    ctx.moveTo(0, side * r * 0.75);
-    ctx.quadraticCurveTo(r * 1.2, side * r * 0.95, r * 1.65, side * r * 0.05);
-    ctx.quadraticCurveTo(r * 0.9, side * r * 0.35, 0, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-  }
-  for (let i = 0; i < SIM_CONFIG.jabMaxPressure; i++) {
-    ctx.fillStyle = i < pressure ? "#ffffff" : "rgba(20, 8, 4, 0.75)";
-    ctx.beginPath();
-    ctx.arc(-r * 0.95 + i * r * 0.27, 0, r * 0.11, 0, TAU);
-    ctx.fill();
-  }
-  ctx.restore();
 }
 
 /** Blades swept back along both flanks. They swing out when spread. */

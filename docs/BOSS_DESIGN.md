@@ -144,7 +144,7 @@ Tells may shorten within the minimums, and numbers scale. Readability never drop
 | Nightmare | 120–150s | 70% or more; 50% or more at Entry gear; starting gear loses |
 
 - **Planned, not built: 60–80s on Normal and 70–100s above it, with expected gear.** Harder tiers should ask more, not last much longer. The table and `sim:balance` keep the old lengths until Hard and Nightmare are retuned with the new progression ([`PROGRESSION_DESIGN.md`](PROGRESSION_DESIGN.md)).
-- These are working values and may still be tuned. The length is the boss phase, averaged over both classes. `sim:balance` allows one class 45–100s on Normal and 100–180s above it. Normal is short: enough to see every move, not enough to overstay. Hard and Nightmare ask more in the same time as each other.
+- These are working values and may still be tuned. The length is the boss phase, averaged over both classes. `sim:balance` allows one class 45–100s on Normal and 70–180s above it. Normal is short: enough to see every move, not enough to overstay. Hard and Nightmare ask more in the same time as each other.
 - A short fight can be won by parrying from one spot. `difficultyDamageMult` on the boss raises its damage on that tier to stop it. Normal attacks of the crab and the Angler therefore cost 1.5 times their written share, more than the same attacks on Hard.
 - A named check that is a health bar (a vent) keeps its own HP when boss HP changes.
 - Soft enrage starts at twice the target. A boss file may replace it with its own enrage if it declares it.

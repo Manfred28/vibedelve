@@ -11,7 +11,6 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | Name | What and why | Kind | Wakes when | Passed over |
 |---|---|---|---|---|
 | `organ-upgrades` | Agreed: one visible upgrade per tier instead of ranks, levels and Apex. [`UPGRADE_DESIGN`](../docs/UPGRADE_DESIGN.md), "Agreed". Four organs first | Extend | The Essence stats are in: both change the same files | 0 |
-| `stats-balance` | `sim:balance` fails six cells since the Essence stats per class: fights just under 100s or over 180s, one modifier with too few wins, one move picked too often. List in [`TUNING_LOG`](../docs/TUNING_LOG.md), "Essence stats per class" | Fix | Now: the check must pass before a pull request. Either retune those bosses, or do it with `feeding`, which changes the length of every Hard and Nightmare fight | 0 |
 | `feeding` | Feed a boss Essence to open its next tier, and bosses that grow with it. Agreed: `PROGRESSION_DESIGN`, sections 2 and 3 | Extend | Now: the stats are built | 0 |
 | `bastion-feel` | Bastion "feels not great to play". Its weapons were redone since. Its basics (step, guard, speed) never had their own workshop | Fix | The designer has tried the new weapons | 0 |
 | `boss-modifiers` | Modifiers for the other bosses. Without them every repeat hunt is the same | Extend | The crab's modifiers were played and liked | 0 |

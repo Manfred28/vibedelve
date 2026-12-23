@@ -147,7 +147,7 @@ Each of these needs a feature card and a score in [`UI_DESIGN.md`](UI_DESIGN.md)
 
 1. **Player profiles and the scoring script,** and today's game scored with them. *Done.*
 2. **Split the save per hunter** and reset old saves. *Done.*
-3. **Stats,** until both classes reach their target. *Built; the measured lines pass, the judged ones are open. `sim:balance` still fails six cells, see `BACKLOG.md`.*
+3. **Stats,** until both classes reach their target. *Built; the measured lines pass, the judged ones are open. `sim:balance` passes.*
 4. **Ladder and feeding,** until the ladder reaches its target. `gearProfiles.ts` learns to feed and buy levels, and Hard and Nightmare are retuned to 70–100s. That is a rebalance of every boss: with clearly less health they need denser or harder attacks, or a parked Bastion wins. Abilities on 15–25s cooldowns will be used 3–6 times a fight instead of 5–9, so `ABILITY_DESIGN.md` needs another look too.
 5. **Growth of the bosses,** one at a time, each with its own review.
 
