@@ -459,6 +459,248 @@ export function drawIronPylon(ctx: CanvasRenderingContext2D, toy: ArenaToyEntity
   ctx.stroke();
 }
 
+interface RiftPaths {
+  ripples: Path2D;
+  fissure: Path2D;
+  plates: Path2D;
+  rivets: Path2D;
+  ribs: Path2D;
+  wall: Path2D;
+  ledges: Path2D;
+}
+
+const riftByRadius = new Map<number, RiftPaths>();
+/** The way the fissure runs across the floor. */
+const RIFT_ANGLE = -0.42;
+
+function getRiftPaths(arenaR: number): RiftPaths {
+  const cached = riftByRadius.get(arenaR);
+  if (cached) return cached;
+  const p: RiftPaths = {
+    ripples: new Path2D(), fissure: new Path2D(), plates: new Path2D(), rivets: new Path2D(),
+    ribs: new Path2D(), wall: new Path2D(), ledges: new Path2D(),
+  };
+  const [ax, ay] = [Math.cos(RIFT_ANGLE), Math.sin(RIFT_ANGLE)];
+  const at = (u: number, v: number): [number, number] => [ax * u - ay * v, ay * u + ax * v];
+  // Silt, combed by the current along the rift
+  for (let i = 0; i < 90; i++) {
+    const u = (hash(i) * 2 - 1) * arenaR;
+    const v = (hash(i + 100) * 2 - 1) * arenaR;
+    if (Math.abs(v) < 60) continue;
+    const len = 70 + hash(i + 200) * 150;
+    p.ripples.moveTo(...at(u, v));
+    p.ripples.bezierCurveTo(...at(u + len * 0.33, v + 9), ...at(u + len * 0.66, v - 9), ...at(u + len, v));
+  }
+  // The rift: one long jagged crack, open in the middle
+  const edge = (u: number, side: number): [number, number] => {
+    const open = 1 - Math.abs(u / arenaR) ** 1.5;
+    return at(u, Math.sin(u * 0.008) * 26 + side * (4 + open * 22 + (hash(u * 0.7 + side * 31) - 0.5) * 16));
+  };
+  for (let u = -arenaR; u <= arenaR; u += 34) (u === -arenaR ? p.fissure.moveTo(...edge(u, -1)) : p.fissure.lineTo(...edge(u, -1)));
+  for (let u = arenaR; u >= -arenaR; u -= 34) p.fissure.lineTo(...edge(u, 1));
+  p.fissure.closePath();
+  // What came down from the wreck: plating and the ribs of a hull, sunk into the silt
+  for (let i = 0; i < 13; i++) {
+    const a = hash(i + 500) * TAU;
+    const d = arenaR * (0.28 + hash(i + 520) * 0.6);
+    const [x, y] = [Math.cos(a) * d, Math.sin(a) * d];
+    const turn = hash(i + 540) * TAU;
+    const [w, h] = [34 + hash(i + 560) * 46, 22 + hash(i + 580) * 24];
+    const corner = (cx: number, cy: number): [number, number] => [x + Math.cos(turn) * cx - Math.sin(turn) * cy, y + Math.sin(turn) * cx + Math.cos(turn) * cy];
+    p.plates.moveTo(...corner(-w, -h));
+    p.plates.lineTo(...corner(w * 0.7, -h));
+    p.plates.lineTo(...corner(w, -h * 0.3));
+    p.plates.lineTo(...corner(w * 0.8, h));
+    p.plates.lineTo(...corner(-w, h * 0.8));
+    p.plates.closePath();
+    for (const f of [-0.7, -0.1, 0.5]) {
+      const [rx, ry] = corner(w * f, -h * 0.7);
+      p.rivets.rect(rx - 1.5, ry - 1.5, 3, 3);
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    const u = -arenaR * 0.62 + i * 92;
+    p.ribs.moveTo(...at(u, arenaR * 0.42));
+    p.ribs.quadraticCurveTo(...at(u + 40, arenaR * 0.6), ...at(u - 12, arenaR * 0.8));
+  }
+  // Cliffs
+  const count = 52;
+  for (let i = 0; i <= count; i++) {
+    const a = ((i % count) / count) * TAU;
+    const d = arenaR + 4 + (i % 2) * 24 + hash((i % count) + 900) * 16;
+    if (i === 0) p.wall.moveTo(Math.cos(a) * d, Math.sin(a) * d);
+    else p.wall.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+    p.ledges.moveTo(Math.cos(a) * d, Math.sin(a) * d);
+    p.ledges.lineTo(Math.cos(a + 0.03) * (arenaR + WALL_DEPTH), Math.sin(a + 0.03) * (arenaR + WALL_DEPTH));
+  }
+  p.wall.closePath();
+  p.wall.moveTo(arenaR + WALL_DEPTH, 0);
+  p.wall.arc(0, 0, arenaR + WALL_DEPTH, 0, TAU, true);
+  riftByRadius.set(arenaR, p);
+  return p;
+}
+
+/** The bottom of the trench: silt, a rift, and what came down from the wreck. The caller clips to the arena. */
+export function drawRiftFloor(ctx: CanvasRenderingContext2D, arenaR: number): void {
+  const p = getRiftPaths(arenaR);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(1, 2, 12, 0.5)";
+  ctx.lineWidth = 5;
+  ctx.stroke(p.ripples);
+  ctx.save();
+  ctx.translate(-2, -4);
+  ctx.strokeStyle = "rgba(160, 170, 220, 0.09)";
+  ctx.lineWidth = 2;
+  ctx.stroke(p.ripples);
+  ctx.restore();
+  ctx.strokeStyle = "rgba(1, 2, 12, 0.6)";
+  ctx.lineWidth = 17;
+  ctx.stroke(p.ribs);
+  ctx.strokeStyle = "rgba(150, 156, 190, 0.2)";
+  ctx.lineWidth = 8;
+  ctx.stroke(p.ribs);
+  ctx.fillStyle = "rgba(130, 138, 176, 0.13)";
+  ctx.fill(p.plates);
+  ctx.strokeStyle = "rgba(1, 2, 12, 0.6)";
+  ctx.lineWidth = 3;
+  ctx.stroke(p.plates);
+  ctx.fillStyle = "rgba(190, 196, 224, 0.3)";
+  ctx.fill(p.rivets);
+  ctx.fillStyle = "#02020a";
+  ctx.fill(p.fissure);
+  ctx.strokeStyle = "rgba(140, 146, 210, 0.24)";
+  ctx.lineWidth = 3;
+  ctx.stroke(p.fissure);
+  ctx.restore();
+}
+
+export function drawRiftWall(ctx: CanvasRenderingContext2D, arenaR: number): void {
+  const p = getRiftPaths(arenaR);
+  ctx.save();
+  const body = ctx.createRadialGradient(0, 0, arenaR, 0, 0, arenaR + WALL_DEPTH);
+  body.addColorStop(0, "#33365c");
+  body.addColorStop(0.35, "#1a1c38");
+  body.addColorStop(1, "#04040e");
+  ctx.fillStyle = body;
+  ctx.fill(p.wall);
+  ctx.strokeStyle = "rgba(3, 3, 14, 0.75)";
+  ctx.lineWidth = 6;
+  ctx.stroke(p.ledges);
+  ctx.strokeStyle = "rgba(168, 174, 224, 0.55)";
+  ctx.lineWidth = 3.5;
+  ctx.stroke(p.wall);
+  ctx.restore();
+}
+
+const isLit = (toy: ArenaToyEntity): boolean => toy.kind === "ANCHOR_PYLON" && toy.disabledTicks <= 0;
+
+/** Lights out: the floor goes black except around what still shines. Lies under everything that is played with. */
+export function drawRiftDark(
+  ctx: CanvasRenderingContext2D,
+  arenaR: number,
+  dark: number,
+  toys: readonly ArenaToyEntity[],
+  others: readonly { x: number; y: number; radius: number }[]
+): void {
+  ctx.save();
+  if (dark > 0) {
+    ctx.fillStyle = `rgba(1, 1, 8, ${(0.86 * dark).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(0, 0, arenaR + WALL_DEPTH, 0, TAU);
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = "lighter";
+  const pool = (x: number, y: number, radius: number, alpha: number): void => {
+    const g = ctx.createRadialGradient(x, y, 8, x, y, radius);
+    g.addColorStop(0, `rgba(150, 190, 215, ${alpha.toFixed(3)})`);
+    g.addColorStop(1, "rgba(150, 190, 215, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  };
+  for (const toy of toys) if (isLit(toy)) pool(toy.x, toy.y, 190, 0.14 + 0.2 * dark);
+  for (const o of others) pool(o.x, o.y, o.radius, 0.2 * dark);
+  ctx.restore();
+}
+
+/** A lamp post of the wreck. Bitten off, it lies dark, and a ring shows when it is hauled up again. */
+export function drawLampPost(ctx: CanvasRenderingContext2D, toy: ArenaToyEntity, sinkTicks: number, timeSec: number): void {
+  const r = toy.radius;
+  const isHit = toy.flashTicks > 0;
+  const disc = (radius: number, color: string, x = 0, y = 0): void => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, TAU);
+    ctx.fill();
+  };
+  if (toy.disabledTicks > 0) {
+    disc(r * 0.95, "#05050f");
+    // Bent stumps, and glass around them
+    ctx.strokeStyle = "#565b78";
+    ctx.lineWidth = 6;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU + 0.5;
+      ctx.moveTo(Math.cos(a) * r * 0.3, Math.sin(a) * r * 0.3);
+      ctx.lineTo(Math.cos(a + 0.5) * r * 0.72, Math.sin(a + 0.5) * r * 0.72);
+    }
+    ctx.stroke();
+    for (let i = 0; i < 7; i++) disc(2.4, "rgba(203, 213, 225, 0.6)", Math.cos(i * 2.4) * r * (0.9 + hash(i) * 0.7), Math.sin(i * 2.4) * r * (0.9 + hash(i) * 0.7));
+    ctx.strokeStyle = "rgba(203, 213, 225, 0.8)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.95, -TAU / 4, -TAU / 4 + TAU * (1 - toy.disabledTicks / sinkTicks));
+    ctx.stroke();
+    return;
+  }
+  const shadow = ctx.createRadialGradient(10, 12, r * 0.6, 10, 12, r * 1.6);
+  shadow.addColorStop(0, "rgba(1, 1, 8, 0.85)");
+  shadow.addColorStop(1, "rgba(1, 1, 8, 0)");
+  ctx.fillStyle = shadow;
+  ctx.fillRect(-r * 2, -r * 2, r * 4, r * 4);
+  disc(r, "#14162a");
+  disc(r * 0.92, isHit ? "#ffffff" : "#6b7194");
+  disc(r * 0.72, "#1e2138");
+  const flicker = 0.94 + Math.sin(timeSec * 9 + toy.id * 2) * 0.06;
+  const light = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 0.7);
+  light.addColorStop(0, "#ffffff");
+  light.addColorStop(1, `rgba(186, 230, 240, ${(0.75 * flicker).toFixed(2)})`);
+  disc(r * 0.62, "#1e2138");
+  ctx.fillStyle = light;
+  ctx.fill();
+  // The cage around the lamp
+  ctx.strokeStyle = "#14162a";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI + 0.3;
+    ctx.moveTo(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8);
+    ctx.lineTo(-Math.cos(a) * r * 0.8, -Math.sin(a) * r * 0.8);
+  }
+  ctx.stroke();
+}
+
+/** Teeth marks around a pylon: the attack being aimed will end here. */
+export function drawCaughtMark(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, timeSec: number): void {
+  const d = radius + 16 + Math.sin(timeSec * 12) * 4;
+  ctx.save();
+  ctx.translate(x, y);
+  for (const [color, width] of [["rgba(2, 6, 23, 0.9)", 10], ["#5eead4", 5]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU + TAU / 8;
+      ctx.moveTo(Math.cos(a - 0.38) * d, Math.sin(a - 0.38) * d);
+      ctx.arc(0, 0, d, a - 0.38, a + 0.38);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 interface BelfryPaths {
   flags: Path2D;
   planks: Path2D;

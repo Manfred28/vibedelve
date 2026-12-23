@@ -3,9 +3,9 @@ import { ABYSSAL_ANGLER_SPEC } from "./abyssalAngler.ts";
 
 const DEG = Math.PI / 180;
 
-/** A pursuer attacks with its boss's own moves. */
-function anglerMove(id: string): BossMoveSpec {
-  return ABYSSAL_ANGLER_SPEC.moves.find((m) => m.id === id)!;
+/** A pursuer attacks with its boss's own moves, cut down to what a current leaves room for. */
+function anglerMove(id: string, changes: Partial<BossMoveSpec>): BossMoveSpec {
+  return { ...ABYSSAL_ANGLER_SPEC.moves.find((m) => m.id === id)!, ...changes };
 }
 
 /**
@@ -257,7 +257,17 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
     mass: 60,
     isPursuer: true,
     parryFlip: { ticks: 90, throwSpeed: 260 },
-    moves: [anglerMove("angler_maw_lunge"), anglerMove("angler_lure_flash")],
+    moves: [
+      anglerMove("angler_maw_lunge", {
+        tellTicks: 40, hardTellTicks: 36, nightmareTellTicks: 28, activeTicks: 22, recoveryTicks: 84,
+        radius: 440, width: 104, damageFrac: 0.24, staggerOnPerfectParry: 44, parryCracksShellTicks: undefined,
+      }),
+      // In the current there is no water under its chin to hide in
+      anglerMove("angler_lure_flash", {
+        tellTicks: 48, hardTellTicks: 45, nightmareTellTicks: 38, activeTicks: 12,
+        answer: "MOVE_OUT", radius: 225, safeRadius: undefined, damageFrac: 0.2, knockbackSpeed: 360, weight: 1.9, cooldownTicks: 240,
+      }),
+    ],
   },
   SHELL_PLUG: {
     kind: "SHELL_PLUG",

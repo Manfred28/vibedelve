@@ -518,7 +518,22 @@ Asked for by the designer: rate the second boss and improve it. Scores are in `d
 - **Co-op HP** `2.8 / 2.6 / 2.7` → `2.3 / 2.1 / 2.2`, as Normal duos had gone from about 72s to 110s.
 - **Result:** parked wins on Normal 9 of 40. Ten seeds gave anything from 1 to 8 of 10 for nearly the same boss, so judge parked cells on 40.
 
-## V2 phase 13: Hollow Cantor
+### V2 Phase 13 — Abyssal Angler, second design
+Asked for by the designer: redesign the third boss, target 7.5. Scores are in `docs/bosses/RATINGS.md`, the design in `docs/bosses/abyssal-angler.md`. Measured with realistic bots at Expected gear, 10 tuning and 10 holdout seeds, parked cells on 40.
+
+- **Weak point** moved from the rear to the mouth and shut except while it eats. `1.55×` → `2×`, hide `22%` → `25%`.
+- **HP** `2400` → `2280`, multipliers `2.3636 / 3.2182` → `2.68 / 3.3876`.
+- **Stagger meter** `220` → `280`: the mouth, the posts and the lamp all fill it.
+- **Maw Lunge** 24% → 22%, wind-up 40 → 46 / 42 / 36. The mouth stays open 62 ticks before the snap.
+- **Harpoon** 24% → 12%: it is now the first beat of a string. **Lure Flash** 20% → 18%, wind-up 48 → 58 / 54 / 48, dark centre 165px.
+- **Gulp (new):** 50%, wind-up 90 / 84 / 78. Heals the boss 10% when it lands. First built at 40%, picked at random and without healing: a parked Bastion won 20 of 20, now 7 of 40.
+- **Hunger (new):** 110 ticks in front of a shut mouth within 215px. Gulp was 37–45% of the picks against Bastion while it could also be drawn at random. Now it only answers a crowd or follows the harpoon: 25–32%. Hard and Nightmare give it a cooldown of 300 ticks, because a perfect Bastion in starter gear won Nightmare 3 of 3 times by baiting nothing else.
+- **Wedged jaws** count as cracked at `0.7×`. At `2×` wedges alone paid 41% of the boss's health.
+- **Cut:** Arc Wave (`angler_pylon_tether`) as a move of the boss. The one in the approach keeps its old numbers.
+- **Bots** learned the open mouth and cover behind posts in the same round, which helps the measured half.
+- **Checks:** hits on a crashed boss now count as weak-point hits. That raises M4 for every boss with a crash: the Siphon went from 8.1 to 8.2. The Angler's parked and standing-still cells are gated now.
+
+## V2 phase 14: Hollow Cantor
 
 A new boss, so "before" is the paper design. Realistic bots, Expected gear. Values were compared on tuning seeds and on 24 extra seeds (6100 and up). Holdout cells were looked at after each round, and a narrow miss there (Nightmare Lancer 96s, Bastion 182s) was the reason for the last round, so they are not a fully independent check any more.
 

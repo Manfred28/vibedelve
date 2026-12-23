@@ -1,19 +1,72 @@
 import { SIM_CONFIG } from "../../config.ts";
-import type { BossProwlSpec, BossSpec } from "../types.ts";
+import type { BossBeatSpec, BossMoveSpec, BossProwlSpec, BossSpec, BossStringSpec } from "../types.ts";
+
+const DEG = Math.PI / 180;
 
 const PROWL: BossProwlSpec = {
   radiusPx: 270,
-  speed: 200,
-  turnRateRad: 1.5,
+  speed: 210,
+  turnRateRad: 1.6,
   phase2Mult: 1.15,
-  recoveryMult: 0.35,
+  recoveryMult: 0.4,
   reverseTicks: [150, 300],
 };
+const HARD_PROWL: BossProwlSpec = { ...PROWL, speed: 235, reverseTicks: [100, 220] };
+
+/** How long the jaws hang open between a missed lunge and the snap. */
+const GAPE_TICKS = 62;
+const LUNGE: BossBeatSpec = { moveId: "angler_maw_lunge", pauseTicks: GAPE_TICKS };
+const SNAP: BossBeatSpec = { moveId: "angler_snap", pauseTicks: 34, tellTicks: { NORMAL: 28, HARD: 27, NIGHTMARE: 25 } };
+const GULP: BossBeatSpec = { moveId: "angler_gulp", pauseTicks: 30 };
+const AMBUSH: BossBeatSpec = { moveId: "angler_ambush", pauseTicks: 44 };
+
+const FLASH_STRING: BossStringSpec = {
+  id: "flash_snap_lunge",
+  name: "Flash, Snap, Lunge",
+  withinPx: 420,
+  beats: [{ moveId: "angler_lure_flash", pauseTicks: 24 }, SNAP, LUNGE],
+};
+const HARPOON_STRING: BossStringSpec = {
+  id: "harpoon_gulp_snap",
+  name: "Harpoon, Gulp, Snap",
+  withinPx: 900,
+  beats: [{ moveId: "angler_harpoon_snare", pauseTicks: 24 }, GULP, SNAP],
+};
+const DOUBLE_LUNGE_STRING: BossStringSpec = {
+  id: "lunge_snap",
+  name: "Lunge, Lunge, Snap",
+  withinPx: 900,
+  beats: [{ ...LUNGE, pauseTicks: 34 }, LUNGE, SNAP],
+};
+const DARK_STRING: BossStringSpec = {
+  id: "dark_ambush",
+  name: "Into the Dark, Ambush, Ambush",
+  withinPx: 900,
+  beats: [{ moveId: "angler_into_the_dark", pauseTicks: 12 }, AMBUSH, AMBUSH],
+};
+const PHASE_2_STRINGS: readonly BossStringSpec[] = [
+  DOUBLE_LUNGE_STRING,
+  FLASH_STRING,
+  HARPOON_STRING,
+  { id: "gulp_lunge", name: "Gulp, Lunge, Snap", withinPx: 340, beats: [GULP, LUNGE, SNAP] },
+  DARK_STRING,
+];
+
+const WIRE = { kind: "LIVE_WIRE", ticks: 360, armTicks: 30, width: 56 } as const;
+
+/** What a jaw closing on something does: it stops there, or hangs open after a miss. */
+const BITE = {
+  parryable: true,
+  sideRequirement: "FRONT",
+  opensWeakPoint: "RECOVERY",
+  crackLabel: "JAW WEDGED!",
+  cracksOnLastBeat: true,
+} as const satisfies Partial<BossMoveSpec>;
 
 /**
  * Boss 3: Abyssal Angler. Design: docs/bosses/abyssal-angler.md.
- * - The most mobile boss: it circles its prey and keeps gliding while it recovers.
- * - It only lies still after a Maw Lunge. That is the opening.
+ * - Its only weak point is its mouth, and it only opens it to eat.
+ * - Whatever stands in the way gets bitten first: a pylon, a shield, or the lamp that was broken off it.
  */
 export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   id: "ABYSSAL_ANGLER",
@@ -21,21 +74,27 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   subtitle: "Hadal Voltaic Predator",
   color: "#6366f1",
   mapId: "ANGLER_RIFT",
-  maxHp: 2400,
-  difficultyHpMultOverride: { HARD: 2.3636, NIGHTMARE: 3.2182 },
-  // Its short Normal fight would otherwise be won by parrying from one spot
+  maxHp: 2280,
+  difficultyHpMultOverride: { HARD: 2.68, NIGHTMARE: 3.3876 },
+  // Its short Normal fight could otherwise be won by parrying from one spot
   difficultyDamageMult: { NORMAL: 1.5 },
   coreRadius: 68,
   moveSpeed: 0, // It prowls instead
   prowl: PROWL,
   turnSpeed: 3.8,
-  rearWeakArcRad: (110 * Math.PI) / 180,
-  shellDamageMult: 0.22,
-  weakPointDamageMult: 1.55,
+  weakPointInFront: true,
+  shutter: {},
+  rearWeakArcRad: 110 * DEG,
+  shellDamageMult: 0.25,
+  weakPointDamageMult: 2,
+  crackedDamageMult: 0.7, // The shield it bit is in the way of its mouth
+  pylonCrash: { stunTicks: 130, stagger: 34, sinkTicks: 960, label: "TEETH STUCK!" },
   staggeredDamageMult: 2,
-  maxStagger: 220,
+  maxStagger: 280,
   idlePauseTicks: 32,
   phase2HpFrac: 0.55,
+  phase2Opening: { stringId: DARK_STRING.id, label: "LIGHTS OUT" },
+  isDarkInPhase2: true,
   targetDurationSec: { NORMAL: 75, HARD: 135, NIGHTMARE: 135 },
   coopHpMultByDifficulty: {
     NORMAL: 2.4,
@@ -46,119 +105,223 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
     {
       id: "angler_voltaic_lure",
       name: "Voltaic Lure",
-      localX: 56,
-      localY: -36,
+      localX: 18,
+      localY: -80,
       radius: 30,
       maxHpFrac: 0.088,
-      staggerOnBreak: 62,
-      weakensMoveIds: ["angler_lure_flash", "angler_pylon_tether"],
+      staggerOnBreak: 40,
+      disablesMoveIds: ["angler_lure_flash"],
       regrowTicks: SIM_CONFIG.bossBreakableRegrowTicks,
+      bait: { moveId: "angler_maw_lunge", ticks: 600, flingPx: 250, choke: { ticks: 150, stagger: 34, label: "CHOKES ON ITS OWN LAMP!" } },
     },
     {
       id: "angler_harpoon_tendril",
       name: "Harpoon Tendril",
-      localX: 56,
-      localY: 36,
+      localX: 18,
+      localY: 80,
       radius: 30,
       maxHpFrac: 0.088,
-      staggerOnBreak: 62,
+      staggerOnBreak: 58,
       disablesMoveIds: ["angler_harpoon_snare"],
       regrowTicks: SIM_CONFIG.bossBreakableRegrowTicks,
     },
   ],
   moves: [
     {
+      ...BITE,
+      id: "angler_maw_lunge",
+      name: "Maw Lunge",
+      answer: "GET_BEHIND",
+      rangeBand: "ANY",
+      weight: 3,
+      cooldownTicks: 130,
+      tellTicks: 46,          // 767ms
+      hardTellTicks: 42,      // 700ms
+      nightmareTellTicks: 36, // 600ms
+      activeTicks: 26,
+      recoveryTicks: 100,
+      shape: "LINE",
+      radius: 470,
+      width: 124,
+      damageFrac: 0.22,
+      knockbackSpeed: 390,
+      staggerOnPerfectParry: 26,
+      parryCracksShellTicks: 100,
+      isChargeDash: true,
+      chargeSpeed: 1040,
+      catchesPylons: true,
+      trackFrac: 0.5,
+      stalkSpeed: -110, // Draws back before it comes
+    },
+    {
+      ...BITE,
+      id: "angler_snap",
+      name: "Snap",
+      answer: "MOVE_OUT",
+      rangeBand: "CLOSE",
+      weight: 0,
+      stringOnly: true,
+      cooldownTicks: 60,
+      tellTicks: 38,
+      hardTellTicks: 38,
+      nightmareTellTicks: 32,
+      activeTicks: 6,
+      recoveryTicks: 78,
+      shape: "CONE",
+      radius: 205,
+      arcRad: 105 * DEG,
+      damageFrac: 0.09,
+      knockbackSpeed: 260,
+      staggerOnPerfectParry: 18,
+      parryCracksShellTicks: 78,
+      riposteMult: 0.8,
+    },
+    {
+      id: "angler_lure_flash",
+      name: "Lure Flash",
+      answer: "GET_CLOSE",
+      parryable: false,
+      rangeBand: "CLOSE",
+      weight: 1.2,
+      cooldownTicks: 300,
+      tellTicks: 58,          // 967ms
+      hardTellTicks: 54,      // 900ms
+      nightmareTellTicks: 48, // 800ms
+      activeTicks: 8,
+      recoveryTicks: 48,
+      shape: "CIRCLE",
+      radius: 340,
+      safeRadius: 165, // It is darkest under the lamp
+      damageFrac: 0.18,
+      knockbackSpeed: 340,
+      staggerOnPerfectParry: 0,
+      tiedBreakableId: "angler_voltaic_lure",
+    },
+    {
       id: "angler_harpoon_snare",
       name: "Abyssal Harpoon",
       answer: "BREAK_LINE",
       parryable: true,
       rangeBand: "FAR",
-      weight: 3.6,
-      cooldownTicks: 155,
-      tellTicks: 58,          // 967ms
-      hardTellTicks: 50,      // 833ms
-      nightmareTellTicks: 42, // 700ms
+      weight: 1.2,
+      cooldownTicks: 260,
+      tellTicks: 64,          // 1067ms
+      hardTellTicks: 58,      // 967ms
+      nightmareTellTicks: 52, // 867ms
       activeTicks: 14,
       recoveryTicks: 48,
       shape: "LINE",
-      radius: 560,
+      radius: 620,
       width: 64,
-      damageFrac: 0.24,
-      knockbackSpeed: 280,
-      staggerOnPerfectParry: 40,
+      damageFrac: 0.12,
+      knockbackSpeed: 0,
+      staggerOnPerfectParry: 36,
       tiedBreakableId: "angler_harpoon_tendril",
       targetFarthest: true,
       isGrabTether: true,
+      catchesPylons: true,
+      prowls: true,
     },
     {
-      id: "angler_lure_flash",
-      name: "Lure Flash",
+      id: "angler_gulp",
+      name: "Gulp",
+      answer: "GET_BEHIND",
+      parryable: false,
+      rangeBand: "CLOSE",
+      weight: 1.2,
+      cooldownTicks: 110,
+      tellTicks: 90,          // 1500ms with its throat open
+      hardTellTicks: 84,      // 1400ms
+      nightmareTellTicks: 78, // 1300ms
+      activeTicks: 6,
+      recoveryTicks: 50,
+      sideRequirement: "FRONT",
+      opensWeakPoint: "TELL",
+      shape: "CONE",
+      radius: 280,
+      arcRad: 100 * DEG,
+      damageFrac: 0.5,
+      knockbackSpeed: 420,
+      staggerOnPerfectParry: 0,
+      pullAccel: 330,
+      feedsBossFrac: 0.1,
+      // Whoever parks in front of the mouth gets eaten next
+      whenCrowded: { radiusPx: 215, ticks: 110, onlyInFront: true },
+    },
+    {
+      id: "angler_tail_lash",
+      name: "Tail Lash",
       answer: "MOVE_OUT",
       parryable: false,
       rangeBand: "CLOSE",
-      weight: 1.9,
-      cooldownTicks: 240,
-      tellTicks: 48,          // 800ms
-      hardTellTicks: 45,      // 750ms
-      nightmareTellTicks: 38, // 633ms
-      activeTicks: 12,
-      recoveryTicks: 48,
-      shape: "CIRCLE",
-      radius: 225,
-      damageFrac: 0.20,
-      knockbackSpeed: 360,
-      staggerOnPerfectParry: 38,
-      tiedBreakableId: "angler_voltaic_lure",
-    },
-    {
-      id: "angler_maw_lunge",
-      name: "Maw Lunge",
-      answer: "GET_BEHIND",
-      parryable: true,
-      rangeBand: "MID",
-      weight: 3.2,
-      cooldownTicks: 130,
+      weight: 1.6,
+      cooldownTicks: 300,
       tellTicks: 40,          // 667ms
-      hardTellTicks: 36,      // 600ms
-      nightmareTellTicks: 28, // 467ms
-      activeTicks: 22,
-      recoveryTicks: 84,
-      shape: "LINE",
-      radius: 440,
-      width: 104,
-      damageFrac: 0.24,
-      knockbackSpeed: 390,
-      staggerOnPerfectParry: 44,
-      isChargeDash: true,
-      chargeSpeed: 1040,
-      comboFollowUpMoveId: "angler_lure_flash", // Hard+: Maw Lunge chains straight into Lure Flash!
-      comboMinDifficulty: "HARD",
+      hardTellTicks: 38,      // 633ms
+      nightmareTellTicks: 34, // 567ms
+      activeTicks: 8,
+      recoveryTicks: 48,
+      sideRequirement: "REAR",
+      minBehindTicks: 40,
+      noPivot: true,
+      isRearAttack: true,
+      shape: "CONE",
+      radius: 225,
+      arcRad: 130 * DEG,
+      damageFrac: 0.15,
+      knockbackSpeed: 460,
+      staggerOnPerfectParry: 0,
     },
     {
-      id: "angler_pylon_tether",
-      name: "Pylon Arc Wave",
-      answer: "DASH_THROUGH",
+      id: "angler_into_the_dark",
+      name: "Into the Dark",
+      answer: "GET_BEHIND",
       parryable: false,
       rangeBand: "ANY",
-      weight: 2.8,
-      cooldownTicks: 185,
-      tellTicks: 64,          // 1067ms
-      hardTellTicks: 54,      // 900ms
-      nightmareTellTicks: 44, // 733ms
-      activeTicks: 32,
+      weight: 0,
+      stringOnly: true,
+      cooldownTicks: 60,
+      tellTicks: 36,
+      hardTellTicks: 36,
+      nightmareTellTicks: 30,
+      activeTicks: 46,
       recoveryTicks: 48,
-      shape: "RING",
-      radius: 520,
-      innerRadius: 96,
-      ringWidth: 54,
-      damageFrac: 0.25,
-      knockbackSpeed: 330,
-      staggerOnPerfectParry: 42,
-      tiedBreakableId: "angler_voltaic_lure",
+      shape: "LINE",
+      radius: 900,
+      width: 60,
+      damageFrac: 0, // It only swims away
+      knockbackSpeed: 0,
+      staggerOnPerfectParry: 0,
+      isPylonRelocate: true,
       minPhase: 2,
-      isPylonBeam: true,
-      comboFollowUpMoveId: "angler_voltaic_spread", // Nightmare: Pylon Arc Wave chains into Rift Discharge!
-      comboMinDifficulty: "NIGHTMARE",
+    },
+    {
+      ...BITE,
+      id: "angler_ambush",
+      name: "Ambush",
+      answer: "GET_BEHIND",
+      rangeBand: "FAR",
+      weight: 0,
+      stringOnly: true,
+      cooldownTicks: 60,
+      tellTicks: 58,          // 967ms
+      hardTellTicks: 54,      // 900ms
+      nightmareTellTicks: 48, // 800ms
+      activeTicks: 50,
+      recoveryTicks: 110,
+      shape: "LINE",
+      radius: 1000,
+      reachPastPx: 230,
+      width: 124,
+      damageFrac: 0.28,
+      knockbackSpeed: 460,
+      staggerOnPerfectParry: 30,
+      parryCracksShellTicks: 110,
+      isChargeDash: true,
+      chargeSpeed: 1150,
+      catchesPylons: true,
+      trackFrac: 0.45,
+      minPhase: 2,
     },
     {
       id: "angler_voltaic_spread",
@@ -180,6 +343,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       staggerOnPerfectParry: 36,
       minDifficulty: "HARD",
       coopMechanic: "SPREAD",
+      prowls: true,
     },
     {
       id: "angler_abyssal_maw",
@@ -194,6 +358,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       nightmareTellTicks: 210,
       activeTicks: 10,
       recoveryTicks: 84,
+      opensWeakPoint: "TELL",
       shape: "CIRCLE",
       radius: 310,
       damageFrac: 0.55,
@@ -206,25 +371,39 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       interruptPartId: "angler_voltaic_lure",
     },
   ],
+  strings: [
+    { id: "lunge_snap", name: "Lunge, Snap", withinPx: 900, beats: [LUNGE, SNAP] },
+    FLASH_STRING,
+    HARPOON_STRING,
+    { id: "gulp_lunge", name: "Gulp, Lunge", withinPx: 340, beats: [GULP, LUNGE] },
+  ],
+  stringShare: 0.9,
+  markerTicks: { NORMAL: 42, HARD: 38, NIGHTMARE: 34 },
   intendedCounters: {
     HARD: ["VOLATILE_BLISTER", "VOLTAIC_NODE", "GRAPPLE", "INK_CLOAK"],
     NIGHTMARE: ["VOLATILE_BLISTER", "VOLTAIC_NODE", "GRAPPLE", "INK_CLOAK"],
   },
   tiers: {
+    // Phase 2, on every tier: lights out
+    NORMAL: { phase2: { strings: PHASE_2_STRINGS } },
     // "The water is live"
     HARD: {
-      prowl: { ...PROWL, speed: 230, reverseTicks: [100, 220] },
+      prowl: HARD_PROWL,
       moveChanges: {
-        angler_maw_lunge: { trail: { kind: "LIVE_WIRE", ticks: 360, armTicks: 30, width: 56 } },
+        angler_maw_lunge: { trail: WIRE },
+        angler_ambush: { trail: WIRE },
+        angler_gulp: { cooldownTicks: 300 }, // Baiting it over and over must not be the whole fight
       },
     },
     // "Feeding frenzy"
     NIGHTMARE: {
-      prowl: { ...PROWL, speed: 230, reverseTicks: [100, 220], phase2Mult: 1.3 },
-      maxComboFollowUps: 2,
-      moveChanges: {
-        angler_maw_lunge: { comboFollowUpMoveId: "angler_maw_lunge", comboRecoveryTicks: 48 },
-      },
+      prowl: { ...HARD_PROWL, phase2Mult: 1.3 },
+      strings: [
+        DOUBLE_LUNGE_STRING,
+        FLASH_STRING,
+        HARPOON_STRING,
+        { id: "gulp_lunge", name: "Gulp, Lunge, Snap", withinPx: 340, beats: [GULP, LUNGE, SNAP] },
+      ],
     },
   },
 };

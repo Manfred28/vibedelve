@@ -13,7 +13,7 @@ import type {
   SeabedHazardKind,
   SimSnapshot,
 } from "../sim/types.ts";
-import { drawAbyssalAnglerBoss } from "./bosses/abyssalAngler.ts";
+import { drawAbyssalAnglerBoss, drawLooseLamp } from "./bosses/abyssalAngler.ts";
 import { drawCarapaceTyrantBoss } from "./bosses/carapaceTyrant.ts";
 import { getApproachPlan } from "../sim/levels/approach.ts";
 import { isCarried } from "../sim/physics.ts";
@@ -29,7 +29,21 @@ import {
 } from "./approachStage.ts";
 import { drawHollowCantorBoss } from "./bosses/hollowCantor.ts";
 import { drawBell, drawHeardFigure, drawRingingWater } from "./hearing.ts";
-import { drawBelfryFloor, drawBelfryWall, drawCalderaFloor, drawCalderaWall, drawDenFloor, drawDenWall, drawIronPylon, drawOldShell } from "./arenaStage.ts";
+import {
+  drawBelfryFloor,
+  drawBelfryWall,
+  drawCalderaFloor,
+  drawCalderaWall,
+  drawCaughtMark,
+  drawDenFloor,
+  drawDenWall,
+  drawIronPylon,
+  drawLampPost,
+  drawOldShell,
+  drawRiftDark,
+  drawRiftFloor,
+  drawRiftWall,
+} from "./arenaStage.ts";
 import { BOSS_SPECS } from "../sim/bosses/registry.ts";
 import { drawEscortStrands, drawMinorEnemy, drawPackBars } from "./bosses/minorEnemies.ts";
 import { drawSiegeSiphonBoss } from "./bosses/siegeSiphon.ts";
@@ -277,6 +291,7 @@ export function renderArenaSnapshot(
       ctx.arc(0, 0, snapshot.arenaRadius - 40, 0, Math.PI * 2);
       ctx.clip();
       if (mapSpec.scenery === "MOLTING_DEN") drawDenFloor(ctx, snapshot.arenaRadius, timeSec);
+      else if (mapSpec.scenery === "RIFT") drawRiftFloor(ctx, snapshot.arenaRadius);
       else drawCalderaFloor(ctx, snapshot.arenaRadius, timeSec);
       ctx.restore();
     }
@@ -287,6 +302,12 @@ export function renderArenaSnapshot(
     drawEscortStrands(ctx, snapshot.creatures, timeSec);
   } else {
     drawAbyssalStage(ctx, snapshot, timeSec, isTestDrive);
+  }
+
+  if (mapSpec?.scenery === "RIFT" && !approach && !isTestDrive && !opts.drawPlace) {
+    // What still shines when the lights go out
+    const shining = snapshot.creatures.filter((c) => c.alive).map((c) => ({ x: c.x, y: c.y, radius: c.isBoss ? 230 : 150 }));
+    drawRiftDark(ctx, snapshot.arenaRadius, snapshot.boss?.darkFrac ?? 0, snapshot.arenaToys, shining);
   }
 
   // 2. Physical Arena Geometry (Reef Rocks & Anchor Pylons)
@@ -309,6 +330,8 @@ export function renderArenaSnapshot(
       if (plan) clipByWalls(ctx, plan, t);
       drawBossTelegraphs(ctx, [t], timeSec);
       ctx.restore();
+      const caught = t.caughtPylonId !== undefined && snapshot.arenaToys.find((toy) => toy.id === t.caughtPylonId);
+      if (caught) drawCaughtMark(ctx, caught.x, caught.y, caught.radius, timeSec);
     }
   }
 
@@ -328,6 +351,8 @@ export function renderArenaSnapshot(
 
   opts.drawBelow?.(ctx);
 
+  const bait = snapshot.boss?.bait;
+  if (bait) drawLooseLamp(ctx, bait, timeSec);
   const decoy = snapshot.boss?.decoy;
   if (decoy) drawInkDecoy(ctx, decoy, snapshot, timeSec, (hunter) => drawCreature(ctx, hunter, timeSec, true));
 
@@ -559,9 +584,11 @@ function drawAbyssalStage(
   const isDen = mapSpec.scenery === "MOLTING_DEN" && !isTestDrive;
   const isBelfry = mapSpec.scenery === "BELFRY" && !isTestDrive;
   const isCaldera = mapSpec.scenery === "CALDERA" && !isTestDrive;
+  const isRift = mapSpec.scenery === "RIFT" && !isTestDrive;
   if (isDen) drawDenFloor(ctx, arenaR, timeSec);
   else if (isCaldera) drawCalderaFloor(ctx, arenaR, timeSec);
   else if (isBelfry) drawBelfryFloor(ctx, arenaR, timeSec);
+  else if (isRift) drawRiftFloor(ctx, arenaR);
   else drawOpenFloor(ctx, arenaR, currentR, mapSpec, timeSec, isTestDrive);
   ctx.restore();
 
@@ -659,6 +686,7 @@ function drawAbyssalStage(
   if (isDen) drawDenWall(ctx, arenaR);
   if (isCaldera) drawCalderaWall(ctx, arenaR);
   if (isBelfry) drawBelfryWall(ctx, arenaR);
+  if (isRift) drawRiftWall(ctx, arenaR);
 
   // Arena Rim Hazards (e.g. Carapace Trench Abyssal Urchin Beds — punishing edge/throw zones)
   // Once the boss is dead nothing here hurts any more, and the way home may lead across
@@ -944,7 +972,9 @@ function drawArenaToys(
     } else if (toy.kind === "REEF_ROCK" && mapSpec?.scenery === "MOLTING_DEN") {
       drawOldShell(ctx, toy);
     } else if (toy.kind === "ANCHOR_PYLON" && mapSpec?.scenery === "CALDERA") {
-      drawIronPylon(ctx, toy, BOSS_SPECS[mapSpec.bossId].recoilCrash?.sinkTicks ?? 1);
+      drawIronPylon(ctx, toy, BOSS_SPECS[mapSpec.bossId].pylonCrash?.sinkTicks ?? 1);
+    } else if (toy.kind === "ANCHOR_PYLON" && mapSpec?.scenery === "RIFT") {
+      drawLampPost(ctx, toy, BOSS_SPECS[mapSpec.bossId].pylonCrash?.sinkTicks ?? 1, timeSec);
     } else if (toy.kind === "REEF_ROCK") {
       // Layered Abyssal Volcanic Reef Rock + swaying bioluminescent coral fronds
       const flash = toy.flashTicks > 0;

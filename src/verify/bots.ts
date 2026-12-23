@@ -5,8 +5,8 @@ import type { Loadout } from "../sim/loadout.ts";
 import { wrapAngleRad } from "../sim/physics.ts";
 import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
 import { getBossSpec, getCurrentBossSpec } from "../sim/bosses/tiers.ts";
-import { isCrashedOpen, isRearOpen } from "../sim/bossRear.ts";
 import { areEarsOpen } from "../sim/bossHearing.ts";
+import { getWeakPointAngle, isCrashedOpen, isWeakPointOpen } from "../sim/bossWeakPoint.ts";
 import { getTellTicks } from "../sim/moveTiming.ts";
 import { getHazardExit, getRimHazards, isOnSeabedHazard } from "../sim/arenaHazards.ts";
 import { computePlayerModifiers } from "../sim/progression.ts";
@@ -128,9 +128,28 @@ interface FightPlan {
   x: number;
   y: number;
   radius: number;
-  /** RUSH: straight in. FLANK: circle the boss to `angle` first. FRONT: the class's frontal pattern. */
-  style: "RUSH" | "FLANK" | "FRONT";
+  /** RUSH: straight in. HIDE: to that spot. FLANK: circle the boss to `angle` first. FRONT: the class's frontal pattern. */
+  style: "RUSH" | "FLANK" | "FRONT" | "HIDE";
   angle: number;
+}
+
+/** How far a bot goes to put a pylon between itself and the attack that will get stuck in it. */
+const COVER_REACH_PX = 200;
+
+function findCover(snap: SimSnapshot, p: CreatureEntity, boss: CreatureEntity): { x: number; y: number } | null {
+  const bs = snap.boss!;
+  const move = getCurrentBossSpec(bs).moves.find((m) => m.id === bs.activeMoveId);
+  if (!move?.catchesPylons || bs.stage !== "TELL") return null;
+  let best: { x: number; y: number } | null = null;
+  let bestD = COVER_REACH_PX;
+  for (const toy of snap.arenaToys) {
+    if (toy.kind !== "ANCHOR_PYLON" || toy.disabledTicks > 0) continue;
+    const away = Math.atan2(toy.y - boss.y, toy.x - boss.x);
+    const spot = { x: toy.x + Math.cos(away) * (toy.radius + 50), y: toy.y + Math.sin(away) * (toy.radius + 50) };
+    const d = Math.hypot(spot.x - p.x, spot.y - p.y);
+    if (d < bestD) [best, bestD] = [spot, d];
+  }
+  return best;
 }
 
 /** Where to hit the boss now. `flanks` says whether this bot goes for a soft rear. */
@@ -153,16 +172,23 @@ function planBossFight(
   }
   if (bs.stage === "STAGGERED" || bs.shellCrackedTicks > 0 || isCrashedOpen(bs)) return { ...body, style: "RUSH" };
   // The shutter is open: everyone goes round
-  if ((spec.rearShutter || spec.hearing) && isRearOpen(bs)) return { ...body, style: "FLANK" };
+  if ((spec.shutter || spec.hearing) && isWeakPointOpen(bs)) return { ...body, style: "FLANK" };
+  const cover = findCover(snap, p, boss);
+  if (cover) return { ...cover, radius: boss.coreRadius, style: "HIDE", angle: rearAngle };
+  // Beside a shut mouth, out of its way and close enough for when it opens
+  if (flanks && spec.weakPointInFront) {
+    const side = Math.sign(wrapAngleRad(Math.atan2(p.y - boss.y, p.x - boss.x) - rearAngle)) || 1;
+    return { ...body, style: "FLANK", angle: rearAngle + side * 1.4 };
+  }
   if (flanks && !spec.isRearArmored) return { ...body, style: "FLANK" };
   // It swung past and shows its back: hit that instead of walking around to the front
   const bearing = Math.atan2(p.y - boss.y, p.x - boss.x);
   const isBehind = Math.abs(wrapAngleRad(bearing - rearAngle)) < bs.rearWeakArcRad * 0.5;
-  if (isBehind && !spec.isRearArmored && bs.stage === "RECOVERY") return { ...body, style: "RUSH" };
+  if (isBehind && !spec.isRearArmored && !spec.weakPointInFront && bs.stage === "RECOVERY") return { ...body, style: "RUSH" };
 
   // Its next shot throws it back: stand where that takes it into a pylon
   const move = spec.moves.find((m) => m.id === bs.activeMoveId);
-  if (spec.recoilCrash && move?.recoil && bs.stage === "TELL") {
+  if (spec.pylonCrash && move?.recoil && bs.stage === "TELL") {
     const reach = boss.coreRadius + move.recoil.px;
     for (const toy of snap.arenaToys) {
       if (toy.kind !== "ANCHOR_PYLON" || toy.disabledTicks > 0) continue;
@@ -546,7 +572,7 @@ export function computeHunterBotInput(
     targetRadius = best.coreRadius;
   } else if (boss) {
     // Lancer takes the rear; Bastion opens the guard from the front
-    plan = planBossFight(snap, p, boss, !(canGuard && snap.boss?.guardMeterMax), boss.angle + Math.PI);
+    plan = planBossFight(snap, p, boss, !(canGuard && snap.boss?.guardMeterMax), getWeakPointAngle(snap.boss!, boss.angle));
     targetX = plan.x;
     targetY = plan.y;
     targetRadius = plan.radius;
@@ -573,6 +599,9 @@ export function computeHunterBotInput(
     const osc = Math.sin(t * 0.16) * 0.35;
     moveX = dirX * 0.95 - dirY * osc;
     moveY = dirY * 0.95 + dirX * osc;
+  } else if (plan?.style === "HIDE") {
+    moveX = (plan.x - p.x) / 40;
+    moveY = (plan.y - p.y) / 40;
   } else if (plan?.style === "FLANK" && boss) {
     // Steer around the boss's flanks toward the glowing rear weak-point pocket
     const angToPlayer = Math.atan2(p.y - boss.y, p.x - boss.x);
@@ -609,7 +638,7 @@ export function computeHunterBotInput(
   }
 
   const styled = { x: moveX, y: moveY };
-  const wantsTear = minors.length === 0 && plan !== null && steerForWeapon(p, boss, plan, orbitSign, styled);
+  const wantsTear = minors.length === 0 && plan !== null && plan.style !== "HIDE" && steerForWeapon(p, boss, plan, orbitSign, styled);
   moveX = styled.x;
   moveY = styled.y;
 
@@ -661,9 +690,9 @@ export function computeHunterBotInput(
       continue;
     }
     if (tg.safeRadius !== undefined) {
-      // The whole arena is about to burn except the water next to the boss
+      // Everything it reaches is about to burn except the water next to the boss
       const d = Math.hypot(p.x - tg.x, p.y - tg.y);
-      if (d > tg.safeRadius - 60) {
+      if (d > tg.safeRadius - 60 && d < tg.radius + 60) {
         inImmediateDanger = true;
         moveX = (tg.x - p.x) / Math.max(1, d);
         moveY = (tg.y - p.y) / Math.max(1, d);
@@ -888,7 +917,8 @@ export function computeRealisticHunterBotInput(
   } else if (boss) {
     const bs = delayedSnap.boss;
     // Coarse quadrant awareness only (no exact facing): orbits in 90 degree buckets
-    const coarseRear = Math.round(boss.angle / (Math.PI * 0.5)) * (Math.PI * 0.5) + Math.PI;
+    const coarseAngle = Math.round(boss.angle / (Math.PI * 0.5)) * (Math.PI * 0.5);
+    const coarseRear = bs ? getWeakPointAngle(bs, coarseAngle) : coarseAngle + Math.PI;
     const plan = bs
       ? planBossFight(delayedSnap, liveSelf, boss, !canGuard, coarseRear)
       : { x: boss.x, y: boss.y, radius: boss.coreRadius, style: "FLANK" as const, angle: coarseRear };
@@ -911,6 +941,9 @@ export function computeRealisticHunterBotInput(
     } else if (plan.style === "RUSH") {
       moveX = dirX;
       moveY = dirY;
+    } else if (plan.style === "HIDE") {
+      moveX = (plan.x - liveSelf.x) / 40;
+      moveY = (plan.y - liveSelf.y) / 40;
     } else {
       aimX = plan.x;
       aimY = plan.y;
@@ -930,7 +963,7 @@ export function computeRealisticHunterBotInput(
       }
     }
     const styled = { x: moveX, y: moveY };
-    wantsTear = steerForWeapon(liveSelf, boss, plan, strafeDir, styled);
+    wantsTear = plan.style !== "HIDE" && steerForWeapon(liveSelf, boss, plan, strafeDir, styled);
     moveX = styled.x;
     moveY = styled.y;
   }
@@ -984,9 +1017,9 @@ export function computeRealisticHunterBotInput(
       continue;
     }
     if (tg.safeRadius !== undefined) {
-      // The whole arena is about to burn except the water next to the boss
+      // Everything it reaches is about to burn except the water next to the boss
       const d = Math.hypot(liveSelf.x - tg.x, liveSelf.y - tg.y);
-      if (d > tg.safeRadius - 60) {
+      if (d > tg.safeRadius - 60 && d < tg.radius + 60) {
         inDanger = true;
         moveX = (tg.x - liveSelf.x) / Math.max(1, d);
         moveY = (tg.y - liveSelf.y) / Math.max(1, d);

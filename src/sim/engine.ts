@@ -8,7 +8,8 @@ import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
 import { getBossSpec, getCurrentBossSpec } from "./bosses/tiers.ts";
 import { createModifierState, drawBossModifier, getModifierSpec, noteCarriedPartBroken } from "./bossModifiers.ts";
 import { stepArenaHazards } from "./arenaHazards.ts";
-import { isCrashedOpen, isRearOpen } from "./bossRear.ts";
+import { getWeakPointAngle, isCrashedOpen, isWeakPointOpen } from "./bossWeakPoint.ts";
+import { dropBait } from "./bossBait.ts";
 import { closeFortressVents, getChargingFortress, hitFortressVent } from "./bossFortress.ts";
 import { getGuardBrokenFrac, getRaisedGuardDamageMult } from "./bossGuard.ts";
 import { ARENA_MAPS } from "./maps.ts";
@@ -309,6 +310,12 @@ export class ArenaSimulation {
   /** @internal */ bossComboSteps = 0;
   /** @internal The string being used and how far it is. */
   bossBeat: BossBeat | null = null;
+  /** The attack under way is aimed at the boss's bait, not at a hunter. */
+  isBossAfterBait = false;
+  /** Phase 2 has begun, and its opening scene comes next. */
+  isPhaseOpeningDue = false;
+  /** Reach of the lane it is aiming, for attacks that end near their target. */
+  bossLaneLength = 0;
   /** @internal */ bossLastStringId: string | null = null;
   /** @internal How many HP thresholds each `atHpFracs` move has used up. */
   bossHpTriggersUsed = new Map<string, number>();
@@ -650,6 +657,8 @@ export class ArenaSimulation {
     this.moveParryStaggerAwarded = 0;
     this.bossComboFollowUpId = null;
     this.bossBeat = null;
+    this.isBossAfterBait = false;
+    this.isPhaseOpeningDue = false;
     this.bossComboCooldownTicks = 0;
     this.bossState = {
       creatureId: boss.id,
@@ -698,6 +707,8 @@ export class ArenaSimulation {
       armorWornTicks: 0,
       decoy: null,
       hearing: spec.hearing ? createHearingState(this) : null,
+      bait: null,
+      darkFrac: 0,
       ...(this.modifier ? { modifier: createModifierState(this.modifier) } : {}),
       seabedHazards: [],
       crowdedFrac: 0,
@@ -845,6 +856,7 @@ export class ArenaSimulation {
     this.bossComboFollowUpId = null;
     this.bossForcedFollowUpId = null;
     this.bossBeat = null;
+    this.isBossAfterBait = false;
     closeFortressVents(this);
     this.telegraphs = this.telegraphs.filter((t) => t.bossCreatureId !== boss.id);
     this.bossMoveHitPlayerIds.clear();
@@ -916,6 +928,7 @@ export class ArenaSimulation {
         boss.id
       );
 
+      dropBait(this, boss, breakable, spec, attacker);
       const move = this.getActiveBossSpec().moves.find((m) => m.id === this.bossState!.activeMoveId);
       if (this.bossState.stage === "TELL" && move?.interruptPartId === breakable.id) {
         this.applyBossStagger(boss, this.bossState.maxStagger, breakable.worldX, breakable.worldY);
@@ -1023,19 +1036,19 @@ export class ArenaSimulation {
         // On its back after a crash: the underside is the weak point, from every side
         dmg *= this.bossState.staggeredDamageMult;
         isWeakPointHit = true;
+        this.emitCue("WEAK_POINT_HIT", sourceX, sourceY, 1.1, undefined, "#38bdf8", "WEAK POINT!", attacker?.id, target.id, sourceOrganId);
       } else if (hitBreakable) {
         // A part soaks the hit: the body takes half
         dmg *= 0.50;
         effectiveStagger *= 0.65;
       } else {
         const hitAngleFromBoss = Math.atan2(sourceY - target.y, sourceX - target.x);
-        const rearAngle = wrapAngleRad(target.angle + Math.PI);
-        const diffFromRear = Math.abs(wrapAngleRad(hitAngleFromBoss - rearAngle));
-        const isRearHit = diffFromRear <= this.bossState.rearWeakArcRad * 0.5;
-        if (isRearHit && !isRearOpen(this.bossState) && this.bossState.shellCrackedTicks <= 0) {
+        const diffFromWeakPoint = Math.abs(wrapAngleRad(hitAngleFromBoss - getWeakPointAngle(this.bossState, target.angle)));
+        const isWeakArcHit = diffFromWeakPoint <= this.bossState.rearWeakArcRad * 0.5;
+        if (isWeakArcHit && !isWeakPointOpen(this.bossState) && this.bossState.shellCrackedTicks <= 0) {
           dmg *= this.bossState.shellDamageMult;
           effectiveStagger *= 0.45;
-        } else if (isRearHit || this.bossState.shellCrackedTicks > 0) {
+        } else if (isWeakArcHit || this.bossState.shellCrackedTicks > 0) {
           const activeSpec = this.getActiveBossSpec();
           const activeMv = this.bossState.activeMoveId
             ? activeSpec.moves.find((m) => m.id === this.bossState!.activeMoveId)
@@ -1046,8 +1059,9 @@ export class ArenaSimulation {
             effectiveStagger *= 0.45;
           } else {
             // A cracked shell is soft everywhere, but the open rear stays the best place
-            const isOnlyCracked = !(isRearHit && isRearOpen(this.bossState));
-            dmg *= (isOnlyCracked && activeSpec.crackedDamageMult) || this.bossState.weakPointDamageMult;
+            const isOnlyCracked = !(isWeakArcHit && isWeakPointOpen(this.bossState));
+            const crackedMult = isOnlyCracked ? activeSpec.crackedDamageMult : undefined;
+            dmg *= crackedMult ?? this.bossState.weakPointDamageMult;
             effectiveStagger *= 1.5;
             isWeakPointHit = true;
             this.bossState.rearWeakpointDamageAccum =
@@ -1059,7 +1073,8 @@ export class ArenaSimulation {
               1.1,
               undefined,
               "#38bdf8",
-              "WEAK POINT!",
+              // A crack that pays less than the weak point must not promise it
+              crackedMult === undefined ? "WEAK POINT!" : "HALF OPEN!",
               attacker?.id,
               target.id,
               sourceOrganId
@@ -2285,6 +2300,7 @@ export class ArenaSimulation {
             seabedHazards: this.bossState.seabedHazards.map((h) => ({ ...h })),
             decoy: this.bossState.decoy && { ...this.bossState.decoy },
             hearing: this.bossState.hearing && copyHearingState(this.bossState.hearing),
+            bait: this.bossState.bait && { ...this.bossState.bait },
           }
         : null,
       implants: this.implants.map((b) => ({ ...b })),

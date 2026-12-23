@@ -41,9 +41,13 @@ export function getNextBeat(sim: ArenaSimulation): BossBeat | null {
 
 /** Picks a string against a target in front, or null when a single move should come instead. */
 export function pickString(sim: ArenaSimulation, targetDist: number): BossBeat | null {
-  const { strings, stringShare = 1 } = sim.getActiveBossSpec();
+  const { strings, stringShare = 1, moves } = sim.getActiveBossSpec();
   const fitting = (strings ?? []).filter(
-    (s) => targetDist <= s.withinPx && isBeatAvailable(sim, s.beats[0])
+    (s) =>
+      targetDist <= s.withinPx &&
+      isBeatAvailable(sim, s.beats[0]) &&
+      // A string that answers a crowd only comes when there is one
+      !moves.find((m) => m.id === s.beats[0].moveId)?.whenCrowded
   );
   // With one string left, because of range or a broken part, single moves fill in rather than an endless repeat
   if (fitting.length === 0 || sim.prng.next() >= stringShare * Math.min(1, fitting.length / 2)) return null;
