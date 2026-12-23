@@ -47,6 +47,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   signatureMoveInterval: 3,
   targetDurationSec: { NORMAL: 75, HARD: 135, NIGHTMARE: 135 },
   difficultyHpMultOverride: {
+    NORMAL: 1.1,
     HARD: 2.3637,
     NIGHTMARE: 3.1818,
   },

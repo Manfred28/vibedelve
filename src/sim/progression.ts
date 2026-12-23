@@ -6,6 +6,7 @@ import {
   CORE_BODY_PLANS,
   ORGAN_SPECS,
 } from "../config.ts";
+import { REAL_BOSS_IDS } from "./bosses/registry.ts";
 import { addEssence, getEssenceBonus } from "./economy.ts";
 import type { ApproachKey } from "./levels/types.ts";
 import { materialKey, parseMaterialKey } from "./materials.ts";
@@ -44,48 +45,20 @@ import type {
 } from "./types.ts";
 
 export const PROFILE_STORAGE_KEY = "abyssal_hunter_profile_v1";
-export const CURRENT_PROFILE_SCHEMA_VERSION = 9;
+export const CURRENT_PROFILE_SCHEMA_VERSION = 10;
 
 export interface HuntStepDef {
   stepIndex: number;
   bossId: Exclude<BossId, "TRAINING_DUMMY">;
   difficulty: BossDifficulty;
-  label: string;
 }
 
-export const LINEAR_HUNT_STEPS: readonly HuntStepDef[] = [
-  { stepIndex: 0, bossId: "CARAPACE_TYRANT", difficulty: "NORMAL", label: "Carapace Tyrant · Normal" },
-  { stepIndex: 1, bossId: "SIEGE_SIPHON", difficulty: "NORMAL", label: "Siege Siphon · Normal" },
-  { stepIndex: 2, bossId: "ABYSSAL_ANGLER", difficulty: "NORMAL", label: "Abyssal Angler · Normal" },
-  { stepIndex: 3, bossId: "CARAPACE_TYRANT", difficulty: "HARD", label: "Carapace Tyrant · Hard" },
-  { stepIndex: 4, bossId: "SIEGE_SIPHON", difficulty: "HARD", label: "Siege Siphon · Hard" },
-  { stepIndex: 5, bossId: "ABYSSAL_ANGLER", difficulty: "HARD", label: "Abyssal Angler · Hard" },
-  { stepIndex: 6, bossId: "CARAPACE_TYRANT", difficulty: "NIGHTMARE", label: "Carapace Tyrant · Nightmare" },
-  { stepIndex: 7, bossId: "SIEGE_SIPHON", difficulty: "NIGHTMARE", label: "Siege Siphon · Nightmare" },
-  { stepIndex: 8, bossId: "ABYSSAL_ANGLER", difficulty: "NIGHTMARE", label: "Abyssal Angler · Nightmare" },
-];
+const TIERS: readonly BossDifficulty[] = ["NORMAL", "HARD", "NIGHTMARE"];
 
-/** The bosses of the line. Every one of them has to fall for a tier to count as cleared. */
-export const LADDER_BOSSES: ReadonlyArray<HuntStepDef["bossId"]> = [...new Set(LINEAR_HUNT_STEPS.map((s) => s.bossId))];
-
-/** Hunts beside the line: they open with it, but nothing waits for them. */
-export interface SideHuntDef {
-  bossId: Exclude<BossId, "TRAINING_DUMMY">;
-  difficulty: BossDifficulty;
-  /** The progression step it opens at: one past the hunt it opens after. */
-  opensAtStep: number;
-}
-
-export const SIDE_HUNTS: readonly SideHuntDef[] = [
-  { bossId: "HOLLOW_CANTOR", difficulty: "NORMAL", opensAtStep: 3 },
-  { bossId: "HOLLOW_CANTOR", difficulty: "HARD", opensAtStep: 6 },
-  { bossId: "HOLLOW_CANTOR", difficulty: "NIGHTMARE", opensAtStep: 9 },
-  { bossId: "GYRE_WYRM", difficulty: "NORMAL", opensAtStep: 3 },
-  { bossId: "GYRE_WYRM", difficulty: "HARD", opensAtStep: 6 },
-  { bossId: "GYRE_WYRM", difficulty: "NIGHTMARE", opensAtStep: 9 },
-];
-
-export const ALL_HUNTS: ReadonlyArray<Pick<HuntStepDef, "bossId" | "difficulty">> = [...LINEAR_HUNT_STEPS, ...SIDE_HUNTS];
+/** Every hunt, in the only order there is: all bosses of a tier, then the next tier. Each one waits for the one before. */
+export const LINEAR_HUNT_STEPS: readonly HuntStepDef[] = TIERS.flatMap((difficulty, tier) =>
+  REAL_BOSS_IDS.map((bossId, i) => ({ stepIndex: tier * REAL_BOSS_IDS.length + i, bossId, difficulty }))
+);
 
 export function isHuntUnlocked(
   progressionStep: number,
@@ -93,8 +66,6 @@ export function isHuntUnlocked(
   difficulty: BossDifficulty
 ): boolean {
   if (bossId === "TRAINING_DUMMY") return true;
-  const side = SIDE_HUNTS.find((s) => s.bossId === bossId && s.difficulty === difficulty);
-  if (side) return side.opensAtStep <= progressionStep;
   const step = LINEAR_HUNT_STEPS.find(
     (s) => s.bossId === bossId && s.difficulty === difficulty
   );
@@ -389,6 +360,14 @@ function convertFreeformBlueprint(raw: CreatureBlueprint, body: CoreBodyPlanId):
   return out;
 }
 
+const HUNT_KEYS: readonly string[] = LINEAR_HUNT_STEPS.map((s) => `${s.bossId}:${s.difficulty}`);
+
+/** v9 -> v10: the line had the first three bosses only. Finds the step right after the last hunt won on it. */
+function convertNineStepLine(step: number): number {
+  const lastWon = Math.min(9, step) - 1;
+  return lastWon < 0 ? 0 : Math.floor(lastWon / 3) * REAL_BOSS_IDS.length + (lastWon % 3) + 1;
+}
+
 /**
  * Brings a profile saved by any earlier version up to date. Safe against partial or corrupted input.
  * v1 -> v2 cut Drifter and Calcified Spine, v2 -> v3 moved builds onto slots, v3 -> v4 replaced organ
@@ -398,7 +377,8 @@ function convertFreeformBlueprint(raw: CreatureBlueprint, body: CoreBodyPlanId):
  * v6 -> v7 gives each class its own Essence (both keep the shared Essence saved and spent so far),
  * v7 -> v8 makes weapons belong to a class: Bastion gets a Pincer Gauntlet as good as its Bone Spike was,
  * and a build with the other class's weapon goes back to its starting one,
- * v8 -> v9 moves the Siphon's skill row to the Gyre Wyrm. The pick moves along, for whoever has beaten it.
+ * v8 -> v9 moves the Siphon's skill row to the Gyre Wyrm. The pick moves along, for whoever has beaten it,
+ * v9 -> v10 puts the Cantor and the Wyrm, once beside the line, into it. The line goes on after the last hunt won.
  */
 export function migratePlayerProfile(raw: unknown): PlayerProfile {
   const defaults = createDefaultProfile();
@@ -439,10 +419,15 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
   }
 
   const readClears = (saved: unknown): string[] =>
-    ALL_HUNTS.map((s) => `${s.bossId}:${s.difficulty}`)
+    HUNT_KEYS
       .filter((key) => Array.isArray(saved) && saved.includes(key))
       .sort((a, b) => (saved as string[]).indexOf(a) - (saved as string[]).indexOf(b));
   const firstClears = readClears(obj.firstClears);
+  const savedStep = toCount(obj.progressionStep);
+  const progressionStep = Math.min(
+    LINEAR_HUNT_STEPS.length,
+    version >= 10 ? savedStep : Math.max(convertNineStepLine(savedStep), ...firstClears.map((key) => HUNT_KEYS.indexOf(key) + 1))
+  );
   const clearsByBody = {
     LANCER: version >= 5 ? readClears(obj.clearsByBody?.LANCER) : firstClears,
     BASTION: version >= 5 ? readClears(obj.clearsByBody?.BASTION) : firstClears,
@@ -468,7 +453,7 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
     organs,
     materials,
     essenceByBody: { LANCER: migratePurse("LANCER"), BASTION: migratePurse("BASTION") },
-    progressionStep: Math.min(LINEAR_HUNT_STEPS.length, toCount(obj.progressionStep)),
+    progressionStep,
     firstClears,
     clearsByBody,
     skills: { LANCER: readSkills("LANCER"), BASTION: readSkills("BASTION") },
@@ -477,7 +462,7 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
       firstClears.map((key) => [key, Math.max(1, version >= 6 ? toCount(obj.bossKills?.[key]) : 1)])
     ),
     claimedPrizes: Object.fromEntries(
-      ALL_HUNTS.map((s) => `${s.bossId}:${s.difficulty}`).flatMap((key) => {
+      HUNT_KEYS.flatMap((key) => {
         const saved: unknown = obj.claimedPrizes?.[key];
         const ids = Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [];
         return ids.length > 0 ? [[key, ids.slice(0, 32)]] : [];

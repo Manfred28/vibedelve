@@ -604,3 +604,12 @@ Tuned on seeds 900 to 1800, not on tuning or holdout seeds.
 - **Ouroboros** (new, Nightmare, at 30%). Speed `560` → `280` px/s, start `780` → `640`px out, joint `1.4%` → `1%` of health. At first bots broke it in 0 of 16 tries, now in 13.
 - **Loop gives way** over 14 points of body instead of 8, so that nothing stretches behind it.
 - **Fortress cells** run on 20 seeds instead of 10, with the same 70% limit. One of them wins about 80% before and after this phase, and with ten seeds it fell to 6 by chance.
+
+## V2 phase 18: one line of fifteen hunts
+
+- **Order:** the Cantor and the Wyrm, optional before, are now the fourth and fifth boss of each tier. The line is 9 → 15 hunts.
+- **Essence ceilings** rise after five bosses instead of three. The Cantor and the Wyrm of each tier are therefore fought one ceiling lower than before.
+- **Cantor health** `2100` → `1930` on every tier, and on Hard ×`2.3` → ×`2.2` on top. With less Essence, Bastion needed 183 and 184s on Hard (limit 180). At 2.3 it was still at the limit, at 2.1 Lancer fell to 97s (minimum 100). The Wyrm stayed in range and is unchanged.
+- **Den gates** `230` → `132`px apart. They take turns on the two walls, so two on one wall are 264px apart. Fifteen gates fit into the same shaft, and both classes still reach the last one within 5s.
+- **Parked Bastion cells** run on 40 seeds instead of 10, with the same limits (20% wins, 12% health left). With ten seeds the Crab on Hard left 11%. On 40 fresh seeds it left 15% and lost 36 of 40.
+- **Crab health on Normal** ×`1` → ×`1.1`. The larger sample showed that a parked Bastion wins 20% there (16 of 80 fresh seeds), right at the limit, and did so before this phase. Now 6 of 80. Damage `1.5` → `1.6` changed nothing. Fights last 67 to 81s, around the target of 75s.

@@ -127,8 +127,8 @@ function buildCells(): Cell[] {
     cells.push({
       label: `${bossId} ${difficulty} BASTION parked`,
       params: { bossId, difficulty, gear, mode: "SOLO", body: "BASTION", parked: true, maxSec: MAX_FIGHT_SEC[difficulty], realisticDelayTicks: REALISTIC_DELAY_TICKS },
-      seeds: TUNING_SEEDS,
-      gate: maxStillShare !== undefined ? { maxWins: 2, minBossHpLeft: 0.12 } : undefined,
+      seeds: PARKED_SEEDS,
+      gate: maxStillShare !== undefined ? { maxWins: PARKED_SEEDS.length * MAX_PARKED_WIN_SHARE, minBossHpLeft: 0.12 } : undefined,
     });
   }
   // A boss that hears has to reward silence: whoever ignores its ears is compared with the realistic cells above

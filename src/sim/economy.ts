@@ -15,7 +15,7 @@ import {
   type HuntBossId,
 } from "./materials.ts";
 import { SeededPRNG } from "./prng.ts";
-import { LADDER_BOSSES } from "./progression.ts";
+import { REAL_BOSS_IDS } from "./bosses/registry.ts";
 import type {
   BossDifficulty,
   BossId,
@@ -260,9 +260,9 @@ export function convertMaterial(profile: PlayerProfile, body: CoreBodyPlanId, ke
 // Essence ceilings
 // ============================================================================
 
-/** Tiers with every boss of the ladder cleared, 0..3. */
+/** Tiers with every boss cleared, 0..3. */
 export function countTiersCleared(firstClears: readonly string[]): number {
-  return DIFFICULTIES.filter((d) => LADDER_BOSSES.every((bossId) => firstClears.includes(`${bossId}:${d}`))).length;
+  return DIFFICULTIES.filter((d) => REAL_BOSS_IDS.every((bossId) => firstClears.includes(`${bossId}:${d}`))).length;
 }
 
 /** Share of each stat's cap that can be reached. Clearing all bosses of a tier raises it. */

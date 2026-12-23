@@ -21,7 +21,6 @@ import { getEffectiveOrganPowerMult } from "../sim/organPower.ts";
 import {
   CURRENT_PROFILE_SCHEMA_VERSION,
   LINEAR_HUNT_STEPS,
-  SIDE_HUNTS,
   STARTER_ORGANS,
   applyHuntResult,
   bindBlueprintToOwned,
@@ -33,7 +32,7 @@ import {
   sanitizePeerModifiers,
 } from "../sim/progression.ts";
 import { SKILL_NODES, SKILL_ROWS, countUnspentSkills, getActiveSkills, getSkillRow, selectSkillNode, toggleSkillMod } from "../sim/skills.ts";
-import type { CreatureBlueprint, EssenceStatId, HuntResult, MaterialId, OrganId, OwnedOrgan, PlayerProfile } from "../sim/types.ts";
+import type { BossDifficulty, BossId, CreatureBlueprint, EssenceStatId, HuntResult, MaterialId, OrganId, OwnedOrgan, PlayerProfile } from "../sim/types.ts";
 import { getGearProfile } from "./gearProfiles.ts";
 import { assert, createRangedTestCreature, makeInput, runCheck } from "./harness.ts";
 
@@ -100,17 +99,13 @@ function checkRewards(): void {
   assert(prof.progressionStep === 0 && prof.firstClears.length === 0, "A wipe unlocks nothing");
   prof = applyHuntResult(prof, plain);
   assert(isHuntUnlocked(prof.progressionStep, "SIEGE_SIPHON", "NORMAL"), "A clear unlocks the next hunt");
-  for (const side of SIDE_HUNTS) {
-    const opensAfter = LINEAR_HUNT_STEPS[side.opensAtStep - 1];
-    assert(!isHuntUnlocked(opensAfter.stepIndex, side.bossId, side.difficulty), "A side hunt waits for its hunt");
-    const waiting = { ...prof, progressionStep: opensAfter.stepIndex };
-    const opened = applyHuntResult(waiting, rollCrab({ bossId: opensAfter.bossId, difficulty: opensAfter.difficulty }));
-    assert(isHuntUnlocked(opened.progressionStep, side.bossId, side.difficulty), "It opens with the clear");
-    const won = applyHuntResult(opened, rollCrab({ bossId: side.bossId, difficulty: side.difficulty }));
-    assert(won.progressionStep === opened.progressionStep, "A side hunt does not move the line");
-    const reloaded = migratePlayerProfile(JSON.parse(JSON.stringify(won)));
-    assert(reloaded.firstClears.includes(`${side.bossId}:${side.difficulty}`), "A save keeps the clear of a side hunt");
-  }
+  let hunter = createDefaultProfile();
+  LINEAR_HUNT_STEPS.forEach((hunt, i) => {
+    const open = LINEAR_HUNT_STEPS.filter((s) => isHuntUnlocked(hunter.progressionStep, s.bossId, s.difficulty));
+    assert(open.length === i + 1 && open[i] === hunt, `After ${i} hunts the next one is ${hunt.bossId} ${hunt.difficulty}, and nothing past it is open`);
+    hunter = applyHuntResult(hunter, rollCrab({ bossId: hunt.bossId, difficulty: hunt.difficulty }));
+  });
+  assert(migratePlayerProfile(JSON.parse(JSON.stringify(hunter))).firstClears.join() === ALL_CLEARS.join(), "A save keeps every clear");
   assert(!rollCrab({ clears: prof }).isFirstClear, "A first clear counts once");
   const other = rollCrab({ clears: prof, body: "BASTION" });
   assert(!other.isFirstClear && other.isFirstClearForBody, "The other class still has its own first clear to earn");
@@ -155,15 +150,8 @@ function checkRecipes(): void {
   assert(pool.CARAPACE_TYRANT === 5 && pool.SIEGE_SIPHON === 5 && pool.ABYSSAL_ANGLER === 3 && pool.HOLLOW_CANTOR === 1 && pool.GYRE_WYRM === 1, `Organs per boss: ${JSON.stringify(pool)}`);
 
   // Counters a boss file relies on must be craftable from earlier hunts
-  const hunts = [
-    ...LINEAR_HUNT_STEPS.map((s) => ({ ...s, opensAt: s.stepIndex })),
-    ...SIDE_HUNTS.map((s) => ({ ...s, opensAt: s.opensAtStep })),
-  ];
-  hunts.forEach((step) => {
-    const earlier = new Set([
-      ...LINEAR_HUNT_STEPS.filter((s) => s.stepIndex < step.opensAt).map((s) => s.bossId as string),
-      ...SIDE_HUNTS.filter((s) => s.opensAtStep <= step.opensAt && s.difficulty !== step.difficulty).map((s) => s.bossId as string),
-    ]);
+  LINEAR_HUNT_STEPS.forEach((step) => {
+    const earlier = new Set(LINEAR_HUNT_STEPS.slice(0, step.stepIndex).map((s) => s.bossId as string));
     for (const organId of BOSS_SPECS[step.bossId].intendedCounters?.[step.difficulty] ?? []) {
       const { recipeParts, sourceBoss } = ORGAN_SPECS[organId];
       const sources = [sourceBoss, ...recipeParts.map((p) => MATERIAL_SPECS[p].bossId)];
@@ -198,12 +186,12 @@ function checkEssence(): void {
   assert(d1 > d2 && d2 > 0, "Essence must have diminishing returns");
   const ceiling = (clears: number): number => Math.round(getEssenceCeilingFrac(ALL_CLEARS.slice(0, clears)) * 100);
   const [start, ...rest] = ECONOMY_CONFIG.essenceCeilingByTiersCleared.map((frac) => Math.round(frac * 100));
-  for (let clears = 0; clears <= 9; clears++) {
-    const want = clears < 3 ? start : rest[Math.floor(clears / 3) - 1];
+  for (let clears = 0; clears <= ALL_CLEARS.length; clears++) {
+    const want = clears < REAL_BOSS_IDS.length ? start : rest[Math.floor(clears / REAL_BOSS_IDS.length) - 1];
     assert(ceiling(clears) === want, `Ceiling after ${clears} clears is ${ceiling(clears)}%, not ${want}%`);
   }
   for (const id of Object.keys(ESSENCE_CURVE_CONFIG) as EssenceStatId[]) {
-    const rich = investEssence(withEssence(1e6, { firstClears: ALL_CLEARS.slice(0, 3) }), "LANCER", id, 1e6);
+    const rich = investEssence(withEssence(1e6, { firstClears: ALL_CLEARS.slice(0, REAL_BOSS_IDS.length) }), "LANCER", id, 1e6);
     const cap = ESSENCE_CURVE_CONFIG[id].cap * ECONOMY_CONFIG.essenceCeilingByTiersCleared[1];
     assert(Math.abs(getEssenceBonus(rich, "LANCER", id) - cap) < 0.002, `${id} must reach its ceiling after Normal`);
     assert(rich.essenceByBody.LANCER.unspent > 0 && investEssence(rich, "LANCER", id, 1000) === rich, `${id}: no Essence can go in past the ceiling`);
@@ -291,7 +279,7 @@ function checkMigration(): void {
   });
   assert(
     broken.schemaVersion === CURRENT_PROFILE_SCHEMA_VERSION && broken.activeBody === "LANCER" && broken.essenceByBody.LANCER.unspent === 0 &&
-      Object.keys(broken.organs).length === 4 && broken.progressionStep === 9,
+      Object.keys(broken.organs).length === 4 && broken.progressionStep === 13,
     "A corrupted save must fall back to safe values"
   );
 
@@ -360,6 +348,19 @@ function checkMigration(): void {
   assert(getActiveSkills(loadV8(...v8Clears), "LANCER").join() === "last_breath", "The moved row stays shut until the Wyrm is beaten");
   assert(getActiveSkills(loadV8(...v8Clears, "GYRE_WYRM:NORMAL"), "LANCER").join() === "last_breath,hunters_line", "Whoever has beaten the Wyrm keeps the pick");
 
+  // v9: the Cantor and the Wyrm were beside the line
+  const nextAfterV9 = (step: number, ...clears: string[]): string => {
+    const loaded = migratePlayerProfile({ ...createDefaultProfile(), schemaVersion: 9, progressionStep: step, firstClears: clears });
+    assert(clears.every((key) => isHuntUnlocked(loaded.progressionStep, ...(key.split(":") as [BossId, BossDifficulty]))), "A hunt that was won must stay open");
+    return ALL_CLEARS[loaded.progressionStep];
+  };
+  const v9Line = ["CARAPACE_TYRANT", "SIEGE_SIPHON", "ABYSSAL_ANGLER"];
+  const v9Normal = v9Line.map((id) => `${id}:NORMAL`);
+  assert(nextAfterV9(0) === "CARAPACE_TYRANT:NORMAL" && nextAfterV9(2, ...v9Normal.slice(0, 2)) === "ABYSSAL_ANGLER:NORMAL", "An early v9 save stays where it was");
+  assert(nextAfterV9(3, ...v9Normal) === "HOLLOW_CANTOR:NORMAL", "After the Angler comes the Cantor");
+  assert(nextAfterV9(3, ...v9Normal, "HOLLOW_CANTOR:NORMAL") === "GYRE_WYRM:NORMAL", "A v9 clear of the Cantor counts");
+  assert(nextAfterV9(4, ...v9Normal, "CARAPACE_TYRANT:HARD") === "SIEGE_SIPHON:HARD", "A v9 save on Hard goes on there");
+
   const today: PlayerProfile = JSON.parse(JSON.stringify(getGearProfile("LANCER", "ABYSSAL_ANGLER", "HARD", "EXPECTED")));
   const { GYRE_WYRM: movedRow, ...otherRows } = today.skills.LANCER;
   const fromV4 = migratePlayerProfile({
@@ -368,7 +369,7 @@ function checkMigration(): void {
     schemaVersion: 4,
     clearsByBody: undefined,
   });
-  assert(fromV4.clearsByBody.BASTION.length === 6 && fromV4.clearsByBody.LANCER.length === 6, "Shared v4 clears must count for both classes");
+  assert([fromV4.clearsByBody.BASTION, fromV4.clearsByBody.LANCER].every((clears) => clears.join() === today.firstClears.join()), "Shared v4 clears must count for both classes");
   assert(Object.keys(fromV4.skills.LANCER).length === 3, "v4 skill picks must survive");
 
   // v7: weapons were shared. The Gauntlet copies the Spike, and each class keeps only its own weapons

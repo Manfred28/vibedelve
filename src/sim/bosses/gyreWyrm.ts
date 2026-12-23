@@ -45,7 +45,7 @@ const ROPE: BossRopeSpec = {
 };
 
 /**
- * Side hunt: Gyre Wyrm. Design: docs/bosses/gyre-wyrm.md.
+ * Boss 5: Gyre Wyrm. Design: docs/bosses/gyre-wyrm.md.
  * - Its body is a rope that follows the head and is solid for hunters. A dash carries them over it.
  * - Led into its own body, a Lunge ties it in a knot. Only then is it soft.
  * - It circles hunters and closes its body around them.

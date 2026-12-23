@@ -8,7 +8,7 @@
 - **Grapple is the Wyrm's organ:** new recipe, Apex trait Coil. In the flank of a rope boss it pulls its owner over the body.
 - **Skill rows at the first, third and fifth boss:** Crab, Angler, Gyre Wyrm. The Siphon's four nodes moved to the Wyrm unchanged.
 - **Save version 9.** The pick of the moved row comes along for a class that has beaten the Normal Wyrm. For others the row is shut until then.
-- **Essence ceilings** still count the three ladder bosses only (`LADDER_BOSSES`).
+- **Essence ceilings** still count the first three bosses only (changed in phase 18).
 
 ## Fixed on the way
 - A Ring often gave up although the hunter was in the middle of it.
@@ -30,4 +30,4 @@
 ## Known issues
 - **Nobody has played it,** and the build has not been reviewed.
 - The Fortress cell with Crusher Maul wins about 75 to 80%, close to its limit of 70%. It did so before this phase too. It now runs on 20 seeds instead of 10.
-- The third skill row sits on a hunt that is still optional.
+- The third skill row sits on a hunt that is still optional (fixed in phase 18).

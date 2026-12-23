@@ -312,7 +312,7 @@ function drawTail(ctx: Ctx, r: number, toX: number, toY: number): void {
   }
 }
 
-/** Side hunt: Hollow Cantor, a blind singer made of ribs. Its ears are the only soft thing about it. */
+/** Boss 4: Hollow Cantor, a blind singer made of ribs. Its ears are the only soft thing about it. */
 export function drawHollowCantorBoss(ctx: Ctx, boss: CreatureEntity, bossState: BossRuntimeState | null, timeSec: number): void {
   const r = boss.coreRadius;
   const stage = bossState?.stage ?? "IDLE";

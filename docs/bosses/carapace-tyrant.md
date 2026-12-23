@@ -178,14 +178,14 @@ Realistic bot, solo, wins and average boss phase on tuning / holdout seeds:
 
 | | Lancer | Bastion | Duo (Lancer / Bastion host) |
 |---|---|---|---|
-| Normal, starting gear | 10 / 10, 67s / 71s | 10 / 10, 74s / 80s | 10, 81s / 75s |
+| Normal, starting gear | 10 / 10, 67s / 71s | 9 / 10, 79s / 81s | 10, 82s / 84s |
 | Hard, Expected gear | 10 / 10, 161s / 164s | 10 / 10, 113s / 115s | 10, 166s / 136s |
 | Nightmare, Expected gear | 10 / 10, 148s / 141s | 10 / 10, 136s / 132s | 10 / 9, 154s / 142s |
 
 - **Other gear.** Entry gear wins 10 of 10 with both classes on Hard. On Nightmare, over 45 seeds, it wins 27 (Lancer) and 31 (Bastion). Overgeared fights last 80–86s.
 - **Shell Fortress.** All six gated loadouts win Nightmare 9 or 10 of 10.
 - **Standing still.** The crab is motionless for 70–79% of the fight, mostly wind-ups and recoveries. The aim was 60%.
-- **Parked Bastion.** Perfect parries from one spot win at most 2 of 10. On Normal that needs its damage at ×1.5 (`difficultyDamageMult`), so Hammer Drop costs 63% there.
+- **Parked Bastion.** Perfect parries from one spot win at most 8 of 40. On Normal that needs 10% more health and its damage at ×1.5 (`difficultyDamageMult`), so Hammer Drop costs 63% there.
 - **Class gap.** On Hard, Lancer takes 1.4 to 1.5 times as long as Bastion, near the edge of the limit.
 
 ## 11. Modifiers

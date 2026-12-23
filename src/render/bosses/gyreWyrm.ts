@@ -400,7 +400,7 @@ function drawRattle(ctx: Ctx, part: BossBreakableState, isShaking: boolean, time
   ctx.restore();
 }
 
-/** Side hunt: Gyre Wyrm. The head, and the two parts that break. Its body is drawn below the hunters. */
+/** Boss 5: Gyre Wyrm. The head, and the two parts that break. Its body is drawn below the hunters. */
 export function drawGyreWyrmBoss(ctx: Ctx, boss: CreatureEntity, state: BossRuntimeState | null, timeSec: number): void {
   const r = boss.coreRadius;
   const { pose, k, progress, moveId, isTell } = getPoseAmount(state);

@@ -137,8 +137,9 @@ Which organs a player can have before each step. Boss files design against this.
 | Crab Normal | Bone Spike (Lancer), Pincer Gauntlet (Bastion), Jet Flagella, Chitin Plate |
 | Siphon Normal | Bumper Sac, Crusher Maul (Bastion) |
 | Angler Normal | Recoil Spitter (Lancer), Volatile Blister, Piercing Lunge, Thorn Buckler |
-| Crab Hard and later | Grinder Maw (Bastion), Razor Fins (Lancer), Voltaic Node |
-| Any tier after a Normal side hunt | Ink Cloak, from the Cantor. Grapple, from the Wyrm. Both are optional, so other bosses may name it as a counter but never need it |
+| Cantor Normal | Grinder Maw (Bastion), Razor Fins (Lancer), Voltaic Node |
+| Wyrm Normal | Ink Cloak |
+| Crab Hard and later | Grapple |
 
 **Skill rows** open at the first, third and fifth boss of a tier: Crab, Angler, Gyre Wyrm. The Siphon and the Cantor in between each teach new organs instead.
 

@@ -4,7 +4,6 @@ import { countMaterial, getCraftRecipe, type CraftAction, type CraftRecipe } fro
 import { isMadeFor } from "../../sim/loadout.ts";
 import { ALL_MATERIAL_IDS, MATERIAL_SPECS, type HuntBossId } from "../../sim/materials.ts";
 import { REAL_BOSS_IDS } from "../../sim/bosses/registry.ts";
-import { LADDER_BOSSES } from "../../sim/progression.ts";
 import { SKILL_MOD_IDS, SKILL_ROWS, getSkillRow, isSkillRowOpen, type SkillNode } from "../../sim/skills.ts";
 import type {
   CoreBodyPlanId,
@@ -199,12 +198,10 @@ export function layoutClose(input: LayoutInput): Thing[] {
       });
     });
   }
-  const hunted = REAL_BOSS_IDS.filter((bossId) => ALL_MATERIAL_IDS.some((m) => MATERIAL_SPECS[m].bossId === bossId && isHeld(input, m)));
-  // With the heaps of side hunts all of them move closer together
-  const isTight = hunted.length > LADDER_BOSSES.length;
-  const tightGap = Math.min(178, 725 / hunted.length);
-  const [top, rowGap, line] = isTight ? [-305, tightGap, tightGap * 0.326] : [-268, 215, 72];
-  (isTight ? hunted : REAL_BOSS_IDS.filter((id) => LADDER_BOSSES.includes(id) || hunted.includes(id))).forEach((bossId, b) => {
+  // One row for each boss, in the order they are fought, so that no heap ever moves
+  const rowGap = 725 / REAL_BOSS_IDS.length;
+  const line = rowGap * 0.326;
+  REAL_BOSS_IDS.forEach((bossId, b) => {
     const held = ALL_MATERIAL_IDS.filter((m) => MATERIAL_SPECS[m].bossId === bossId && isHeld(input, m));
     held.forEach((material, i) => {
       out.push({
@@ -214,7 +211,7 @@ export function layoutClose(input: LayoutInput): Thing[] {
         isLow: false,
         drop: held[i + 2] ? line : 0,
         x: cx + (-606 + (i % 2) * 84) * u,
-        y: cy + (top + b * rowGap + Math.floor(i / 2) * line) * u + Math.sin(time + i + b) * 3,
+        y: cy + (-305 + b * rowGap + Math.floor(i / 2) * line) * u + Math.sin(time + i + b) * 3,
       });
     });
   });

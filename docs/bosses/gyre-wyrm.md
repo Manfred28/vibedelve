@@ -1,12 +1,12 @@
 # Gyre Wyrm
 
-**Status:** built on every tier. Nobody has played it yet: numbers come from bots (section 14). Structure follows [`carapace-tyrant.md`](carapace-tyrant.md). A side hunt: no other hunt waits for it. It teaches the third skill row and Grapple.
+**Status:** built on every tier. Nobody has played it yet: numbers come from bots (section 14). Structure follows [`carapace-tyrant.md`](carapace-tyrant.md). The fifth and last boss of each tier: the next tier waits for it. It teaches the third skill row and Grapple.
 
 > **It is a rope with teeth. Make it lunge into its own body and it ties itself in a knot. But the same body closes around you.**
 
 ## 1. Purpose
 
-A side hunt, open once that tier's Angler is beaten, like the Cantor. The other bosses have a side you want to be on. This one is on every side at once: the ground you fight on is the boss.
+The last boss of each tier, open once that tier's Cantor is beaten. The other bosses have a side you want to be on. This one is on every side at once: the ground you fight on is the boss.
 
 ## 2. The question and its answers
 
@@ -174,19 +174,18 @@ Bots at Expected gear, 10 fights per cell on tuning and 10 on holdout seeds:
 
 | Tier | Lancer | Bastion | Wins of 10 |
 |---|---|---|---|
-| Normal | 81 / 82s | 62 / 64s | 8 to 10 |
-| Hard | 126 / 134s | 144 / 147s | 9 to 10 |
-| Nightmare | 114 / 122s | 152 / 144s | 10 everywhere |
+| Normal | 68 / 87s | 65 / 73s | 8 to 10 |
+| Hard | 119 / 137s | 160 / 154s | 9 to 10 |
+| Nightmare | 121 / 129s | 149 / 168s | 9 to 10 |
 
-Bots that react like a person tie about 2 knots a minute and do 70 to 80% of their damage in openings. They break the joint of Ouroboros in 13 of 16 tries. A Bastion that parries from one spot wins 1 of 10 on Normal and none above.
+Bots that react like a person tie about 2 knots a minute and do 70 to 80% of their damage in openings. They break the joint of Ouroboros in 13 of 16 tries. A Bastion that parries from one spot wins 4 of 40 on Normal and none above.
 
 **Weak points, worst first:**
 
 - **Nobody has played it.** Is half a second to cross a flank enough for a person? Can you see where the rest of the body is? The camera stands farther back than in other hunts for that reason.
 - **Little danger for a Lancer who knows it.** The bot loses 28 to 88 of its health in a fight, Bastion ten times that on Normal.
 - **Can you follow two halves at once?** The back half drifts evenly so that you can, but only a person can say.
-- **An expert Bastion needs 43s on Normal,** a little under the target of 45s.
-- **Entry gear is hard on Bastion:** 5 of 10 wins on Hard, and 242s on Nightmare.
+- **Entry gear is hard on Bastion:** 5 of 10 wins on Hard, and 205s on Nightmare.
 - **Ring is the attack it picks most,** up to 33% of all picks. The limit is 35%.
 - **The review of `BOSS_REVIEW.md` has not been done for the build.** The scores in section 15 are for the idea.
 
