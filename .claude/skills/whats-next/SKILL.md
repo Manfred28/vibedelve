@@ -14,4 +14,6 @@ The method is [`harness/core/HARNESS.md`](../../../harness/core/HARNESS.md), sec
 5. Answer with the three slots, four lines each. No tables of findings, no list of everything that is wrong.
 6. Update the backlog and the scan log. Change nothing in the game.
 
+**A proposal was chosen, or you are to go on alone?** Continue with section 7 of the method.
+
 **Only adding, closing or answering something?** Edit that one file and stop. When the designer reacts to something, put the words in `DECISIONS.md` as they were said.

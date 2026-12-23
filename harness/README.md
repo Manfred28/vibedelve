@@ -6,7 +6,7 @@ How we decide what to work on, how we know whether it is good, and what we do wi
 
 | File | Holds | Read it when |
 |---|---|---|
-| [`core/HARNESS.md`](core/HARNESS.md) | The method: scan, scoring, exceptions, backlog, closing work. Knows nothing about this game | You run a scan or finish a piece of work |
+| [`core/HARNESS.md`](core/HARNESS.md) | The method: scan, scoring, exceptions, backlog, from idea to done, closing work. Knows nothing about this game | You run a scan, or start or finish a piece of work |
 | [`core/TEMPLATES.md`](core/TEMPLATES.md) | Empty versions of the files below, for another game | You start a new game |
 | [`VISION.md`](VISION.md) | The promise, the feel, the dangers, and what is new at each hunt | You plan anything a player will notice |
 | [`FEATURES.md`](FEATURES.md) | Every feature family: rules, scorecard, best example, last score, what makes the score stale | You add or change a feature |

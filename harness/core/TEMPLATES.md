@@ -47,6 +47,7 @@ Copy these next to `core/` in a new game. Fill in the vision first, and then onl
 ```markdown
 # Decisions
 ## Taste            <- the person's own words, with date and what they were about
+## Decided while you were away | When | Feature | Chosen | Instead of | Why |
 ## Said no to       | What | Why | Reopen if |
 ## Rules we bent    | Rule | Where | What we gain | Go back if |
 ## Rules that do not bend

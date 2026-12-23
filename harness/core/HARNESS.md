@@ -100,7 +100,41 @@ At most five questions a person can answer by playing, sorted by where they come
 
 Nobody has to play before work goes on. A feature nobody has played says so in `FEATURES.md`, and its score counts as provisional.
 
-## 7. Closing a piece of work
+## 7. From idea to done
+
+Three routes. Name the one you take in one line, so the person can switch it.
+
+| Route | When | Steps |
+|---|---|---|
+| **Full** | A new system, or a change of direction | All seven below |
+| **Target** | A scorecard and a good example exist | Set a target score, then 5 to 7 |
+| **Short** | One clear change | Evaluate, decide, then 5 to 7. Score only if it changes what a scorecard measures |
+
+A short change that raises a second design question moves to the full route.
+
+1. **Problem.** What the player notices. It comes from the person or from the scan.
+2. **Directions.** Two to four, one of them wild, each with what it risks.
+3. **Choose and workshop.** Repeat until no open question would change what gets built.
+4. **Ready check.** Score the design on paper with fresh judges. Write down any rule that later features will need. A low line sends it back to step 3. Paper shows what is bland or unclear, never how it feels.
+5. **Build.**
+6. **Score and look.** Judges score the built thing and the person looks at it. Adjust, and stop after two rounds without real movement (section 3).
+7. **Close** (section 8).
+
+### When the person is away
+
+They may be there for every step, only for the first, or only at the end. **The steps stay the same. Only who decides changes.** Unless they said otherwise, a request to go on alone covers everything up to a finished branch.
+
+- **Nobody gave a problem:** take the top proposal of a scan.
+- **Choosing a direction:** ask a fresh agent to argue against your favorite, then choose. When two are close, take the more distinct one. Alone, the pull is always towards the safe one.
+- **An open question:** take the option that is easiest to undo, and note it. Do not stop for it.
+- **The ready check is not optional.** It stands in for the person.
+- **Write each choice they would have made** in `DECISIONS.md`, under "Decided while you were away": what, instead of what, and why. Never write it as their taste.
+- **Keep it easy to reject:** its own branch, with separate choices in separate commits.
+- **Leave for the person:** changing the vision, removing something players own or like, bending a technical rule, and anything the project says to ask about, such as merging or publishing. Finish the rest and say what waits.
+
+**The report at the end** fits on one screen: what is different for the player, how to see it in a minute, the choices made for them, the scores with the weakest line first, and what waits. Until they have looked, the score is provisional.
+
+## 8. Closing a piece of work
 
 1. Score it, or mark the old score as stale. Mark everything that depends on it, too.
 2. Put what you left out in the backlog. Delete what you finished.
@@ -108,7 +142,7 @@ Nobody has to play before work goes on. A feature nobody has played says so in `
 4. Update the cadence map and the looks, if they changed.
 5. Add a play question only if the answer would change something.
 
-## 8. The harness itself
+## 9. The harness itself
 
 - **It must earn its keep.** A check that led to no decision in five scans is dropped.
 - **New documents replace scattered lists.** They never sit beside them.

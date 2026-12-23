@@ -6,7 +6,7 @@ description: Binding architecture, boss design, organ/loot, physics safety, read
 
 **Design source of truth:** the "Abyssal Hunter — Design V2" doc, mirrored in `docs/BOSS_DESIGN.md`, `docs/bosses/*.md` and `docs/ORGANS.md`. Rules marked "not built" there are agreed direction that the code has not reached yet.
 
-**What to work on, and whether it is good:** [`harness/`](harness/README.md), kept apart from the game's rules and code. Read [`harness/DECISIONS.md`](harness/DECISIONS.md) before proposing or designing anything a player will notice: it holds the designer's taste and what we already said no to. "What's next?" is the `whats-next` skill.
+**What to work on, and whether it is good:** [`harness/`](harness/README.md), kept apart from the game's rules and code. Read [`harness/DECISIONS.md`](harness/DECISIONS.md) before proposing or designing anything a player will notice: it holds the designer's taste and what we already said no to. "What's next?" is the `whats-next` skill. How an idea becomes a feature, also when the designer is away: [`HARNESS.md`](harness/core/HARNESS.md), section 7.
 
 Follow these guidelines whenever adding or modifying **bosses**, **minor enemies**, **player bodies**, **organs**, **progression/loot**, **netcode**, **UI**, or **combat visuals** in Abyssal Hunter.
 
@@ -110,4 +110,4 @@ npm run sim:check
 
 There are no phase reports. The commit message says what was built, cut and verified; measured numbers go in the boss file, `docs/TUNING_LOG.md` or `docs/bosses/RATINGS.md`.
 
-**Then close the work** ([`harness/core/HARNESS.md`](harness/core/HARNESS.md), section 7): what you left out goes to `harness/BACKLOG.md` and what you finished leaves it, scores that no longer hold are marked stale in `harness/FEATURES.md`, and the cadence map in `harness/VISION.md` shows anything new.
+**Then close the work** ([`harness/core/HARNESS.md`](harness/core/HARNESS.md), section 8): what you left out goes to `harness/BACKLOG.md` and what you finished leaves it, scores that no longer hold are marked stale in `harness/FEATURES.md`, and the cadence map in `harness/VISION.md` shows anything new.

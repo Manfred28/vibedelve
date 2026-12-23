@@ -21,6 +21,13 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-23 | Upgrades | "it's nice if upgrades feel awesome and powerful", without an organ "losing its identity" |
 | 2026-12-23 | Rules | "All rules can be bent somewhat, within reason, so long its noted down" |
 
+## Decided while you were away
+
+Choices an agent made alone. They are not the designer's taste. A row goes when the designer has seen it: a yes or no with a reason moves to the tables around this one.
+
+| When | Feature | Chosen | Instead of | Why |
+|---|---|---|---|---|
+
 ## Said no to
 
 | What | Why | Reopen if |
