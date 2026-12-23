@@ -29,7 +29,6 @@ import type {
   CoreBodyPlanId,
   CreatureBlueprint,
   OrganId,
-  PlayerProfile,
 } from "../sim/types.ts";
 import {
   assert,

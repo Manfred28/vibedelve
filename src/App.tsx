@@ -7,12 +7,14 @@ import {
   LINEAR_HUNT_STEPS,
   applyHuntResult,
   applyPrize,
+  changeHunter,
   computePlayerModifiers,
+  getActiveHunter,
   getApproachKey,
   loadPlayerProfile,
   savePlayerProfile,
 } from "./sim/progression.ts";
-import type { BossDifficulty, ControlScheme, MaterialGain, MaterialStock, PlayerProfile, PrizeClaim } from "./sim/types.ts";
+import type { BossDifficulty, ControlScheme, CoreBodyPlanId, MaterialGain, MaterialStock, PlayerProfile, PrizeClaim } from "./sim/types.ts";
 import {
   ArenaView,
   type ApproachSetup,
@@ -48,6 +50,8 @@ interface Hunt {
   key: number;
   bossId: HuntBossId;
   difficulty: BossDifficulty;
+  /** The hunter who set out. Everything the hunt pays is theirs. */
+  body: CoreBodyPlanId;
   seed: number;
   approach: ApproachSetup;
   session: CoopHuntSession | null;
@@ -95,8 +99,8 @@ export function App() {
   });
   const placeRef = useRef(place);
   placeRef.current = place;
-  /** The gate whose next dash leads straight back to its boss. */
-  const [returnGateId, setReturnGateId] = useState<string | null>(null);
+  /** The gate whose next dash leads this hunter straight back to its boss. */
+  const [returnGate, setReturnGate] = useState<{ id: string; body: CoreBodyPlanId } | null>(null);
   const [panel, setPanel] = useState<"PAUSE" | "GUIDE" | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [settings, setSettings] = useState<GameSettings>(() => ({
@@ -121,12 +125,23 @@ export function App() {
   useEffect(() => savePlayerProfile(profile), [profile]);
 
   const bodyView = useMemo(
-    () => new BodyView({ getProfile: () => profileRef.current, changeProfile, getPending: () => pendingRef.current?.() ?? {} }),
+    () =>
+      new BodyView({
+        getProfile: () => profileRef.current,
+        changeProfile,
+        getPending: () => {
+          const { current } = placeRef;
+          const isTheirs = current.kind === "HUNT" && current.body === profileRef.current.activeBody;
+          return (isTheirs && pendingRef.current?.()) || {};
+        },
+      }),
     [changeProfile]
   );
 
-  const blueprint = profile.blueprintsByBody[profile.activeBody];
-  const modifiers = useMemo(() => computePlayerModifiers(profile, profile.activeBody), [profile]);
+  const hunter = getActiveHunter(profile);
+  const { blueprint } = hunter;
+  const modifiers = useMemo(() => computePlayerModifiers(hunter), [hunter]);
+  const returnGateId = returnGate?.body === hunter.body ? returnGate.id : null;
   const build = useMemo(() => ({ blueprint, modifiers }), [blueprint, modifiers]);
 
   const swimHome = useCallback((entry: { x: number; y: number }, openedGateId: string | null = null) => {
@@ -156,6 +171,7 @@ export function App() {
       startHunt({
         bossId: msg.bossId,
         difficulty: msg.difficulty,
+        body: profileRef.current.activeBody,
         seed: msg.seed,
         // The host's fight decides which way it goes. This guest only sees it
         approach: { key: { index: 0, start: "ENTRY" }, claimedPrizes: [] },
@@ -173,7 +189,7 @@ export function App() {
     },
     onGateDash: (msg) => {
       if (placeRef.current.kind !== "DEN" || denPositionRef.current?.gateId !== msg.gateId) return;
-      const gate = createDenPlan(profileRef.current.progressionStep).gates.find((g) => g.id === msg.gateId);
+      const gate = createDenPlan(getActiveHunter(profileRef.current).progressionStep).gates.find((g) => g.id === msg.gateId);
       if (gate?.isOpen) enterGate(gate);
     },
     onHuntCalledOff: () => {
@@ -191,7 +207,7 @@ export function App() {
       net?.sendControl({ type: "gateDash", gateId: gate.id }, friend.peerId);
       return;
     }
-    const cur = profileRef.current;
+    const cur = getActiveHunter(profileRef.current);
     const key = getApproachKey(cur, bossId, difficulty);
     const seed = Math.floor(Date.now() % 1000000) + 1337;
     let session: CoopHuntSession | null = null;
@@ -215,6 +231,7 @@ export function App() {
     startHunt({
       bossId,
       difficulty,
+      body: cur.body,
       seed,
       approach: {
         key: settings.isWaySkipped || returnGateId === gate.id ? { ...key, start: "STILL" } : key,
@@ -228,23 +245,23 @@ export function App() {
     const seed = (hunt.seed ^ hashStringSeed(coop.localPeerIdRef.current)) >>> 0;
     const { bossId, difficulty } = hunt;
     const gains = rollPrize({ seed, bossId, difficulty, prize });
-    changeProfile((p) => applyPrize(p, { bossId, difficulty, prizeId: prize.id, gains, isOwnDraw: hunt.session?.role !== "GUEST" }));
+    const claim = { bossId, difficulty, prizeId: prize.id, gains, isOwnDraw: hunt.session?.role !== "GUEST" };
+    changeProfile((p) => changeHunter(p, hunt.body, (h) => applyPrize(h, claim)));
   };
 
   const openedByKillRef = useRef<string | null>(null);
   const handleRunComplete = (hunt: Hunt, payload: RunCompletePayload): readonly MaterialGain[] => {
     isHuntOverRef.current = true;
-    const cur = profileRef.current;
+    const cur = profileRef.current.hunters[hunt.body];
     const result = rollHuntRewards({
-      seed: (hunt.seed ^ hashStringSeed(coop.localPeerIdRef.current) ^ (cur.totalHuntsCompleted * 2654435761)) >>> 0,
+      seed: (hunt.seed ^ hashStringSeed(coop.localPeerIdRef.current) ^ (cur.huntsCompleted * 2654435761)) >>> 0,
       bossId: hunt.bossId,
       difficulty: hunt.difficulty,
       ...payload,
-      body: cur.activeBody,
-      clears: cur,
+      clears: cur.clears,
     });
-    changeProfile((p) => applyHuntResult(p, result));
-    const { progressionStep } = profileRef.current;
+    changeProfile((p) => changeHunter(p, hunt.body, (h) => applyHuntResult(h, result)));
+    const { progressionStep } = profileRef.current.hunters[hunt.body];
     const opened = progressionStep > cur.progressionStep ? LINEAR_HUNT_STEPS[progressionStep] : undefined;
     openedByKillRef.current = opened ? getGateId(opened.bossId, opened.difficulty) : null;
     return result.materials;
@@ -252,12 +269,13 @@ export function App() {
 
   const handleGoHome = (hunt: Hunt, end: HuntEnd): void => {
     if (end.victory) {
-      setReturnGateId(null);
-      swimHome(DEN_CONFIG.home, openedByKillRef.current);
+      setReturnGate(null);
+      // Another hunter's gates did not change
+      swimHome(DEN_CONFIG.home, hunt.body === profileRef.current.activeBody ? openedByKillRef.current : null);
       return;
     }
     const gateId = getGateId(hunt.bossId, hunt.difficulty);
-    setReturnGateId((prev) => (end.reachedBoss || prev === gateId ? gateId : null));
+    setReturnGate((prev) => (end.reachedBoss || (prev?.id === gateId && prev.body === hunt.body) ? { id: gateId, body: hunt.body } : null));
     swimToGate(hunt.bossId, hunt.difficulty);
   };
 
@@ -301,9 +319,9 @@ export function App() {
         <DenView
           key={place.key}
           {...water}
-          profile={profile}
+          hunter={hunter}
           modifiers={modifiers}
-          step={room?.isGuest && friend ? room.hostStep : profile.progressionStep}
+          step={room?.isGuest && friend ? room.hostStep : hunter.progressionStep}
           entry={place.entry}
           openedGateId={place.openedGateId}
           returnGateId={returnGateId}
@@ -313,7 +331,7 @@ export function App() {
           friendRef={coop.friendRef}
           onMove={(position) => {
             denPositionRef.current = position;
-            coop.sendDenPosition(position, profileRef.current.progressionStep);
+            coop.sendDenPosition(position, getActiveHunter(profileRef.current).progressionStep);
           }}
           onCallFriend={coop.callFriend}
           onEnterGate={enterGate}

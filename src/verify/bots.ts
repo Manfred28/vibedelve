@@ -22,7 +22,7 @@ import type {
   CreatureEntity,
   MountedOrganState,
   PlayerModifiers,
-  PlayerProfile,
+  HunterProfile,
   SimSnapshot,
 } from "../sim/types.ts";
 import { getGearProfile, type GearLevel } from "./gearProfiles.ts";
@@ -31,13 +31,13 @@ import { PLAYER_SKILLS, PlayerEyes, type PlayerSkill, type PlayerSkillId } from 
 
 function makeBuild(
   body: CoreBodyPlanId,
-  params: Pick<BotTrialParams, "bossId" | "difficulty" | "gear" | "profile" | "modifiers">,
+  params: Pick<BotTrialParams, "bossId" | "difficulty" | "gear" | "hunter" | "modifiers">,
   loadout?: Loadout
 ): { blueprint: CreatureBlueprint; modifiers: PlayerModifiers } {
-  const profile = params.profile ?? getGearProfile(body, params.bossId, params.difficulty, params.gear, loadout);
+  const hunter = params.hunter ?? getGearProfile(body, params.bossId, params.difficulty, params.gear, loadout);
   return {
-    blueprint: profile.blueprintsByBody[body],
-    modifiers: { ...computePlayerModifiers(profile, body), ...params.modifiers },
+    blueprint: hunter.blueprint,
+    modifiers: { ...computePlayerModifiers(hunter), ...params.modifiers },
   };
 }
 
@@ -1305,7 +1305,7 @@ export interface BotTrialParams {
   loadout?: Loadout;
   maxSec?: number;
   /** Player 1 fights with exactly this profile instead of the gear of a level. */
-  profile?: PlayerProfile;
+  hunter?: HunterProfile;
   /** Replaces single stats of both players, to measure what one is worth. */
   modifiers?: Partial<PlayerModifiers>;
   /** Player 1 makes the mistakes of this kind of player. Replaces `realisticDelayTicks`. */
@@ -1359,7 +1359,7 @@ function getFixedFollowUps(bossId: BossId, difficulty: BossDifficulty): Map<stri
 
 export function runBotTrial(params: BotTrialParams): BotTrialResult {
   const p1Build = makeBuild(params.body, params, params.loadout);
-  const p2Build = params.mode === "DUO" ? makeBuild("BASTION", { ...params, profile: undefined }) : undefined;
+  const p2Build = params.mode === "DUO" ? makeBuild("BASTION", { ...params, hunter: undefined }) : undefined;
   const sim = new ArenaSimulation({
     seed: params.seed,
     playerBlueprint: p1Build.blueprint,

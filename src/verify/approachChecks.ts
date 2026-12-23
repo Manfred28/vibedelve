@@ -11,7 +11,7 @@ import { NavGrid, getDepth, getWaterDepth } from "../sim/levels/geometry.ts";
 import type { ApproachKey, ApproachPlan, EliteAffix, PlannedSpawn } from "../sim/levels/types.ts";
 import { createStarterBlueprint } from "../sim/loadout.ts";
 import type { HuntBossId } from "../sim/materials.ts";
-import { applyHuntResult, applyPrize, createDefaultProfile, getApproachKey, migratePlayerProfile } from "../sim/progression.ts";
+import { applyHuntResult, applyPrize, createDefaultHunter, getApproachKey } from "../sim/progression.ts";
 import type { ArenaMapId, BossDifficulty, CreatureEntity, MinorEnemyKind } from "../sim/types.ts";
 import { runApproachTrial } from "./approachBot.ts";
 import { assert, makeInput, runCheck } from "./harness.ts";
@@ -345,19 +345,17 @@ function checkRewardsAndNet(): void {
     const small = rollPrize({ ...hunt, seed: 5, prize: { id: "a", isBig: false } });
     const big = rollPrize({ ...hunt, seed: 5, prize: { id: "b", isBig: true } });
     assert(small.length === 1 && big.length === 2 && big.every((g) => g.tier === 2 && g.count === 1), "wrong reward");
-    let profile = applyPrize(createDefaultProfile(), { ...hunt, prizeId: "b", gains: big, isOwnDraw: true });
-    assert(Object.values(profile.materials).reduce((a, b) => a + b, 0) === 2, "not banked");
-    assert(profile.claimedPrizes["CARAPACE_TYRANT:HARD"].includes("b"), "not remembered");
-    const result = { ...hunt, durationSec: 1, breaksAchieved: 0, essenceEarned: 0, body: "LANCER", isFirstClear: false, isFirstClearForBody: false, materials: [] } as const;
-    profile = applyHuntResult(profile, { ...result, materials: [], victory: false });
-    assert(getApproachKey(profile, hunt.bossId, "HARD").index === 0 && profile.claimedPrizes["CARAPACE_TYRANT:HARD"].length === 1, "a wipe changed the draw");
-    for (let i = 0; i < 2; i++) profile = applyHuntResult(profile, { ...result, materials: [], victory: true });
-    const key = getApproachKey(profile, hunt.bossId, "HARD");
+    let hunter = applyPrize(createDefaultHunter("LANCER"), { ...hunt, prizeId: "b", gains: big, isOwnDraw: true });
+    assert(Object.values(hunter.materials).reduce((a, b) => a + b, 0) === 2, "not banked");
+    assert(hunter.claimedPrizes["CARAPACE_TYRANT:HARD"].includes("b"), "not remembered");
+    const result = { ...hunt, durationSec: 1, breaksAchieved: 0, essenceEarned: 0, isFirstClear: false, materials: [] } as const;
+    hunter = applyHuntResult(hunter, { ...result, materials: [], victory: false });
+    assert(getApproachKey(hunter, hunt.bossId, "HARD").index === 0 && hunter.claimedPrizes["CARAPACE_TYRANT:HARD"].length === 1, "a wipe changed the draw");
+    for (let i = 0; i < 2; i++) hunter = applyHuntResult(hunter, { ...result, materials: [], victory: true });
+    const key = getApproachKey(hunter, hunt.bossId, "HARD");
     assert(key.index === 2 && key.start === "KNOWN", `after two kills: ${JSON.stringify(key)}`);
-    assert(getApproachKey(profile, hunt.bossId, "NORMAL").start === "ENTRY", "known ground leaks between tiers");
-    assert(!profile.claimedPrizes["CARAPACE_TYRANT:HARD"], "claims outlive the boss");
-    const old = migratePlayerProfile({ ...createDefaultProfile(), schemaVersion: 5, firstClears: ["SIEGE_SIPHON:NORMAL"], bossKills: undefined, claimedPrizes: undefined });
-    assert(old.bossKills["SIEGE_SIPHON:NORMAL"] === 1 && Object.keys(old.claimedPrizes).length === 0, "v5 save not migrated");
+    assert(getApproachKey(hunter, hunt.bossId, "NORMAL").start === "ENTRY", "known ground leaks between tiers");
+    assert(!hunter.claimedPrizes["CARAPACE_TYRANT:HARD"], "claims outlive the boss");
   });
 
   runCheck("Netcode: an approach survives the codec, and the guest predicts its walls and current", () => {

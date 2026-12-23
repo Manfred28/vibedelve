@@ -1,6 +1,6 @@
 /**
  * The one place for everything you own and can become (docs/UI_DESIGN.md, "The body view").
- * Close: your body and what fits it. Pulled back: both classes and all organs. Inside: Essence and skills.
+ * Close: your body and what fits it. Pulled back: both hunters and all their organs. Inside: Essence and skills.
  */
 import { soundEngine } from "../../audio/soundEngine.ts";
 import { ALL_ORGAN_IDS, CORE_BODY_PLANS, ESSENCE_CURVE_CONFIG, ORGAN_SPECS, type HardpointSpec } from "../../config.ts";
@@ -15,13 +15,14 @@ import {
 } from "../../sim/economy.ts";
 import { equipOrgan, unequipSlot } from "../../sim/loadout.ts";
 import { materialKey, parseMaterialKey } from "../../sim/materials.ts";
-import { rebindProfile } from "../../sim/progression.ts";
+import { changeHunter, getActiveHunter, rebindHunter } from "../../sim/progression.ts";
 import { countUnspentSkills, getSkillModSlots, selectSkillNode, toggleSkillMod } from "../../sim/skills.ts";
 import type {
   CoreBodyPlanId,
   CreatureBlueprint,
   CreatureEntity,
   EssenceStatId,
+  HunterProfile,
   MaterialId,
   MaterialStock,
   OrganId,
@@ -57,7 +58,7 @@ const STATS = Object.keys(ESSENCE_CURVE_CONFIG) as EssenceStatId[];
 export interface BodyHost {
   getProfile: () => PlayerProfile;
   changeProfile: (change: (profile: PlayerProfile) => PlayerProfile) => void;
-  /** Material that is earned but still sits in a carcass. */
+  /** Material that this hunter earned but that still sits in a carcass. */
   getPending?: () => MaterialStock;
 }
 
@@ -133,14 +134,23 @@ export class BodyView {
 
   // ---------- what there is ----------
 
-  /** The profile without what still sits in the carcass. */
-  get profile(): PlayerProfile {
-    const profile = this.host.getProfile();
+  /** The hunter you are, as saved. */
+  private get saved(): HunterProfile {
+    return getActiveHunter(this.host.getProfile());
+  }
+
+  /** The hunter you are, without what still sits in the carcass. */
+  get hunter(): HunterProfile {
+    const hunter = this.saved;
     const pending = Object.entries(this.host.getPending?.() ?? {});
-    if (pending.length === 0) return profile;
-    const materials = { ...profile.materials };
+    if (pending.length === 0) return hunter;
+    const materials = { ...hunter.materials };
     for (const [key, count] of pending) materials[key] = Math.max(0, (materials[key] ?? 0) - count);
-    return { ...profile, materials };
+    return { ...hunter, materials };
+  }
+
+  get hunters(): Record<CoreBodyPlanId, HunterProfile> {
+    return { ...this.host.getProfile().hunters, [this.body]: this.hunter };
   }
 
   get body(): CoreBodyPlanId {
@@ -156,7 +166,7 @@ export class BodyView {
   }
 
   getModel(body: CoreBodyPlanId): CreatureEntity {
-    const blueprint = this.host.getProfile().blueprintsByBody[body];
+    const blueprint = this.host.getProfile().hunters[body].blueprint;
     let model = this.models.get(body);
     if (model?.blueprint !== blueprint) {
       model = { blueprint, creature: makeModel(blueprint) };
@@ -187,29 +197,26 @@ export class BodyView {
   }
 
   canBuild(thing: Thing): boolean {
-    const { profile } = this;
-    const recipe = getRecipe(profile, thing);
-    return recipe !== null && canAfford(profile.materials, recipe);
+    const { hunter } = this;
+    const recipe = getRecipe(hunter, thing);
+    return recipe !== null && canAfford(hunter.materials, recipe);
   }
 
   /** Something inside waits for a decision: Essence that can be spent, or a scar that has not healed. */
   hasInsideNews(): boolean {
-    const profile = this.host.getProfile();
-    const canSpend = profile.essenceByBody[this.body].unspent >= 10;
-    return (
-      countUnspentSkills(profile, this.body) > 0 || (canSpend && STATS.some((s) => getGlandFill(profile, this.body, s) < 1))
-    );
+    const { saved } = this;
+    return countUnspentSkills(saved) > 0 || (saved.essence.unspent >= 10 && STATS.some((s) => getGlandFill(saved, s) < 1));
   }
 
   hasNews(): boolean {
-    const { profile } = this;
+    const { hunter } = this;
     return (
       this.hasInsideNews() ||
-      ALL_ORGAN_IDS.some((id) => {
-        const owned = profile.organs[id];
-        return (owned ? getGrowth(profile, id) : (["CRAFT"] as const)).some((action) => {
+      ALL_ORGAN_IDS.filter((id) => canWear(hunter.body, id)).some((id) => {
+        const owned = hunter.organs[id];
+        return (owned ? getGrowth(hunter, id) : (["CRAFT"] as const)).some((action) => {
           const recipe = getCraftRecipe(id, owned, action);
-          return recipe !== null && canAfford(profile.materials, recipe);
+          return recipe !== null && canAfford(hunter.materials, recipe);
         });
       })
     );
@@ -220,8 +227,8 @@ export class BodyView {
       width: this.width,
       height: this.height,
       time: this.time,
-      profile: this.profile,
-      body: this.body,
+      hunter: this.hunter,
+      hunters: this.hunters,
       melted: this.melted,
       openOrgan: this.openOrgan,
       reach: this.reach,
@@ -314,27 +321,25 @@ export class BodyView {
 
   // ---------- changing things ----------
 
-  private change(fn: (profile: PlayerProfile) => PlayerProfile): void {
-    this.host.changeProfile(fn);
+  private change(fn: (hunter: HunterProfile) => HunterProfile): void {
+    this.host.changeProfile((p) => changeHunter(p, p.activeBody, fn));
   }
 
   private setBlueprint(change: (blueprint: CreatureBlueprint) => CreatureBlueprint): void {
-    this.change((p) =>
-      rebindProfile({ ...p, blueprintsByBody: { ...p.blueprintsByBody, [p.activeBody]: change(p.blueprintsByBody[p.activeBody]) } })
-    );
+    this.change((h) => rebindHunter({ ...h, blueprint: change(h.blueprint) }));
   }
 
   private attach(organ: OrganId, wanted?: string): void {
     if (!canWear(this.body, organ)) return;
-    const profile = this.host.getProfile();
+    const { saved } = this;
     const fitting = CORE_BODY_PLANS[this.body].hardpoints.filter((h) => h.type === ORGAN_SPECS[organ].slot);
-    const worn = profile.blueprintsByBody[this.body].organs;
+    const worn = saved.blueprint.organs;
     const slot =
       fitting.find((h) => h.slotId === wanted) ?? fitting.find((h) => !worn.some((o) => o.nodeId === h.slotId)) ?? fitting[0];
     if (!slot) return;
     this.setBlueprint((bp) => {
       const freed = { ...bp, organs: bp.organs.filter((o) => o.organId !== organ) };
-      return equipOrgan(freed, slot.slotId, organ, profile.organs[organ]);
+      return equipOrgan(freed, slot.slotId, organ, saved.organs[organ]);
     });
     this.born = { id: organ, at: this.time };
     this.openOrgan = organ;
@@ -343,14 +348,14 @@ export class BodyView {
   }
 
   private detach(organ: OrganId): void {
-    this.setBlueprint((bp) => unequipSlot(bp, getWornSlot(this.host.getProfile(), bp.coreBodyPlan, organ) ?? ""));
+    this.setBlueprint((bp) => unequipSlot(bp, getWornSlot(this.saved, organ) ?? ""));
     soundEngine.play("REEF_BOUNCE", 0.4);
   }
 
   private become(body: CoreBodyPlanId): void {
     this.melted = [];
     this.openOrgan = null;
-    this.change((p) => ({ ...p, activeBody: body }));
+    this.host.changeProfile((p) => ({ ...p, activeBody: body }));
     soundEngine.play("ORGAN_SNAP", 1.1);
   }
 
@@ -368,7 +373,6 @@ export class BodyView {
 
   /** Strikes with a result at once. Returns false when the thing wants a hold instead. */
   private tap(thing: Thing): boolean {
-    const profile = this.host.getProfile();
     switch (thing.kind) {
       case "core":
         this.dive(true);
@@ -380,14 +384,14 @@ export class BodyView {
         return true;
       case "node":
         if (thing.isOn) return true;
-        this.change((p) => selectSkillNode(p, p.activeBody, thing.bossId, thing.node.id));
+        this.change((h) => selectSkillNode(h, thing.bossId, thing.node.id));
         this.heal(thing);
         return true;
       case "knot":
-        if (getSkillModSlots(profile.clearsByBody[this.body], thing.bossId) === 0) {
+        if (getSkillModSlots(this.saved.clears, thing.bossId) === 0) {
           this.refuse(thing);
         } else {
-          this.change((p) => toggleSkillMod(p, p.activeBody, thing.bossId, thing.mod));
+          this.change((h) => toggleSkillMod(h, thing.bossId, thing.mod));
           this.heal(thing);
         }
         return true;
@@ -396,15 +400,15 @@ export class BodyView {
         else this.become(thing.body);
         return true;
       case "organ":
+        if (thing.body !== this.body) {
+          this.refuse(thing);
+          return true;
+        }
         if (!thing.isOwned) return false;
         if (this.isPulledBack) {
-          if (canWear(this.body, thing.organ)) {
-            this.pullBack(false);
-            this.focusOn(thing);
-            this.openOrgan = thing.organ;
-          } else {
-            this.refuse(thing);
-          }
+          this.pullBack(false);
+          this.focusOn(thing);
+          this.openOrgan = thing.organ;
         } else if (thing.slotId) {
           this.detach(thing.organ);
         } else {
@@ -443,10 +447,10 @@ export class BodyView {
   private takeBack(material: MaterialId): void {
     for (const key of this.melted.filter((k) => k.startsWith(`${material}:`)).reverse()) {
       const cost = getMaterialEssence(material, parseMaterialKey(key)!.tier);
-      if (this.host.getProfile().essenceByBody[this.body].unspent < cost) break;
-      this.change((p) => {
-        const materials = { ...p.materials, [key]: (p.materials[key] ?? 0) + 1 };
-        return addEssence({ ...p, materials }, p.activeBody, -cost);
+      if (this.saved.essence.unspent < cost) break;
+      this.change((h) => {
+        const materials = { ...h.materials, [key]: (h.materials[key] ?? 0) + 1 };
+        return addEssence({ ...h, materials }, -cost);
       });
       this.melted.splice(this.melted.lastIndexOf(key), 1);
     }
@@ -470,7 +474,7 @@ export class BodyView {
     if (this.hold < 1) return;
     const action = thing.kind === "bud" ? thing.action : "CRAFT";
     this.release();
-    this.change((p) => rebindProfile(craftOrgan(p, thing.organ, action)));
+    this.change((h) => rebindHunter(craftOrgan(h, thing.organ, action)));
     this.focusId = thing.organ;
     this.openOrgan = this.isPulledBack ? null : thing.organ;
     this.born = { id: thing.organ, at: this.time };
@@ -483,17 +487,15 @@ export class BodyView {
     const whole = Math.floor(this.flowRest);
     if (whole === 0) return;
     this.flowRest -= whole;
-    const before = this.host.getProfile();
-    const after = investEssence(before, this.body, thing.stat, whole);
-    if (after === before || after.essenceByBody[this.body].unspent === before.essenceByBody[this.body].unspent) {
+    if (investEssence(this.saved, thing.stat, whole) === this.saved) {
       this.refuse(thing);
       return;
     }
     // Essence that is spent cannot go back into the heaps
-    this.change((p) => investEssence(p, p.activeBody, thing.stat, whole));
+    this.change((h) => investEssence(h, thing.stat, whole));
     this.sendMote(this.getInside()[0], thing);
     this.playFlow();
-    if (getGlandFill(this.host.getProfile(), this.body, thing.stat) >= 1) {
+    if (getGlandFill(this.saved, thing.stat) >= 1) {
       this.release();
       this.heal(thing);
     }
@@ -503,10 +505,10 @@ export class BodyView {
     this.flowRest += amount;
     if (this.flowRest < 1) return;
     this.flowRest = 0;
-    const { materials } = this.profile;
+    const { materials } = this.hunter;
     const key = TIERS.map((tier) => materialKey(thing.material, tier)).find((k) => (materials[k] ?? 0) > 0);
     if (!key) return this.release();
-    this.change((p) => convertMaterial(p, p.activeBody, key, 1));
+    this.change((h) => convertMaterial(h, key, 1));
     this.melted.push(key);
     for (let i = 0; i < 4; i++) this.sendMote(thing, { x: this.width / 2, y: this.height / 2 });
     soundEngine.play("UI_CLICK", 0.7);
@@ -639,7 +641,7 @@ export class BodyView {
     this.pulled = ease(this.pulled, this.isPulledBack, 0.26);
     this.depth = ease(this.depth, this.isInside, 0.26);
     this.motes = this.motes.filter((m) => (m.t += dt * 1.9) < 1);
-    const { organs } = this.host.getProfile();
+    const { organs } = this.saved;
     for (const id of ALL_ORGAN_IDS) {
       const target = organs[id] ? getOwnedReach(this.body) : 1;
       const now = this.shown > 0 ? (this.reach[id] ?? target) : target;

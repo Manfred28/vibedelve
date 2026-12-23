@@ -173,12 +173,28 @@ The one place for everything you own and everything you can become. `Tab` opens 
 - **The cost is drawn around the shadow:** full pieces you have, hollow pieces you lack. Something you can afford glows and breathes.
 - Pointing at anything with a cost keeps the heaps it uses lit and dims the rest.
 
-**Pull back to see everything.** `Space`, the mouse wheel or the dash button moves the camera out to both classes and all organs, and back in again. This is the inventory; there is no list.
+**Pull back to see both hunters.** `Space`, the mouse wheel or the dash button moves the camera out to both classes, and back in again. This is the inventory; there is no list.
 
-- Weapons and abilities, which both classes can use, sit between the two bodies. Mobility sits with Lancer, guard with Bastion. Threads lead from each body to what it wears.
-- Strike a body to become it. Strike an organ you own to dive to it. Hold on a glowing shadow to build it, also for the other class.
-- An organ the current class cannot wear shudders when struck. It never changes your class for you.
-- A new organ gets a fixed place here. If the view gets full, regroup it; never page or scroll.
+- Each body floats in the middle of its own ring of organs: every organ it can wear, built or not. Abilities fit both, so each ring has its own copy. Threads lead from a body to what it wears.
+- The rings face each other: weapons in front, abilities next to them, mobility or guard at the back.
+- The hunter you are is lit. The other one is dim, and its ring shows what it owns without costs, because your materials cannot build for it. The heaps below are yours alone.
+- Strike a body to become it. The heaps, the light inside, the scars, the open gates and the trophies all change with you.
+- In your own ring, strike an organ you own to dive to it, and hold on a glowing shadow to build it. The other hunter's organs shudder when struck. Nothing here changes your class except striking the body.
+- A new organ joins the ring by itself. If a ring gets full, make it wider; never page or scroll.
+
+### Card: two hunters
+
+- **Sentence:** "I want to play my other hunter, because I feel like guarding today."
+- **Where:** on the body (step 3). Not earlier: the game cannot guess who you want to be.
+- **Verb:** strike.
+- **Glance:** two bodies, one lit, each inside its own ring. **Near:** name and role. **Inspect:** health, trait, weakness, and that it has its own organs, materials, Essence and hunts.
+- **States:** you (lit, bright threads), the other (dim, faint threads), refused (shudder, thud).
+- **First / fiftieth time:** about 10s / 1.5s: open, pull back, strike.
+- **Undo:** strike the other body.
+- **Keyboard, gamepad:** directions jump between bodies and organs, as before.
+- **Friend:** sees your new body once you close the view. If you are the host, the open gates change to your new hunter's.
+- **As a button it would lose:** seeing both creatures and what each is made of, side by side.
+- **Score by the author, before play:** 2, 2, 2, 1, 2, 2, 2, 2 = 15 of 16.
 
 **Upgrades are the same gesture as building.** Point at an organ you own and its next forms bud off it. Hold on a bud to grow into it. An organ has at most two buds, so they are always side by side.
 

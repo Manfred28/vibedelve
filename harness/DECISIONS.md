@@ -20,6 +20,10 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-23 | Ideas | "nothing is too wild" works. The danger is "bland, and samey design choices as well as shallow systems" |
 | 2026-12-23 | Upgrades | "it's nice if upgrades feel awesome and powerful", without an organ "losing its identity" |
 | 2026-12-23 | Rules | "All rules can be bent somewhat, within reason, so long its noted down" |
+| 2026-12-23 | Classes | "Switching class is switching character". Nothing is shared, and stats "can differ wildly" |
+| 2026-12-23 | Farming | Skill may get you through undergeared, but slower, "to the points that farming more is likely desirable" |
+| 2026-12-23 | Harder tiers | "can last SOMEWHAT longer, but maybe 2 mins is too long" |
+| 2026-12-23 | Co-op | It should not "feel limiting": two players who start together progress together |
 
 ## Decided while you were away
 
@@ -27,6 +31,7 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 
 | When | Feature | Chosen | Instead of | Why |
 |---|---|---|---|---|
+| 2026-12-23 | Separate hunters, body view | You can look at the other hunter's organs, but not build them from there | Building for both, as before | Your materials are not theirs. One strike makes you the other hunter |
 
 ## Said no to
 
@@ -51,6 +56,7 @@ Exceptions of a single boss are under "Deviations" in its file. Here are those t
 | Rule | Where | What we gain | Go back if |
 |---|---|---|---|
 | Harder tiers hit at least as hard (expected, not written down) | Crab, Siphon, Angler and Wyrm hit harder on Normal than on Hard | Short fights that still punish standing still | New players find the crab unfair |
+| Save migrations | Saves older than version 11 start over, agreed by the designer | Separate hunters without converting ten old formats | Never again: from version 11 on, saves are migrated |
 | Materials need a kill | Elites and glimmers pay at once | A reason to stop on the way | — |
 
 **Under review:** "Ranks change use, not only size" (`ABILITY_DESIGN.md` rule 7, `WEAPON_DESIGN.md` rule 8, `AGENTS.md` section 3). The designer doubts it, and several ranks break it already. It stands until `organ-upgrades` is worked out. The draft of a better one is in [`FEATURES.md`](FEATURES.md#draft-scorecard-upgrades).

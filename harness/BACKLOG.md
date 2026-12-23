@@ -11,6 +11,8 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | Name | What and why | Kind | Wakes when | Passed over |
 |---|---|---|---|---|
 | `organ-upgrades` | Replace ranks and item levels with fewer, "increasingly awesome", visibly different upgrades. Some materials only from harder tiers, which also fills the empty cells on Hard and Nightmare. Rethink "ranks change use" with it: an organ must keep its identity. Touches recipes, saves, bot gear, the body view and organ art | Extend | Now: the largest gap in the cadence map | 0 |
+| `class-stats` | Four Essence stats per class in countable levels, instead of six on a flattening curve. Bastion gets its own, Bulwark. Agreed: [`PROGRESSION_DESIGN`](../docs/PROGRESSION_DESIGN.md), section 4 | Extend | Now: next step there. Measure today's scores again first | 0 |
+| `feeding` | Feed a boss Essence to open its next tier, and bosses that grow with it. Agreed: `PROGRESSION_DESIGN`, sections 2 and 3 | Extend | `class-stats` is done | 0 |
 | `bastion-feel` | Bastion "feels not great to play". Its weapons were redone since. Its basics (step, guard, speed) never had their own workshop | Fix | The designer has tried the new weapons | 0 |
 | `boss-modifiers` | Modifiers for the other bosses. Without them every repeat hunt is the same | Extend | The crab's modifiers were played and liked | 0 |
 | `escort-depth` | Ordinary escorts are very basic: one move each. Elites help, but not a lot | Extend | Work on any level, or `escort-reward` | 0 |
@@ -27,7 +29,7 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | `crab-phase-two` | On Normal the crab's second phase only adds a wave and speed. Change moves, or drop the phase | Cut | The crab is touched | 0 |
 | `crab-breaking-shells` | Shells that break in a crash and open the guard | Extend | Solid shells were played | 0 |
 | `last-two-ways` | Cantor and Wyrm have no approach level, though they are on the line now | Extend | The next level is made | 0 |
-| `guest-skips-ahead` | A guest who wins a later hunt with a friend moves on to the hunt after it | Fix | With `real-coop` | 0 |
+| `guest-skips-ahead` | A guest who wins a later hunt with a friend moves on to the hunt after it. Decided instead: the win counts once they reach that boss, and only on their own tier | Fix | With `real-coop` | 0 |
 | `caldera-guns` | The sweeping gun and falling blocks, the Rift's harpoon in the current, and what bosses do to the ground on Hard and Nightmare. Designed, not built | Extend | With `boss-meetings` | 0 |
 | `rate-hard-tiers` | No boss has been rated on Hard or Nightmare | Fix | The next boss review | 0 |
 | `review-stale-bosses` | Rate the Wyrm's build. Judge Siphon and Cantor again | Fix | The next boss review | 0 |

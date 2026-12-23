@@ -1407,26 +1407,29 @@ export interface EssencePurse {
   invested: Record<EssenceStatId, number>;
 }
 
-export interface PlayerProfile {
-  schemaVersion: number;
-  activeBody: CoreBodyPlanId;
-  blueprintsByBody: Record<CoreBodyPlanId, CreatureBlueprint>;
+/** One class's whole progress. Classes share nothing: switching class is switching character. */
+export interface HunterProfile {
+  body: CoreBodyPlanId;
+  blueprint: CreatureBlueprint;
   organs: Partial<Record<OrganId, OwnedOrgan>>;
   materials: MaterialStock;
-  /** Each class earns and spends its own Essence. */
-  essenceByBody: Record<CoreBodyPlanId, EssencePurse>;
+  essence: EssencePurse;
   /** 0..9 linear boss-difficulty clears unlocked (0 = Carapace Normal unlocked, 9 = all cleared) */
   progressionStep: number;
-  /** Keys like "CARAPACE_TYRANT:NORMAL", from either class. A tier cleared in full raises the Essence ceiling of both. */
-  firstClears: string[];
-  /** The same keys per class. They open that class's skill rows and modifier slots. */
-  clearsByBody: Record<CoreBodyPlanId, string[]>;
-  skills: Record<CoreBodyPlanId, SkillRows>;
-  totalHuntsCompleted: number;
+  /** Keys like "CARAPACE_TYRANT:NORMAL". They open skill rows and modifier slots, and a tier cleared in full raises the Essence ceiling. */
+  clears: string[];
+  skills: SkillRows;
+  huntsCompleted: number;
   /** Kills per hunt ("BOSS:TIER"). They decide the draw of the next approach. */
   bossKills: Record<string, number>;
   /** Elites and glimmers already paid out, per hunt, until its boss dies. */
   claimedPrizes: Record<string, string[]>;
+}
+
+export interface PlayerProfile {
+  schemaVersion: number;
+  activeBody: CoreBodyPlanId;
+  hunters: Record<CoreBodyPlanId, HunterProfile>;
 }
 
 /** What one player takes home from a hunt. */
@@ -1437,11 +1440,7 @@ export interface HuntResult {
   durationSec: number;
   breaksAchieved: number;
   essenceEarned: number;
-  /** The class that fought. */
-  body: CoreBodyPlanId;
   isFirstClear: boolean;
-  /** First clear of this hunt with this class. */
-  isFirstClearForBody: boolean;
   materials: MaterialGain[];
 }
 

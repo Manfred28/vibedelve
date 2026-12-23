@@ -56,7 +56,7 @@ function drawOutside(
   isInspecting: boolean,
   hints: BodyHints
 ): void {
-  const { width, height, unit: u, time, pulled, profile } = view;
+  const { width, height, unit: u, time, pulled, hunter } = view;
   const alpha = view.shown * (1 - view.depth);
   const things = view.getOutside();
   const focused = view.isInside ? undefined : things.find((t) => t.id === view.focusId);
@@ -69,7 +69,7 @@ function drawOutside(
   drawBodies(ctx, view, origin, things, focused);
   if (pulled < 0.5) drawStirringLight(ctx, view, focused?.kind === "core");
 
-  const wanted = focused ? getRecipe(profile, focused) : null;
+  const wanted = focused ? getRecipe(hunter, focused) : null;
   for (const t of things) if (t.kind === "heap") drawHeap(ctx, view, t, focused === t, wanted);
   if (!view.isInside) drawMotes(ctx, view);
   const hasBuds = things.some((t) => t.kind === "bud");
@@ -93,9 +93,9 @@ function drawReach(ctx: CanvasRenderingContext2D, view: BodyView, focused: Thing
   const looked = focused?.kind === "organ" || focused?.kind === "bud" ? focused.organ : null;
   const organ = view.drag ?? looked;
   if (!organ || ORGAN_SPECS[organ].slot !== "WEAPON") return;
-  const { profile, body } = view;
-  const rankOf = (id: OrganId): OrganRank => profile.organs[id]?.rank ?? 1;
-  const worn = profile.blueprintsByBody[body].organs.find((o) => ORGAN_SPECS[o.organId].slot === "WEAPON")?.organId;
+  const { hunter } = view;
+  const rankOf = (id: OrganId): OrganRank => hunter.organs[id]?.rank ?? 1;
+  const worn = hunter.blueprint.organs.find((o) => ORGAN_SPECS[o.organId].slot === "WEAPON")?.organId;
   if (worn && worn !== organ) drawWeaponReach(ctx, view, worn, rankOf(worn), 0.35);
   if (focused?.kind === "bud" && focused.action === "RANK") {
     drawWeaponReach(ctx, view, organ, rankOf(organ), 0.4);
@@ -144,7 +144,7 @@ function drawSockets(ctx: CanvasRenderingContext2D, view: BodyView, focused: Thi
   const { unit: u, time } = view;
   const loose = focused?.kind === "organ" && !focused.slotId ? focused : null;
   const organ = view.drag ?? loose?.organ;
-  const worn = view.profile.blueprintsByBody[view.body].organs;
+  const worn = view.hunter.blueprint.organs;
   for (const s of view.getSockets()) {
     const fits = organ !== undefined && canWear(view.body, organ) && ORGAN_SPECS[organ].slot === s.type;
     if (!fits && worn.some((o) => o.nodeId === s.slotId)) continue;
@@ -194,7 +194,7 @@ function drawBodies(ctx: CanvasRenderingContext2D, view: BodyView, origin: BodyO
     ctx.save();
     // Your own body stays solid all the way from the den into the view
     if (isMine) ctx.globalAlpha = 1 - depth;
-    else ctx.globalAlpha *= pulled;
+    else ctx.globalAlpha *= pulled * (isFocused ? 0.9 : 0.6);
     const scale = lerp(view.bodyZoom, 2.15 * u, away);
     ctx.translate(isMine ? lerp(origin.x, x, shown) : x, isMine ? lerp(origin.y, y, shown) : y);
     ctx.scale(lerp(origin.scale, scale, isMine ? shown : 1), lerp(origin.scale, scale, isMine ? shown : 1));
@@ -214,8 +214,8 @@ function drawThreads(ctx: CanvasRenderingContext2D, view: BodyView, body: CoreBo
   ctx.globalAlpha *= view.pulled * (body === view.body ? 0.5 : 0.2);
   ctx.strokeStyle = "#cdeef7";
   ctx.lineWidth = 2;
-  for (const node of view.profile.blueprintsByBody[body].organs) {
-    const t = things.find((o) => o.id === node.organId);
+  for (const node of view.hunters[body].blueprint.organs) {
+    const t = things.find((o) => o.kind === "organ" && o.body === body && o.organ === node.organId);
     if (!t) continue;
     ctx.beginPath();
     ctx.moveTo(lerp(x, t.x, 0.3), lerp(y, t.y, 0.3));
@@ -247,9 +247,9 @@ function drawHeap(
   isFocused: boolean,
   wanted: CraftRecipe | null
 ): void {
-  const { unit: u, time, profile } = view;
+  const { unit: u, time, hunter } = view;
   const isNeeded = Boolean(wanted?.costs.some((c) => c.id === t.material));
-  const stock = TIERS_DOWN.flatMap((tier) => Array<typeof tier>(profile.materials[materialKey(t.material, tier)] ?? 0).fill(tier)).slice(0, 14);
+  const stock = TIERS_DOWN.flatMap((tier) => Array<typeof tier>(hunter.materials[materialKey(t.material, tier)] ?? 0).fill(tier)).slice(0, 14);
   const size = Math.max(0.8, u);
   ctx.save();
   ctx.globalAlpha *= wanted && !isNeeded ? 0.25 : 1;
@@ -278,8 +278,9 @@ function drawOrgan(
   isFocused: boolean,
   hasBuds: boolean
 ): void {
-  const { unit: u, time, pulled, shown, profile } = view;
-  const owned = profile.organs[t.organ];
+  const { unit: u, time, pulled, shown, hunter } = view;
+  const isOther = t.kind === "organ" && t.body !== hunter.body;
+  const owned = (isOther ? view.hunters[t.body] : hunter).organs[t.organ];
   const born = fade(view.born, t.id, time, 0.5);
   if (t.kind === "organ" && t.slotId) {
     if (isFocused || view.openOrgan === t.organ) {
@@ -295,14 +296,14 @@ function drawOrgan(
   const isBud = t.kind === "bud";
   const canBuild = view.canBuild(t);
   const isSolid = t.kind === "organ" && t.isOwned;
-  const recipe = getRecipe(profile, t);
+  const recipe = getRecipe(hunter, t);
   const next = isBud ? recipe?.result : owned;
   const isDragged = !isBud && view.drag === t.organ;
   const shake = Math.sin(time * 50) * fade(view.refused, t.id, time, 0.4) * 9;
   const x = isDragged ? view.pointer.x : lerp(start.x, t.x, shown) + shake;
   const y = isDragged ? view.pointer.y : lerp(start.y, t.y, shown);
   const building = isFocused ? Math.min(1, view.hold) : 0;
-  const dim = hasBuds && !isBud && t.organ !== view.openOrgan ? 0.4 : 1;
+  const dim = isOther ? 0.45 * pulled : hasBuds && !isBud && t.organ !== view.openOrgan ? 0.4 : 1;
   const breath = canBuild || isSolid ? 1 + Math.sin(time * 2.6) * 0.035 : 1;
   const size =
     (isSolid ? 200 : 165) * lerp(1, 0.86, pulled) * u * (1 + ((next?.rank ?? 1) - 1) * 0.1) * (isFocused ? 1.14 : 1) * breath;
@@ -353,7 +354,7 @@ function drawOrgan(
 /** What it is made of: full pieces you have, hollow pieces you lack. */
 function drawCost(ctx: CanvasRenderingContext2D, view: BodyView, recipe: CraftRecipe, x: number, y: number, r: number, size: number, canBuild: boolean): void {
   const pieces = recipe.costs.flatMap((cost) => {
-    const held = countMaterial(view.profile.materials, cost.id, recipe.minTier);
+    const held = countMaterial(view.hunter.materials, cost.id, recipe.minTier);
     return Array.from({ length: cost.count }, (_, i): { id: MaterialId; isFull: boolean } => ({ id: cost.id, isFull: i < held }));
   });
   pieces.forEach(({ id, isFull }, i) => {
@@ -383,7 +384,7 @@ function drawMotes(ctx: CanvasRenderingContext2D, view: BodyView): void {
 
 function sayAbout(ctx: CanvasRenderingContext2D, view: BodyView, t: Thing, isInspecting: boolean, detailsKey: string): void {
   const { width, height, unit: u } = view;
-  const { name, near, details } = describeThing(t, view.profile, view.body, view.melted);
+  const { name, near, details } = describeThing(t, view);
   let below = 108;
   let isAbove = false;
   let margin = 170;
@@ -428,12 +429,12 @@ function sayThing(
 // ---------- inside ----------
 
 function drawInside(ctx: CanvasRenderingContext2D, view: BodyView, isInspecting: boolean, detailsKey: string): void {
-  const { width, height, unit: u, time, depth, profile, body } = view;
+  const { width, height, unit: u, time, depth, hunter, body } = view;
   const alpha = view.shown * depth;
   const things = view.getInside();
   const light = things[0];
   const focused = view.isInside ? things.find((t) => t.id === view.focusId) : undefined;
-  const { unspent } = profile.essenceByBody[body];
+  const { unspent } = hunter.essence;
   const wall = body === "LANCER" ? "56, 150, 200" : "190, 130, 60";
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -470,7 +471,7 @@ function drawInside(ctx: CanvasRenderingContext2D, view: BodyView, isInspecting:
   if (focused && alpha > 0.8) {
     const below = { gland: 76, node: 70, knot: 40, skin: 30, light: 88 }[focused.kind as "gland" | "node" | "knot" | "skin" | "light"];
     const y = Math.min(focused.y + below * u, height - (isInspecting ? 150 : 66));
-    sayThing(ctx, describeThing(focused, profile, body, view.melted), clamp(focused.x, 180, width - 180), y, width, isInspecting, detailsKey);
+    sayThing(ctx, describeThing(focused, view), clamp(focused.x, 180, width - 180), y, width, isInspecting, detailsKey);
   } else if (alpha > 0.8) {
     say(ctx, `${unspent}`, light.x, light.y + 84 * u, { size: 22, weight: 700 });
   }
@@ -514,7 +515,7 @@ function drawGland(
 ): void {
   const { unit: u, time } = view;
   const r = 50 * u * (isFocused ? 1.1 : 1);
-  const fill = getGlandFill(view.profile, view.body, t.stat);
+  const fill = getGlandFill(view.hunter, t.stat);
   const isFull = fill >= 1;
   const angle = Math.atan2(y - light.y, x - light.x);
   ctx.strokeStyle = `rgba(${wall}, 0.55)`;
@@ -573,7 +574,7 @@ function drawScarEnd(ctx: CanvasRenderingContext2D, view: BodyView, t: Extract<T
   const tint = BOSS_TINT[t.bossId];
   const mid = view.width / 2 + 300 * u;
   const side = Math.sign(t.x - mid);
-  const isOpen = !view.profile.skills[view.body][t.bossId];
+  const isOpen = !view.hunter.skills[t.bossId];
   const r = 46 * u * (isFocused ? 1.12 : 1) * (isOpen ? 1 + Math.sin(time * 2.8) * 0.04 : 1);
   ctx.strokeStyle = tint;
   ctx.lineCap = "round";
@@ -619,7 +620,7 @@ function drawKnot(
   const tint = BOSS_TINT[t.bossId];
   const from = things.find((o) => o.id === `NODE@${t.node.id}`) ?? t;
   const r = 17 * u * (isFocused ? 1.2 : 1);
-  ctx.globalAlpha *= getSkillModSlots(view.profile.clearsByBody[view.body], t.bossId) > 0 ? 1 : 0.4;
+  ctx.globalAlpha *= getSkillModSlots(view.hunter.clears, t.bossId) > 0 ? 1 : 0.4;
   ctx.strokeStyle = tint;
   ctx.lineWidth = 3 * u;
   ctx.beginPath();

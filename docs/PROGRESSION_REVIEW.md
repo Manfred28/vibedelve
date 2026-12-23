@@ -109,14 +109,14 @@ The data is `src/verify/playerSkill.ts`. A press up to 11 ticks early is a perfe
 
 - **Reaction time alone does not work.** Rushed hunters on today's Hard and Nightmare won 84, 84 and 85 of 96 fights with 150, 250 and 350ms. The mistakes have to differ.
 - **Mistakes are set per class.** With the same chances, Casual won 79% on Lancer and 0% on Bastion. The bot, not the class, makes that difference: its Lancer shrugs off a missed warning and its Bastion cannot walk out late.
-- **Calibrated and frozen** on the crab on Normal in starting gear, 200 fights each (`npx tsx scripts/skill-calibration.mts`): Casual wins 44% (aim 40%), Average 78% (75%), Skilled 98% (95%), with both classes within 11 points. Changing them later means scoring everything again.
+- **Calibrated and frozen** on the crab on Normal in starting gear, 200 fights each (`npx tsx scripts/skill-calibration.mts`): Casual wins 39% (aim 40%), Average 72% (75%), Skilled 94% (95%), with both classes within 9 points. Checked again after the crab got 10% more health; the settings did not change. Changing them later means scoring everything again.
 - Mistakes are drawn from a seeded generator, so a fight can be repeated.
 - They are bots, not people. The aims were chosen, not observed. Compare them with real players at the first playtest.
 - `sim:balance` and boss ratings keep the realistic bot, which almost never makes a mistake. Move them to the Average profile when Hard and Nightmare are retuned.
 
 ## Where today's game stands
 
-Measured on four bosses with `scripts/progression-rating.mts`, before any change.
+Measured on four bosses with `scripts/progression-rating.mts`, before any change. **Out of date:** the Gyre Wyrm, the fixed order of hunts and new boss health came after. Measure again before tuning stats.
 
 | Line | Lancer | Bastion | Score |
 |---|---|---|---|

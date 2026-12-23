@@ -10,7 +10,7 @@ import type {
   EssenceStatId,
   MaterialId,
   OrganId,
-  PlayerProfile,
+  HunterProfile,
   SkillModId,
   SlotType,
 } from "../../sim/types.ts";
@@ -27,6 +27,8 @@ interface Placed {
 export interface OrganThing extends Placed {
   kind: "organ";
   organ: OrganId;
+  /** The hunter whose organ it is. */
+  body: CoreBodyPlanId;
   isOwned: boolean;
   /** Set when the body in view wears it. */
   slotId?: string;
@@ -84,8 +86,9 @@ export interface LayoutInput {
   width: number;
   height: number;
   time: number;
-  profile: PlayerProfile;
-  body: CoreBodyPlanId;
+  /** The hunter you are. */
+  hunter: HunterProfile;
+  hunters: Readonly<Record<CoreBodyPlanId, HunterProfile>>;
   /** Material keys that were melted and can still be taken back. */
   melted: readonly string[];
   /** The organ whose buds are out. */
@@ -102,17 +105,14 @@ const SPOTS: Readonly<Record<SlotType, ReadonlyArray<readonly [number, number]>>
   GUARD: [[-270, -290], [-30, -335]],
   ABILITY: [[-310, 230], [-125, 290], [70, 300], [255, 285]],
 };
-const FAR_SPOTS: Readonly<Record<SlotType, (i: number) => readonly [number, number]>> = {
-  // Each class's own weapons stand on its side: the first three are Lancer's
-  WEAPON: (i) => [i < 3 ? -165 : 165, -290 + (i % 3) * 170],
-  ABILITY: (i) => [0, -312 + i * 158],
-  MOBILITY: (i) => [-570 + i * 170, i === 1 ? -262 : -205],
-  GUARD: (i) => [315 + i * 170, -240],
-};
 export const SELF_SPOT: Readonly<Record<CoreBodyPlanId, readonly [number, number]>> = {
-  LANCER: [-400, -10],
-  BASTION: [400, -10],
+  LANCER: [-338, -46],
+  BASTION: [338, -46],
 };
+/** Half the width and height of the ring of organs around a body, pulled back. */
+const RING = [228, 268] as const;
+/** From the front of the body to its back. */
+const RING_ORDER = ["WEAPON", "ABILITY", "MOBILITY", "GUARD"] as const satisfies readonly SlotType[];
 /** Body, force and rhythm. */
 const GLAND_PAIRS: ReadonlyArray<readonly [EssenceStatId, EssenceStatId]> = [
   ["coreHp", "thrust"],
@@ -133,48 +133,51 @@ export function canWear(body: CoreBodyPlanId, organ: OrganId): boolean {
   return isMadeFor(body, organ);
 }
 
-export function getWornSlot(profile: PlayerProfile, body: CoreBodyPlanId, organ: OrganId): string | undefined {
-  return profile.blueprintsByBody[body].organs.find((o) => o.organId === organ)?.nodeId;
+export function getWornSlot(hunter: HunterProfile, organ: OrganId): string | undefined {
+  return hunter.blueprint.organs.find((o) => o.organId === organ)?.nodeId;
 }
 
 /** The ways an organ can still grow, at most two. */
-export function getGrowth(profile: PlayerProfile, organ: OrganId): CraftAction[] {
-  const owned = profile.organs[organ];
+export function getGrowth(hunter: HunterProfile, organ: OrganId): CraftAction[] {
+  const owned = hunter.organs[organ];
   return owned ? (["RANK", "APEX", "LEVEL"] as const).filter((a) => getCraftRecipe(organ, owned, a)) : [];
 }
 
-export function getRecipe(profile: PlayerProfile, thing: Thing): CraftRecipe | null {
-  if (thing.kind === "bud") return getCraftRecipe(thing.organ, profile.organs[thing.organ], thing.action);
-  if (thing.kind === "organ" && !thing.isOwned) return getCraftRecipe(thing.organ, undefined, "CRAFT");
+/** What building a thing costs. The other hunter's organs cannot be built from here. */
+export function getRecipe(hunter: HunterProfile, thing: Thing): CraftRecipe | null {
+  if (thing.kind === "bud") return getCraftRecipe(thing.organ, hunter.organs[thing.organ], thing.action);
+  if (thing.kind === "organ" && !thing.isOwned && thing.body === hunter.body) return getCraftRecipe(thing.organ, undefined, "CRAFT");
   return null;
 }
 
 function isHeld(input: LayoutInput, material: MaterialId): boolean {
-  return countMaterial(input.profile.materials, material, 1) > 0 || input.melted.some((k) => k.startsWith(`${material}:`));
+  return countMaterial(input.hunter.materials, material, 1) > 0 || input.melted.some((k) => k.startsWith(`${material}:`));
 }
 
 /** What matters to the body you are in: worn, owned, and shadows of what you lack. */
 export function layoutClose(input: LayoutInput): Thing[] {
-  const { width, height, time, profile, body } = input;
+  const { width, height, time, hunter } = input;
+  const { body } = hunter;
   const u = getUnit(width, height);
   const cx = width / 2;
   const cy = height / 2;
   const out: Thing[] = [];
   for (const type of SLOT_TYPES) {
     ALL_ORGAN_IDS.filter((id) => canWear(body, id) && ORGAN_SPECS[id].slot === type).forEach((organ, i) => {
-      const slotId = getWornSlot(profile, body, organ);
+      const slotId = getWornSlot(hunter, organ);
       const at = slotId && input.wornAt(slotId);
       if (at) {
-        out.push({ kind: "organ", id: organ, organ, slotId, isOwned: true, ...at });
+        out.push({ kind: "organ", id: organ, organ, body, slotId, isOwned: true, ...at });
         return;
       }
-      const isOwned = Boolean(profile.organs[organ]);
+      const isOwned = Boolean(hunter.organs[organ]);
       const [sx, sy] = SPOTS[type][i % SPOTS[type].length];
       const k = input.reach[organ] ?? (isOwned ? getOwnedReach(body) : 1);
       out.push({
         kind: "organ",
         id: organ,
         organ,
+        body,
         isOwned,
         x: cx + sx * k * u + Math.sin(time * 0.8 + i * 2) * 4,
         y: cy + sy * k * u + Math.cos(time * 0.7 + i + sx) * 5,
@@ -183,7 +186,7 @@ export function layoutClose(input: LayoutInput): Thing[] {
   }
   const opened = out.find((t): t is OrganThing => t.kind === "organ" && t.organ === input.openOrgan && t.isOwned);
   if (opened) {
-    const growth = getGrowth(profile, opened.organ);
+    const growth = getGrowth(hunter, opened.organ);
     const away = Math.atan2(opened.y - cy, opened.x - cx);
     growth.forEach((action, i) => {
       const angle = away + (growth.length > 1 ? (i ? 0.95 : -0.95) : 0);
@@ -219,24 +222,32 @@ export function layoutClose(input: LayoutInput): Thing[] {
   return out;
 }
 
-/** Pulled back: both classes and every organ there is. */
+/** Pulled back: both hunters, each in a ring of the organs it can wear. */
 export function layoutFar(input: LayoutInput): Thing[] {
-  const { width, height, time, profile } = input;
+  const { width, height, time, hunter, hunters } = input;
   const u = getUnit(width, height);
   const cx = width / 2;
   const cy = height / 2;
   const out: Thing[] = [];
-  for (const type of SLOT_TYPES) {
-    const ofType = ALL_ORGAN_IDS.filter((id) => ORGAN_SPECS[id].slot === type);
-    ofType.sort((a, b) => Number(ORGAN_SPECS[a].body === "BASTION") - Number(ORGAN_SPECS[b].body === "BASTION"));
-    ofType.forEach((organ, i) => {
-      const [x, y] = FAR_SPOTS[type](i);
-      const isOwned = Boolean(profile.organs[organ]);
-      out.push({ kind: "organ", id: organ, organ, isOwned, x: cx + x * u, y: cy + y * u + Math.sin(time * 0.8 + i) * 3 });
+  for (const { body, organs } of Object.values(hunters)) {
+    const [selfX, selfY] = SELF_SPOT[body];
+    const facing = selfX < 0 ? 1 : -1;
+    const ring = RING_ORDER.flatMap((type) => ALL_ORGAN_IDS.filter((id) => canWear(body, id) && ORGAN_SPECS[id].slot === type));
+    const weapons = ring.filter((id) => ORGAN_SPECS[id].slot === "WEAPON").length;
+    ring.forEach((organ, i) => {
+      // The weapons are centered on the front, facing the other hunter
+      const angle = ((i - (weapons - 1) / 2) / ring.length) * TAU;
+      out.push({
+        kind: "organ",
+        id: body === hunter.body ? organ : `${organ}@${body}`,
+        organ,
+        body,
+        isOwned: Boolean(organs[organ]),
+        x: cx + (selfX + Math.cos(angle) * RING[0] * facing) * u,
+        y: cy + (selfY + Math.sin(angle) * RING[1]) * u + Math.sin(time * 0.8 + i) * 3,
+      });
     });
-  }
-  for (const body of Object.keys(SELF_SPOT) as CoreBodyPlanId[]) {
-    out.push({ kind: "self", id: `SELF@${body}`, body, x: cx + SELF_SPOT[body][0] * u, y: cy + SELF_SPOT[body][1] * u });
+    out.push({ kind: "self", id: `SELF@${body}`, body, x: cx + selfX * u, y: cy + selfY * u });
   }
   const held = ALL_MATERIAL_IDS.filter((m) => isHeld(input, m));
   const gap = Math.min(92, 1220 / Math.max(1, held.length));
@@ -268,7 +279,7 @@ export function layoutOutside(input: LayoutInput, isPulledBack: boolean, pulled:
 
 /** Six glands around the light, and one scar for each boss. */
 export function layoutInside(input: LayoutInput): Thing[] {
-  const { width, height, profile, body } = input;
+  const { width, height, hunter } = input;
   const u = getUnit(width, height);
   const light = { x: width / 2 - 300 * u, y: height / 2 };
   const out: Thing[] = [{ kind: "light", id: "LIGHT", ...light }];
@@ -282,12 +293,12 @@ export function layoutInside(input: LayoutInput): Thing[] {
   SKILL_ROWS.forEach((bossId, row) => {
     const x = width / 2 + 300 * u;
     const y = height / 2 + ((row - 1) * 262 - 20) * u;
-    if (!isSkillRowOpen(profile.clearsByBody[body], bossId)) {
+    if (!isSkillRowOpen(hunter.clears, bossId)) {
       out.push({ kind: "skin", id: `SKIN@${bossId}`, bossId, x, y });
       return;
     }
-    const pick = profile.skills[body][bossId];
-    getSkillRow(body, bossId).forEach((node, i) => {
+    const pick = hunter.skills[bossId];
+    getSkillRow(hunter.body, bossId).forEach((node, i) => {
       const side = i ? 1 : -1;
       const nodeX = x + side * 128 * u;
       const isOn = pick?.nodeId === node.id;

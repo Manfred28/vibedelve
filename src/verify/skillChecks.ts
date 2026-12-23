@@ -4,7 +4,7 @@ import { SnapshotPacker, SnapshotUnpacker } from "../net/snapshotCodec.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
 import { createStarterBlueprint } from "../sim/loadout.ts";
 import { resolvePerfectParry } from "../sim/parry.ts";
-import { computePlayerModifiers, createDefaultProfile } from "../sim/progression.ts";
+import { computePlayerModifiers, createDefaultHunter } from "../sim/progression.ts";
 import { SKILL_CONFIG as C, SKILL_MOD_IDS, SKILL_NODES, type SkillId } from "../sim/skills.ts";
 import type { BossId, ControlInput, CoreBodyPlanId, CreatureEntity, SimSnapshot } from "../sim/types.ts";
 import { assert, makeInput, runCheck } from "./harness.ts";
@@ -22,7 +22,7 @@ interface Arena {
 
 function arena(body: CoreBodyPlanId, skills: SkillId[], bossId: BossId = "CARAPACE_TYRANT"): Arena {
   const modifiers = {
-    ...computePlayerModifiers(createDefaultProfile(), body),
+    ...computePlayerModifiers(createDefaultHunter(body)),
     skills,
     extraDashCharges: skills.includes("third_wind") ? 1 : 0,
   };

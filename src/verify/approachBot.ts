@@ -130,8 +130,8 @@ export function runApproachTrial(params: {
 }): ApproachTrialResult {
   const { bossId, body, difficulty, isCoop = false } = params;
   const build = (b: CoreBodyPlanId) => {
-    const profile = getGearProfile(b, bossId, difficulty, "EXPECTED");
-    return { blueprint: profile.blueprintsByBody[b], modifiers: computePlayerModifiers(profile, b) };
+    const hunter = getGearProfile(b, bossId, difficulty, "EXPECTED");
+    return { blueprint: hunter.blueprint, modifiers: computePlayerModifiers(hunter) };
   };
   const me = build(body);
   const ally = isCoop ? build(body === "LANCER" ? "BASTION" : "LANCER") : undefined;

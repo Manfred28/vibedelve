@@ -12,7 +12,7 @@ import {
 } from "../../sim/economy.ts";
 import { MATERIAL_SPECS, materialKey } from "../../sim/materials.ts";
 import { countUnspentSkills, getSkillModSlots, type SkillNodeId } from "../../sim/skills.ts";
-import type { CoreBodyPlanId, EssenceStatId, MaterialId, OrganIlvl, PlayerProfile } from "../../sim/types.ts";
+import type { CoreBodyPlanId, EssenceStatId, MaterialId, OrganIlvl, HunterProfile } from "../../sim/types.ts";
 import { TIER_LABELS } from "../slotLabels.ts";
 import { getRecipe, type Thing } from "./bodyLayout.ts";
 
@@ -44,37 +44,44 @@ export function joinWords(items: readonly string[]): string {
   return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
-function getEssenceLimit(profile: PlayerProfile, stat: EssenceStatId): number {
-  return ESSENCE_CURVE_CONFIG[stat].cap * getEssenceCeilingFrac(profile.firstClears);
+function getEssenceLimit(hunter: HunterProfile, stat: EssenceStatId): number {
+  return ESSENCE_CURVE_CONFIG[stat].cap * getEssenceCeilingFrac(hunter.clears);
 }
 
 /** How full a gland is, toward the ceiling of today. */
-export function getGlandFill(profile: PlayerProfile, body: CoreBodyPlanId, stat: EssenceStatId): number {
-  const fill = getEssenceBonus(profile, body, stat) / getEssenceLimit(profile, stat);
+export function getGlandFill(hunter: HunterProfile, stat: EssenceStatId): number {
+  const fill = getEssenceBonus(hunter, stat) / getEssenceLimit(hunter, stat);
   return fill > 1 - 1e-4 ? 1 : Math.max(0, fill);
 }
 
-export function describeThing(thing: Thing, profile: PlayerProfile, body: CoreBodyPlanId, melted: readonly string[]): Words {
-  const bodyName = CORE_BODY_PLANS[body].name;
+interface Known {
+  /** The hunter you are. */
+  hunter: HunterProfile;
+  hunters: Readonly<Record<CoreBodyPlanId, HunterProfile>>;
+  melted: readonly string[];
+}
+
+export function describeThing(thing: Thing, { hunter, hunters, melted }: Known): Words {
+  const bodyName = CORE_BODY_PLANS[hunter.body].name;
   switch (thing.kind) {
     case "core":
       return {
         name: "Inside",
         near: "Essence and scars",
-        details: `${profile.essenceByBody[body].unspent} Essence to spend. ${countUnspentSkills(profile, body)} choices open.`,
+        details: `${hunter.essence.unspent} Essence to spend. ${countUnspentSkills(hunter)} choices open.`,
       };
     case "light":
       return {
-        name: `${profile.essenceByBody[body].unspent} Essence`,
+        name: `${hunter.essence.unspent} Essence`,
         near: "Hold on a gland to feed it",
         details: `Only your ${bodyName} can use it. Every hunt gives some, even a lost one, and spare materials can be melted into it.`,
       };
     case "gland":
-      return describeGland(thing.stat, profile, body);
+      return describeGland(thing.stat, hunter);
     case "node":
       return { name: thing.node.name, near: SKILL_NEAR[thing.node.id], details: thing.node.description };
     case "knot": {
-      const isOpen = getSkillModSlots(profile.clearsByBody[body], thing.bossId) > 0;
+      const isOpen = getSkillModSlots(hunter.clears, thing.bossId) > 0;
       return {
         name: isOpen ? (thing.isOn ? "Knot, tied" : "Knot") : "Knot, closed",
         near: isOpen ? "Adds to this skill" : `Beat it on ${TIER_LABELS[2]} as ${bodyName}`,
@@ -94,43 +101,46 @@ export function describeThing(thing: Thing, profile: PlayerProfile, body: CoreBo
       return {
         name: plan.name,
         near: plan.roleTitle,
-        details: `${plan.maxHp} health. ${plan.traitShort.replaceAll(" · ", ". ")}. ${plan.weakness}.`,
+        details: `${plan.maxHp} health. ${plan.traitShort.replaceAll(" · ", ". ")}. ${plan.weakness}. It has its own organs, materials, Essence and hunts.`,
       };
     }
     case "heap":
-      return describeHeap(thing.material, profile, melted);
+      return describeHeap(thing.material, hunter, melted);
     case "bud":
-    case "organ":
-      return describeOrgan(thing, profile);
+      return describeOrgan(thing, hunter);
+    case "organ": {
+      const words = describeOrgan(thing, hunters[thing.body]);
+      return thing.body === hunter.body ? words : { ...words, near: `Only for your ${CORE_BODY_PLANS[thing.body].name}` };
+    }
   }
 }
 
-function describeGland(stat: EssenceStatId, profile: PlayerProfile, body: CoreBodyPlanId): Words {
+function describeGland(stat: EssenceStatId, hunter: HunterProfile): Words {
   const spec = ESSENCE_CURVE_CONFIG[stat];
   const percent = (v: number): string => `${spec.isReduction ? "-" : "+"}${(v * 100).toFixed(1).replace(".0", "")}%`;
-  const now = percent(getEssenceBonus(profile, body, stat));
-  const limit = percent(getEssenceLimit(profile, stat));
-  const nextTier = TIER_LABELS[(countTiersCleared(profile.firstClears) + 1) as OrganIlvl] as string | undefined;
-  const isFull = getGlandFill(profile, body, stat) >= 1;
+  const now = percent(getEssenceBonus(hunter, stat));
+  const limit = percent(getEssenceLimit(hunter, stat));
+  const nextTier = TIER_LABELS[(countTiersCleared(hunter.clears) + 1) as OrganIlvl] as string | undefined;
+  const isFull = getGlandFill(hunter, stat) >= 1;
   const more = nextTier ? `, and more once every boss is beaten on ${nextTier}` : "";
   return {
     name: spec.label,
     near: isFull ? (nextTier ? `Full, until every ${nextTier} boss is beaten` : "Fully grown") : `${now} now, ${limit} when full`,
-    details: `${spec.description} ${now} now. It can hold ${limit}${more}. ${profile.essenceByBody[body].invested[stat]} Essence inside.`,
+    details: `${spec.description} ${now} now. It can hold ${limit}${more}. ${hunter.essence.invested[stat]} Essence inside.`,
   };
 }
 
-function describeHeap(id: MaterialId, profile: PlayerProfile, melted: readonly string[]): Words {
+function describeHeap(id: MaterialId, hunter: HunterProfile, melted: readonly string[]): Words {
   const spec = MATERIAL_SPECS[id];
   const boss = BOSS_SPECS[spec.bossId];
   const part = boss.breakables.find((b) => b.id === spec.partId);
-  const held = TIERS.map((tier) => ({ tier, count: profile.materials[materialKey(id, tier)] ?? 0 })).filter((h) => h.count > 0);
+  const held = TIERS.map((tier) => ({ tier, count: hunter.materials[materialKey(id, tier)] ?? 0 })).filter((h) => h.count > 0);
   const from = joinWords(held.map((h) => `${h.count} from ${TIER_LABELS[h.tier]}`));
   const source = !part
     ? `Every ${boss.name} you beat gives some.`
     : `Break the ${part.name} on the ${boss.name}${spec.kind === "RARE" ? `, ${ECONOMY_CONFIG.breaksForRare} times in one hunt` : ""}.`;
   return {
-    name: `${countMaterial(profile.materials, id, 1)} ${spec.name}`,
+    name: `${countMaterial(hunter.materials, id, 1)} ${spec.name}`,
     near: melted.some((k) => k.startsWith(`${id}:`))
       ? "Strike to take them back"
       : `Hold to melt, ${getMaterialEssence(id, held[0]?.tier ?? 1)} Essence each`,
@@ -138,9 +148,9 @@ function describeHeap(id: MaterialId, profile: PlayerProfile, melted: readonly s
   };
 }
 
-function describeCost(recipe: CraftRecipe, profile: PlayerProfile): string {
+function describeCost(recipe: CraftRecipe, hunter: HunterProfile): string {
   const costs = recipe.costs.map(
-    (c) => `${c.count} ${MATERIAL_SPECS[c.id].name} (you have ${countMaterial(profile.materials, c.id, recipe.minTier)})`
+    (c) => `${c.count} ${MATERIAL_SPECS[c.id].name} (you have ${countMaterial(hunter.materials, c.id, recipe.minTier)})`
   );
   return `Needs ${joinWords(costs)}${recipe.minTier > 1 ? `, from ${TIER_LABELS[recipe.minTier]} or harder` : ""}.`;
 }
@@ -150,11 +160,11 @@ function withoutRank(text: string): string {
   return text.replace(/^R\d: /, "");
 }
 
-function describeOrgan(thing: Extract<Thing, { kind: "bud" | "organ" }>, profile: PlayerProfile): Words {
+function describeOrgan(thing: Extract<Thing, { kind: "bud" | "organ" }>, hunter: HunterProfile): Words {
   const spec = ORGAN_SPECS[thing.organ];
-  const owned = profile.organs[thing.organ];
-  const recipe = getRecipe(profile, thing);
-  const cost = recipe ? describeCost(recipe, profile) : "";
+  const owned = hunter.organs[thing.organ];
+  const recipe = getRecipe(hunter, thing);
+  const cost = recipe ? describeCost(recipe, hunter) : "";
   const trait = APEX_TRAITS[spec.sourceBoss];
   if (thing.kind === "bud" && owned) {
     if (thing.action === "RANK") {
@@ -168,8 +178,8 @@ function describeOrgan(thing: Extract<Thing, { kind: "bud" | "organ" }>, profile
     return { name: `Apex: ${trait.name}`, near: "Its final form", details: `${trait.description} ${cost}` };
   }
   if (!owned) {
-    const canBuild = recipe !== null && canAfford(profile.materials, recipe);
-    return { name: spec.name, near: canBuild ? "Hold to build" : spec.role, details: `${spec.role}. ${cost}` };
+    const canBuild = recipe !== null && canAfford(hunter.materials, recipe);
+    return { name: spec.name, near: canBuild ? "Hold to build" : spec.role, details: `${spec.role}. ${cost}`.trim() };
   }
   const rank = owned.rank > 1 ? ` ${withoutRank(spec.rankPhysicalDesc[owned.rank - 2])}.` : "";
   return {

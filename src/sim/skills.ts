@@ -5,7 +5,7 @@
  */
 import { SIM_CONFIG } from "../config.ts";
 import type { HuntBossId } from "./materials.ts";
-import type { CoreBodyPlanId, PlayerProfile, SkillModId, SkillPick } from "./types.ts";
+import type { CoreBodyPlanId, HunterProfile, SkillModId, SkillPick } from "./types.ts";
 
 const SEC = SIM_CONFIG.tickRate;
 
@@ -248,13 +248,13 @@ export function getSkillRow(body: CoreBodyPlanId, bossId: HuntBossId): readonly 
   return SKILL_NODES.filter((n) => n.body === body && n.bossId === bossId);
 }
 
-export function isSkillRowOpen(classClears: readonly string[], bossId: HuntBossId): boolean {
-  return classClears.includes(`${bossId}:NORMAL`);
+export function isSkillRowOpen(clears: readonly string[], bossId: HuntBossId): boolean {
+  return clears.includes(`${bossId}:NORMAL`);
 }
 
 /** Modifiers a row may have active: one per Hard and Nightmare clear of its boss. */
-export function getSkillModSlots(classClears: readonly string[], bossId: HuntBossId): number {
-  return (["HARD", "NIGHTMARE"] as const).filter((d) => classClears.includes(`${bossId}:${d}`)).length;
+export function getSkillModSlots(clears: readonly string[], bossId: HuntBossId): number {
+  return (["HARD", "NIGHTMARE"] as const).filter((d) => clears.includes(`${bossId}:${d}`)).length;
 }
 
 /** A pick reduced to what the clears allow, or null. */
@@ -262,60 +262,45 @@ export function normalizeSkillPick(
   raw: SkillPick | undefined,
   body: CoreBodyPlanId,
   bossId: HuntBossId,
-  classClears: readonly string[]
+  clears: readonly string[]
 ): SkillPick | null {
-  if (!raw || !isSkillRowOpen(classClears, bossId)) return null;
+  if (!raw || !isSkillRowOpen(clears, bossId)) return null;
   if (!getSkillRow(body, bossId).some((n) => n.id === raw.nodeId)) return null;
   const wanted = Array.isArray(raw.mods) ? raw.mods : [];
   const mods = SKILL_MOD_IDS.filter((m) => wanted.includes(m)).slice(
     0,
-    getSkillModSlots(classClears, bossId)
+    getSkillModSlots(clears, bossId)
   );
   return { nodeId: raw.nodeId, mods };
 }
 
 /** Picks a node, or clears the row with null. The row's modifier choices carry over. */
-export function selectSkillNode(
-  profile: PlayerProfile,
-  body: CoreBodyPlanId,
-  bossId: HuntBossId,
-  nodeId: SkillNodeId | null
-): PlayerProfile {
-  const row = { ...profile.skills[body] };
-  const pick = nodeId
-    ? normalizeSkillPick({ nodeId, mods: row[bossId]?.mods ?? [] }, body, bossId, profile.clearsByBody[body])
-    : null;
-  if (nodeId && !pick) return profile;
-  if (pick) row[bossId] = pick;
-  else delete row[bossId];
-  return { ...profile, skills: { ...profile.skills, [body]: row } };
+export function selectSkillNode(hunter: HunterProfile, bossId: HuntBossId, nodeId: SkillNodeId | null): HunterProfile {
+  const skills = { ...hunter.skills };
+  const pick = nodeId ? normalizeSkillPick({ nodeId, mods: skills[bossId]?.mods ?? [] }, hunter.body, bossId, hunter.clears) : null;
+  if (nodeId && !pick) return hunter;
+  if (pick) skills[bossId] = pick;
+  else delete skills[bossId];
+  return { ...hunter, skills };
 }
 
 /** Turns a modifier on or off. With one slot, picking the other modifier swaps them. */
-export function toggleSkillMod(
-  profile: PlayerProfile,
-  body: CoreBodyPlanId,
-  bossId: HuntBossId,
-  mod: SkillModId
-): PlayerProfile {
-  const pick = profile.skills[body][bossId];
-  const slots = getSkillModSlots(profile.clearsByBody[body], bossId);
-  if (!pick || slots === 0) return profile;
+export function toggleSkillMod(hunter: HunterProfile, bossId: HuntBossId, mod: SkillModId): HunterProfile {
+  const pick = hunter.skills[bossId];
+  const slots = getSkillModSlots(hunter.clears, bossId);
+  if (!pick || slots === 0) return hunter;
   const mods = pick.mods.includes(mod)
     ? pick.mods.filter((m) => m !== mod)
     : slots === 1
       ? [mod]
       : SKILL_MOD_IDS.filter((m) => m === mod || pick.mods.includes(m));
-  return {
-    ...profile,
-    skills: { ...profile.skills, [body]: { ...profile.skills[body], [bossId]: { ...pick, mods } } },
-  };
+  return { ...hunter, skills: { ...hunter.skills, [bossId]: { ...pick, mods } } };
 }
 
-/** Active skill ids for a class: nodes, plus `node:A` / `node:B` for modifiers. */
-export function getActiveSkills(profile: PlayerProfile, body: CoreBodyPlanId): SkillId[] {
+/** Active skill ids: nodes, plus `node:A` / `node:B` for modifiers. */
+export function getActiveSkills(hunter: HunterProfile): SkillId[] {
   return SKILL_ROWS.flatMap((bossId): SkillId[] => {
-    const pick = normalizeSkillPick(profile.skills[body][bossId], body, bossId, profile.clearsByBody[body]);
+    const pick = normalizeSkillPick(hunter.skills[bossId], hunter.body, bossId, hunter.clears);
     return pick ? [pick.nodeId, ...pick.mods.map((m): SkillId => `${pick.nodeId}:${m}`)] : [];
   });
 }
@@ -330,12 +315,11 @@ export function isSkillId(raw: unknown): raw is SkillId {
   );
 }
 
-/** Skill rows with no pick, plus free modifier slots, for one class. */
-export function countUnspentSkills(profile: PlayerProfile, body: CoreBodyPlanId): number {
-  const clears = profile.clearsByBody[body];
+/** Skill rows with no pick, plus free modifier slots. */
+export function countUnspentSkills({ clears, skills }: HunterProfile): number {
   return SKILL_ROWS.reduce((total, bossId) => {
     if (!isSkillRowOpen(clears, bossId)) return total;
-    const pick = profile.skills[body][bossId];
+    const pick = skills[bossId];
     return total + (pick ? getSkillModSlots(clears, bossId) - pick.mods.length : 1);
   }, 0);
 }

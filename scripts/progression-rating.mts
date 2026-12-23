@@ -9,7 +9,7 @@ import { CORE_BODY_PLANS, ECONOMY_CONFIG, ESSENCE_CURVE_CONFIG } from "../src/co
 import { REAL_BOSS_IDS } from "../src/sim/bosses/registry.ts";
 import { getEssenceInvestLimit } from "../src/sim/economy.ts";
 import { computePlayerModifiers } from "../src/sim/progression.ts";
-import type { BossDifficulty, CoreBodyPlanId, EssenceStatId, PlayerModifiers, PlayerProfile } from "../src/sim/types.ts";
+import type { BossDifficulty, CoreBodyPlanId, EssenceStatId, PlayerModifiers, HunterProfile } from "../src/sim/types.ts";
 import { runBotTrial, type BotTrialParams } from "../src/verify/bots.ts";
 import { farmMore, getGearProfile, spendInOrder } from "../src/verify/gearProfiles.ts";
 import type { PlayerSkillId } from "../src/verify/playerSkill.ts";
@@ -59,12 +59,12 @@ function statJobs(): Job[] {
   for (const body of CLASSES) {
     for (const difficulty of TIERS) {
       for (const bossId of REAL_BOSS_IDS) {
-        const add = (group: string, over: { profile?: PlayerProfile; modifiers?: Partial<PlayerModifiers> }): void => {
+        const add = (group: string, over: { hunter?: HunterProfile; modifiers?: Partial<PlayerModifiers> }): void => {
           jobs.push({ group, body, difficulty, fights: STAT_FIGHTS, params: { bossId, gear: EXPECTED_KILLS, skill: "AVERAGE", ...over } });
         };
-        const profile = getGearProfile(body, bossId, difficulty, EXPECTED_KILLS);
+        const hunter = getGearProfile(body, bossId, difficulty, EXPECTED_KILLS);
         // Third Wind slows recharging. Only the Essence part is taken away.
-        const skillRecharge = computePlayerModifiers(spendInOrder(profile, body, []), body).dashCooldownMult;
+        const skillRecharge = computePlayerModifiers(spendInOrder(hunter, [])).dashCooldownMult;
         const only = (stat?: EssenceStatId): Partial<PlayerModifiers> => {
           const mods = { ...NO_STATS, dashCooldownMult: skillRecharge };
           if (stat) {
@@ -76,7 +76,7 @@ function statJobs(): Job[] {
         add("none", { modifiers: only() });
         for (const stat of STATS) add(stat, { modifiers: only(stat) });
         for (const first of BUILDS) {
-          add(`first:${first}`, { profile: spendInOrder(profile, body, [first, ...STATS.filter((s) => s !== first)]) });
+          add(`first:${first}`, { hunter: spendInOrder(hunter, [first, ...STATS.filter((s) => s !== first)]) });
         }
       }
     }
@@ -90,7 +90,7 @@ function ladderJobs(): Job[] {
     for (const difficulty of TIERS) {
       const [leadBoss, ...others] = REAL_BOSS_IDS;
       const atTierStart = getGearProfile(body, leadBoss, difficulty, EXPECTED_KILLS);
-      const ahead = farmMore(atTierStart, { bossId: leadBoss, difficulty, stepIndex: 40 }, body, 10);
+      const ahead = farmMore(atTierStart, { bossId: leadBoss, difficulty, stepIndex: 40 }, 10);
       const add = (group: string, params: Job["params"]): void => {
         jobs.push({ group, body, difficulty, fights: LADDER_FIGHTS, params });
       };
@@ -101,8 +101,8 @@ function ladderJobs(): Job[] {
         meet("CASUAL", FARMER_KILLS);
       }
       for (const bossId of others) {
-        add("level", { bossId, gear: EXPECTED_KILLS, skill: "AVERAGE", profile: atTierStart });
-        add("ahead", { bossId, gear: EXPECTED_KILLS, skill: "AVERAGE", profile: ahead });
+        add("level", { bossId, gear: EXPECTED_KILLS, skill: "AVERAGE", hunter: atTierStart });
+        add("ahead", { bossId, gear: EXPECTED_KILLS, skill: "AVERAGE", hunter: ahead });
       }
     }
   }
@@ -110,7 +110,7 @@ function ladderJobs(): Job[] {
 }
 
 function runJob({ body, difficulty, fights, params }: Job): Fight[] {
-  const hpMult = params.modifiers?.hpMult ?? computePlayerModifiers(params.profile ?? getGearProfile(body, params.bossId, difficulty, params.gear), body).hpMult;
+  const hpMult = params.modifiers?.hpMult ?? computePlayerModifiers(params.hunter ?? getGearProfile(body, params.bossId, difficulty, params.gear)).hpMult;
   const maxHp = CORE_BODY_PLANS[body].maxHp * hpMult;
   return Array.from({ length: fights }, (_, i) => {
     const r = runBotTrial({ ...params, body, difficulty, mode: "SOLO", maxSec: MAX_SEC, seed: FIRST_SEED + i * 61 });
@@ -188,7 +188,7 @@ function rateStats(jobs: readonly Job[], results: readonly Fight[][]): void {
 function getLevelsOwned(body: CoreBodyPlanId): number {
   return mean(
     TIERS.map((difficulty, tier) => {
-      const { invested, unspent } = getGearProfile(body, REAL_BOSS_IDS[0], difficulty, EXPECTED_KILLS).essenceByBody[body];
+      const { invested, unspent } = getGearProfile(body, REAL_BOSS_IDS[0], difficulty, EXPECTED_KILLS).essence;
       const spent = Object.values(invested).reduce((a, b) => a + b, 0) + unspent;
       const all = STATS.reduce((a, stat) => a + getEssenceInvestLimit(stat, ECONOMY_CONFIG.essenceCeilingByTiersCleared[tier]), 0);
       return Math.min(1, spent / all);
@@ -215,7 +215,7 @@ function rateLadder(jobs: readonly Job[], results: readonly Fight[][]): void {
   const owned = mean(CLASSES.map(getLevelsOwned));
   const used = mean(
     CLASSES.map((body) => {
-      const { invested, unspent } = getGearProfile(body, "ABYSSAL_ANGLER", "NIGHTMARE", EXPECTED_KILLS).essenceByBody[body];
+      const { invested, unspent } = getGearProfile(body, "ABYSSAL_ANGLER", "NIGHTMARE", EXPECTED_KILLS).essence;
       const spent = Object.values(invested).reduce((a, b) => a + b, 0);
       return spent / (spent + unspent);
     })

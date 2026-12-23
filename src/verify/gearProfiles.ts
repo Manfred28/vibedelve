@@ -16,8 +16,9 @@ import { STARTER_LOADOUTS, equipOrgan, type Loadout } from "../sim/loadout.ts";
 import {
   LINEAR_HUNT_STEPS,
   applyHuntResult,
-  createDefaultProfile,
-  rebindProfile,
+  createDefaultHunter,
+  rebindHunter,
+  type HuntStepDef,
 } from "../sim/progression.ts";
 import { SKILL_MOD_IDS, SKILL_ROWS, selectSkillNode, toggleSkillMod, type SkillNodeId } from "../sim/skills.ts";
 import type {
@@ -25,8 +26,8 @@ import type {
   BossId,
   CoreBodyPlanId,
   EssenceStatId,
+  HunterProfile,
   OrganId,
-  PlayerProfile,
 } from "../sim/types.ts";
 
 /**
@@ -34,12 +35,6 @@ import type {
  * clears each. OVERGEARED: farmed until every upgrade the tier allows is done.
  */
 export type GearLevel = "STARTER" | "ENTRY" | "EXPECTED" | "OVERGEARED";
-
-interface FarmedHunt {
-  bossId: Exclude<BossId, "TRAINING_DUMMY">;
-  difficulty: BossDifficulty;
-  stepIndex: number;
-}
 
 const KILLS_PER_HUNT: Record<Exclude<GearLevel, "STARTER">, number> = {
   ENTRY: 1,
@@ -81,67 +76,63 @@ const ESSENCE_WEIGHTS: Record<EssenceStatId, number> = {
 
 /** Equips the last wish per slot that is owned. */
 function equipWishes(
-  profile: PlayerProfile,
-  body: CoreBodyPlanId,
+  hunter: HunterProfile,
   wishes: ReadonlyArray<readonly [string, OrganId]>
-): PlayerProfile {
-  let blueprint = { ...profile.blueprintsByBody[body], organs: [] as PlayerProfile["blueprintsByBody"]["LANCER"]["organs"] };
+): HunterProfile {
+  let blueprint = { ...hunter.blueprint, organs: [] as HunterProfile["blueprint"]["organs"] };
   for (const [slotId, organId] of wishes) {
-    if (profile.organs[organId]) blueprint = equipOrgan(blueprint, slotId, organId);
+    if (hunter.organs[organId]) blueprint = equipOrgan(blueprint, slotId, organId);
   }
-  return rebindProfile({
-    ...profile,
-    blueprintsByBody: { ...profile.blueprintsByBody, [body]: blueprint },
-  });
+  return rebindHunter({ ...hunter, blueprint });
 }
 
 /** Spends materials greedily: missing organs first, then levels, ranks and Apex in wish order. */
 function craftWishes(
-  start: PlayerProfile,
+  start: HunterProfile,
   wishes: ReadonlyArray<readonly [string, OrganId]>
-): PlayerProfile {
-  let profile = start;
+): HunterProfile {
+  let hunter = start;
   const tryCraft = (organId: OrganId, action: CraftAction, tier: 1 | 2 | 3 = 1): boolean => {
-    const recipe = getCraftRecipe(organId, profile.organs[organId], action, tier);
-    if (!recipe || !canAfford(profile.materials, recipe)) return false;
-    profile = craftOrgan(profile, organId, action, tier);
+    const recipe = getCraftRecipe(organId, hunter.organs[organId], action, tier);
+    if (!recipe || !canAfford(hunter.materials, recipe)) return false;
+    hunter = craftOrgan(hunter, organId, action, tier);
     return true;
   };
   const step = (): boolean =>
     wishes.some(([, id]) => ([3, 2, 1] as const).some((tier) => tryCraft(id, "CRAFT", tier))) ||
     (["LEVEL", "RANK", "APEX"] as const).some((action) => wishes.some(([, id]) => tryCraft(id, action)));
   while (step());
-  return profile;
+  return hunter;
 }
 
-function spendEssence(start: PlayerProfile, body: CoreBodyPlanId): PlayerProfile {
-  let profile = start;
+function spendEssence(start: HunterProfile): HunterProfile {
+  let hunter = start;
   for (;;) {
-    const before = profile.essenceByBody[body].unspent;
+    const before = hunter.essence.unspent;
     for (const id of Object.keys(ESSENCE_CURVE_CONFIG) as EssenceStatId[]) {
-      profile = investEssence(profile, body, id, 10 * ESSENCE_WEIGHTS[id]);
+      hunter = investEssence(hunter, id, 10 * ESSENCE_WEIGHTS[id]);
     }
-    if (profile.essenceByBody[body].unspent === before) return profile;
+    if (hunter.essence.unspent === before) return hunter;
   }
 }
 
-function pickSkills(start: PlayerProfile, body: CoreBodyPlanId): PlayerProfile {
-  let profile = start;
+function pickSkills(start: HunterProfile): HunterProfile {
+  let hunter = start;
   SKILL_ROWS.forEach((bossId, i) => {
-    profile = selectSkillNode(profile, body, bossId, SKILL_WISHES[body][i]);
+    hunter = selectSkillNode(hunter, bossId, SKILL_WISHES[hunter.body][i]);
     for (const mod of SKILL_MOD_IDS) {
-      if (!profile.skills[body][bossId]?.mods.includes(mod)) {
-        profile = toggleSkillMod(profile, body, bossId, mod);
+      if (!hunter.skills[bossId]?.mods.includes(mod)) {
+        hunter = toggleSkillMod(hunter, bossId, mod);
       }
     }
   });
-  return profile;
+  return hunter;
 }
 
-const cache = new Map<string, PlayerProfile>();
+const cache = new Map<string, HunterProfile>();
 
-function killRepeatedly(start: PlayerProfile, hunt: FarmedHunt, body: CoreBodyPlanId, kills: number, firstKill = 0): PlayerProfile {
-  let profile = start;
+function killRepeatedly(start: HunterProfile, hunt: HuntStepDef, kills: number, firstKill = 0): HunterProfile {
+  let hunter = start;
   for (let kill = firstKill; kill < firstKill + kills; kill++) {
     const result = rollHuntRewards({
       seed: 4001 + hunt.stepIndex * 101 + kill,
@@ -150,28 +141,27 @@ function killRepeatedly(start: PlayerProfile, hunt: FarmedHunt, body: CoreBodyPl
       victory: true,
       breaksByPart: Object.fromEntries(BOSS_SPECS[hunt.bossId].breakables.map((b) => [b.id, BREAKS_PER_PART])),
       durationSec: 150,
-      body,
-      clears: profile,
+      clears: hunter.clears,
     });
-    profile = applyHuntResult(profile, result);
+    hunter = applyHuntResult(hunter, result);
   }
-  return profile;
+  return hunter;
 }
 
 /** The same player after farming one more hunt and spending all of it. */
-export function farmMore(start: PlayerProfile, hunt: FarmedHunt, body: CoreBodyPlanId, kills: number): PlayerProfile {
-  const wishes = WISHES[body];
-  const crafted = craftWishes(killRepeatedly(start, hunt, body, kills), wishes);
-  return pickSkills(spendEssence(equipWishes(crafted, body, wishes), body), body);
+export function farmMore(start: HunterProfile, hunt: HuntStepDef, kills: number): HunterProfile {
+  const wishes = WISHES[start.body];
+  const crafted = craftWishes(killRepeatedly(start, hunt, kills), wishes);
+  return pickSkills(spendEssence(equipWishes(crafted, wishes)));
 }
 
 /** The same player with all Essence spent again, filling the stats in the given order. */
-export function spendInOrder(start: PlayerProfile, body: CoreBodyPlanId, order: readonly EssenceStatId[]): PlayerProfile {
-  const { unspent, invested } = start.essenceByBody[body];
+export function spendInOrder(start: HunterProfile, order: readonly EssenceStatId[]): HunterProfile {
+  const { unspent, invested } = start.essence;
   const total = unspent + Object.values(invested).reduce((a, b) => a + b, 0);
   const none = Object.fromEntries(Object.keys(invested).map((id) => [id, 0])) as Record<EssenceStatId, number>;
-  const refunded = { ...start, essenceByBody: { ...start.essenceByBody, [body]: { unspent: total, invested: none } } };
-  return order.reduce((p, id) => investEssence(p, body, id, total), refunded);
+  const refunded = { ...start, essence: { unspent: total, invested: none } };
+  return order.reduce((p, id) => investEssence(p, id, total), refunded);
 }
 
 /**
@@ -184,7 +174,7 @@ export function getGearProfile(
   difficulty: BossDifficulty,
   level: GearLevel | number,
   loadout?: Loadout
-): PlayerProfile {
+): HunterProfile {
   const key = JSON.stringify([body, bossId, difficulty, level, loadout ?? null]);
   const cached = cache.get(key);
   if (cached) return cached;
@@ -193,27 +183,27 @@ export function getGearProfile(
   const wishes = loadout ? [...starter, ...Object.entries(loadout)] as Array<[string, OrganId]> : WISHES[body];
   const finalWishes = loadout ? (Object.entries(loadout) as Array<[string, OrganId]>) : wishes;
   const killsPerHunt = typeof level === "number" ? level : level === "STARTER" ? 0 : KILLS_PER_HUNT[level];
-  let profile = createDefaultProfile();
+  let hunter = createDefaultHunter(body);
   if (level !== "STARTER") {
     const target = LINEAR_HUNT_STEPS.findIndex((s) => s.bossId === bossId && s.difficulty === difficulty);
     // Farming more of the hunt itself is part of being overgeared
     const steps = LINEAR_HUNT_STEPS.slice(0, level === "OVERGEARED" ? target + 1 : target);
     for (const hunt of steps) {
-      profile = killRepeatedly(profile, hunt, body, killsPerHunt);
-      profile = craftWishes(profile, finalWishes);
+      hunter = killRepeatedly(hunter, hunt, killsPerHunt);
+      hunter = craftWishes(hunter, finalWishes);
     }
   }
-  profile = pickSkills(spendEssence(equipWishes(profile, body, wishes), body), body);
-  cache.set(key, profile);
-  return profile;
+  hunter = pickSkills(spendEssence(equipWishes(hunter, wishes)));
+  cache.set(key, hunter);
+  return hunter;
 }
 
 /** One line for reports: what is equipped and the Essence spent. */
-export function describeGear(profile: PlayerProfile, body: CoreBodyPlanId): string {
-  const organs = profile.blueprintsByBody[body].organs
+export function describeGear(hunter: HunterProfile): string {
+  const organs = hunter.blueprint.organs
     .map((o) => `${o.organId} R${o.rank}/L${o.ilvl}${o.isApex ? "*" : ""}`)
     .join(", ");
-  const { unspent, invested } = profile.essenceByBody[body];
+  const { unspent, invested } = hunter.essence;
   const spent = Object.values(invested).reduce((a, b) => a + b, 0);
   return `${organs} | essence ${spent} spent, ${Math.round(unspent)} left`;
 }

@@ -15,7 +15,7 @@ const TIER_INDEX: Readonly<Record<BossDifficulty, number>> = { NORMAL: 0, HARD: 
 export interface DenLook {
   time: number;
   hunter: { x: number; y: number };
-  firstClears: readonly string[];
+  clears: readonly string[];
   /** Per boss: when its trophy was last struck. */
   trophyHitAt: Partial<Record<HuntBossId, number>>;
   conchHitAt: number;
@@ -134,7 +134,7 @@ function drawChamber(ctx: CanvasRenderingContext2D, water: Path2D, look: DenLook
 
 /** What was beaten hangs on its hook, with one more scar for each harder tier. */
 function drawTrophy(ctx: CanvasRenderingContext2D, bossId: HuntBossId, at: { x: number; y: number }, look: DenLook): void {
-  const tiers = (["NORMAL", "HARD", "NIGHTMARE"] as const).filter((d) => look.firstClears.includes(`${bossId}:${d}`));
+  const tiers = (["NORMAL", "HARD", "NIGHTMARE"] as const).filter((d) => look.clears.includes(`${bossId}:${d}`));
   const sinceHit = look.time - (look.trophyHitAt[bossId] ?? -99);
   const swing = Math.sin(look.time * 1.1 + at.x) * 0.05 + (sinceHit < 2 ? Math.sin(sinceHit * 11) * (1 - sinceHit / 2) * 0.6 : 0);
   ctx.save();

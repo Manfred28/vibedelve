@@ -1,11 +1,12 @@
-/** What a hunt pays out, what crafting costs, and the Essence ceilings. Pure functions on a profile. */
+/** What a hunt pays out, what crafting costs, and the Essence ceilings. Pure functions on one hunter. */
 import {
   ECONOMY_CONFIG,
   ESSENCE_CURVE_CONFIG,
   ORGAN_SPECS,
   evaluateEssenceBonus,
 } from "../config.ts";
-import { BOSS_SPECS } from "./bosses/registry.ts";
+import { BOSS_SPECS, REAL_BOSS_IDS } from "./bosses/registry.ts";
+import { isMadeFor } from "./loadout.ts";
 import {
   MATERIAL_SPECS,
   getPartMaterial,
@@ -15,13 +16,12 @@ import {
   type HuntBossId,
 } from "./materials.ts";
 import { SeededPRNG } from "./prng.ts";
-import { REAL_BOSS_IDS } from "./bosses/registry.ts";
 import type {
   BossDifficulty,
   BossId,
-  CoreBodyPlanId,
   EssenceStatId,
   HuntResult,
+  HunterProfile,
   MaterialGain,
   MaterialId,
   MaterialStock,
@@ -29,7 +29,6 @@ import type {
   OrganIlvl,
   OrganRank,
   OwnedOrgan,
-  PlayerProfile,
   PrizeClaim,
 } from "./types.ts";
 
@@ -51,14 +50,13 @@ export function rollHuntRewards(options: {
   victory: boolean;
   breaksByPart: Readonly<Record<string, number>>;
   durationSec: number;
-  body: CoreBodyPlanId;
-  clears: Pick<PlayerProfile, "firstClears" | "clearsByBody">;
+  clears: readonly string[];
 }): HuntResult {
-  const { bossId, difficulty, victory, breaksByPart, durationSec, body, clears } = options;
+  const { bossId, difficulty, victory, breaksByPart, durationSec, clears } = options;
   const breaksAchieved = Object.values(breaksByPart).reduce((a, b) => a + b, 0);
-  const base = { victory, bossId, difficulty, durationSec, breaksAchieved, body };
+  const base = { victory, bossId, difficulty, durationSec, breaksAchieved };
   if (bossId === "TRAINING_DUMMY") {
-    return { ...base, essenceEarned: 0, isFirstClear: false, isFirstClearForBody: false, materials: [] };
+    return { ...base, essenceEarned: 0, isFirstClear: false, materials: [] };
   }
 
   const cfg = ECONOMY_CONFIG;
@@ -92,16 +90,14 @@ export function rollHuntRewards(options: {
   }
 
   const clearKey = `${bossId}:${difficulty}`;
-  const isFirstClear = victory && !clears.firstClears.includes(clearKey);
-  const isFirstClearForBody = victory && !clears.clearsByBody[body].includes(clearKey);
+  const isFirstClear = victory && !clears.includes(clearKey);
   const essence = victory
-    ? cfg.essencePerKill + breaksAchieved * cfg.essencePerBreak + (isFirstClearForBody ? cfg.essenceFirstClear : 0)
+    ? cfg.essencePerKill + breaksAchieved * cfg.essencePerBreak + (isFirstClear ? cfg.essenceFirstClear : 0)
     : cfg.essencePerWipe + breaksAchieved * cfg.essencePerBreakOnWipe;
   return {
     ...base,
     essenceEarned: Math.round(essence * cfg.essenceTierMult[tier - 1]),
     isFirstClear,
-    isFirstClearForBody,
     materials,
   };
 }
@@ -207,16 +203,11 @@ export function canAfford(stock: MaterialStock, recipe: CraftRecipe): boolean {
   return recipe.costs.every((c) => countMaterial(stock, c.id, recipe.minTier) >= c.count);
 }
 
-/** Pays for a recipe and applies it. Lower-tier materials are spent first. Unchanged if unaffordable. */
-export function craftOrgan(
-  profile: PlayerProfile,
-  organId: OrganId,
-  action: CraftAction,
-  craftTier: OrganIlvl = 1
-): PlayerProfile {
-  const recipe = getCraftRecipe(organId, profile.organs[organId], action, craftTier);
-  if (!recipe || !canAfford(profile.materials, recipe)) return profile;
-  const materials: MaterialStock = { ...profile.materials };
+/** Pays for a recipe and applies it. Lower-tier materials are spent first. Unchanged if unaffordable or made for another body. */
+export function craftOrgan(hunter: HunterProfile, organId: OrganId, action: CraftAction, craftTier: OrganIlvl = 1): HunterProfile {
+  const recipe = getCraftRecipe(organId, hunter.organs[organId], action, craftTier);
+  if (!recipe || !isMadeFor(hunter.body, organId) || !canAfford(hunter.materials, recipe)) return hunter;
+  const materials: MaterialStock = { ...hunter.materials };
   for (const cost of recipe.costs) {
     let left = cost.count;
     for (let tier = recipe.minTier; tier <= 3 && left > 0; tier++) {
@@ -228,7 +219,7 @@ export function craftOrgan(
       else delete materials[key];
     }
   }
-  return { ...profile, materials, organs: { ...profile.organs, [organId]: recipe.result } };
+  return { ...hunter, materials, organs: { ...hunter.organs, [organId]: recipe.result } };
 }
 
 export function getMaterialEssence(id: MaterialId, tier: OrganIlvl): number {
@@ -236,24 +227,19 @@ export function getMaterialEssence(id: MaterialId, tier: OrganIlvl): number {
   return Math.round(cfg.essencePerMaterial[MATERIAL_SPECS[id].kind] * cfg.essenceTierMult[tier - 1]);
 }
 
-/** Adds unspent Essence to one class. */
-export function addEssence(profile: PlayerProfile, body: CoreBodyPlanId, amount: number): PlayerProfile {
-  const purse = profile.essenceByBody[body];
-  return {
-    ...profile,
-    essenceByBody: { ...profile.essenceByBody, [body]: { ...purse, unspent: purse.unspent + amount } },
-  };
+export function addEssence(hunter: HunterProfile, amount: number): HunterProfile {
+  return { ...hunter, essence: { ...hunter.essence, unspent: hunter.essence.unspent + amount } };
 }
 
-/** Turns surplus materials, which both classes share, into Essence for one class. */
-export function convertMaterial(profile: PlayerProfile, body: CoreBodyPlanId, key: string, count: number): PlayerProfile {
+/** Turns surplus materials into Essence. */
+export function convertMaterial(hunter: HunterProfile, key: string, count: number): HunterProfile {
   const parsed = parseMaterialKey(key);
-  const used = Math.min(Math.max(0, Math.floor(count)), profile.materials[key] ?? 0);
-  if (!parsed || used <= 0) return profile;
-  const materials = { ...profile.materials };
+  const used = Math.min(Math.max(0, Math.floor(count)), hunter.materials[key] ?? 0);
+  if (!parsed || used <= 0) return hunter;
+  const materials = { ...hunter.materials };
   if (materials[key] > used) materials[key] -= used;
   else delete materials[key];
-  return addEssence({ ...profile, materials }, body, used * getMaterialEssence(parsed.id, parsed.tier));
+  return addEssence({ ...hunter, materials }, used * getMaterialEssence(parsed.id, parsed.tier));
 }
 
 // ============================================================================
@@ -261,13 +247,13 @@ export function convertMaterial(profile: PlayerProfile, body: CoreBodyPlanId, ke
 // ============================================================================
 
 /** Tiers with every boss cleared, 0..3. */
-export function countTiersCleared(firstClears: readonly string[]): number {
-  return DIFFICULTIES.filter((d) => REAL_BOSS_IDS.every((bossId) => firstClears.includes(`${bossId}:${d}`))).length;
+export function countTiersCleared(clears: readonly string[]): number {
+  return DIFFICULTIES.filter((d) => REAL_BOSS_IDS.every((bossId) => clears.includes(`${bossId}:${d}`))).length;
 }
 
 /** Share of each stat's cap that can be reached. Clearing all bosses of a tier raises it. */
-export function getEssenceCeilingFrac(firstClears: readonly string[]): number {
-  return ECONOMY_CONFIG.essenceCeilingByTiersCleared[countTiersCleared(firstClears)];
+export function getEssenceCeilingFrac(clears: readonly string[]): number {
+  return ECONOMY_CONFIG.essenceCeilingByTiersCleared[countTiersCleared(clears)];
 }
 
 /** Essence at which a stat reaches its current ceiling. */
@@ -276,29 +262,20 @@ export function getEssenceInvestLimit(statId: EssenceStatId, ceilingFrac: number
   return Math.ceil(-Math.log(1 - ceilingFrac) / ESSENCE_CURVE_CONFIG[statId].k);
 }
 
-export function getEssenceBonus(profile: PlayerProfile, body: CoreBodyPlanId, statId: EssenceStatId): number {
+export function getEssenceBonus(hunter: HunterProfile, statId: EssenceStatId): number {
   const stat = ESSENCE_CURVE_CONFIG[statId];
-  const ceiling = stat.cap * getEssenceCeilingFrac(profile.firstClears);
-  return Math.min(ceiling, evaluateEssenceBonus(stat, profile.essenceByBody[body].invested[statId]));
+  const ceiling = stat.cap * getEssenceCeilingFrac(hunter.clears);
+  return Math.min(ceiling, evaluateEssenceBonus(stat, hunter.essence.invested[statId]));
 }
 
-/** Invests up to `amount` of one class's Essence, stopping at the ceiling and at what it has. */
-export function investEssence(
-  profile: PlayerProfile,
-  body: CoreBodyPlanId,
-  statId: EssenceStatId,
-  amount: number
-): PlayerProfile {
-  const purse = profile.essenceByBody[body];
-  const invested = purse.invested[statId];
-  const room = getEssenceInvestLimit(statId, getEssenceCeilingFrac(profile.firstClears)) - invested;
-  const used = Math.min(amount, purse.unspent, Math.max(0, room));
-  if (used <= 0) return profile;
+/** Invests up to `amount` of the unspent Essence, stopping at the ceiling. */
+export function investEssence(hunter: HunterProfile, statId: EssenceStatId, amount: number): HunterProfile {
+  const { unspent, invested } = hunter.essence;
+  const room = getEssenceInvestLimit(statId, getEssenceCeilingFrac(hunter.clears)) - invested[statId];
+  const used = Math.min(amount, unspent, Math.max(0, room));
+  if (used <= 0) return hunter;
   return {
-    ...profile,
-    essenceByBody: {
-      ...profile.essenceByBody,
-      [body]: { unspent: purse.unspent - used, invested: { ...purse.invested, [statId]: invested + used } },
-    },
+    ...hunter,
+    essence: { unspent: unspent - used, invested: { ...invested, [statId]: invested[statId] + used } },
   };
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { soundEngine } from "../audio/soundEngine.ts";
 import { ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { drawCreature, getEffectiveWorldScale, renderArenaSnapshot, type CameraState } from "../render/canvasRenderer.ts";
@@ -13,7 +13,7 @@ import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import type { HuntBossId } from "../sim/materials.ts";
 import { getApproachKey } from "../sim/progression.ts";
 import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
-import type { BossDifficulty, CreatureBlueprint, CreatureEntity, PlayerModifiers, PlayerProfile } from "../sim/types.ts";
+import type { BossDifficulty, CreatureBlueprint, CreatureEntity, HunterProfile, PlayerModifiers } from "../sim/types.ts";
 import { makeModel } from "./body/bodyArt.ts";
 import { useWaterView, type WaterViewProps } from "./useWaterView.ts";
 
@@ -39,7 +39,7 @@ export interface DenRoom {
 }
 
 interface DenViewProps extends WaterViewProps {
-  profile: PlayerProfile;
+  hunter: HunterProfile;
   modifiers: PlayerModifiers;
   /** Which gates are open: the host's count when you hunt together. */
   step: number;
@@ -79,14 +79,17 @@ export const DenView: React.FC<DenViewProps> = (props) => {
   const propsRef = useRef(props);
   propsRef.current = props;
   const view = useWaterView(props, () => !view.isLeaving());
-  const { step } = props;
+  /** The open gates of the picture. They wait while the body view covers them, where you may become another hunter. */
+  const [step, setStep] = useState(props.step);
+  const openedGateRef = useRef(props.openedGateId);
+  const hasMovedRef = useRef(false);
   const whereRef = useRef(props.entry);
 
   useEffect(() => {
-    const { bodyView, profile, modifiers } = propsRef.current;
+    const { bodyView, hunter, modifiers } = propsRef.current;
     const { cameraRef, inputRef } = view;
     const plan = createDenPlan(step);
-    let worn = profile.blueprintsByBody[profile.activeBody];
+    let worn = hunter.blueprint;
     let grown = modifiers;
     const sim = new ArenaSimulation({ seed: 1, playerBlueprint: worn, playerModifiers: grown, den: { plan, at: whereRef.current } });
     const localId = sim.getPlayer().id;
@@ -96,7 +99,7 @@ export const DenView: React.FC<DenViewProps> = (props) => {
     const look: DenLook = {
       time: 0,
       hunter: sim.getPlayer(),
-      firstClears: [],
+      clears: [],
       trophyHitAt: {},
       conchHitAt: -99,
       openedGate: null,
@@ -108,7 +111,6 @@ export const DenView: React.FC<DenViewProps> = (props) => {
     let sentAt = -1;
     let guestDashAt = -99;
     let wasStriking = false;
-    let hasMoved = false;
     let friend: { blueprint: CreatureBlueprint; model: CreatureEntity; x: number; y: number; angle: number } | null = null;
     cameraRef.current = followInDen({ x: 0, y: 0, zoom: 0.9 }, sim.getPlayer(), 99);
 
@@ -150,7 +152,7 @@ export const DenView: React.FC<DenViewProps> = (props) => {
     };
 
     const tryGate = (): void => {
-      if (view.isLeaving()) return;
+      if (view.isLeaving() || propsRef.current.step !== step) return;
       const entered = getGateEntered(plan, sim.getPlayer());
       if (!entered) return;
       const { room, onEnterGate } = propsRef.current;
@@ -169,12 +171,15 @@ export const DenView: React.FC<DenViewProps> = (props) => {
       rafId = requestAnimationFrame(frame);
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
-      const { isPanelOpen, room, onMove, openedGateId } = propsRef.current;
-      const p = propsRef.current.profile;
+      const { isPanelOpen, room, onMove, hunter: h } = propsRef.current;
+      if (propsRef.current.step !== step && bodyView.shown === 0) {
+        openedGateRef.current = null;
+        setStep(propsRef.current.step);
+      }
       look.time = (now - start) / 1000;
       const input = bodyView.isOpen || isPanelOpen || view.isLeaving() ? NEUTRAL_INPUT : inputRef.current;
       if (bodyView.isOpen) sim.den?.calm();
-      const blueprint = p.blueprintsByBody[p.activeBody];
+      const { blueprint } = h;
       if (!bodyView.isOpen && (blueprint !== worn || propsRef.current.modifiers !== grown)) {
         worn = blueprint;
         grown = propsRef.current.modifiers;
@@ -194,7 +199,7 @@ export const DenView: React.FC<DenViewProps> = (props) => {
       const snap = sim.getSnapshot();
       const me = snap.creatures.find((c) => c.id === localId)!;
       whereRef.current = { x: me.x, y: me.y };
-      hasMoved ||= input.firePrimary || Math.hypot(input.moveX, input.moveY, input.throttle) > 0;
+      hasMovedRef.current ||= input.firePrimary || Math.hypot(input.moveX, input.moveY, input.throttle) > 0;
       const gate = getGateNear(plan, me);
       const openGate = gate?.isOpen ? gate : null;
       if (look.time - sentAt > SEND_EVERY_SEC) {
@@ -212,8 +217,8 @@ export const DenView: React.FC<DenViewProps> = (props) => {
       const halfH = height / scale / 2 + 40;
       const world = { left: camera.x - halfW, right: camera.x + halfW, top: camera.y - halfH, bottom: camera.y + halfH };
       look.hunter = me;
-      look.firstClears = p.firstClears;
-      const opened = plan.gates.find((g) => g.id === openedGateId);
+      look.clears = h.clears;
+      const opened = plan.gates.find((g) => g.id === openedGateRef.current);
       if (opened && !look.openedGate) {
         // Its roots wait to give way until you see them
         const isSeen = opened.y > world.top + 100 && opened.y < world.bottom - 100;
@@ -272,7 +277,7 @@ export const DenView: React.FC<DenViewProps> = (props) => {
           me,
           gate,
           isInspecting,
-          hasMoved,
+          hasMoved: hasMovedRef.current,
           isFriendHere: friendGate !== null && friendGate === openGate?.id,
           bodyKey: bodyView.isFresh && bodyView.hasNews() ? view.getKey("BODY") : null,
           dashKey: view.getHint("DASH"),
@@ -344,7 +349,7 @@ function drawDenWords(scene: WordsScene): void {
   const hook = hooks.findIndex(isNear);
   if (hook >= 0 && isInspecting) {
     const [x, y] = toScreen(hooks[hook].x, hooks[hook].y + 92);
-    say(ctx, describeTrophy(REAL_BOSS_IDS[hook], props.profile.firstClears), x, y);
+    say(ctx, describeTrophy(REAL_BOSS_IDS[hook], props.hunter.clears), x, y);
     return;
   }
   if (isInspecting && isNear(dummy)) {
@@ -353,9 +358,9 @@ function drawDenWords(scene: WordsScene): void {
   }
 }
 
-function describeTrophy(bossId: HuntBossId, firstClears: readonly string[]): string {
+function describeTrophy(bossId: HuntBossId, clears: readonly string[]): string {
   const { name } = getBossSpec(bossId, "NORMAL");
-  const beaten = (Object.keys(TIER_WORDS) as BossDifficulty[]).filter((d) => firstClears.includes(getGateId(bossId, d)));
+  const beaten = (Object.keys(TIER_WORDS) as BossDifficulty[]).filter((d) => clears.includes(getGateId(bossId, d)));
   return beaten.length > 0 ? `${name}, beaten on ${beaten.map((d) => TIER_WORDS[d]).join(", ")}` : "An empty hook";
 }
 
@@ -380,7 +385,7 @@ function drawGateWords(scene: WordsScene, gate: DenGate): void {
   // A guest hunts in the host's draw, which only the host knows
   const modifier = props.room?.isGuest
     ? undefined
-    : drawBossModifier(gate.bossId, getApproachKey(props.profile, gate.bossId, gate.difficulty).index);
+    : drawBossModifier(gate.bossId, getApproachKey(props.hunter, gate.bossId, gate.difficulty).index);
   if (!isInspecting) {
     if (modifier) say(ctx, modifier.name, x, y + 54, { size: 16, alpha: 0.85 });
     if (scene.inspectKey) say(ctx, `${scene.inspectKey}: details`, x, y + (modifier ? 78 : 54), { size: 14, alpha: 0.7 });

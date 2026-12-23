@@ -18,20 +18,20 @@ Measured with realistic solo bots in expected gear:
 - **Only health and damage were worth buying.** Each made a hunter roughly 50% stronger at full cap. Dash, swim and stagger were worth 4–19%, at the same price.
 - **There was no choice, only an order.** At four kills per hunt, every stat was full by the third Normal boss and the second boss of Hard and Nightmare.
 - **Essence then had no use.** A heavy farmer reached the last hunt with about 30,000 unspent.
-- **A fourth boss did not fit.** Ceilings need every boss of a tier, so the Hollow Cantor became a side hunt that opens and counts for nothing.
+- **The order is fixed.** Every boss of a tier is fought in one line, and ceilings need all of them, so each new boss makes the wait for the next ceiling longer.
 
 ## 1. Two hunters
 
 Each class has its own:
 
-| | Today | Planned |
-|---|---|---|
-| Essence and stats, skills, build | Per class | Per class |
-| **Organs and materials** | Shared | Per class |
-| **Open hunts, tier reached, stat ceilings** | Shared | Per class |
-| **Fed bosses** | – | Per class |
-| **Kill counts and paid-out prizes** (they decide the elites and modifier of the next hunt) | Shared | Per class |
-| **Trophies in the den** | Shared | Of the hunter you are |
+- Essence, stats, skills and build
+- Organs and materials
+- Open hunts, tier reached and stat ceilings
+- Kill counts and paid-out prizes, which decide the elites and the modifier of the next hunt
+- Trophies in the den: those of the hunter you are
+- Fed bosses, once feeding exists
+
+*Built, except for feeding.* Data: `HunterProfile` in `src/sim/types.ts`.
 
 - A new hunter starts with only its own class's starting organs, on the first Normal boss.
 - Abilities fit both classes, but each hunter builds its own copy.
@@ -45,7 +45,7 @@ Each class has its own:
 2. Once a hunter has beaten **every boss on a tier**, it can feed any of them, in any order.
 3. A fully fed boss can be hunted on the next tier: Normal to Hard, Hard to Nightmare.
 
-Every boss counts, the Hollow Cantor included. `SIDE_HUNTS` goes away, and the Cantor needs a skill row for each class.
+Every boss counts. *Today the whole ladder is one fixed line, `LINEAR_HUNT_STEPS`; feeding replaces it above Normal.*
 
 **What is reached stays reached.** When a new boss is added, opened tiers, grown bosses and stat levels are kept. The new boss starts on Normal and counts only toward tiers the hunter has not opened yet. So the highest tier reached is saved, not worked out from the current list of bosses.
 
@@ -94,7 +94,7 @@ Every boss counts, the Hollow Cantor included. `SIDE_HUNTS` goes away, and the C
 - **Respec is free** in the body view and returns exactly what was paid.
 - With all three tiers' levels: +45% health, +30% damage, -24% cooldowns. For health and damage those are the ceilings that Nightmare is tuned around today.
 
-**Why these** (Hard and Nightmare, all four bosses, 112 fights per number, each change alone):
+**Why these** (Hard and Nightmare, all four bosses of that time, 112 fights per number, each change alone):
 
 | Change | Lancer | Bastion |
 |---|---|---|
@@ -135,18 +135,18 @@ Each of these needs a feature card and a score in [`UI_DESIGN.md`](UI_DESIGN.md)
 - **Feeding happens at the boss's gate.** Hold to pour Essence in, and its shadow swells. Strike to take it all back. Hold and strike already mean this at the material heaps.
 - **After a defeat you wake at that gate,** so taking the food back is right there.
 - **Four glands with countable rings:** filled, affordable, and closed until the tier is beaten. Pointing at one says what the next ring gives.
-- **Two bodies, two sets of heaps and organs.** The pulled-back body view places abilities between the bodies because they were shared. That has to change.
+- **Two bodies, two rings of organs** in the pulled-back body view. *Built;* the card is in `UI_DESIGN.md`.
 
 ## 7. Old saves
 
-**They are reset.** Saves from before this change start over, and the migrations up to version 8 are deleted with their checks. This is a one-time exception to the rule in `AGENTS.md`; from the new version on, saves are migrated again.
+**They were reset.** Saves from before version 11 start over, and all older migrations are deleted with their checks. This is a one-time exception to the rule in `AGENTS.md`; from the new version on, saves are migrated again.
 
 ## 8. Order of work
 
 1. **Player profiles and the scoring script,** and today's game scored with them. *Done.*
-2. **Split the save per hunter** and reset old saves.
+2. **Split the save per hunter** and reset old saves. *Done.*
 3. **Stats,** until both classes reach their target. Measure Bulwark first.
-4. **Ladder and feeding,** with the Cantor as a full boss and its skill rows, until the ladder reaches its target. `gearProfiles.ts` learns to feed and buy levels, and Hard and Nightmare are retuned to 70–100s. That is a rebalance of every boss: with clearly less health they need denser or harder attacks, or a parked Bastion wins. Abilities on 15–25s cooldowns will be used 3–6 times a fight instead of 5–9, so `ABILITY_DESIGN.md` needs another look too.
+4. **Ladder and feeding,** until the ladder reaches its target. `gearProfiles.ts` learns to feed and buy levels, and Hard and Nightmare are retuned to 70–100s. That is a rebalance of every boss: with clearly less health they need denser or harder attacks, or a parked Bastion wins. Abilities on 15–25s cooldowns will be used 3–6 times a fight instead of 5–9, so `ABILITY_DESIGN.md` needs another look too.
 5. **Growth of the bosses,** one at a time, each with its own review.
 
 The UI for each step is part of that step, starting with its feature card.
