@@ -43,7 +43,7 @@ const HEARING: BossHearingSpec = {
 };
 
 /**
- * Side hunt: Hollow Cantor. Design: docs/bosses/hollow-cantor.md.
+ * Boss 4: Hollow Cantor. Design: docs/bosses/hollow-cantor.md.
  * - It is blind and attacks the last place it heard a hunter.
  * - Its ear pits, at the rear, only open while it listens for one that went quiet, or while it is deaf.
  */
@@ -53,8 +53,8 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
   subtitle: "Blind Voice of the Belfry",
   color: "#e7d3a1",
   mapId: "DROWNED_BELFRY",
-  maxHp: 2100,
-  difficultyHpMultOverride: { HARD: 2.3, NIGHTMARE: 2.33 },
+  maxHp: 1930,
+  difficultyHpMultOverride: { HARD: 2.2, NIGHTMARE: 2.33 },
   coreRadius: 68,
   moveSpeed: 0, // It prowls around the mark instead
   prowl: { radiusPx: 220, speed: 175, turnRateRad: 2.6, phase2Mult: 1.15, recoveryMult: 0, reverseTicks: [140, 280] },

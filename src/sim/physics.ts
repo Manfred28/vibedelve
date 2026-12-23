@@ -548,6 +548,13 @@ function resolveRopeContact(body: CreatureEntity, rope: { points: readonly numbe
   }
 }
 
+/** One firm pull toward a point, as quick as a dash. */
+export function yankToward(body: CreatureEntity, x: number, y: number, speed: number): void {
+  const px = Math.hypot(x - body.x, y - body.y);
+  if (px < 1) return;
+  launchBurst(body, { x: (x - body.x) / px, y: (y - body.y) / px }, px, Math.max(4, Math.round((px / speed) * SIM_CONFIG.tickRate)));
+}
+
 /** A standing whirlpool moves the water itself, so whoever swims in it moves along. A dash is too quick for it. */
 function applyWhirlpool(body: CreatureEntity, pool: Whirlpool, dt: number): void {
   if (!body.isPlayer || body.dashActiveTicks > 0 || isAnchored(body)) return;

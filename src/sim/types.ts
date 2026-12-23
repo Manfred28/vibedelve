@@ -340,7 +340,7 @@ export interface BossFortressSpec {
   bodyDamageMult: number;
   /** Share of the vent's HP that a perfect parry removes. */
   parryVentFrac: number;
-  adds: { kind: MinorEnemyKind; count: number };
+  adds?: { kind: MinorEnemyKind; count: number };
 }
 
 export type SeabedHazardKind = "URCHIN" | "THERMAL" | "LIVE_WIRE";
@@ -442,6 +442,8 @@ export interface BossMoveSpec {
   /** Dashes, steps and guards do not avoid it. Only for named checks. */
   isUnavoidable?: boolean;
   fortress?: BossFortressSpec;
+  /** Only for a boss with a rope for a body, together with `fortress`: the vent is the joint of its halves. */
+  coils?: BossCoilSpec;
   volley?: BossVolleySpec;
   /** Always comes right after this move, on every tier, unless a broken part disables it. */
   nextMoveId?: string;
@@ -678,12 +680,28 @@ export interface BossRopeSpec {
     /** The closed loop keeps this share of its size every tick. */
     shrinkPerTick: number;
     looseKnotTicks: number;
+    /** Hits from outside that add up to this share of its health make it let go of a partner. */
+    freeHpFrac: number;
   };
+  /**
+   * It rips itself in two after its first knot in phase 2, or by itself at `atHpFrac`. The front keeps `frontPx`.
+   * The rest drifts around the middle of the arena, `driftPx` out, and swims up to join a Ring.
+   */
+  tear?: { atHpFrac: number; frontPx: number; driftPx: number; driftSpeed: number; joinSpeed: number };
+}
+
+/** Its halves hold each other and race around the arena, closing in on a circle in the middle. */
+export interface BossCoilSpec {
+  fromPx: number;
+  toPx: number;
+  speed: number;
+  /** If the joint holds, it is whole again and gets back this share of its health. */
+  healFrac: number;
 }
 
 export interface BossRopeState {
   halfWidth: number;
-  /** x and y in turn: the head, then a point every ROPE_STEP_PX back to the tail. */
+  /** x and y in turn: the head, then a point every ROPE_STEP_PX back to the tail. Torn, it has a gap (`isGap`). */
   points: number[];
   heading: number;
   /** Where the charge it is aiming will run into its own body. */
@@ -691,7 +709,9 @@ export interface BossRopeState {
   /** Where it is tied, while it lies stunned. */
   knotAt: { x: number; y: number } | null;
   /** `closedAt` is the point the loop closed on, 0 while it still circles. */
-  ring: { sweptRad: number; lastAngle: number; side: 1 | -1; closedAt: number; x: number; y: number } | null;
+  ring: { sweptRad: number; lastAngle: number; side: 1 | -1; closedAt: number; x: number; y: number; struck: number } | null;
+  /** The point where the back half starts, once it has torn. 0 while it is whole. */
+  seamAt: number;
   /** The side of its body the whip runs along. */
   whipSide: 1 | -1;
 }
@@ -725,6 +745,8 @@ export interface BossSpec {
   /** Damage of its attacks per tier. Tiers it leaves out use `SIM_CONFIG.difficultyScaling`. */
   difficultyDamageMult?: Partial<Record<BossDifficulty, number>>;
   coopHpMultByDifficulty?: Partial<Record<BossDifficulty, number>>;
+  /** It has turned the whirlpool of its arena around. */
+  turnsWhirlpool?: boolean;
   breakables: readonly BossBreakableSpec[];
   moves: readonly BossMoveSpec[];
   /** The rear takes shell damage. The weak point is the underside: a stagger break or a crash exposes it. */
@@ -1146,7 +1168,8 @@ export interface TetherConstraint {
   targetToyId?: number;
   anchorWorldX?: number;
   anchorWorldY?: number;
-  anchorKind?: "ROCK" | "RIM";
+  /** `FLANK`: the body of a rope boss. The hook pulls its owner over it. */
+  anchorKind?: "ROCK" | "RIM" | "FLANK";
   restLength: number;
   stiffness: number;
   damping: number;

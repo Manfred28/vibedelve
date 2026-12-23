@@ -23,7 +23,7 @@ Third and last boss of every tier. The crab taught hunters to get behind, the Si
 
 ## 3. Availability
 
-From the ledger in `ORGANS.md`. Normal may assume Recoil Spitter, Volatile Blister, Piercing Lunge, Thorn Buckler and the crab and Siphon skill rows. Hard and Nightmare may assume every organ.
+From the ledger in `ORGANS.md`. Normal may assume Recoil Spitter, Volatile Blister, Piercing Lunge, Thorn Buckler and the crab's skill row. Hard and Nightmare may assume every organ.
 
 ## 4. Anatomy
 

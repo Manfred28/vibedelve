@@ -11,6 +11,26 @@ export interface LineHit {
   dirY: number;
 }
 
+/** A body that has torn is still one line, with a gap in it. Nothing touches, crosses or is drawn over a gap. */
+const GAP_PX = 160;
+
+export function isGap(points: readonly number[], i: number): boolean {
+  const [dx, dy] = [points[i * 2 + 2] - points[i * 2], points[i * 2 + 3] - points[i * 2 + 1]];
+  return dx * dx + dy * dy > GAP_PX * GAP_PX;
+}
+
+/** The pieces of a line between its gaps. */
+export function splitAtGaps(points: readonly number[]): number[][] {
+  const out: number[][] = [];
+  let from = 0;
+  for (let i = 0; i * 2 < points.length; i++) {
+    if (i * 2 + 3 < points.length && !isGap(points, i)) continue;
+    if (i > from) out.push(points.slice(from * 2, (i + 1) * 2));
+    from = i + 1;
+  }
+  return out;
+}
+
 /** The point of a line closest to (x, y), looking only at what lies past point `from`. */
 export function findNearestOnLine(points: readonly number[], x: number, y: number, from = 0): LineHit | null {
   let bestSq = Infinity;
@@ -22,6 +42,7 @@ export function findNearestOnLine(points: readonly number[], x: number, y: numbe
     const sx = points[i * 2 + 2] - ax;
     const sy = points[i * 2 + 3] - ay;
     const lenSq = sx * sx + sy * sy;
+    if (lenSq > GAP_PX * GAP_PX) continue;
     const k = lenSq > 1e-9 ? Math.max(0, Math.min(1, ((x - ax) * sx + (y - ay) * sy) / lenSq)) : 0;
     const px = ax + sx * k;
     const py = ay + sy * k;
@@ -67,7 +88,7 @@ export function findCrossing(
     const sx = points[i * 2 + 2] - points[i * 2];
     const sy = points[i * 2 + 3] - points[i * 2 + 1];
     const cross = dx * sy - dy * sx;
-    if (Math.abs(cross) < 1e-9) continue;
+    if (Math.abs(cross) < 1e-9 || isGap(points, i)) continue;
     const along = (ax * sy - ay * sx) / cross;
     const k = (ax * dy - ay * dx) / cross;
     if (k >= 0 && k <= 1 && along >= 0 && along <= 1 && along < best) best = along;
@@ -91,7 +112,8 @@ export function offsetLine(points: readonly number[], offset: number): number[] 
   const out: number[] = [];
   const n = points.length / 2;
   for (let i = 0; i < n; i++) {
-    const [a, b] = [Math.max(0, i - 1), Math.min(n - 1, i + 1)];
+    const a = i > 0 && !isGap(points, i - 1) ? i - 1 : i;
+    const b = i < n - 1 && !isGap(points, i) ? i + 1 : i;
     const sx = points[b * 2] - points[a * 2];
     const sy = points[b * 2 + 1] - points[a * 2 + 1];
     const len = Math.hypot(sx, sy) || 1;

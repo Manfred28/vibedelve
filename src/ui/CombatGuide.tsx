@@ -36,6 +36,7 @@ const CRACK_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_siege_shot").parryCrack
 const MAW_SEC = sec(getMove(ABYSSAL_ANGLER_SPEC, "angler_abyssal_maw").tellTicks, 1);
 const BOSSES = [CARAPACE_TYRANT_SPEC, SIEGE_SIPHON_SPEC, ABYSSAL_ANGLER_SPEC, HOLLOW_CANTOR_SPEC, GYRE_WYRM_SPEC];
 const ROPE = GYRE_WYRM_SPEC.rope!;
+const COIL_SEC = sec(GYRE_WYRM_SPEC.moves.find((m) => m.coils)!.nightmareTellTicks!);
 const CRUSH = getMove(GYRE_WYRM_SPEC, ROPE.ring.moveId);
 const HEARING = HOLLOW_CANTOR_SPEC.hearing!;
 const REQUIEM_SEC = sec(getMove(HOLLOW_CANTOR_SPEC, "cantor_requiem").tellTicks);
@@ -137,7 +138,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
   {
     id: "cantor",
     title: "Hollow Cantor: Be Quiet",
-    summary: `A side hunt, open once you have beaten the Abyssal Angler. It is blind and attacks the last place it heard you, marked by a pale figure. Hits, dashes, parries and abilities are loud, and so is swimming right next to it. Swimming farther off, guarding and charging a weapon are silent. A dash is heard where it starts.`,
+    summary: `The fourth boss of each tier. It is blind and attacks the last place it heard you, marked by a pale figure. Hits, dashes, parries and abilities are loud, and so is swimming right next to it. Swimming farther off, guarding and charging a weapon are silent. A dash is heard where it starts.`,
     lookFor: `Its two fans. Folded, they cover its ears and hits do almost nothing. After ${sec(HEARING.fadeTicks, 1)}s of silence they spread and its ears glow blue: strike from behind. They close ${sec(HEARING.closeTicks, 1)}s after your first hit.`,
     howToUse: `Strike a bell to send it there. When it hits the bell, the bell cracks and it is deaf for ${sec(HEARING.deafTicks)}s, with its ears open. Bastion deafens it by parrying the last attack of a series, then walks behind it. Do not stay on one spot, or it uses attacks you cannot parry. The big bell of phase 2 swings before it tolls: while it does, open ears stay open.`,
     stats: `Hard: Toll leaves water that rings for ${RINGING_SEC}s and gives you away · Nightmare: get behind a bell within ${REQUIEM_SEC}s when it sings`,
@@ -145,10 +146,10 @@ const GUIDE_ENTRIES: GuideEntry[] = [
   {
     id: "wyrm",
     title: "Gyre Wyrm: Tie It in a Knot",
-    summary: `A side hunt, open once you have beaten the Abyssal Angler. Its long body follows its head and is solid: swimming stops at it, a dash or a step carries you over. Hits on it do almost nothing. Make it lunge into its own body, and it lies in a knot for ${sec(ROPE.knot.ticks)}s, soft all over.`,
+    summary: `The fifth and last boss of each tier. Its long body follows its head and is solid: swimming stops at it, a dash or a step carries you over. Hits on it do almost nothing. Make it lunge into its own body, and it lies in a knot for ${sec(ROPE.knot.ticks)}s, soft all over.`,
     lookFor: `A spread hood means a Lunge. It first slides around you to find a clear line, then stands still. A white cross on its body means that the Lunge will get caught there. Blue scales mean soft.`,
-    howToUse: `Wait beside its body. When it stands still, dash over the body, so that it lies between you and the head. Bastion can also throw the head: it goes where your cursor is after a perfect parry of the Lunge, so aim at its body. When it circles you and the loop turns red, get out over any side within ${sec(CRUSH.activeTicks, 1)}s. It is then left in a loose knot.`,
-    stats: `Breaking the Rattle ends Tail Cracks, but shortens its body by ${GYRE_WYRM_SPEC.breakables.find((b) => b.shortensRopePx)!.shortensRopePx}px · Hard: spines drive you away from its body · Nightmare: it gets out of a knot sooner`,
+    howToUse: `Wait beside its body. When it stands still, dash over the body, so that it lies between you and the head. Bastion can also throw the head: it goes where your cursor is after a perfect parry of the Lunge, so aim at its body. When it circles you and the loop turns red, get out over any side within ${sec(CRUSH.activeTicks, 1)}s. It is then left in a loose knot. A partner outside can beat the loop open. After a knot under half health it tears in two: the blind back half drifts around the middle, and a Lunge into it ties a knot as well.`,
+    stats: `Breaking the Rattle ends Tail Cracks, but shortens its body by ${GYRE_WYRM_SPEC.breakables.find((b) => b.shortensRopePx)!.shortensRopePx}px · Hard: spines drive you away from its body, and the whirlpool turns around at half health · Nightmare: in Ouroboros, break the joint of its two halves within ${COIL_SEC}s or get out of the circle, or it heals`,
   },
   {
     id: "arena",

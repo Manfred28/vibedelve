@@ -1,5 +1,5 @@
 import { isCrashedOpen } from "../../sim/bossWeakPoint.ts";
-import { offsetLine } from "../../sim/ropeLine.ts";
+import { offsetLine, splitAtGaps } from "../../sim/ropeLine.ts";
 import type { BossBreakableState, BossRopeState, BossRuntimeState, CreatureEntity } from "../../sim/types.ts";
 import { drawBossBreakableOrgan } from "./carapaceTyrant.ts";
 
@@ -45,6 +45,8 @@ const POSES: Record<string, WyrmPose> = {
   gyre_breach: { reach: 0.1, kink: 0, jaw: 0.7, hood: 0.55, lift: 1.5 },
   // Everything it has stands on end
   gyre_bristle: { reach: -0.1, kink: 0.3, jaw: 0.5, hood: 0.8, lift: 1.06 },
+  // Stretched out flat at full speed, with its teeth in whatever comes next
+  gyre_ouroboros: { reach: 0.5, kink: 0, jaw: 0.75, hood: 0, lift: 0.94 },
 };
 
 function getPoseAmount(state: BossRuntimeState | null): { pose: WyrmPose; k: number; progress: number; moveId: string; isTell: boolean } {
@@ -85,58 +87,107 @@ function getGirth(along: number): number {
   return Math.min(1, 0.82 + along * 1.6, 0.34 + (1 - along) * 4.5);
 }
 
-/** The body, tail first, so that whatever is nearer to the head lies on top. */
+/** The body, tail first, so that whatever is nearer to the head lies on top. Torn, it comes in two pieces. */
 export function drawGyreWyrmBody(ctx: Ctx, state: BossRuntimeState | null, isHit: boolean, timeSec: number): void {
   const rope = state?.rope;
   if (!state || !rope || rope.points.length < 8) return;
   const { moveId, progress, isTell, k } = getPoseAmount(state);
-  const isSoft = isCrashedOpen(state) || state.stage === "STAGGERED";
   const points = [...rope.points];
   if (moveId === "gyre_tail_crack") liftTail(points, k, isTell ? 0 : progress, timeSec);
-  const line = smooth(points);
-  const last = line.length / 2 - 1;
-  const width = rope.halfWidth * 2;
-  const closed = rope.ring?.closedAt ? rope.ring.closedAt * SMOOTHNESS : -1;
-  const risen = moveId === "gyre_breach" ? (isTell ? k : 1 - progress) * last * 0.33 : 0;
+  const pieces = splitAtGaps(points);
+  const all = points.length / 2 - 1;
 
   ctx.save();
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
+  let end = all;
+  for (const piece of pieces.reverse()) {
+    const first = end - (piece.length / 2 - 1);
+    drawPiece(ctx, state, rope, smooth(piece), first / all, end / all, isHit, timeSec);
+    end = first - 1;
+  }
+  if (rope.seamAt) drawWounds(ctx, points, rope, moveId === "gyre_ouroboros");
+  const isSoft = isCrashedOpen(state) || state.stage === "STAGGERED";
+  if (rope.knotAt && isSoft) drawKnot(ctx, rope.knotAt, rope.halfWidth, timeSec);
+  if (rope.crossing) drawCatch(ctx, rope.crossing, rope.halfWidth, timeSec);
+  ctx.restore();
+}
+
+/** One piece of the body. `start` and `finish` say which share of the whole it is, from the head. */
+function drawPiece(ctx: Ctx, state: BossRuntimeState, rope: BossRopeState, line: readonly number[], start: number, finish: number, isHit: boolean, timeSec: number): void {
+  const { moveId, progress, isTell, k } = getPoseAmount(state);
+  const isSoft = isCrashedOpen(state) || state.stage === "STAGGERED";
+  const last = line.length / 2 - 1;
+  const width = rope.halfWidth * 2;
+  const isFront = start <= 0;
+  const closed = isFront && rope.ring?.closedAt ? rope.ring.closedAt * SMOOTHNESS : -1;
+  const risen = isFront && moveId === "gyre_breach" ? (isTell ? k : 1 - progress) * last * 0.33 : 0;
+  const girthAt = (i: number): number => getGirth(start + (finish - start) * (i / last));
+
   ctx.save();
   ctx.translate(8, 16);
   ctx.strokeStyle = "rgba(1, 6, 8, 0.42)";
   ctx.lineWidth = width * 0.96;
-  trace(ctx, line, 0, last - 3);
+  trace(ctx, line, 0, last - (finish >= 1 ? 3 : 0));
   ctx.stroke();
   ctx.restore();
 
-  if (moveId === "gyre_bristle") drawSpines(ctx, rope, line, isTell ? k * (0.4 + progress * 0.3) : 1, timeSec);
+  if (moveId === "gyre_bristle") drawSpines(ctx, rope, line, girthAt, isTell ? k * (0.4 + progress * 0.3) : 1, timeSec);
 
+  // Black, like every attack that nothing cancels
+  const isBlack = moveId === "gyre_ouroboros";
   const chunk = 3;
   for (let end = last; end > 0; end -= chunk) {
     const from = Math.max(0, end - chunk);
-    const girth = getGirth(end / last) * (from < risen ? 1.14 : 1);
+    const girth = girthAt(end) * (from < risen ? 1.14 : 1);
     const isSqueezing = end <= closed;
     ctx.lineCap = "butt";
-    ctx.strokeStyle = isSqueezing ? SQUEEZE_EDGE : isSoft ? SOFT : EDGE;
-    ctx.lineWidth = width * girth + (isSqueezing || isSoft ? 6 : 3);
+    ctx.strokeStyle = isSqueezing ? SQUEEZE_EDGE : isSoft ? SOFT : isBlack ? BONE : EDGE;
+    ctx.lineWidth = width * girth + (isSqueezing || isSoft || isBlack ? 6 : 3);
     trace(ctx, line, from, end);
     ctx.stroke();
     ctx.lineCap = "round";
-    ctx.strokeStyle = isHit && isSoft ? "#ffffff" : isSqueezing ? SQUEEZE : isSoft ? SOFT_BACK : from < risen ? RIDGE : BACK;
+    ctx.strokeStyle = isHit && isSoft ? "#ffffff" : isSqueezing ? SQUEEZE : isSoft ? SOFT_BACK : isBlack ? "#15181a" : from < risen ? RIDGE : BACK;
     ctx.lineWidth = width * girth - 5;
     trace(ctx, line, from, end);
     ctx.stroke();
-    ctx.strokeStyle = isSqueezing ? "#a63a22" : isSoft ? "#5cc4f2" : RIDGE;
+    ctx.strokeStyle = isSqueezing ? "#a63a22" : isSoft ? "#5cc4f2" : isBlack ? "#2b3032" : RIDGE;
     ctx.lineWidth = width * girth * 0.4;
     trace(ctx, line, from, end);
     ctx.stroke();
-    drawScales(ctx, line, from, end, (width / 2) * girth, isSqueezing ? "#ffb27d" : isSoft ? "#e0f5ff" : SCALE, isSoft, isSoft ? 0.9 : 0.42);
+    const scales = isSqueezing ? "#ffb27d" : isSoft ? "#e0f5ff" : isBlack ? "#a3423a" : SCALE;
+    drawScales(ctx, line, from, end, (width / 2) * girth, scales, isSoft, isSoft ? 0.9 : 0.42);
   }
-  if (moveId === "gyre_ring") drawInnerScales(ctx, rope, line, timeSec);
-  if (rope.knotAt && isSoft) drawKnot(ctx, rope.knotAt, rope.halfWidth, timeSec);
-  if (rope.crossing) drawCatch(ctx, rope.crossing, rope.halfWidth, timeSec);
-  ctx.restore();
+  if (isFront && moveId === "gyre_ring") drawInnerScales(ctx, rope, line, timeSec);
+}
+
+/** Raw flesh and splinters of bone on both ends of the tear, or where the halves hold each other. */
+function drawWounds(ctx: Ctx, points: readonly number[], rope: BossRopeState, isHeld: boolean): void {
+  const at = (i: number): [number, number] => [points[i * 2], points[i * 2 + 1]];
+  const { seamAt, halfWidth: half } = rope;
+  if (seamAt + 1 >= points.length / 2) return;
+  for (const [end, inner] of [[seamAt - 1, seamAt - 2], [seamAt, seamAt + 1]]) {
+    const [[x, y], [ix, iy]] = [at(end), at(inner)];
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.atan2(y - iy, x - ix));
+    ctx.fillStyle = "#8f2032";
+    ctx.strokeStyle = EDGE;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-half * 0.3, -half * 0.94);
+    for (let i = 0; i <= 6; i++) ctx.lineTo(half * (i % 2 === 0 ? 0.2 : isHeld ? 0.5 : 0.95), half * (-0.86 + i * 0.287));
+    ctx.lineTo(-half * 0.3, half * 0.94);
+    ctx.quadraticCurveTo(-half * 0.02, 0, -half * 0.3, -half * 0.94);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = BONE;
+    ctx.beginPath();
+    ctx.ellipse(half * 0.12, 0, half * 0.2, half * 0.26, 0, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 /** Curved plates across the back. Open, they stand apart and show what is under them. */
@@ -171,7 +222,7 @@ function liftTail(points: number[], k: number, whip: number, timeSec: number): v
   }
 }
 
-function drawSpines(ctx: Ctx, rope: BossRopeState, line: readonly number[], length: number, timeSec: number): void {
+function drawSpines(ctx: Ctx, rope: BossRopeState, line: readonly number[], girthAt: (i: number) => number, length: number, timeSec: number): void {
   ctx.fillStyle = BONE;
   ctx.strokeStyle = EDGE;
   ctx.lineWidth = 2;
@@ -180,7 +231,7 @@ function drawSpines(ctx: Ctx, rope: BossRopeState, line: readonly number[], leng
     const a = Math.atan2(line[i * 2 + 1] - line[i * 2 - 1], line[i * 2] - line[i * 2 - 2]);
     for (const side of [-1, 1]) {
       const [nx, ny] = [-Math.sin(a) * side, Math.cos(a) * side];
-      const root = rope.halfWidth * getGirth((i * 2) / line.length) - 6;
+      const root = rope.halfWidth * girthAt(i) - 6;
       const tip = root + 6 + 74 * length * (0.9 + Math.sin(timeSec * 40 + i * 2.1) * 0.08);
       ctx.moveTo(line[i * 2] + nx * root + Math.cos(a) * 6, line[i * 2 + 1] + ny * root + Math.sin(a) * 6);
       ctx.lineTo(line[i * 2] + nx * tip, line[i * 2 + 1] + ny * tip);
@@ -349,7 +400,7 @@ function drawRattle(ctx: Ctx, part: BossBreakableState, isShaking: boolean, time
   ctx.restore();
 }
 
-/** Side hunt: Gyre Wyrm. The head, and the two parts that break. Its body is drawn below the hunters. */
+/** Boss 5: Gyre Wyrm. The head, and the two parts that break. Its body is drawn below the hunters. */
 export function drawGyreWyrmBoss(ctx: Ctx, boss: CreatureEntity, state: BossRuntimeState | null, timeSec: number): void {
   const r = boss.coreRadius;
   const { pose, k, progress, moveId, isTell } = getPoseAmount(state);
@@ -361,6 +412,31 @@ export function drawGyreWyrmBoss(ctx: Ctx, boss: CreatureEntity, state: BossRunt
   const strike = isSnapping ? 190 * Math.sin(Math.min(1, progress * 1.6) * Math.PI * 0.8) : 0;
   const lift = mix("lift");
 
+  const joint = state?.breakables.find((b) => b.id === "gyre_joint");
+  if (joint) {
+    ctx.save();
+    ctx.translate(joint.worldX, joint.worldY);
+    drawBossBreakableOrgan(ctx, { ...joint, localX: 0, localY: 0 }, "#fb7185", timeSec, (c, br) => {
+      // Two rows of teeth sunk into each other
+      c.fillStyle = joint.flashTicks > 0 ? "#ffffff" : BONE;
+      c.strokeStyle = EDGE;
+      c.lineWidth = 3;
+      for (const side of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(-br * 0.62, side * br * 0.52);
+        for (let i = 0; i < 4; i++) {
+          const x = br * (-0.62 + i * 0.31 + (side > 0 ? 0.08 : 0));
+          c.lineTo(x + br * 0.12, -side * br * 0.24);
+          c.lineTo(x + br * 0.28, side * br * 0.3);
+        }
+        c.lineTo(br * 0.68, side * br * 0.52);
+        c.closePath();
+        c.fill();
+        c.stroke();
+      }
+    });
+    ctx.restore();
+  }
   if (rattle) drawRattle(ctx, rattle, moveId === "gyre_tail_crack", timeSec);
   if (crest) {
     ctx.save();

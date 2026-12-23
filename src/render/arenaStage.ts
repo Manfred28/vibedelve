@@ -841,9 +841,16 @@ const GYRE_STREAKS = Array.from({ length: 46 }, (_, i) => ({ angle: hash(i) * TA
 /** Wreckage the whirlpool never lets go of. */
 const GYRE_WRECKAGE = Array.from({ length: 9 }, (_, i) => ({ angle: hash(i + 400) * TAU, at: 0.25 + hash(i + 410) * 0.6, size: 18 + hash(i + 420) * 26 }));
 
+/** How far the whirlpool has turned so far. It slows down before it runs the other way. */
+const gyreSpin = { at: 0, turned: 0, dir: 1 };
+
 /** A calm, bare floor, and the whirlpool that turns around it. Where the water starts to pull is a clear edge. */
 export function drawGyreFloor(ctx: CanvasRenderingContext2D, arenaR: number, pool: Whirlpool, timeSec: number): void {
   const depth = arenaR - pool.fromPx;
+  const passed = Math.max(0, Math.min(0.1, timeSec - gyreSpin.at));
+  gyreSpin.at = timeSec;
+  gyreSpin.dir += (Math.sign(pool.aroundSpeed) - gyreSpin.dir) * Math.min(1, passed * 2.5);
+  gyreSpin.turned += passed * gyreSpin.dir * Math.abs(pool.aroundSpeed);
   ctx.save();
   ctx.lineCap = "round";
   // Sand combed into a spiral by the turning water
@@ -870,13 +877,13 @@ export function drawGyreFloor(ctx: CanvasRenderingContext2D, arenaR: number, poo
   ctx.strokeStyle = "rgba(153, 230, 220, 0.2)";
   ctx.lineWidth = 3;
   ctx.setLineDash([46, 30]);
-  ctx.lineDashOffset = -timeSec * pool.aroundSpeed * 0.5;
+  ctx.lineDashOffset = -gyreSpin.turned * 0.5;
   ctx.beginPath();
   ctx.arc(0, 0, pool.fromPx, 0, TAU);
   ctx.stroke();
   ctx.setLineDash([]);
   // Streaks run the way the water carries a hunter: around, and in
-  const turn = (timeSec * pool.aroundSpeed) / arenaR;
+  const turn = gyreSpin.turned / arenaR;
   for (const s of GYRE_STREAKS) {
     const from = 1 - ((s.at + (timeSec * pool.inwardSpeed) / depth / 3) % 1);
     const r = pool.fromPx + depth * from;
@@ -887,7 +894,7 @@ export function drawGyreFloor(ctx: CanvasRenderingContext2D, arenaR: number, poo
     for (let k = 0; k <= 6; k++) {
       const f = (k / 6) * s.length;
       const rr = Math.min(arenaR, r + f * 80);
-      ctx.lineTo(Math.cos(a - f) * rr, Math.sin(a - f) * rr);
+      ctx.lineTo(Math.cos(a - f * gyreSpin.dir) * rr, Math.sin(a - f * gyreSpin.dir) * rr);
     }
     ctx.stroke();
   }

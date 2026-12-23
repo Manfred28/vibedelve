@@ -46,7 +46,7 @@ Each has a **dash strike**: what the first strike after a dash does.
 |---|---|---|---|
 | Jet Flagella | More dash distance, faster recharge | Starter; Siphon materials | Stronger thrust and reach |
 | Piercing Lunge | Hold to charge, drive through the boss, end behind it | Siphon and crab | Longer lunge |
-| Grapple | Cursor-aimed hook: on a boss reels you in, on terrain zips you, on an ally pulls them out | Angler | Longer range, stronger reel |
+| Grapple | Cursor-aimed hook: on a boss reels you in, on terrain zips you, on an ally pulls them out, and over the body of a rope boss | Gyre Wyrm | Longer range, stronger reel |
 
 ### Guard (Bastion)
 
@@ -92,7 +92,7 @@ Shards come from the organ's boss. Parts:
 | Recoil Spitter | Mortar Bladder |
 | Volatile Blister | Mortar Bladder |
 | Grinder Maw | Tendril Barb, Crusher Claw |
-| Grapple | Tendril Barb |
+| Grapple | Crest Spine, Rattle Plate |
 | Voltaic Node | Lure Filament |
 | Ink Cloak | Throat Reed |
 
@@ -106,6 +106,7 @@ A build holds each organ once, so a Lancer with two mobility slots combines Jet 
 | Siege Siphon | Pressurized | 20% shorter cooldown |
 | Abyssal Angler | Hunger | Landing it heals 2.5% of max HP, at most once every 3s |
 | Hollow Cantor | Hush | Negating a hit gives back 50% of its cooldown |
+| Gyre Wyrm | Coil | Latching on takes 60% off the wait for the next dash |
 
 ## Matchups
 
@@ -119,7 +120,7 @@ A build holds each organ once, so a Lancer with two mobility slots combines Jet 
 | Grinder Maw | Long punish windows | Crab front | Anything that forces you off |
 | Jet Flagella | `MOVE_OUT`, `DASH_THROUGH` | — | — |
 | Piercing Lunge | `GET_BEHIND` | Bosses with a weak rear; Siphon at range | Rear counters (Tail Slam) |
-| Grapple | `GET_CLOSE`, ally rescue | Crab after Burrow Charge; Siphon at range; Angler | — |
+| Grapple | `GET_CLOSE`, ally rescue | Crab after Burrow Charge; Siphon at range; Angler; the Wyrm's flank | — |
 | Chitin Plate | Parryable moves | — | Unparryable zones |
 | Thorn Buckler | Parryable moves | Siphon volleys | Unparryable zones |
 | Bumper Sac | Any wind-up that is not black; adds | Crab strings | Black attacks, range |
@@ -136,10 +137,11 @@ Which organs a player can have before each step. Boss files design against this.
 | Crab Normal | Bone Spike (Lancer), Pincer Gauntlet (Bastion), Jet Flagella, Chitin Plate |
 | Siphon Normal | Bumper Sac, Crusher Maul (Bastion) |
 | Angler Normal | Recoil Spitter (Lancer), Volatile Blister, Piercing Lunge, Thorn Buckler |
-| Crab Hard and later | Grinder Maw (Bastion), Razor Fins (Lancer), Grapple, Voltaic Node |
-| Any tier after a Normal side hunt | Ink Cloak, from the Cantor. It is optional, so other bosses may name it as a counter but never need it |
+| Cantor Normal | Grinder Maw (Bastion), Razor Fins (Lancer), Voltaic Node |
+| Wyrm Normal | Ink Cloak |
+| Crab Hard and later | Grapple |
 
-The Gyre Wyrm, the second side hunt, drops five materials that no recipe uses yet. Which organ it teaches is still to be decided.
+**Skill rows** open at the first, third and fifth boss of a tier: Crab, Angler, Gyre Wyrm. The Siphon and the Cantor in between each teach new organs instead.
 
 `sim:contract` checks that every counter a boss lists in `intendedCounters` can be crafted before the step that relies on it.
 

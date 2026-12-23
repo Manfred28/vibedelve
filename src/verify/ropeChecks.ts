@@ -4,10 +4,12 @@ import { SnapshotPacker, SnapshotUnpacker } from "../net/snapshotCodec.ts";
 import { getRingLoop, isInRing, ROPE_STEP_PX } from "../sim/bossRope.ts";
 import { BOSS_SPECS, REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
-import { createStarterBlueprint } from "../sim/loadout.ts";
+import { buildLoadoutBlueprint, createStarterBlueprint } from "../sim/loadout.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
-import { findNearestOnLine } from "../sim/ropeLine.ts";
-import type { BossId, BossMoveSpec, BossRopeState, ControlInput, CoreBodyPlanId } from "../sim/types.ts";
+import { findNearestOnLine, getNearestHull, splitAtGaps } from "../sim/ropeLine.ts";
+import { getBossSpec } from "../sim/bosses/tiers.ts";
+import { isWeakPointOpen } from "../sim/bossWeakPoint.ts";
+import type { BossDifficulty, BossId, BossMoveSpec, BossRopeState, ControlInput, CoreBodyPlanId } from "../sim/types.ts";
 import { assert, makeInput, runCheck } from "./harness.ts";
 
 const ROPE_BOSSES = REAL_BOSS_IDS.filter((id) => BOSS_SPECS[id].rope);
@@ -63,6 +65,41 @@ function checkSolidAndVault(): void {
         if (dash) assert(crossed() > width, `${label}: a dash into the body must carry over it, came ${crossed().toFixed(0)} of ${width}px`);
         else assert(crossed() < 20, `${label}: swimming must stop at the body, got ${crossed().toFixed(0)}px in`);
       }
+    }
+  }
+}
+
+/** A hook in its flank pulls the hunter over the body, and the trait makes the next dash come sooner. */
+function checkGrapple(): void {
+  for (const bossId of ROPE_BOSSES) {
+    for (const isApex of [false, true]) {
+      const build = buildLoadoutBlueprint("LANCER", { mobility1: "GRAPPLE" });
+      const sim = new ArenaSimulation({
+        seed: 419,
+        playerBlueprint: { ...build, organs: build.organs.map((o) => ({ ...o, isApex })) },
+        bossId,
+        skipApproach: true,
+        autoCycleBossMoves: false,
+      });
+      sim.step(makeInput());
+      holdBoss(sim);
+      const p = sim.getPlayer();
+      const to = standBeside(sim, 8, 150, 1);
+      const start = { x: p.x, y: p.y };
+      p.dashCharges = 0;
+      p.dashRechargeTicks = p.dashMaxRechargeTicks;
+      const aim = { aimWorldX: p.x + to.x * 300, aimWorldY: p.y + to.y * 300, hasAimTarget: true };
+      let latchedAt = -1;
+      for (let t = 0; t < 70; t++) {
+        const waited = p.dashRechargeTicks;
+        const snap = sim.step(makeInput({ ...aim, slotQ: t === 2 }));
+        if (latchedAt >= 0 || !snap.cues.some((c) => c.kind === "GRAPPLE_LATCH")) continue;
+        latchedAt = t;
+        assert(waited - p.dashRechargeTicks > p.dashMaxRechargeTicks * 0.5 === isApex, `${bossId}: only an Apex hook may give a dash back`);
+      }
+      assert(latchedAt >= 0, `${bossId}: the hook must catch the body`);
+      const across = (p.x - start.x) * to.x + (p.y - start.y) * to.y;
+      assert(across > 150 + ropeOf(sim).halfWidth * 2 + p.coreRadius, `${bossId}: a hook must pull its owner over the body, came ${across.toFixed(0)}px`);
     }
   }
 }
@@ -200,6 +237,174 @@ function checkBodyStrikes(): void {
   }
 }
 
+/** A fight with the boss at a share of its health. */
+function lateFight(bossId: BossId, difficulty: BossDifficulty, hpFrac: number, ally = false): ArenaSimulation {
+  const blueprint = createStarterBlueprint("LANCER");
+  const sim = new ArenaSimulation({
+    seed: 419,
+    playerBlueprint: blueprint,
+    ...(ally ? { allyBlueprint: blueprint } : {}),
+    bossId,
+    difficulty,
+    skipApproach: true,
+    autoCycleBossMoves: false,
+  });
+  sim.step(makeInput());
+  const boss = sim.getBoss()!;
+  boss.hp = boss.maxHp * hpFrac;
+  sim.step(makeInput());
+  return sim;
+}
+
+const keepAlive = (sim: ArenaSimulation): void => {
+  for (const p of sim.getPlayers()) p.hp = p.maxHp;
+};
+
+/** Under half health it comes apart, its back half catches a charge too, and both halves join for a Ring. */
+function checkTear(): void {
+  for (const bossId of ROPE_BOSSES) {
+    const spec = BOSS_SPECS[bossId].rope!;
+    if (!spec.tear) continue;
+    const early = lateFight(bossId, "NORMAL", 0.46);
+    for (let t = 0; t < 60; t++) early.step(makeInput());
+    assert(ropeOf(early).seamAt === 0, `${bossId}: above ${spec.tear.atHpFrac} only a knot may tear it`);
+    ropeOf(early).knotAt = { x: 0, y: 0 };
+    early.step(makeInput());
+    assert(ropeOf(early).seamAt > 0, `${bossId}: the end of a knot in phase 2 must tear it`);
+
+    const sim = lateFight(bossId, "NORMAL", spec.tear.atHpFrac - 0.02);
+    const p = sim.getPlayer();
+    const boss = sim.getBoss()!;
+    for (let t = 0; t < 300; t++) {
+      keepAlive(sim);
+      sim.step(makeInput());
+      assert(sim.getPlayers().every((c) => Number.isFinite(c.x)), `${bossId}: a torn body broke the sim`);
+    }
+    const pieces = splitAtGaps(ropeOf(sim).points);
+    assert(pieces.length === 2, `${bossId}: it must lie in two halves, found ${pieces.length}`);
+    const px = (pieces[0].length / 2 + pieces[1].length / 2) * ROPE_STEP_PX;
+    assert(Math.abs(px - spec.lengthPx) < ROPE_STEP_PX * 3, `${bossId}: tearing must not change how much body there is, got ${px}px`);
+    const middle = pieces[1].length / 4;
+    const at = { x: pieces[1][Math.floor(middle) * 2], y: pieces[1][Math.floor(middle) * 2 + 1] };
+    assert(getNearestHull(boss, ropeOf(sim), at.x, at.y).radius === ropeOf(sim).halfWidth, `${bossId}: the back half must be there to hit`);
+
+    // A charge across the back half
+    const move = findMove(bossId, (m) => Boolean(m.tiesRope));
+    sim.triggerBossMove(move.id);
+    const bs = sim.getBossState()!;
+    const back = splitAtGaps(ropeOf(sim).points)[1];
+    const i = Math.floor(back.length / 4) * 2;
+    const [bx, by] = [back[i], back[i + 1]];
+    const d = Math.hypot(back[i + 2] - bx, back[i + 3] - by);
+    const n = { x: -(back[i + 3] - by) / d, y: (back[i + 2] - bx) / d };
+    const inward = n.x * bx + n.y * by > 0 ? -1 : 1;
+    [boss.x, boss.y] = [bx + n.x * inward * 230, by + n.y * inward * 230];
+    sim.ropeTrail = sim.ropeTrail.map((_, k) => (k % 2 === 0 ? boss.x + n.x * inward * (k / 2 + 1) * ROPE_STEP_PX : boss.y + n.y * inward * ((k - 1) / 2 + 1) * ROPE_STEP_PX));
+    bs.stageTicksRemaining = Math.round(bs.stageTotalTicks * 0.3);
+    for (let t = 0; t < 120 && !ropeOf(sim).knotAt; t++) {
+      keepAlive(sim);
+      if (bs.stage === "TELL") [p.x, p.y, p.vx, p.vy] = [bx - n.x * inward * 100, by - n.y * inward * 100, 0, 0];
+      sim.step(makeInput());
+    }
+    assert(ropeOf(sim).knotAt && isWeakPointOpen(bs), `${bossId}: a charge into the back half must tie a knot`);
+
+    // The halves join while it circles, and part again
+    const ring = lateFight(bossId, "NORMAL", spec.tear.atHpFrac - 0.02);
+    for (let t = 0; t < 200; t++) ring.step(makeInput());
+    const [q, head] = [ring.getPlayer(), ring.getBoss()!];
+    const out = Math.max(1, Math.hypot(head.x, head.y));
+    [q.x, q.y] = [head.x - (head.x / out) * 260, head.y - (head.y / out) * 260];
+    ring.triggerBossMove(spec.ring.moveId);
+    let hasJoined = false;
+    for (let t = 0; t < 500 && ["TELL", "ACTIVE"].includes(ring.getBossState()!.stage); t++) {
+      keepAlive(ring);
+      ring.step(makeInput());
+      hasJoined ||= splitAtGaps(ropeOf(ring).points).length === 1;
+    }
+    assert(hasJoined, `${bossId}: the back half must swim up for a Ring`);
+    for (let t = 0; t < 400; t++) {
+      keepAlive(ring);
+      ring.step(makeInput());
+    }
+    assert(splitAtGaps(ropeOf(ring).points).length === 2, `${bossId}: after the Ring the halves must part again`);
+  }
+}
+
+/** A partner outside a closed loop beats it open. Someone inside, or alone, does not. */
+function checkFreeing(): void {
+  for (const bossId of ROPE_BOSSES) {
+    const { moveId } = BOSS_SPECS[bossId].rope!.ring;
+    for (const isOutside of [true, false]) {
+      const sim = lateFight(bossId, "NORMAL", 0.9, true);
+      const [p, ally] = sim.getPlayers();
+      const boss = sim.getBoss()!;
+      [p.x, p.y] = [boss.x - 260, boss.y];
+      sim.triggerBossMove(moveId);
+      let isFree = false;
+      for (let t = 0; t < 600 && ["TELL", "ACTIVE"].includes(sim.getBossState()!.stage); t++) {
+        [ally.x, ally.y, ally.vx, ally.vy] = isOutside ? [-boss.x * 0.9, -700, 0, 0] : [p.x, p.y + 30, 0, 0];
+        if (sim.getBossState()!.stage === "ACTIVE" && t % 10 === 0) sim.applyDamage(boss, 20, CORE, ally.x, ally.y, ally);
+        sim.step(makeInput());
+        isFree ||= ropeOf(sim).knotAt !== null;
+      }
+      const isHurt = p.hp < p.maxHp;
+      assert(isFree === isOutside && isHurt !== isOutside, `${bossId}: hits from ${isOutside ? "outside must free a partner" : "inside must not open the loop"}`);
+    }
+  }
+}
+
+/** The named check: break the joint and it topples, leave the circle and it heals, stay and be crushed. */
+function checkCoils(): void {
+  for (const bossId of ROPE_BOSSES) {
+    const spec = getBossSpec(bossId, "NIGHTMARE", 2);
+    const move = spec.moves.find((m) => m.coils);
+    if (!move) continue;
+    const coil = (way: "BREAK" | "LEAVE" | "STAY"): { sim: ArenaSimulation; hpBefore: number } => {
+      const sim = lateFight(bossId, "NIGHTMARE", 0.5);
+      const p = sim.getPlayer();
+      const boss = sim.getBoss()!;
+      boss.hp = boss.maxHp * 0.25;
+      sim.triggerBossMove(move.id);
+      const hpBefore = boss.hp;
+      for (let t = 0; t < 700 && sim.getBossState()!.stage === "TELL"; t++) {
+        [p.x, p.y, p.vx, p.vy] = [way === "LEAVE" ? -move.coils!.toPx - 200 : 40, 0, 0, 0];
+        const joint = sim.getBossState()!.breakables.find((b) => b.id === move.fortress!.vent.id)!;
+        if (t === 400) assert(findNearestOnLine(ropeOf(sim).points, joint.worldX, joint.worldY)!.distance < 30, `${bossId}: the joint must be on its body`);
+        if (way === "BREAK" && t > 400) sim.applyDamage(boss, 60, CORE, joint.worldX, joint.worldY, p);
+        sim.step(makeInput());
+      }
+      for (let t = 0; t < move.activeTicks + 2; t++) sim.step(makeInput());
+      return { sim, hpBefore };
+    };
+    const lostOf = (sim: ArenaSimulation): number => 1 - sim.getPlayer().hp / sim.getPlayer().maxHp;
+    const broken = coil("BREAK").sim;
+    assert(broken.getBossState()!.stage === "STAGGERED" && lostOf(broken) === 0, `${bossId}: breaking the joint must topple it`);
+    const left = coil("LEAVE");
+    assert(lostOf(left.sim) === 0 && left.sim.getBoss()!.hp > left.hpBefore && ropeOf(left.sim).seamAt === 0, `${bossId}: whoever leaves is safe, and it heals and grows together`);
+    const stayed = coil("STAY").sim;
+    assert(lostOf(stayed) > 0.4, `${bossId}: whoever stays must be crushed, lost ${(lostOf(stayed) * 100).toFixed(0)}%`);
+  }
+}
+
+/** From Hard on the water runs the other way after half health, for the host and the guest. */
+function checkTurnedWater(): void {
+  for (const bossId of ROPE_BOSSES) {
+    const map = ARENA_MAPS[BOSS_SPECS[bossId].mapId];
+    const drift = (difficulty: BossDifficulty, hpFrac: number): number => {
+      const sim = lateFight(bossId, difficulty, hpFrac);
+      holdBoss(sim);
+      const p = sim.getPlayer();
+      [p.x, p.y, p.vx, p.vy] = [-(map.whirlpool!.fromPx + map.whirlpool!.rampPx), -200, 0, 0];
+      const from = Math.atan2(p.y, p.x);
+      for (let t = 0; t < 20; t++) sim.step(makeInput());
+      return Math.sign(Math.sin(Math.atan2(p.y, p.x) - from));
+    };
+    const way = drift("HARD", 0.9);
+    assert(drift("NORMAL", 0.45) === way, `${bossId}: on Normal the water must not turn around`);
+    assert(drift("HARD", 0.45) === -way, `${bossId}: on Hard the water must turn around at half health`);
+  }
+}
+
 /** The pull has to be felt, and both classes have to be able to leave it. */
 function checkWhirlpool(): void {
   for (const bossId of ROPE_BOSSES) {
@@ -253,10 +458,13 @@ function checkBodyHolds(): void {
     for (let t = 0; t < 60 * SIM_CONFIG.tickRate; t++) {
       p.hp = p.maxHp;
       sim.step(makeInput({ moveX: Math.cos(t * 0.02), moveY: Math.sin(t * 0.013), dash: t % 100 === 0 }));
-      const { points } = ropeOf(sim);
+      const { points, seamAt } = ropeOf(sim);
       for (let i = 1; i * 2 < points.length; i++) {
+        if (i === seamAt) continue; // The one place where it may
         const gap = Math.hypot(points[i * 2] - points[i * 2 - 2], points[i * 2 + 1] - points[i * 2 - 1]);
-        assert(gap < ROPE_STEP_PX * 2.2, `${bossId}: the body tears at point ${i}, tick ${t}: ${gap.toFixed(0)}px`);
+        // The end of each half slides along, so its last bit is up to two steps long
+        const isEnd = i * 2 + 2 === points.length || i === seamAt - 1;
+        assert(gap < ROPE_STEP_PX * (isEnd ? 3.2 : 2.2), `${bossId}: the body tears at point ${i}, tick ${t}: ${gap.toFixed(0)}px`);
       }
       assert(Math.hypot(points[0], points[1]) < sim.arenaRadius, `${bossId}: the head left the arena`);
     }
@@ -265,11 +473,16 @@ function checkBodyHolds(): void {
 
 export function runRopeChecks(): void {
   runCheck("Rope: the body stops swimmers, and a dash of either class carries over it", checkSolidAndVault);
+  runCheck("Rope: a hook in the body pulls its owner over it, and Coil gives back part of a dash", checkGrapple);
   runCheck("Rope: a charge into its own body ties a knot, covers the hunter and opens every scale", checkKnot);
   runCheck("Rope: a perfect parry throws the head where the hunter points", checkSteering);
   runCheck("Rope: a closed loop crushes whoever stays, and lets go of whoever leaves", checkRing);
   runCheck("Rope: attacks along the body hit beside it, on the sides they show", checkBodyStrikes);
   runCheck("Rope: the whirlpool drags inward, and both classes can swim against it", checkWhirlpool);
   runCheck("Rope: a broken rattle shortens the body, and the guest sees all of it", checkPartsAndNet);
-  runCheck("Rope: the body never tears", checkBodyHolds);
+  runCheck("Rope: the body only ever comes apart at the seam", checkBodyHolds);
+  runCheck("Rope: it tears under half health, either half ties a knot, and they join for a Ring", checkTear);
+  runCheck("Rope: hits from outside free a partner from a closed loop", checkFreeing);
+  runCheck("Rope: Ouroboros topples, heals or crushes", checkCoils);
+  runCheck("Rope: from Hard on the whirlpool turns around at half health", checkTurnedWater);
 }

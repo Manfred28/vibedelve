@@ -39,7 +39,7 @@ export function startFortress(sim: ArenaSimulation, boss: CreatureEntity, fortre
     timesBroken: 0,
   });
   sim.syncBossBreakablesWorldTransforms(boss);
-  sim.spawnReinforcements(fortress.adds.kind, fortress.adds.count + (isCoop ? 1 : 0));
+  if (fortress.adds) sim.spawnReinforcements(fortress.adds.kind, fortress.adds.count + (isCoop ? 1 : 0));
 }
 
 /** The vent only exists while the boss charges. */
@@ -57,7 +57,7 @@ export function hitFortressVent(sim: ArenaSimulation, boss: CreatureEntity, fort
   vent.hp = Math.max(0, vent.hp - damage);
   vent.flashTicks = 10;
   if (vent.hp > 0) return;
-  sim.emitCue("BOSS_PART_BREAK", vent.worldX, vent.worldY, 1.6, vent.radius + 70, "#38bdf8", "VENT BROKEN!", undefined, boss.id);
+  sim.emitCue("BOSS_PART_BREAK", vent.worldX, vent.worldY, 1.6, vent.radius + 70, "#38bdf8", `${vent.name.toUpperCase()} BROKEN!`, undefined, boss.id);
   closeFortressVents(sim);
   sim.applyBossStagger(boss, sim.bossState!.maxStagger, boss.x, boss.y);
 }

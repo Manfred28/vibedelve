@@ -35,6 +35,8 @@ import {
   stepRopeCatch,
   stepRopeHunt,
   takeRingMove,
+  endCoil,
+  stepCoil,
 } from "./bossRope.ts";
 import type { ArenaSimulation } from "./engine.ts";
 
@@ -561,6 +563,13 @@ function buildBossTelegraphs(
         ...shape,
       },
     ];
+  }
+
+  // The circle it closes in on
+  if (move.coils) {
+    const at = { x: 0, y: 0, angle: 0, radius: move.coils.toPx };
+    const { answer, parryable } = move;
+    return [{ id: `${boss.id}_${move.id}`, bossCreatureId: boss.id, moveId: move.id, moveName: move.name, answer, parryable, stage, progress, shape: "CIRCLE", ...at }];
   }
 
   // Hard+ SPREAD: in 2P co-op each alive player carries a spread circle; in Solo, fall back to the move's native shape (boss-centered CIRCLE or ground-anchored TARGET_ZONE)
@@ -1185,6 +1194,7 @@ function stepBossTick(sim: ArenaSimulation): void {
     const elapsed = bs.stageTotalTicks - bs.stageTicksRemaining;
     const progress = Math.max(0, Math.min(1, elapsed / Math.max(1, bs.stageTotalTicks)));
 
+    if (activeMove.coils) stepCoil(sim, boss, activeMove.coils, progress);
     if (activeMove.returnsToShell) {
       // Paced to arrive as the wind-up ends
       const pace = 1 / (Math.max(1, bs.stageTicksRemaining) * SIM_CONFIG.dt);
@@ -1425,6 +1435,7 @@ function stepBossTick(sim: ArenaSimulation): void {
       if (!activeMove.barrageStepTicks) leavePools(sim, activeMove);
       leaveRinging(sim, activeMove);
       noteBossMoveLanded(sim, boss, activeMove.id);
+      if (activeMove.coils) endCoil(sim, boss, activeMove.coils);
       const nextBeat = getNextBeat(sim);
       const spent = sim.bossBeat?.string.spent;
       if (spent && !nextBeat && !sim.hasBossMoveHurt) {

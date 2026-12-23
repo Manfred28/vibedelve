@@ -1,12 +1,12 @@
 # Hollow Cantor
 
-**Status:** built. Structure follows [`carapace-tyrant.md`](carapace-tyrant.md). A side hunt: it is optional and opens nothing else.
+**Status:** built. Structure follows [`carapace-tyrant.md`](carapace-tyrant.md). The fourth boss of each tier, between the Angler and the Wyrm.
 
 > **It is blind. It attacks the last place it heard you, so your own hit is the loudest thing in the room. Go quiet, let it strike empty water, and hit it when it stops to listen.**
 
 ## 1. Purpose
 
-Each tier's side hunt, open once that tier's Angler is beaten. The other bosses ask where you are. This one asks what you just did. It rewards players who stop attacking on time, which no other hunt does.
+The fourth boss of each tier, open once that tier's Angler is beaten. The other bosses ask where you are. This one asks what you just did. It rewards players who stop attacking on time, which no other hunt does.
 
 ## 2. The question and its answers
 
@@ -135,7 +135,7 @@ None is mandatory.
 
 - **It never targets a hunter.** The threat table does not apply. A challenge counts as noise like anything else.
 - **Getting behind it does not end a string** unless it hears you there. Every other boss stops.
-- **It is a side hunt.** It has no skill row and does not count toward the Essence ceilings, so saves and the other hunts are unchanged.
+- **It is part of the line** since phase 18: the Wyrm waits for it, and it counts for the Essence ceilings. It has no skill row.
 - **No approach yet.** The gate leads straight to the den. The Nave is not designed.
 - **No modifiers yet.** Repeat hunts are the same.
 
@@ -145,13 +145,13 @@ Expected gear, realistic bots, 10 fights per cell. All of these are gated.
 
 | Tier | Lancer, tuning / holdout | Bastion, tuning / holdout | Duo, Lancer / Bastion | Fewest wins |
 |---|---|---|---|---|
-| Normal (45–100s) | 70s / 65s | 73s / 66s | 63s / 66s | 10 of 10 |
-| Hard (100–180s) | 108s / 105s | 173s / 169s | 132s / 163s | 8 of 10 |
-| Nightmare (100–180s) | 125s / 101s | 154s / 163s | 149s / 182s | 10 of 10 |
+| Normal (45–100s) | 71s / 67s | 73s / 75s | 59s / 73s | 10 of 10 |
+| Hard (100–180s) | 109s / 103s | 170s / 164s | 137s / 179s | 9 of 10 |
+| Nightmare (100–180s) | 115s / 122s | 153s / 173s | 142s / 163s | 10 of 10 |
 
-**Silence has to pay.** A Lancer bot that ignores hearing needs 91s, 139s and 139s, against 70s, 108s and 125s for the quiet one. `hearingChecks.ts` holds the boss to that on other seeds. The gap is smallest on Nightmare.
+**Silence has to pay.** A Lancer bot that ignores hearing needs 82s, 145s and 128s, against 71s, 109s and 115s for the quiet one. `hearingChecks.ts` holds the boss to that on other seeds. The gap is smallest on Nightmare.
 
-**Parked Bastion with perfect parries** (report only): wins 14 of 20 on Normal, 1 of 10 on Hard, none on Nightmare.
+**Parked Bastion with perfect parries** (report only): wins 24 of 40 on Normal, 1 of 40 on Hard, none on Nightmare.
 
 ## 13. Weak points
 
@@ -160,8 +160,8 @@ From bots and from two blind reviewers. Judged lines are in [`RATINGS.md`](RATIN
 - **Normal can be parried from one spot** (M3, 6.0). Good parries deafen as well, and the sweeps come too rarely. First thing to try: let only perfect parries deafen.
 - **One opening can skip much of a short fight** (J5). A logged Bastion took it from 66% to 32% in 3.6s.
 - **Snap and Sounding look alike halfway through the wind-up** (J3): both tuck the neck. Boom changes the drum more than the throat.
-- **An expert Lancer beats Normal in 17s.** The ears pay 3.6× there.
-- **Bastion takes up to 60% longer than Lancer** on Hard and Nightmare, and in entry gear it wins only 3 of 10 on Hard.
+- **An expert Lancer beats Normal in 21 to 23s.** The ears pay 3.6× there.
+- **Bastion takes up to 60% longer than Lancer** on Hard and Nightmare, and in entry gear it needs 247s on Hard, and wins 8 of 10.
 - **Bells are optional** (J4). Bots seldom use them.
 - **Repeat hunts are the same.** No modifiers yet.
 

@@ -2,7 +2,7 @@
  * Gear a player would really have when they first meet a hunt. Each profile replays the hunts before
  * it through the real rewards, crafting and Essence rules, so it can never own the impossible.
  */
-import { ESSENCE_CURVE_CONFIG, ORGAN_SPECS } from "../config.ts";
+import { ESSENCE_CURVE_CONFIG } from "../config.ts";
 import { BOSS_SPECS } from "../sim/bosses/registry.ts";
 import {
   canAfford,
@@ -15,12 +15,11 @@ import {
 import { STARTER_LOADOUTS, equipOrgan, type Loadout } from "../sim/loadout.ts";
 import {
   LINEAR_HUNT_STEPS,
-  SIDE_HUNTS,
   applyHuntResult,
   createDefaultProfile,
   rebindProfile,
 } from "../sim/progression.ts";
-import { SKILL_MOD_IDS, selectSkillNode, toggleSkillMod, type SkillNodeId } from "../sim/skills.ts";
+import { SKILL_MOD_IDS, SKILL_ROWS, selectSkillNode, toggleSkillMod, type SkillNodeId } from "../sim/skills.ts";
 import type {
   BossDifficulty,
   BossId,
@@ -61,8 +60,8 @@ const WISHES: Record<CoreBodyPlanId, ReadonlyArray<readonly [slotId: string, org
 };
 
 const SKILL_WISHES: Record<CoreBodyPlanId, readonly SkillNodeId[]> = {
-  LANCER: ["flankers_edge", "hunters_line", "last_breath"],
-  BASTION: ["perfect_recovery", "anchor", "unbreakable"],
+  LANCER: ["flankers_edge", "last_breath", "hunters_line"],
+  BASTION: ["perfect_recovery", "unbreakable", "anchor"],
 };
 
 const ESSENCE_WEIGHTS: Record<EssenceStatId, number> = {
@@ -122,7 +121,7 @@ function spendEssence(start: PlayerProfile, body: CoreBodyPlanId): PlayerProfile
 
 function pickSkills(start: PlayerProfile, body: CoreBodyPlanId): PlayerProfile {
   let profile = start;
-  (["CARAPACE_TYRANT", "SIEGE_SIPHON", "ABYSSAL_ANGLER"] as const).forEach((bossId, i) => {
+  SKILL_ROWS.forEach((bossId, i) => {
     profile = selectSkillNode(profile, body, bossId, SKILL_WISHES[body][i]);
     for (const mod of SKILL_MOD_IDS) {
       if (!profile.skills[body][bossId]?.mods.includes(mod)) {
@@ -152,18 +151,9 @@ export function getGearProfile(
   const finalWishes = loadout ? (Object.entries(loadout) as Array<[string, OrganId]>) : wishes;
   let profile = createDefaultProfile();
   if (level !== "STARTER") {
-    const side = SIDE_HUNTS.find((s) => s.bossId === bossId && s.difficulty === difficulty);
-    const target = side?.opensAtStep ?? LINEAR_HUNT_STEPS.findIndex((s) => s.bossId === bossId && s.difficulty === difficulty);
+    const target = LINEAR_HUNT_STEPS.findIndex((s) => s.bossId === bossId && s.difficulty === difficulty);
     // Farming more of the hunt itself is part of being overgeared
-    const isFarmed = level === "OVERGEARED";
-    const line = LINEAR_HUNT_STEPS.slice(0, isFarmed && !side ? target + 1 : target).map((s) => ({ ...s, at: s.stepIndex }));
-    // A side hunt is only worth the trip for what its boss gives
-    const sides = SIDE_HUNTS.filter(
-      (s) =>
-        (s.opensAtStep <= target && s !== side && finalWishes.some(([, id]) => ORGAN_SPECS[id].sourceBoss === s.bossId)) ||
-        (isFarmed && s === side)
-    ).map((s) => ({ ...s, stepIndex: 20 + s.opensAtStep, at: s.opensAtStep - 0.5 }));
-    const steps = [...line, ...sides].sort((a, b) => a.at - b.at);
+    const steps = LINEAR_HUNT_STEPS.slice(0, level === "OVERGEARED" ? target + 1 : target);
     for (const hunt of steps) {
       for (let kill = 0; kill < KILLS_PER_HUNT[level]; kill++) {
         const result = rollHuntRewards({

@@ -1,5 +1,5 @@
 /**
- * Class skill trees. One row per boss: clearing it on Normal with a class opens that class's row, which
+ * Class skill trees. The first, third and fifth boss of a tier open a row: clearing it on Normal with a class opens that class's row, which
  * holds one of two nodes. The class's Hard and Nightmare clears each unlock one of the node's two modifiers.
  * What the nodes do lives in skillEffects.ts; descriptions here are built from the same numbers.
  */
@@ -100,7 +100,8 @@ export interface SkillNode {
   mods: Readonly<Record<SkillModId, string>>;
 }
 
-export const SKILL_ROWS: readonly HuntBossId[] = ["CARAPACE_TYRANT", "SIEGE_SIPHON", "ABYSSAL_ANGLER"];
+/** The first, third and fifth boss. The two in between teach an organ instead. */
+export const SKILL_ROWS: readonly HuntBossId[] = ["CARAPACE_TYRANT", "ABYSSAL_ANGLER", "GYRE_WYRM"];
 export const SKILL_MOD_IDS: readonly SkillModId[] = ["A", "B"];
 
 export const SKILL_NODES: readonly SkillNode[] = [
@@ -129,7 +130,7 @@ export const SKILL_NODES: readonly SkillNode[] = [
   {
     id: "slipstream",
     body: "LANCER",
-    bossId: "SIEGE_SIPHON",
+    bossId: "GYRE_WYRM",
     name: "Slipstream",
     description: `Dodging an attack with a dash fills your momentum bonus for ${sec(C.slipstreamMomentumTicks)}.`,
     mods: {
@@ -140,7 +141,7 @@ export const SKILL_NODES: readonly SkillNode[] = [
   {
     id: "hunters_line",
     body: "LANCER",
-    bossId: "SIEGE_SIPHON",
+    bossId: "GYRE_WYRM",
     name: "Hunter's Line",
     description: `Dashes toward the boss go ${pct(C.lineDistance)} farther.`,
     mods: {
@@ -195,7 +196,7 @@ export const SKILL_NODES: readonly SkillNode[] = [
   {
     id: "advancing_guard",
     body: "BASTION",
-    bossId: "SIEGE_SIPHON",
+    bossId: "GYRE_WYRM",
     name: "Advancing Guard",
     description: `Move at ${pct(C.advanceMoveMult)} speed while guarding instead of 40%.`,
     mods: {
@@ -206,7 +207,7 @@ export const SKILL_NODES: readonly SkillNode[] = [
   {
     id: "anchor",
     body: "BASTION",
-    bossId: "SIEGE_SIPHON",
+    bossId: "GYRE_WYRM",
     name: "Anchor",
     description: "While guarding, nothing can push or pull you.",
     mods: {

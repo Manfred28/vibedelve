@@ -5,14 +5,14 @@
 import { SIM_CONFIG } from "../config.ts";
 import type { Capsule } from "./levels/types.ts";
 import type { HuntBossId } from "./materials.ts";
-import { LINEAR_HUNT_STEPS, SIDE_HUNTS, isHuntUnlocked } from "./progression.ts";
+import { LINEAR_HUNT_STEPS, isHuntUnlocked } from "./progression.ts";
 import type { ArenaCurrentLane, BossDifficulty, BossRuntimeState, CreatureEntity } from "./types.ts";
 
 /** The shaft under the den. Gates sit on its two walls, later hunts deeper. */
 const HALL_HALF_WIDTH = 300;
 const FIRST_GATE_Y = 650;
-/** A mouth is about 250px tall, and a side hunt puts its own right below another one. */
-const GATE_GAP = 230;
+/** Hunts take turns on the two walls. A mouth is about 250px tall, so two on one wall need that much between them. */
+const GATE_GAP = 132;
 const LAST_GATE_Y = FIRST_GATE_Y + (LINEAR_HUNT_STEPS.length - 1) * GATE_GAP;
 /** Water under the last gate, so that its mouth stays on a straight wall. */
 const SHAFT_END_Y = LAST_GATE_Y + 150;
@@ -69,9 +69,8 @@ export function getGateId(bossId: string, difficulty: BossDifficulty): string {
 }
 
 export function createDenPlan(progressionStep: number): DenPlan {
-  /** `row` counts down the shaft. The first side hunt hangs across from the hunt that opens it, the next one row higher. */
-  const createGate = (hunt: { bossId: HuntBossId; difficulty: BossDifficulty }, row: number, isAcross: boolean, after: number): DenGate => {
-    const side = (row % 2 === 0) !== isAcross ? 1 : -1;
+  const gates = LINEAR_HUNT_STEPS.map((hunt, row): DenGate => {
+    const side = row % 2 === 0 ? 1 : -1;
     return {
       id: getGateId(hunt.bossId, hunt.difficulty),
       bossId: hunt.bossId,
@@ -80,14 +79,9 @@ export function createDenPlan(progressionStep: number): DenPlan {
       x: side * HALL_HALF_WIDTH,
       y: FIRST_GATE_Y + row * GATE_GAP,
       isOpen: isHuntUnlocked(progressionStep, hunt.bossId, hunt.difficulty),
-      after: LINEAR_HUNT_STEPS[after],
+      after: LINEAR_HUNT_STEPS[row - 1],
     };
-  };
-  const sideBosses = [...new Set(SIDE_HUNTS.map((h) => h.bossId))];
-  const gates = [
-    ...LINEAR_HUNT_STEPS.map((step, i) => createGate(step, i, false, i - 1)),
-    ...SIDE_HUNTS.map((hunt) => createGate(hunt, hunt.opensAtStep - 1 - sideBosses.indexOf(hunt.bossId), true, hunt.opensAtStep - 1)),
-  ];
+  });
   const alcoves = gates
     .filter((gate) => gate.isOpen)
     .map(({ side, x, y }): Capsule => ({ x1: x - side * 60, y1: y, x2: x + side * 70, y2: y, r: 80 }));

@@ -233,7 +233,7 @@ function checkFortress(): void {
 
   // Left alone, it lands on everyone however far they are, dashing or not, and the vent closes
   const failed = start();
-  assert(vent(failed) && adds(failed).length === fortress!.adds.count, "Shell Fortress must open a vent and call escorts");
+  assert(vent(failed) && adds(failed).length === fortress!.adds!.count, "Shell Fortress must open a vent and call escorts");
   assert(strike(failed, 0) < 1, "The withdrawn body must take almost no damage");
   for (const c of adds(failed)) c.alive = false;
   const p = failed.getPlayer();

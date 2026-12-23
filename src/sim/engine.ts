@@ -1,4 +1,4 @@
-import { createRope, stepRope } from "./bossRope.ts";
+import { createRope, getWhirlpool, stepRope, strikeRing } from "./bossRope.ts";
 import { getNearestHull, getPointOnLine } from "./ropeLine.ts";
 import { CORE_BODY_PLANS, ESCORT_CONFIG, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { ApproachRuntime } from "./approach.ts";
@@ -35,6 +35,7 @@ import {
   getBaseMaxHp,
   isCarried,
   recomputeMassProperties,
+  yankToward,
   stepCreatureDashTimers,
   stepPhysicsSubsteps,
   syncOrganWorldTransforms,
@@ -73,6 +74,7 @@ import {
   stepSkillTimers,
   tryLastBreath,
   trySlipstream,
+  refundDash,
 } from "./skillEffects.ts";
 import { startBossMove, stepBossAI } from "./bossController.ts";
 import type { BossSlide } from "./bossMovement.ts";
@@ -324,6 +326,10 @@ export class ArenaSimulation {
   /** @internal */ bossLastStringId: string | null = null;
   /** @internal The way the head of a rope boss has come: x and y in turn, newest first. */
   ropeTrail: number[] = [];
+  /** @internal The same for the front end of a torn-off back half, while it swims on its own. */
+  ropeStump: { x: number; y: number; heading: number; trail: number[] } | null = null;
+  /** @internal It has grown together again once. */
+  hasRopeMended = false;
   /** @internal */ bossLastRopeRing = false;
   /** @internal How long a rope boss has hunted without a clear line. */
   bossHuntTicks = 0;
@@ -747,7 +753,8 @@ export class ArenaSimulation {
     const sin = Math.sin(boss.angle);
     const { rope } = this.bossState;
     for (const b of this.bossState.breakables) {
-      const along = rope && this.getActiveBossSpec().breakables.find((s) => s.id === b.id)?.ropeFrac;
+      const joint = rope?.seamAt && getChargingFortress(this)?.vent.id === b.id ? rope.seamAt / (rope.points.length / 2 - 1) : undefined;
+      const along = rope && (joint ?? this.getActiveBossSpec().breakables.find((s) => s.id === b.id)?.ropeFrac);
       if (rope && along !== undefined && along !== null) {
         const at = getPointOnLine(rope.points, along * (rope.points.length / 2 - 1));
         [b.worldX, b.worldY] = [at.x, at.y];
@@ -1216,6 +1223,7 @@ export class ArenaSimulation {
     target.hitFlashTicks = 8;
     this.wasLastHitWeakPoint = isWeakPointHit;
     if (attacker?.isPlayer) feedBlisters(this, target, applied);
+    if (attacker?.isPlayer && target.isBoss) strikeRing(this, target, attacker, applied);
     if (isAoEBlast) {
       target.recentBlastHitTicks = SIM_CONFIG.aoeBlastDampenWindowTicks;
     }
@@ -1731,7 +1739,7 @@ export class ArenaSimulation {
 
         if (p.kind === "GRAPPLE_HOOK" && owner && p.sourceNodeId) {
           // The head swims off, but the flank it hooked is still there
-          if (hull.ropeIndex !== undefined) this.latchGrappleToTerrain(owner, p.sourceNodeId, hull.x, hull.y);
+          if (hull.ropeIndex !== undefined) this.latchGrappleToFlank(owner, p.sourceNodeId, hull.x, hull.y);
           else this.latchGrappleToCreature(owner, p.sourceNodeId, target);
           this.applyDamage(target, p.damage, hitPart, p.x, p.y, owner, false, "GRAPPLE", 4);
           consumed = true;
@@ -1875,6 +1883,7 @@ export class ArenaSimulation {
         ticksRemaining: spec.grappleTetherTicks ?? 120,
       });
     }
+    this.coilOnLatch(owner, sourceNodeId);
     this.emitCue(
       "GRAPPLE_LATCH",
       target.x,
@@ -1919,7 +1928,36 @@ export class ArenaSimulation {
     const pull = SIM_CONFIG.grappleTerrainReelImpulse * reel;
     applyImpulseAtWorldPoint(owner, (dx / d) * pull, (dy / d) * pull, owner.x, owner.y);
     if (toy) toy.flashTicks = 12;
+    this.coilOnLatch(owner, sourceNodeId);
     this.emitCue("GRAPPLE_LATCH", wx, wy, 1.0, undefined, spec.accentColor, undefined, owner.id, undefined, "GRAPPLE");
+  }
+
+  /** The body of a rope boss: one pull to it, which then carries the owner over it like a dash. */
+  private latchGrappleToFlank(owner: CreatureEntity, sourceNodeId: string, x: number, y: number): void {
+    this.tethers = this.tethers.filter((t) => t.sourceCreatureId !== owner.id);
+    // Only for show: the pull is all in the first moment
+    this.tethers.push({
+      id: this.nextEntityId++,
+      sourceCreatureId: owner.id,
+      sourceNodeId,
+      targetCreatureId: 0,
+      anchorWorldX: x,
+      anchorWorldY: y,
+      anchorKind: "FLANK",
+      restLength: 0,
+      stiffness: 0,
+      damping: 0,
+      ticksRemaining: 40,
+    });
+    yankToward(owner, x, y, SIM_CONFIG.grappleFlankSpeed * this.getGrappleReelMult(owner, sourceNodeId));
+    this.coilOnLatch(owner, sourceNodeId);
+    this.emitCue("GRAPPLE_LATCH", x, y, 1.0, undefined, ORGAN_SPECS.GRAPPLE.accentColor, undefined, owner.id, undefined, "GRAPPLE");
+  }
+
+  /** The Wyrm's trait. */
+  private coilOnLatch(owner: CreatureEntity, sourceNodeId: string): void {
+    const hook = owner.organs.find((o) => o.node.nodeId === sourceNodeId);
+    if (hook && hasApexTrait(hook.node, "GYRE_WYRM")) refundDash(owner, SIM_CONFIG.apexCoilDashFrac);
   }
 
   /** Lets go. Leaving a terrain zip early keeps the speed as a slingshot. */
@@ -1949,6 +1987,7 @@ export class ArenaSimulation {
       t.ticksRemaining--;
       const source = this.creatures.find((c) => c.id === t.sourceCreatureId);
       if (t.ticksRemaining <= 0 || !source?.alive || source.downed) return false;
+      if (t.anchorKind === "FLANK" && source.vaultTicks > 0) return false;
       const target =
         t.targetCreatureId > 0
           ? this.creatures.find((c) => c.id === t.targetCreatureId && c.alive)
@@ -2265,7 +2304,7 @@ export class ArenaSimulation {
         testDriveContainmentRadius: this.testDriveMode ? SIM_CONFIG.testDriveArenaRadius : undefined,
         currentLanes: this.den?.plan.lanes ?? (this.testDriveMode || this.approach ? undefined : mapSpec.currents),
         approach: this.den?.plan ?? this.approach?.plan,
-        whirlpool: this.den || this.approach || this.testDriveMode ? undefined : mapSpec.whirlpool,
+        whirlpool: this.den || this.approach || this.testDriveMode ? undefined : getWhirlpool(mapSpec.whirlpool, this.bossState),
         rope: boss?.alive ? this.bossState?.rope : null,
       },
     });

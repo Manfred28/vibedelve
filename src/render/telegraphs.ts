@@ -8,7 +8,7 @@
  * - Unstoppable: pale ash that fills with black, a rim of bone spikes, and cracks that reach the rim on impact
  */
 import { TELEGRAPH_FILL_ALPHA, TELEGRAPH_STYLES, getTelegraphStyle, type TelegraphStyle } from "../sim/telegraphStyle.ts";
-import { offsetLine } from "../sim/ropeLine.ts";
+import { offsetLine, splitAtGaps } from "../sim/ropeLine.ts";
 import type { BossTelegraph, CreatureEntity } from "../sim/types.ts";
 
 function rgba(hex: string, alpha: number): string {
@@ -208,7 +208,8 @@ function drawBlackTelegraph(ctx: CanvasRenderingContext2D, t: BossTelegraph, tim
     disc(t.radius, `rgba(${BLACK}, ${isActive ? 0.8 * (1 - p) : 0.08 + p * 0.34})`);
     if (isActive) return;
   }
-  const radius = t.answer === "BREAK_ORGAN" ? 200 : t.radius;
+  // One that covers the whole arena shows a small mark instead
+  const radius = t.answer === "BREAK_ORGAN" && t.radius > 1000 ? 200 : t.radius;
   disc(radius, `rgba(${ASH}, 0.3)`);
   disc(isActive ? radius : radius * p, `rgba(${BLACK}, 0.72)`);
   drawCracks(ctx, radius * 0.12, radius - 4, isActive ? 1 : p, 13, pulse);
@@ -382,7 +383,11 @@ function drawBodyTelegraph(ctx: CanvasRenderingContext2D, t: BossTelegraph, styl
     }
     return;
   }
-  const width = t.width ?? 100;
+  // A torn body has a gap, and nothing hits there
+  for (const piece of splitAtGaps(points)) drawBand(ctx, piece, t.width ?? 100, style, active, progress, timeSec);
+}
+
+function drawBand(ctx: CanvasRenderingContext2D, points: readonly number[], width: number, style: TelegraphStyle, active: boolean, progress: number, timeSec: number): void {
   ctx.lineCap = "butt";
   // The outline first, then the band inside it
   const outline = new Path2D();
