@@ -3,6 +3,7 @@ import { ALL_ORGAN_IDS, CORE_BODY_PLANS, ORGAN_SPECS } from "../../config.ts";
 import { countMaterial, getCraftRecipe, type CraftAction, type CraftRecipe } from "../../sim/economy.ts";
 import { isMadeFor } from "../../sim/loadout.ts";
 import { ALL_MATERIAL_IDS, MATERIAL_SPECS, type HuntBossId } from "../../sim/materials.ts";
+import { REAL_BOSS_IDS } from "../../sim/bosses/registry.ts";
 import { SKILL_MOD_IDS, SKILL_ROWS, getSkillRow, isSkillRowOpen, type SkillNode } from "../../sim/skills.ts";
 import type {
   CoreBodyPlanId,
@@ -197,7 +198,11 @@ export function layoutClose(input: LayoutInput): Thing[] {
       });
     });
   }
-  SKILL_ROWS.forEach((bossId, b) => {
+  const hunted = REAL_BOSS_IDS.filter((bossId) => ALL_MATERIAL_IDS.some((m) => MATERIAL_SPECS[m].bossId === bossId && isHeld(input, m)));
+  // The side hunt's heap makes a fourth, and then all of them move closer together
+  const isTight = hunted.length > SKILL_ROWS.length;
+  const [top, rowGap, line] = isTight ? [-305, 178, 58] : [-268, 215, 72];
+  (isTight ? hunted : REAL_BOSS_IDS.filter((id) => (SKILL_ROWS as readonly HuntBossId[]).includes(id) || hunted.includes(id))).forEach((bossId, b) => {
     const held = ALL_MATERIAL_IDS.filter((m) => MATERIAL_SPECS[m].bossId === bossId && isHeld(input, m));
     held.forEach((material, i) => {
       out.push({
@@ -205,9 +210,9 @@ export function layoutClose(input: LayoutInput): Thing[] {
         id: `HEAP@${material}`,
         material,
         isLow: false,
-        drop: held[i + 2] ? 72 : 0,
+        drop: held[i + 2] ? line : 0,
         x: cx + (-606 + (i % 2) * 84) * u,
-        y: cy + (-268 + b * 215 + Math.floor(i / 2) * 72) * u + Math.sin(time + i + b) * 3,
+        y: cy + (top + b * rowGap + Math.floor(i / 2) * line) * u + Math.sin(time + i + b) * 3,
       });
     });
   });

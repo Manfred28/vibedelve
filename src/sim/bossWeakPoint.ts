@@ -1,5 +1,6 @@
 /** Where a boss is soft, and what opens a weak point that is kept shut. */
 import { getCurrentBossSpec } from "./bosses/tiers.ts";
+import { areEarsOpen } from "./bossHearing.ts";
 import type { BossRuntimeState } from "./types.ts";
 
 /** Direction of the weak point from the middle of the boss: its rear, or its mouth. */
@@ -17,6 +18,7 @@ export function isCrashedOpen(bs: BossRuntimeState): boolean {
 export function isWeakPointOpen(bs: BossRuntimeState): boolean {
   const spec = getCurrentBossSpec(bs);
   if (spec.isRearArmored) return false;
+  if (spec.hearing) return bs.stage === "STAGGERED" || areEarsOpen(bs);
   if (!spec.shutter) return true;
   if (isCrashedOpen(bs) || bs.stage === "STAGGERED") return true;
   // Its jaws are wedged on a shield

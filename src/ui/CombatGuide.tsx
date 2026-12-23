@@ -3,6 +3,7 @@ import { APPROACH_CONFIG, CORE_BODY_PLANS, ECONOMY_CONFIG, ELITE_CONFIG, ORGAN_S
 import { ABYSSAL_ANGLER_SPEC } from "../sim/bosses/abyssalAngler.ts";
 import { CARAPACE_TYRANT_SPEC } from "../sim/bosses/carapaceTyrant.ts";
 import { getBossDamageMult } from "../sim/bosses/tiers.ts";
+import { HOLLOW_CANTOR_SPEC } from "../sim/bosses/hollowCantor.ts";
 import { SIEGE_SIPHON_SPEC } from "../sim/bosses/siegeSiphon.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
 import type { BossSpec } from "../sim/types.ts";
@@ -32,7 +33,10 @@ const ERUPTION_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_caldera_eruption").t
 const VOLLEY_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_suppressing_volley").activeTicks);
 const CRACK_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_siege_shot").parryCracksShellTicks!, 1);
 const MAW_SEC = sec(getMove(ABYSSAL_ANGLER_SPEC, "angler_abyssal_maw").tellTicks, 1);
-const BOSSES = [CARAPACE_TYRANT_SPEC, SIEGE_SIPHON_SPEC, ABYSSAL_ANGLER_SPEC];
+const BOSSES = [CARAPACE_TYRANT_SPEC, SIEGE_SIPHON_SPEC, ABYSSAL_ANGLER_SPEC, HOLLOW_CANTOR_SPEC];
+const HEARING = HOLLOW_CANTOR_SPEC.hearing!;
+const REQUIEM_SEC = sec(getMove(HOLLOW_CANTOR_SPEC, "cantor_requiem").tellTicks);
+const RINGING_SEC = sec(getBossSpec("HOLLOW_CANTOR", "HARD").moves.find((m) => m.id === "cantor_toll")!.leavesRinging!.ticks);
 const BEST_REAR_MULT = Math.max(...BOSSES.map((b) => b.weakPointDamageMult));
 const BEST_TOPPLE_MULT = Math.max(...BOSSES.map((b) => b.staggeredDamageMult));
 const GAPE_SEC = sec(ABYSSAL_ANGLER_SPEC.strings![0].beats[0].pauseTicks ?? 0, 1);
@@ -126,6 +130,14 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     lookFor: `Glowing gills and pale blue light between its jaws mean soft. Bared teeth alone do not. Green marks around a lamp post mean it will bite that instead of you. Stay in front of a shut mouth for ${HUNGER_SEC}s and it swallows you, which heals it by ${pct(ANGLER_GULP.feedsBossFrac!)}.`,
     howToUse: `Stand behind a lamp post when it lunges or throws its harpoon: its teeth stick for ${STUCK_SEC}s, open from every side. Break its lamp and it flies off the way you hit it. The Angler lunges after it and chokes for ${CHOKE_SEC}s, and with a post on the way its teeth stick there first. With a perfect parry of the last bite Bastion turns its open jaws aside: step round to them. When the lamp swells, swim in under its chin.`,
     stats: `Below ${pct(ABYSSAL_ANGLER_SPEC.phase2HpFrac)}: lights out, and it ambushes from the dark · Below ${pct(ABYSSAL_ANGLER_SPEC.finale!.atHpFrac)}: its last hunt, and the final swallow leaves it wide open · Hard: lunges leave a live wire · Nightmare: Abyssal Maw pulls you in for ${MAW_SEC}s. Swim out, parry, or break its Lure`,
+  },
+  {
+    id: "cantor",
+    title: "Hollow Cantor: Be Quiet",
+    summary: `A side hunt, open once you have beaten the Abyssal Angler. It is blind and attacks the last place it heard you, marked by a pale figure. Hits, dashes, parries and abilities are loud, and so is swimming right next to it. Swimming farther off, guarding and charging a weapon are silent. A dash is heard where it starts.`,
+    lookFor: `Its two fans. Folded, they cover its ears and hits do almost nothing. After ${sec(HEARING.fadeTicks, 1)}s of silence they spread and its ears glow blue: strike from behind. They close ${sec(HEARING.closeTicks, 1)}s after your first hit.`,
+    howToUse: `Strike a bell to send it there. When it hits the bell, the bell cracks and it is deaf for ${sec(HEARING.deafTicks)}s, with its ears open. Bastion deafens it by parrying the last attack of a series, then walks behind it. Do not stay on one spot, or it uses attacks you cannot parry. The big bell of phase 2 swings before it tolls: while it does, open ears stay open.`,
+    stats: `Hard: Toll leaves water that rings for ${RINGING_SEC}s and gives you away · Nightmare: get behind a bell within ${REQUIEM_SEC}s when it sings`,
   },
   {
     id: "arena",

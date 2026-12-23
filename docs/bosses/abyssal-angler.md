@@ -142,6 +142,6 @@ From the four reviewers of the last two rounds ([`RATINGS.md`](RATINGS.md)), mos
 
 ## 13. Risks and tuning history
 
-- Values and reasons: phases 13 and 14 in [`TUNING_LOG.md`](../TUNING_LOG.md).
+- Values and reasons: phases 13 and 15 in [`TUNING_LOG.md`](../TUNING_LOG.md).
 - **Not played by a person.** Bots learned the open mouth, cover behind posts and the step round to wedged jaws in the same rounds, so they cannot say whether people find these answers.
 - First design: circled, lay still after a lunge, soft at the rear. Measured 5.3, no strings, one parry rhythm.

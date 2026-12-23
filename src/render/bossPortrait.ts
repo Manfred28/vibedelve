@@ -15,6 +15,7 @@ export const BOSS_TINT: Readonly<Record<HuntBossId, string>> = {
   CARAPACE_TYRANT: "#fb923c",
   SIEGE_SIPHON: "#38bdf8",
   ABYSSAL_ANGLER: "#a78bfa",
+  HOLLOW_CANTOR: "#e7d3a1",
 };
 
 export interface Shade {

@@ -16,6 +16,7 @@ import { applyTickForce, applyImpulseAtWorldPoint, getBaseMaxHp, wrapAngleRad } 
 import type { BossMoveSpec, ControlInput, CreatureEntity } from "./types.ts";
 import { hasSkill, isAnchored, noteEvade, noteGrabEscape } from "./skillEffects.ts";
 import { isMoveWeakenedByBreakable, SHELL_BURST_TICKS } from "./bossController.ts";
+import { isInSoundShadow, stickMark } from "./bossHearing.ts";
 import type { ArenaSimulation, BossGrabTether } from "./engine.ts";
 
 export function pointOverlapsLine(
@@ -133,7 +134,9 @@ export function resolveBossMoveHits(
         overlaps = true;
       }
     } else if (move.shape === "CIRCLE") {
-      const isSpared = move.safeRadius !== undefined && dist <= move.safeRadius;
+      const isSpared =
+        (move.safeRadius !== undefined && dist <= move.safeRadius) ||
+        (move.safeBehindBells === true && isInSoundShadow(sim, boss, target));
       if (dist <= effRadius + target.coreRadius * 0.55 && !isSpared) {
         overlaps = true;
       }
@@ -242,6 +245,7 @@ export function resolveBossMoveHits(
     );
     if (guardResult === "GOOD") sim.grantRally(target, applied);
     sim.hasBossMoveHurt = true;
+    if (move.marksHunterTicks) stickMark(sim, target, move.marksHunterTicks);
     if (move.feedsBossFrac) {
       boss.hp = Math.min(boss.maxHp, boss.hp + Math.round(boss.maxHp * move.feedsBossFrac));
       sim.emitCue("CALLOUT", boss.x, boss.y - boss.coreRadius - 26, 1.3, undefined, "#fb7185", `SWALLOWED! IT HEALS ${Math.round(move.feedsBossFrac * 100)}%`, boss.id, target.id);

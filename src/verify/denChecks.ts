@@ -4,7 +4,7 @@ import { DEN_CONFIG, createDenPlan, getGateEntered, getGateNear } from "../sim/d
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import { getWaterDepth } from "../sim/levels/geometry.ts";
 import { createStarterBlueprint } from "../sim/loadout.ts";
-import { LINEAR_HUNT_STEPS } from "../sim/progression.ts";
+import { LINEAR_HUNT_STEPS, isHuntUnlocked } from "../sim/progression.ts";
 import type { CoreBodyPlanId } from "../sim/types.ts";
 import { assert, runCheck } from "./harness.ts";
 
@@ -19,8 +19,8 @@ export function runDenChecks(): void {
   runCheck("Den: a gate opens with its hunt", () => {
     for (let step = 0; step <= LINEAR_HUNT_STEPS.length; step++) {
       const { gates, water } = createDenPlan(step);
-      gates.forEach((gate, i) => {
-        assert(gate.isOpen === i <= step, `Gate ${gate.id} at step ${step}`);
+      gates.forEach((gate) => {
+        assert(gate.isOpen === isHuntUnlocked(step, gate.bossId, gate.difficulty), `Gate ${gate.id} at step ${step}`);
         const isWater = getWaterDepth(water, gate.x + gate.side * 60, gate.y) > 40;
         assert(isWater === gate.isOpen, `The water behind ${gate.id} at step ${step}`);
       });

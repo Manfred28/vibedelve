@@ -65,12 +65,30 @@ export const LINEAR_HUNT_STEPS: readonly HuntStepDef[] = [
   { stepIndex: 8, bossId: "ABYSSAL_ANGLER", difficulty: "NIGHTMARE", label: "Abyssal Angler · Nightmare" },
 ];
 
+/** Hunts beside the line: they open with it, but nothing waits for them. */
+export interface SideHuntDef {
+  bossId: Exclude<BossId, "TRAINING_DUMMY">;
+  difficulty: BossDifficulty;
+  /** The progression step it opens at: one past the hunt it opens after. */
+  opensAtStep: number;
+}
+
+export const SIDE_HUNTS: readonly SideHuntDef[] = [
+  { bossId: "HOLLOW_CANTOR", difficulty: "NORMAL", opensAtStep: 3 },
+  { bossId: "HOLLOW_CANTOR", difficulty: "HARD", opensAtStep: 6 },
+  { bossId: "HOLLOW_CANTOR", difficulty: "NIGHTMARE", opensAtStep: 9 },
+];
+
+export const ALL_HUNTS: ReadonlyArray<Pick<HuntStepDef, "bossId" | "difficulty">> = [...LINEAR_HUNT_STEPS, ...SIDE_HUNTS];
+
 export function isHuntUnlocked(
   progressionStep: number,
   bossId: BossId,
   difficulty: BossDifficulty
 ): boolean {
   if (bossId === "TRAINING_DUMMY") return true;
+  const side = SIDE_HUNTS.find((s) => s.bossId === bossId && s.difficulty === difficulty);
+  if (side) return side.opensAtStep <= progressionStep;
   const step = LINEAR_HUNT_STEPS.find(
     (s) => s.bossId === bossId && s.difficulty === difficulty
   );
@@ -414,7 +432,7 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
   }
 
   const readClears = (saved: unknown): string[] =>
-    LINEAR_HUNT_STEPS.map((s) => `${s.bossId}:${s.difficulty}`).filter(
+    ALL_HUNTS.map((s) => `${s.bossId}:${s.difficulty}`).filter(
       (key) => Array.isArray(saved) && saved.includes(key)
     );
   const firstClears = readClears(obj.firstClears);
@@ -451,7 +469,7 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
       firstClears.map((key) => [key, Math.max(1, version >= 6 ? toCount(obj.bossKills?.[key]) : 1)])
     ),
     claimedPrizes: Object.fromEntries(
-      LINEAR_HUNT_STEPS.map((s) => `${s.bossId}:${s.difficulty}`).flatMap((key) => {
+      ALL_HUNTS.map((s) => `${s.bossId}:${s.difficulty}`).flatMap((key) => {
         const saved: unknown = obj.claimedPrizes?.[key];
         const ids = Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [];
         return ids.length > 0 ? [[key, ids.slice(0, 32)]] : [];

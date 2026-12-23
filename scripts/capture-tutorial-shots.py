@@ -28,6 +28,7 @@ SCENES = [
     "stagger",
     "siphon",
     "angler",
+    "cantor",
     "arena",
     "abilities",
     "crafting",

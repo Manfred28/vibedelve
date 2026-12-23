@@ -136,7 +136,7 @@ export class GuestSelfPredictor {
   private readonly creatureId: number;
   private readonly arenaRadius: number;
   private readonly currentStartRadius: number;
-  private readonly arenaToys: ArenaToyEntity[];
+  private arenaToys: ArenaToyEntity[];
   private approach: ApproachPlan | null = null;
   private walls: ArenaToyEntity[] = [];
 
@@ -311,6 +311,11 @@ export class GuestSelfPredictor {
       this.inputBuffer = this.inputBuffer.filter((entry) => entry.clientTimeMs > ackCutoffMs);
     }
 
+    // Bells can fall into the arena during a fight
+    this.arenaToys = [
+      ...this.arenaToys.filter((t) => t.kind !== "BELL"),
+      ...hostSnapshot.arenaToys.filter((t) => t.kind === "BELL"),
+    ];
     this.enemies = hostSnapshot.creatures.filter((c) => !c.isPlayer && c.alive);
 
     // Clone authoritative host state for local guest creature and replay unacked inputs

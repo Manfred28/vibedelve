@@ -47,6 +47,7 @@ import { getApproachPlan } from "../sim/levels/approach.ts";
 import { getWaterDepth } from "../sim/levels/geometry.ts";
 import { runApproachChecks } from "./approachChecks.ts";
 import { runDenChecks } from "./denChecks.ts";
+import { runHearingChecks } from "./hearingChecks.ts";
 import { runBossDesignChecks } from "./bossDesignChecks.ts";
 import { runModifierChecks } from "./modifierChecks.ts";
 import { runSkillChecks } from "./skillChecks.ts";
@@ -627,8 +628,8 @@ runCheck("Invariant 11: Target Barrage threatens ranged kiters, and only after i
 // Invariant 12: All Bosses & Minor Enemies Telegraph Timing & Design Contract
 // ----------------------------------------------------------------------------
 runCheck("Invariant 12: All bosses and minor enemies satisfy >=600ms Normal / >=450ms Nightmare tells & >=800ms recovery", () => {
-  assert(ALL_BOSS_IDS.length === 4, `Expected 4 bosses, got ${ALL_BOSS_IDS.length}`);
-  assert(REAL_BOSS_IDS.length === 3, `Expected 3 real bosses, got ${REAL_BOSS_IDS.length}`);
+  assert(ALL_BOSS_IDS.length === 5, `Expected 5 bosses, got ${ALL_BOSS_IDS.length}`);
+  assert(REAL_BOSS_IDS.length === 4, `Expected 4 real bosses, got ${REAL_BOSS_IDS.length}`);
 
   for (const bossId of ALL_BOSS_IDS) {
     const spec = BOSS_SPECS[bossId];
@@ -669,7 +670,7 @@ runCheck("Invariant 12: All bosses and minor enemies satisfy >=600ms Normal / >=
 // ----------------------------------------------------------------------------
 // Invariant 13: Multi-Boss Determinism & Approach Safety
 // ----------------------------------------------------------------------------
-runCheck("Invariant 13: All 3 approaches run deterministically with zero NaN/OOB", () => {
+runCheck("Invariant 13: Every hunt runs deterministically from its first tick with zero NaN/OOB", () => {
   for (const bossId of REAL_BOSS_IDS) {
     const runShort = () => {
       const sim = new ArenaSimulation({
@@ -707,8 +708,12 @@ runCheck("Invariant 13: All 3 approaches run deterministically with zero NaN/OOB
             Number.isFinite(c.x) && Number.isFinite(c.y) && Number.isFinite(c.vx) && Number.isFinite(c.vy),
             `${bossId}: NaN/Infinity on ${c.name} at tick ${t}`
           );
+          // A boss without an approach is met in its arena at once
+          const depth = snap.approach
+            ? getWaterDepth(getApproachPlan(snap.mapId, snap.difficulty, snap.approach.key)!.water, c.x, c.y)
+            : snap.arenaRadius - Math.hypot(c.x, c.y);
           assert(
-            getWaterDepth(getApproachPlan(snap.mapId, snap.difficulty, snap.approach!.key)!.water, c.x, c.y) >= -1,
+            depth >= -1,
             `${bossId}: OOB escape on ${c.name} at ${c.x.toFixed(0)}, ${c.y.toFixed(0)}`
           );
         }
@@ -1763,6 +1768,7 @@ runDenChecks();
 runTierChecks();
 runBossPatternChecks();
 runBossDesignChecks();
+runHearingChecks();
 runModifierChecks();
 runEconomyChecks();
 runSkillChecks();

@@ -2,7 +2,7 @@
 import { DEN_CONFIG, type DenGate, type DenPlan } from "../sim/den.ts";
 import type { Capsule } from "../sim/levels/types.ts";
 import type { HuntBossId } from "../sim/materials.ts";
-import { SKILL_ROWS } from "../sim/skills.ts";
+import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import type { BossDifficulty, SimSnapshot } from "../sim/types.ts";
 import type { WorldView } from "./approachStage.ts";
 import { BOSS_TINT, getBossPortrait } from "./bossPortrait.ts";
@@ -128,7 +128,7 @@ function drawChamber(ctx: CanvasRenderingContext2D, water: Path2D, look: DenLook
     ctx.quadraticCurveTo(x + Math.sin(time + i) * 7, y - h * 0.6, x * 0.98 + Math.sin(time * 0.9 + i) * 12, y - h);
     ctx.stroke();
   }
-  SKILL_ROWS.forEach((bossId, i) => drawTrophy(ctx, bossId, DEN_CONFIG.hooks[i], look));
+  REAL_BOSS_IDS.forEach((bossId, i) => drawTrophy(ctx, bossId, DEN_CONFIG.hooks[i], look));
   drawConch(ctx, look);
 }
 
@@ -356,5 +356,5 @@ export function getStruckObject(snapshot: Pick<SimSnapshot, "creatures">, hunter
   if (!hunter) return null;
   const near = (at: { x: number; y: number }): boolean => Math.hypot(hunter.x - at.x, hunter.y - at.y) < DEN_CONFIG.reachPx;
   if (near(DEN_CONFIG.conch)) return "CONCH";
-  return SKILL_ROWS.find((_, i) => near(DEN_CONFIG.hooks[i])) ?? null;
+  return REAL_BOSS_IDS.find((_, i) => near(DEN_CONFIG.hooks[i])) ?? null;
 }

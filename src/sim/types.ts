@@ -7,7 +7,8 @@ export type BossId =
   | "TRAINING_DUMMY"
   | "CARAPACE_TYRANT"
   | "SIEGE_SIPHON"
-  | "ABYSSAL_ANGLER";
+  | "ABYSSAL_ANGLER"
+  | "HOLLOW_CANTOR";
 
 export type BossDifficulty = "NORMAL" | "HARD" | "NIGHTMARE";
 
@@ -158,7 +159,8 @@ export type ArenaMapId =
   | "TRAINING_BASIN"
   | "CARAPACE_TRENCH"
   | "SIPHON_CALDERA"
-  | "ANGLER_RIFT";
+  | "ANGLER_RIFT"
+  | "DROWNED_BELFRY";
 
 export interface ArenaCurrentLane {
   x: number;
@@ -179,7 +181,7 @@ export interface ArenaRimHazardSpec {
 }
 
 /** WALL circles stand in for the walls of an approach, which are drawn from its plan instead. */
-export type ArenaToyKind = "REEF_ROCK" | "ANCHOR_PYLON" | "WALL";
+export type ArenaToyKind = "REEF_ROCK" | "ANCHOR_PYLON" | "WALL" | "BELL";
 
 export interface ArenaToyEntity {
   id: number;
@@ -472,6 +474,12 @@ export interface BossMoveSpec {
   tracksUntilMarker?: boolean;
   /** Walks toward the target at this speed while it still aims, or draws back if negative. */
   stalkSpeed?: number;
+  /** Whoever it hits carries the mark of a boss that hears, for this long. */
+  marksHunterTicks?: number;
+  /** The water where it lands keeps ringing: swimming through it is noise. */
+  leavesRinging?: { ticks: number };
+  /** Hits everyone but those with a whole bell between them and the boss. */
+  safeBehindBells?: boolean;
   /** Travels under the sand to the shell it cast off, during the wind-up, and comes up beneath it. */
   returnsToShell?: boolean;
 }
@@ -570,6 +578,59 @@ export interface BossModifierState {
   throwAt?: { x: number; y: number };
 }
 
+/** How a blind boss hears (src/sim/bossHearing.ts). */
+export interface BossHearingSpec {
+  /** Silence after which the trail is cold and it stops to listen. */
+  fadeTicks: number;
+  /** Swimming faster than this, this close to its shell, is loud enough. */
+  closeHearing: { gapPx: number; minSpeed: number };
+  /** While it listens, the first sound closes its ears after this long. */
+  closeTicks: number;
+  /** After listening in vain for this long it uses the search string. */
+  searchAfterTicks: number;
+  searchStringId: string;
+  /** Deaf after a perfect parry of the last beat of a string, or after striking a bell. One cooldown for both. */
+  deafTicks: number;
+  /** Share of it that a good parry earns. */
+  goodParryDeafFrac: number;
+  deafCooldownTicks: number;
+  /** A bell it struck stays silent for this long. */
+  bellMuteTicks: number;
+  /** A mark this close to where one of its last strings began is answered with `moveId` instead. */
+  stale: { radiusPx: number; memory: number; moveId: string };
+  listenDriftSpeed: number;
+  listenTurnRateRad: number;
+  /** Falls into the middle in phase 2. While it tolls, nothing else is heard. */
+  greatBell: { radius: number; everyTicks: number; tollTicks: number };
+}
+
+export interface BossHearingState {
+  /** Where it last heard something. */
+  x: number;
+  y: number;
+  ticksSinceNoise: number;
+  /** A bell drowns out everything else while this runs. */
+  holdTicks: number;
+  /** This hunter carries the mark. */
+  stuckToId: number | null;
+  stuckTicks: number;
+  isListening: boolean;
+  listenTicks: number;
+  /** The bell it drifts to while it listens. */
+  driftToId: number | null;
+  /** Ears closing. 0 while nothing was heard. */
+  closingTicks: number;
+  deafTicks: number;
+  deafCooldownTicks: number;
+  bells: Array<{ toyId: number; muteTicks: number; ringTicks: number }>;
+  /** `tollTicks` runs while it tolls, `waitTicks` until it does. */
+  greatBell: { toyId: number; tollTicks: number; waitTicks: number } | null;
+  /** Water that still rings: swimming through it is noise. */
+  ringing: Array<{ x: number; y: number; radius: number; ticks: number; totalTicks: number }>;
+  /** Where its last strings began. */
+  openers: Array<{ x: number; y: number }>;
+}
+
 export interface BossSpec {
   id: BossId;
   name: string;
@@ -623,6 +684,8 @@ export interface BossSpec {
   };
   /** The arena goes dark in phase 2. Only scenery fades: warnings, hunters and pylons stay bright. */
   isDarkInPhase2?: boolean;
+  /** It is blind: it attacks where it last heard a hunter, and its weak point only opens while it listens or is deaf. */
+  hearing?: BossHearingSpec;
   /** Without a guard, hits in front deal this much instead of shell damage. */
   bareFrontMult?: number;
   /** It stays under the sand: no parts to hit, no stagger, and the body takes this share of the damage. */
@@ -751,6 +814,7 @@ export interface BossTelegraph {
   length?: number;           // For LINE / TETHER telegraphs
   tensionFrac?: number;      // 0..1 for BREAK_LINE tether visual
   safeRadius?: number;       // Standing this close to the boss is safe
+  safeBehind?: Array<{ x: number; y: number; radius: number }>; // Behind these it is safe
   isPulling?: boolean;       // Hunters are being dragged in
   caughtPylonId?: number;    // The lane ends at this pylon, which the boss will hit instead
   landsInTicks?: number;     // For shells that land one by one: when this one does
@@ -848,6 +912,8 @@ export interface BossRuntimeState {
   /** Grinder Maw has worn the shell down: frontal hits get part of the way through it. */
   armorWornTicks: number;
   decoy: InkDecoy | null;
+  /** Set for bosses that hear instead of see. */
+  hearing: BossHearingState | null;
   /** A part that was broken off and lies there for the boss to swallow. */
   bait: BossBait | null;
   /** How dark the arena is, 0–1. */
@@ -1092,6 +1158,8 @@ export type SimEventCueKind =
   | "HUNT_DEFEAT"
   | "SKILL_PROC"
   | "PROJECTILE_DEFLECT"
+  | "BELL_RING"
+  | "BOSS_LISTEN"
   | "CALLOUT";
 
 export interface SimEventCue {
@@ -1184,6 +1252,11 @@ export interface OwnedOrgan {
 }
 
 export type MaterialId =
+  | "CANTOR_BONE"
+  | "THROAT_REED"
+  | "CLAPPER_BONE"
+  | "SINGING_REED"
+  | "UNCRACKED_CLAPPER"
   | "CARAPACE_SHARD"
   | "CRUSHER_CLAW"
   | "PINCER_BLADE"

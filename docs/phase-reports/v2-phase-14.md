@@ -1,27 +1,30 @@
-# V2 phase 14: Abyssal Angler, reviewers' suggestions
-
-Goal: build what the two reviewers of phase 13 suggested, review again, go on if the score drops. Result: **8.6** (measured 9.1, judged 8.0) against 8.5. The difference is within the noise.
+# V2 phase 14: Hollow Cantor, a boss that hears
 
 ## Built
-- **Body before floor:** late markers for Lunge and Ambush, new poses for Snap, Harpoon and Tail Lash.
-- **One sign for "open":** pale blue throat and gills, drawn over everything. Violet lamp, teeth shut in every wind-up but the Gulp's.
-- **Harpoon** leads to a Gulp only when it caught someone.
-- **Wedged jaws** turn aside, and pay to whoever steps round.
-- **Tail Lash** fells posts. A lamp behind a post pays twice.
-- **Scenes** go on after a crash, topple or interrupt. The second Ambush is held.
-- **The last hunt** at 30% health, and an open boss after its last Gulp.
-- **All bosses:** one state label at a time over a boss, clear of its head.
-- New shared fields: `isScene`, `finale`, `spent`, `onlyIf`, `paysLikeLast`, `fellsPylonsTicks`, `parryTurnsRad`, `markerTicks` per move.
-- Five new contract checks.
+- **Hollow Cantor** on every tier, in the **Drowned Belfry**. It is blind and attacks the last place it heard you. Silence opens its ears. Design in `docs/bosses/hollow-cantor.md`.
+- **Hearing** as a shared mechanic: `BossSpec.hearing`, `src/sim/bossHearing.ts`. Noise, the mark, listening, deafness, bells, ringing water, the Great Bell, and attacks that a bell gives shelter from.
+- **Side hunts:** `SIDE_HUNTS` in `progression.ts`. Each tier's Cantor opens after that tier's Angler, at its own gate in the den, and opens nothing itself. Old saves need no migration.
+- Five materials, and a trait (Hush). Ink Cloak is now the Cantor's organ.
+- A body with a silhouette per move, bells that crack, the figure where it last heard you, two sounds, a guide page, a trophy.
+- Eight contract checks for hearing. Bots that know how to be quiet, and one that does not.
 
-## Cut
-- The Gulp after a missed harpoon.
+## Changed on the way
+- Den gates stand 230px apart instead of 180, to make room for the side gates. The current is stronger, so the last one is as near as before.
+- The body view shows a fourth heap of materials once you have some from the Cantor.
+
+## Measured
+- **Rating on Normal: 7.6** for the first build (measured 8.1, judged 7.7). The crab next to it was judged 7.5. After the fixes from that review it measures 8.4; it was not judged again.
+- Fights at Expected gear, tuning and holdout: Normal 65–73s, Hard 105–173s, Nightmare 101–163s, 8 to 10 wins of 10.
+- A quiet Lancer against a noisy one: 70 / 91s, 108 / 139s, 125 / 139s.
+- The other bosses: 240 of 241 balance rows are identical to before. The other is a crab build with Ink Cloak, whose trait changed (9 → 10 wins).
 
 ## Verification
-- Typecheck, build, 126 contract checks and the balance gate (204 gated cells) pass.
-- Numbers are in section 11 of `docs/bosses/abyssal-angler.md`, tuning in `TUNING_LOG.md`, scores in `RATINGS.md`.
-- Looked at in the browser: move sheet, moments from bot fights, combat guide scene. All on Normal.
+- Before the merge with phase 13, 123 contract checks and 233 gated balance cells passed. After it: 129 and 236, and the Cantor's balance rows did not change.
+- Looked at in the browser: every move on the sheet, the guide scene, the den and its gates, the body view, and the first seconds of a hunt.
 
 ## Known issues
-- The health floor can swallow a choke right before the last hunt. More under "Weak points" in the boss file.
-- No person has played it. Bots learned to step round to wedged jaws in this phase.
+- **Nobody has played it.** Numbers come from bots, scores from AI reviewers.
+- An expert Lancer bot beats Normal in 17s.
+- Weak points are listed in the boss file. First: a parked Bastion with perfect parries wins 14 of 20 on Normal.
+- **Not built:** an approach level (the gate leads straight to the den), modifiers for repeat hunts, and a skill row.
+- The Gyre Wyrm, the second idea of this round, is not started.

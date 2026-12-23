@@ -18,6 +18,7 @@ export const TUTORIAL_SHOT_IDS = [
   "stagger",
   "siphon",
   "angler",
+  "cantor",
   "arena",
   "abilities",
   "crafting",
@@ -320,6 +321,33 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
     play(sim, particles, 200, () => aimAt(boss.x, boss.y), (snap) => snap.boss!.stage === "RECOVERY");
     play(sim, particles, 26, () => aimAt(boss.x, boss.y));
     draw(ctx, sim, new ParticlePool(), { x: (p.x + boss.x) / 2, y: (p.y + boss.y) / 2, zoom: 1.35 });
+  },
+
+  // A Cantor listening with open ears, a silent Lancer behind it, and the pale figure where it last heard them
+  cantor(ctx) {
+    const sim = new ArenaSimulation({
+      seed: 7112,
+      playerBlueprint: createStarterBlueprint("LANCER"),
+      bossId: "HOLLOW_CANTOR",
+      skipApproach: true,
+    });
+    const particles = new ParticlePool();
+    const boss = sim.getBoss()!;
+    const p = sim.getPlayer();
+    const hearing = sim.getBossState()!.hearing!;
+    [boss.x, boss.y] = [0, 150];
+    // Out of reach of everything until the trail is cold
+    play(sim, particles, 1500, () => {
+      p.iframeTicks = 5;
+      return aimAt(boss.x, boss.y);
+    }, () => hearing.isListening && hearing.listenTicks > 24);
+    p.x = boss.x - Math.cos(boss.angle + 0.35) * 185;
+    p.y = boss.y - Math.sin(boss.angle + 0.35) * 185;
+    hearing.x = boss.x + Math.cos(boss.angle - 0.5) * 250;
+    hearing.y = boss.y + Math.sin(boss.angle - 0.5) * 250;
+    p.vx = p.vy = 0;
+    play(sim, new ParticlePool(), 26, () => aimAt(boss.x, boss.y));
+    draw(ctx, sim, new ParticlePool(), { x: boss.x, y: boss.y, zoom: 1.2 });
   },
 
   // A Lancer reeling itself to a pylon

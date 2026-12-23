@@ -21,6 +21,7 @@ import { getEffectiveOrganPowerMult } from "../sim/organPower.ts";
 import {
   CURRENT_PROFILE_SCHEMA_VERSION,
   LINEAR_HUNT_STEPS,
+  SIDE_HUNTS,
   STARTER_ORGANS,
   applyHuntResult,
   bindBlueprintToOwned,
@@ -99,6 +100,17 @@ function checkRewards(): void {
   assert(prof.progressionStep === 0 && prof.firstClears.length === 0, "A wipe unlocks nothing");
   prof = applyHuntResult(prof, plain);
   assert(isHuntUnlocked(prof.progressionStep, "SIEGE_SIPHON", "NORMAL"), "A clear unlocks the next hunt");
+  for (const side of SIDE_HUNTS) {
+    const opensAfter = LINEAR_HUNT_STEPS[side.opensAtStep - 1];
+    assert(!isHuntUnlocked(opensAfter.stepIndex, side.bossId, side.difficulty), "A side hunt waits for its hunt");
+    const waiting = { ...prof, progressionStep: opensAfter.stepIndex };
+    const opened = applyHuntResult(waiting, rollCrab({ bossId: opensAfter.bossId, difficulty: opensAfter.difficulty }));
+    assert(isHuntUnlocked(opened.progressionStep, side.bossId, side.difficulty), "It opens with the clear");
+    const won = applyHuntResult(opened, rollCrab({ bossId: side.bossId, difficulty: side.difficulty }));
+    assert(won.progressionStep === opened.progressionStep, "A side hunt does not move the line");
+    const reloaded = migratePlayerProfile(JSON.parse(JSON.stringify(won)));
+    assert(reloaded.firstClears.includes(`${side.bossId}:${side.difficulty}`), "A save keeps the clear of a side hunt");
+  }
   assert(!rollCrab({ clears: prof }).isFirstClear, "A first clear counts once");
   const other = rollCrab({ clears: prof, body: "BASTION" });
   assert(!other.isFirstClear && other.isFirstClearForBody, "The other class still has its own first clear to earn");
@@ -112,7 +124,7 @@ function checkRewards(): void {
 
 /** Every recipe must be payable from bosses met no later than the organ's own. */
 function checkRecipes(): void {
-  const order = (id: MaterialId): number => SKILL_ROWS.indexOf(MATERIAL_SPECS[id].bossId);
+  const order = (id: MaterialId): number => REAL_BOSS_IDS.indexOf(MATERIAL_SPECS[id].bossId);
   const pool: Record<string, number> = {};
   for (const id of ALL_ORGAN_IDS) {
     const { recipeParts, sourceBoss } = ORGAN_SPECS[id];
@@ -120,7 +132,7 @@ function checkRecipes(): void {
     assert(recipeParts.length > 0, `${id} has no recipe`);
     for (const part of recipeParts) {
       assert(MATERIAL_SPECS[part].kind === "PART", `${id}: ${part} is not a part material`);
-      assert(order(part) <= SKILL_ROWS.indexOf(sourceBoss), `${id} needs ${part} from a later boss`);
+      assert(order(part) <= REAL_BOSS_IDS.indexOf(sourceBoss), `${id} needs ${part} from a later boss`);
     }
     const seen: string[] = [];
     let owned: OwnedOrgan | undefined;
@@ -140,11 +152,18 @@ function checkRecipes(): void {
     assert(!getCraftRecipe(id, owned, "RANK") && !getCraftRecipe(id, owned, "LEVEL") && !getCraftRecipe(id, owned, "APEX"), `${id}: a finished organ has no upgrades`);
     assert(!getCraftRecipe(id, { rank: 2, ilvl: 1, isApex: false }, "APEX"), `${id}: Apex needs rank 3`);
   }
-  assert(pool.CARAPACE_TYRANT === 5 && pool.SIEGE_SIPHON === 5 && pool.ABYSSAL_ANGLER === 5, `Organs per boss: ${JSON.stringify(pool)}`);
+  assert(pool.CARAPACE_TYRANT === 5 && pool.SIEGE_SIPHON === 5 && pool.ABYSSAL_ANGLER === 4 && pool.HOLLOW_CANTOR === 1, `Organs per boss: ${JSON.stringify(pool)}`);
 
   // Counters a boss file relies on must be craftable from earlier hunts
-  LINEAR_HUNT_STEPS.forEach((step, i) => {
-    const earlier = new Set(LINEAR_HUNT_STEPS.slice(0, i).map((s) => s.bossId as string));
+  const hunts = [
+    ...LINEAR_HUNT_STEPS.map((s) => ({ ...s, opensAt: s.stepIndex })),
+    ...SIDE_HUNTS.map((s) => ({ ...s, opensAt: s.opensAtStep })),
+  ];
+  hunts.forEach((step) => {
+    const earlier = new Set([
+      ...LINEAR_HUNT_STEPS.filter((s) => s.stepIndex < step.opensAt).map((s) => s.bossId as string),
+      ...SIDE_HUNTS.filter((s) => s.opensAtStep <= step.opensAt && s.difficulty !== step.difficulty).map((s) => s.bossId as string),
+    ]);
     for (const organId of BOSS_SPECS[step.bossId].intendedCounters?.[step.difficulty] ?? []) {
       const { recipeParts, sourceBoss } = ORGAN_SPECS[organId];
       const sources = [sourceBoss, ...recipeParts.map((p) => MATERIAL_SPECS[p].bossId)];
@@ -255,7 +274,7 @@ function checkRanksAndApex(): void {
     return { healed: p.hp - hp, partMult: sim.getBossState()!.stagger };
   };
   assert(hit("GRINDER_MAW", true).healed > 0 && hit("GRINDER_MAW", false).healed === 0, "Hunger must heal on a hit");
-  assert(SIM_CONFIG.apexStaggerBonus > 0 && Object.keys(APEX_TRAITS).length === 3, "Every boss has an Apex trait");
+  assert(SIM_CONFIG.apexStaggerBonus > 0 && REAL_BOSS_IDS.every((id) => APEX_TRAITS[id]), "Every boss has an Apex trait");
 }
 
 function checkMigration(): void {

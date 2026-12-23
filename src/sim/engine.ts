@@ -1,5 +1,6 @@
 import { CORE_BODY_PLANS, ESCORT_CONFIG, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { ApproachRuntime } from "./approach.ts";
+import { copyHearingState, createHearingState, isLoudUse, makeNoise, ringBell, ringBellInReach } from "./bossHearing.ts";
 import { getEscortDamageMult, isPlanted, noteEscortDeath, syncPack } from "./escortRules.ts";
 import { getWaterDepth, pullIntoWater } from "./levels/geometry.ts";
 import type { ApproachKey, EliteAffix, PlannedSpawn } from "./levels/types.ts";
@@ -425,6 +426,10 @@ export class ArenaSimulation {
         );
       }
 
+      for (const bell of (this.den ? undefined : mapSpec.bells) ?? []) {
+        this.arenaToys.push(createArenaToyEntity({ id: this.nextEntityId++, kind: "BELL", ...bell }));
+      }
+
       if (this.bossId === "TRAINING_DUMMY") {
         this.runPhase = "TRAINING";
         this.spawnBoss(bossSpec);
@@ -704,6 +709,7 @@ export class ArenaSimulation {
       interruptImmuneTicks: 0,
       armorWornTicks: 0,
       decoy: null,
+      hearing: spec.hearing ? createHearingState(this) : null,
       bait: null,
       darkFrac: 0,
       isFinale: false,
@@ -1213,6 +1219,8 @@ export class ArenaSimulation {
       }
     }
 
+    if (target.isBoss && attacker?.isPlayer) makeNoise(this, attacker);
+    else if (target.isPlayer && attacker?.isBoss) makeNoise(this, target);
     if (target.isBoss && effectiveStagger > 0) {
       this.applyBossStagger(target, effectiveStagger, sourceX, sourceY);
     }
@@ -1304,8 +1312,9 @@ export class ArenaSimulation {
   /** @internal */ tryCloakNegate(target: CreatureEntity, attacker?: CreatureEntity): boolean {
     if (!target.isPlayer || target.cloakTicks <= 0) return false;
     target.cloakTicks = 0;
-    if (hasApexTrait(target.organs.find((o) => o.node.organId === "INK_CLOAK")?.node, "ABYSSAL_ANGLER")) {
-      this.feedHunger(target);
+    const cloak = target.organs.find((o) => o.node.organId === "INK_CLOAK");
+    if (cloak && hasApexTrait(cloak.node, "HOLLOW_CANTOR")) {
+      cloak.cooldownTicks = Math.max(1, cloak.cooldownTicks - Math.round(cloak.maxCooldownTicks * SIM_CONFIG.apexHushRefundFrac));
     }
     leaveDecoy(this, target, attacker);
     this.emitCue(
@@ -1323,7 +1332,7 @@ export class ArenaSimulation {
     return true;
   }
 
-  /** Apex "Hunger" trait: heals on a hit or a negated one, with a cooldown. */
+  /** Apex "Hunger" trait: heals on a hit, with a cooldown. */
   private feedHunger(player: CreatureEntity): void {
     if (player.skillState.hungerCooldown > 0) return;
     player.skillState.hungerCooldown = SIM_CONFIG.apexHungerCooldownTicks;
@@ -1640,6 +1649,7 @@ export class ArenaSimulation {
             bounceProjectileOffToy(p, toy, dx / d, dy / d);
             toy.flashTicks = 8;
           }
+          if (toy.kind === "BELL" && owner?.isPlayer) ringBell(this, toy);
           break;
         }
       }
@@ -2091,6 +2101,7 @@ export class ArenaSimulation {
         const isSurge = isSurgeReady(c);
         const distanceMult = dashJustPressed ? getDashDistanceMult(c, input, this.getBoss()) : 1;
         if (!c.downed && dashJustPressed && triggerCreatureDash(c, input, { distanceMult, free })) {
+          makeNoise(this, c);
           noteDashStarted(this, c, input, free, isSurge);
           this.tryHonorGuestRewind(c, input, "DODGE");
           const stats = this.matchStats.get(c.id);
@@ -2127,7 +2138,10 @@ export class ArenaSimulation {
           org.triggerHeld = isDown;
           // Pressing or letting go both count as the strike, so a charge held through the parry lands it
           if (slotIsWeapon && c.guardTicks === 0 && (trigger.pressed || trigger.released) && tryRiposte(this, c, org)) continue;
+          if (slotIsWeapon && (trigger.pressed || trigger.released)) ringBellInReach(this, c);
+          const cooldownBefore = org.cooldownTicks;
           ORGAN_PLUGINS[org.node.organId]?.onTickActive?.(hookCtx, c, org, trigger, input);
+          if (isLoudUse(org, cooldownBefore)) makeNoise(this, c);
         }
       }
     }
@@ -2293,6 +2307,7 @@ export class ArenaSimulation {
             breakables: this.bossState.breakables.map((b) => ({ ...b })),
             seabedHazards: this.bossState.seabedHazards.map((h) => ({ ...h })),
             decoy: this.bossState.decoy && { ...this.bossState.decoy },
+            hearing: this.bossState.hearing && copyHearingState(this.bossState.hearing),
             bait: this.bossState.bait && { ...this.bossState.bait },
           }
         : null,

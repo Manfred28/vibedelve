@@ -5,7 +5,7 @@ import { pushByRecoil } from "./bossRecoil.ts";
 import type { ArenaToyEntity, BossMoveSpec, BossProwlSpec, BossSkitterSpec, CreatureEntity } from "./types.ts";
 import type { ArenaSimulation } from "./engine.ts";
 
-function turnTowards(sim: ArenaSimulation, boss: CreatureEntity, targetAngle: number, rateRad: number): number {
+export function turnTowards(sim: ArenaSimulation, boss: CreatureEntity, targetAngle: number, rateRad: number): number {
   const err = wrapAngleRad(targetAngle - boss.angle);
   const lead = getBossTurnLead(rateRad, sim.getBossTurnStiffness());
   sim.bossLockedAngle = wrapAngleRad(boss.angle + Math.max(-lead, Math.min(lead, err)));
@@ -15,7 +15,7 @@ function turnTowards(sim: ArenaSimulation, boss: CreatureEntity, targetAngle: nu
 /** The rocks a boss cannot pass. Only a charge breaks this rule: it crashes into them. */
 function getRocks(sim: ArenaSimulation): ArenaToyEntity[] {
   const arePylonsSolid = sim.getActiveBossSpec().pylonCrash !== undefined;
-  return sim.arenaToys.filter((t) => (t.kind === "REEF_ROCK" || (arePylonsSolid && t.kind === "ANCHOR_PYLON")) && t.disabledTicks <= 0);
+  return sim.arenaToys.filter((t) => (t.kind === "REEF_ROCK" || t.kind === "BELL" || (arePylonsSolid && t.kind === "ANCHOR_PYLON")) && t.disabledTicks <= 0);
 }
 
 /** How close a boss comes to its target before it stops closing in, measured from its shell. */

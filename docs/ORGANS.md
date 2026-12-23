@@ -62,7 +62,7 @@ Each has a **dash strike**: what the first strike after a dash does.
 | Bumper Sac | Knocks a boss out of its wind-up, longer at the last moment; throws adds back | Crab | Longer reel; then a refund for a last-moment interrupt |
 | Volatile Blister | A bomb planted on a boss or part, fed by the damage you and an ally deal | Siphon | Burst it early; then its fuse waits during openings |
 | Voltaic Node | Charges while moving, at any speed, then strikes the boss and all its parts through any armor | Angler | Holds a second charge; then a broken part gives back half a charge |
-| Ink Cloak | Negates one hit and leaves a double that the boss attacks next | Angler (placeholder) | The double lasts one more attack; then a stronger first hit |
+| Ink Cloak | Negates one hit and leaves a double that the boss attacks next | Cantor | The double lasts one more attack; then a stronger first hit |
 
 **Cut:** Calcified Spine, Mirror Shell and Living Carapace. Harpoon Tendril and Bio-Anchor merge into Grapple. Ink Vent becomes Ink Cloak.
 
@@ -94,7 +94,7 @@ Shards come from the organ's boss. Parts:
 | Grinder Maw | Tendril Barb, Crusher Claw |
 | Grapple | Tendril Barb |
 | Voltaic Node | Lure Filament |
-| Ink Cloak | Lure Filament |
+| Ink Cloak | Throat Reed |
 
 A build holds each organ once, so a Lancer with two mobility slots combines Jet Flagella with Piercing Lunge or Grapple.
 
@@ -105,6 +105,7 @@ A build holds each organ once, so a Lancer with two mobility slots combines Jet 
 | Carapace Tyrant | Breaker | +25% stagger, part damage and guard-meter damage |
 | Siege Siphon | Pressurized | 20% shorter cooldown |
 | Abyssal Angler | Hunger | Landing it heals 2.5% of max HP, at most once every 3s |
+| Hollow Cantor | Hush | Negating a hit gives back 50% of its cooldown |
 
 ## Matchups
 
@@ -124,7 +125,7 @@ A build holds each organ once, so a Lancer with two mobility slots combines Jet 
 | Bumper Sac | Any wind-up that is not black; adds | Crab strings | Black attacks, range |
 | Volatile Blister | Openings you can see coming | Crab guard, Shell Fortress, beached Angler | Fights without openings |
 | Voltaic Node | Armored fronts and many parts | Angler, crab | Standing still |
-| Ink Cloak | Any single hit; bosses you want turned away | Angler Maw Lunge and Abyssal Maw | Multi-hit attacks |
+| Ink Cloak | Any single hit; bosses you want turned away | Angler Maw Lunge and Abyssal Maw; Cantor, whose mark goes to the double | Multi-hit attacks |
 
 ## Availability ledger
 
@@ -135,7 +136,8 @@ Which organs a player can have before each step. Boss files design against this.
 | Crab Normal | Bone Spike (Lancer), Pincer Gauntlet (Bastion), Jet Flagella, Chitin Plate |
 | Siphon Normal | Bumper Sac, Crusher Maul (Bastion) |
 | Angler Normal | Recoil Spitter (Lancer), Volatile Blister, Piercing Lunge, Thorn Buckler |
-| Crab Hard and later | Grinder Maw (Bastion), Razor Fins (Lancer), Grapple, Voltaic Node, Ink Cloak |
+| Crab Hard and later | Grinder Maw (Bastion), Razor Fins (Lancer), Grapple, Voltaic Node |
+| Any tier after a Normal side hunt | Ink Cloak, from the Cantor. It is optional, so other bosses may name it as a counter but never need it |
 
 `sim:contract` checks that every counter a boss lists in `intendedCounters` can be crafted before the step that relies on it.
 
