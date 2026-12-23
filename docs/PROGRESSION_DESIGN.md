@@ -65,7 +65,17 @@ Every boss counts, the Hollow Cantor included. `SIDE_HUNTS` goes away, and the C
 
 **The price is a light gate on purpose.** The real gate is being strong enough. Today there is hardly one: a hunter with one kill of each boss wins 84–85% on the next tier with an average bot. Skill can stand in for part of the strength: against a boss about 17% healthier and 10% harder-hitting than the gear was meant for, average bots still won 93%, and 71% at three such steps.
 
-**Co-op:** the host's ladder decides what can be hunted, and the guest pays nothing. **A guest keeps all of its loot, whatever its own tier.** A friend can therefore carry a hunter ahead in gear, and that is accepted. A guest's win counts as a clear only if its own ladder had opened that hunt.
+**Co-op:** the host's ladder decides what can be hunted, and the guest pays nothing. **A guest keeps all of its loot, whatever its own tier.** A friend can therefore carry a hunter ahead in gear, and that is accepted.
+
+**A guest's win counts for the guest too, on the tier it is on,** so that two players who start together progress together:
+
+- If the guest has not reached that boss yet, the win waits. Once it gets there, the boss already counts as beaten, and the ladder moves straight on. Example: a guest who never beat the crab helps to kill the Normal Angler. After its own crab and Siphon, the Angler is done.
+- On Hard and Nightmare the guest does not have to feed a boss it has already beaten this way. Food it had put in comes back.
+- A win on a **higher** tier than the guest's own does not count. A hunter on Normal who helps with a Hard boss gets the loot, not the clear.
+
+**Skill is the slow way, farming the fast one.** A skilled player may get through with little gear, but the fight then takes about 1.5 to 2 times as long. That should make most of them want to farm a little more.
+
+**Harder is not longer.** With expected gear a fight lasts **60–80s on every tier**: long enough for the boss to show what it has, short enough not to tire. Mistakes pile up over a long fight, so length itself is a hidden difficulty. Today Hard and Nightmare last about 130s, and 200s for a rushed hunter. A grown boss therefore gains little health, and becomes harder through what it does and how hard it hits.
 
 ## 4. Stats
 
@@ -133,10 +143,10 @@ Each of these needs a feature card and a score in [`UI_DESIGN.md`](UI_DESIGN.md)
 
 ## 8. Order of work
 
-1. **Scoring script,** and today's game scored with it.
+1. **Player profiles and the scoring script,** and today's game scored with them.
 2. **Split the save per hunter** and reset old saves.
 3. **Stats,** until both classes reach their target. Measure Bulwark first.
-4. **Ladder and feeding,** with the Cantor as a full boss and its skill rows, until the ladder reaches its target. `gearProfiles.ts` learns to feed and buy levels, and Hard and Nightmare are retuned.
+4. **Ladder and feeding,** with the Cantor as a full boss and its skill rows, until the ladder reaches its target. `gearProfiles.ts` learns to feed and buy levels, and Hard and Nightmare are retuned to 60–80s. That is a rebalance of every boss: with half the health they need denser or harder attacks, or a parked Bastion wins. Abilities on 15–25s cooldowns will be used 3–4 times a fight instead of 5–9, so `ABILITY_DESIGN.md` needs another look too.
 5. **Growth of the bosses,** one at a time, each with its own review.
 
 The UI for each step is part of that step, starting with its feature card.

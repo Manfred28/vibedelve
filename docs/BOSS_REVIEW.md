@@ -57,6 +57,8 @@ Every review gives **one number per boss and tier**, so that a change can be cal
 | | Wins of the worse class | 0.5 → 2, 0.7 → 5, 0.9 → 9, 1 → 10 |
 | | Largest share of picks one move takes, worse class | 0.5 → 2, 0.35 → 5, 0.25 → 8, 0.18 → 10 |
 
+**Planned change to M5:** once Hard and Nightmare are retuned, the target length is 60–80s on every tier, and only seconds outside that window cost points. The script changes in the same step.
+
 ## Judged lines (the other half)
 
 Two reviewers who start fresh score these (step 3 below). Score against shipped, well-reviewed games. An intention that the code or the frames do not show earns nothing.
@@ -86,6 +88,8 @@ Is the grown boss a better fight, or only a longer one? This is a **second numbe
 | G1 New | Moves this tier adds over the one below | 0 → 3, 1 → 5, 2 → 7, 3 → 9, 4 → 10 |
 | G2 Question (judged) | Does something you did on the tier below stop working? | 5: the same fight with more health · 7: one habit has to go · 9: you learn the boss anew |
 | G3 Body (judged) | Can you tell the tier from a still picture, without words? | 5: size or color only · 7: a new shape · 9: you see what is new in the fight before it happens |
+
+**Growing must not make the fight longer.** Growth only counts if the fight stays at 60–80s with the gear expected for its tier. More health is not growth.
 
 Growth is the mean of the three. **Target: 7 or more, no line under 5.** A boss may earn G1 without a new move: a changed rule that asks for a new answer counts as one, if both reviewers agree.
 

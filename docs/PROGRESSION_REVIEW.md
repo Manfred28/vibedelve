@@ -34,7 +34,7 @@ The total is `0.5 × mean(measured) + 0.5 × mean(judged)`, never more than two 
 
 Score each class alone. Classes may have entirely different stats.
 
-**Strength** is damage dealt per second divided by the share of health lost per second, compared with the same hunter without the stat. Realistic solo bots, all bosses, Hard and Nightmare, at least 100 fights per number.
+**Strength** is damage dealt per second divided by the share of health lost per second, compared with the same hunter without the stat. Average player profile, solo, all bosses, Hard and Nightmare, at least 100 fights per number.
 
 ### Gates
 
@@ -63,21 +63,25 @@ Score each class alone. Classes may have entirely different stats.
 
 ### Gates
 
-- No hunter can hunt a tier before beating every boss of the one below. Playing as a co-op guest is the one exception.
+- No hunter can hunt a tier before beating every boss of the one below. A co-op guest may hunt anything its host can.
 - Food can always be taken back in full before a win.
 - **Adding a boss takes nothing away** from an existing hunter: no hunt, no level, no Essence. Check it with a made-up extra boss.
 - Classes share nothing: a hunt by one changes nothing for the other.
 - No dead end: a hunter without any Essence can always earn some.
+- **A harder tier is not a longer one.** With expected gear a fight lasts 60–80s on every tier.
+- Two hunters who start together and always play together stay together: neither ever has to repeat a hunt alone to catch up.
 
 ### Measured
 
-**A rushed hunter** kills every boss once per tier, feeds and moves on. **An expected hunter** kills each three times. Both spend everything sensibly.
+**A rushed hunter** kills every boss once per tier, feeds and moves on. **An expected hunter** kills each three times, **a farmer** six times. All spend everything sensibly. Who plays them is set by the [player profiles](#player-profiles).
 
 | Line | Metric | Anchors (value → score) |
 |---|---|---|
-| L1 Gate | Rushed hunter, realistic bot, wins on the next tier | 0.1 → 3, 0.3 → 7, 0.4 → 10, 0.6 → 10, 0.75 → 7, 0.9 → 3 |
-| | Same hunter, perfect-reaction bot: skill must be a way through | 0.3 → 2, 0.6 → 6, 0.8 → 9, 0.9 → 10 |
-| L2 Pace | Kills per boss until a realistic bot wins 85% on the next tier, worse class | 1 → 3, 2 → 8, 3 → 10, 4 → 8, 6 → 4, 8 → 2 |
+| L1 Gate | Rushed, Average player: wins on the next tier | 0.1 → 3, 0.3 → 7, 0.4 → 10, 0.6 → 10, 0.75 → 7, 0.9 → 3 |
+| | Rushed, Skilled player: wins. Skill must be a way through | 0.3 → 2, 0.6 → 6, 0.8 → 9, 0.9 → 10 |
+| | Same fights: their length ÷ the expected hunter's. Skill is the slow way | 1 → 2, 1.3 → 7, 1.5 → 10, 2 → 10, 2.5 → 6, 3 → 3 |
+| | Farmer, Casual player: wins. Farming must be a way through too | 0.2 → 2, 0.5 → 7, 0.7 → 10 |
+| L2 Pace | Kills per boss until an Average player wins 85% on the next tier, worse class | 1 → 3, 2 → 8, 3 → 10, 4 → 8, 6 → 4, 8 → 2 |
 | L3 Use | Share of a tier's levels an expected hunter owns when it moves on | 0.3 → 2, 0.5 → 6, 0.65 → 10, 0.8 → 10, 0.9 → 6, 1 → 3 |
 | | Share of all Essence earned up to the last hunt that had a use | 0.4 → 2, 0.7 → 6, 0.9 → 9, 1 → 10 |
 | L4 No runaway | An expected hunter beats one boss a tier up ten times and spends all of it. How much shorter are fights with that tier's other bosses? | 5% → 10, 15% → 8, 30% → 5, 50% → 2 |
@@ -90,6 +94,22 @@ Score each class alone. Classes may have entirely different stats.
 | LJ2 Getting stuck | After three defeats, is it clear what to do, and does it feel like your idea? | "Farm more" | Two or three sensible ways on | Being stuck makes a plan |
 | LJ3 Event | Is a boss growing a moment you remember? | A number goes up | You see it swell | You feed it and regret it |
 
+## Player profiles
+
+One bot cannot say whether a gate is fair: a gate is about who gets through. Three profiles, plus the perfect bot as an upper bound. The idea comes from the playtest bots of Vibegrind.
+
+| Profile | Reacts after | Misses a warning | Parry timing | Attacks when it should leave |
+|---|---|---|---|---|
+| **Casual** | 350ms | 15% | Rarely perfect | Often |
+| **Average** | 250ms | 7% | Mixed, as the realistic bot today | Sometimes |
+| **Skilled** | 170ms | 2% | Mostly perfect | Hardly ever |
+| Perfect | 0 | Never | Always perfect | Never |
+
+- **Reaction time alone does not work.** Rushed hunters on today's Hard and Nightmare won 84, 84 and 85 of 96 fights with 150, 250 and 350ms. Only 450ms (63) and 0ms (96) stood apart. The mistakes have to differ.
+- **Calibrate once, then freeze.** Starting values are above. Set them on the crab on Normal in starting gear, so that Casual wins about 40%, Average 75% and Skilled 95%, before any progression work. Changing them later means scoring everything again.
+- Mistakes are drawn from a seeded generator, so a fight can be repeated.
+- `sim:balance` and boss ratings use the Average profile once it exists. Until then they keep the realistic bot.
+
 ## Where today's game stands
 
 Measured on `main` with four bosses. Lines without a number need the scoring script.
@@ -98,7 +118,8 @@ Measured on `main` with four bosses. Lines without a number need the scoring scr
 |---|---|---|
 | S1 Worth | Lancer 0.19, Bastion 0.07 | 3.5 and 2.6 |
 | S2 Felt | No levels, only a slow flow | – |
-| L1 Gate, realistic bot | 85% on Hard, 84% on Nightmare | about 4.5 |
+| L1 Gate, realistic bot, not yet a profile | 85% on Hard, 84% on Nightmare | about 4.5 |
+| L1 Gate, fight length | Rushed 201s, expected 129s, against a target of 60–80s | not a line, fails the gate |
 | L3 Use, levels owned | 100%: every stat is full before Hard | 3 |
 | L3 Use, Essence with a use | 69% at four kills per hunt | 5.9 |
 
@@ -108,7 +129,7 @@ These rows used the profiles that exist: S1 has three bosses and includes Normal
 
 ## The process
 
-1. Build the scoring script, `scripts/progression-rating.mts`, before the feature. Complete the table above with it.
+1. Build and calibrate the player profiles, then the scoring script, `scripts/progression-rating.mts`, before the feature. Complete the table above with it.
 2. Build. Tune against the measured lines and tuning seeds.
 3. Two fresh reviewers score the judged lines from a frozen copy, as in `BOSS_REVIEW.md`: no earlier scores, no target. Give them the class sheets, the price tables and a recording of feeding.
 4. Add a row to the history below. Fix what both named, then the lowest line. New reviewers each round.
