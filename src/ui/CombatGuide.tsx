@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { APPROACH_CONFIG, CLASS_STATS, CORE_BODY_PLANS, ECONOMY_CONFIG, ELITE_CONFIG, ESSENCE_STATS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
+import { APPROACH_CONFIG, CLASS_STATS, CORE_BODY_PLANS, ECONOMY_CONFIG, ELITE_CONFIG, ESSENCE_STATS, ORGAN_SPECS, SIM_CONFIG, STEP_NAMES } from "../config.ts";
 import { ABYSSAL_ANGLER_SPEC } from "../sim/bosses/abyssalAngler.ts";
 import { CARAPACE_TYRANT_SPEC } from "../sim/bosses/carapaceTyrant.ts";
 import { getBossDamageMult } from "../sim/bosses/tiers.ts";
@@ -7,6 +7,7 @@ import { GYRE_WYRM_SPEC } from "../sim/bosses/gyreWyrm.ts";
 import { HOLLOW_CANTOR_SPEC } from "../sim/bosses/hollowCantor.ts";
 import { SIEGE_SIPHON_SPEC } from "../sim/bosses/siegeSiphon.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
+import { ORGAN_STEPS, getStepPower } from "../sim/organSteps.ts";
 import type { BossSpec, CoreBodyPlanId } from "../sim/types.ts";
 import { TutorialShotCanvas, type TutorialShotId } from "./TutorialShotStage.tsx";
 
@@ -172,8 +173,8 @@ const GUIDE_ENTRIES: GuideEntry[] = [
   {
     id: "crafting",
     title: "Organs, Essence and Skills",
-    summary: `Only a kill pays materials: shards, plus one for every part you broke. ${ECONOMY_CONFIG.breaksForRare} breaks of one part in a hunt guarantee its rare material. Strike the carcass to take them out. Your body view is where you build organs and let them grow: a higher rank changes what an organ does. Harder tiers give stronger materials.`,
-    lookFor: "Left: Rank 1. Right: Apex, the final form, with the trait of the boss it came from.",
+    summary: `Only a kill pays materials: shards, plus one for every part you broke. ${ECONOMY_CONFIG.breaksForRare} breaks of one part in a hunt guarantee its rare material. Strike the carcass to take them out. Your body view is where you build organs and let them grow. An organ has ${ORGAN_STEPS.length} steps: ${ORGAN_STEPS.map((s) => STEP_NAMES[s]).join(", ")}. Each looks and works differently, and hits up to ${Math.round((getStepPower("FORM_3") - 1) * 100)}% harder. ${STEP_NAMES.GROWN} needs only shards, ${STEP_NAMES.FORM_2} pieces from Hard, ${STEP_NAMES.FORM_3} pieces from Nightmare and a rare one.`,
+    lookFor: `Left: ${STEP_NAMES.FORM_1}. Right: ${STEP_NAMES.FORM_3}, the last one.`,
     howToUse:
       `Each class earns its own Essence and spends it on its own stats: ${listStats("LANCER")} for Lancer, ${listStats("BASTION")} for Bastion. Hold on a gland to grow it, strike it to take the Essence back. Clearing every boss of a tier opens the levels of the next. The first, third and fifth boss each leave a skill, and Hard and Nightmare let you modify it.`,
     stats: "Open your body with Tab, swim inside it for Essence and skills",

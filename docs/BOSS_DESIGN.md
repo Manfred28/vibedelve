@@ -177,7 +177,7 @@ Every boss gets `docs/bosses/<boss>.md`, written before its code and kept curren
 
 1. **Purpose:** what the boss teaches and where it sits in the progression.
 2. **The question and its answers,** per class.
-3. **Availability:** which organs, ranks and skill rows the player can plausibly have at each tier, from the ledger in `ORGANS.md`.
+3. **Availability:** which organs, steps and skill rows the player can plausibly have at each tier, from the ledger in `ORGANS.md`.
 4. **Anatomy:** shell, weak point, breakable parts, what each break disables, and the material each part yields.
 5. **Locomotion identity:** idle movement, locomotion moves, planted time.
    **Arena:** its level (Backdrop, Minor, Active or Central), what each side gets from it, and what changes per tier. One line is enough for a Backdrop.

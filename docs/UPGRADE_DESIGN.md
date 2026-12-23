@@ -1,6 +1,6 @@
 # Organ upgrades: directions
 
-**Status: direction A is chosen, with an upgrade on Normal added by the designer. Not built.** What is agreed is in "Agreed" below; it wins over the comparison that follows. Prices, numbers and effects are starting points. Outlines of the four example organs are in [`upgrade-silhouettes.html`](upgrade-silhouettes.html), drawn before the Normal step was added.
+**Status: built.** Direction A, with an upgrade on Normal added by the designer. All fifteen organs run on the steps; four have outlines of their own, the other eleven only grow (`organ-art` in the backlog). "As built" below lists where the game differs from "Agreed"; the comparison after it is history. Outlines of the four example organs are in [`upgrade-silhouettes.html`](upgrade-silhouettes.html), drawn before the Normal step was added.
 
 "Feeding" means only what it means in [`PROGRESSION_DESIGN.md`](PROGRESSION_DESIGN.md): giving a boss Essence so that it grows into its next tier.
 
@@ -30,6 +30,21 @@
 | Jet Flagella | A wider bell and one more strand | A dash carries you a little farther |
 
 **Order of work:** these four organs first, all steps. If players cannot tell the steps apart, stop before drawing the other eleven. Starts when the Essence stats are in, because both change the same files and the save.
+
+## As built
+
+Prices and damage are as agreed. What each step does is in [`ORGANS.md`](ORGANS.md#roster), the sheets of the four organs in [`WEAPON_DESIGN.md`](WEAPON_DESIGN.md) and [`ABILITY_DESIGN.md`](ABILITY_DESIGN.md). Different from the design:
+
+| What | Designed | Built | Why |
+|---|---|---|---|
+| Gauntlet, crush without a parry | 45% of a perfect riposte | 30%, not through armor, after holding 1s, no guard for 0.75s after | At 45% a parked Bastion won 43 to 74% on Nightmare |
+| Gauntlet, third jab | Pulls you 70px, as Rank 2 did | 25px | At 70px a parked Bastion won 45% against the Nightmare crab, at 25px 7% |
+| Spike, chain | Recharges as usual, 0.5s | 1s after a chained thrust | Nightmare fights fell to 53s |
+| Blister, two bombs | Two whole sacs | 62% each | Two whole ones are twice the damage |
+| Jet, bending | Any dash | Only while the button is held | A dash away from the boss turned back into it |
+| Jet, joining | Not said | Two dashes at most | Third Wind would make it three |
+
+**What an old hunter gets back.** The form pays for building the organ and for its levels. Grown's 5 shards count as paid by Rank 2, the rare of Form III by Rank 3. Everything else paid for Ranks and Apex comes back as materials, in the tier of the organ's level. Whoever never bought those ranks gets the step for nothing. No organ is lost, and nothing is paid back twice.
 
 **Open:** what fills Bastion's empty Wyrm cell, since no Bastion organ comes from the Wyrm.
 

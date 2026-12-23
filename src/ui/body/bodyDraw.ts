@@ -1,13 +1,15 @@
 /** Draws the body view. Everything here only reads its state. */
-import { ALL_CORE_BODY_PLAN_IDS, CORE_BODY_PLANS, ESSENCE_STATS, ORGAN_SPECS, SIM_CONFIG, getOrganRankRadiusMult } from "../../config.ts";
+import { ALL_CORE_BODY_PLAN_IDS, CORE_BODY_PLANS, ESSENCE_STATS, ORGAN_SPECS, SIM_CONFIG } from "../../config.ts";
 import { BOSS_TINT } from "../../render/bossPortrait.ts";
 import { drawCreature } from "../../render/canvasRenderer.ts";
 import { drawPiece } from "../../render/materialArt.ts";
-import { say, sayWrapped } from "../../render/waterText.ts";
+import { say, sayWrapped, wrapText } from "../../render/waterText.ts";
 import { canBuyLevel, countMaterial, getMaxLevels, getOpenLevels, getStatLevel, type CraftRecipe } from "../../sim/economy.ts";
 import { materialKey } from "../../sim/materials.ts";
 import { getSkillModSlots } from "../../sim/skills.ts";
-import type { CoreBodyPlanId, MaterialId, OrganId, OrganRank } from "../../sim/types.ts";
+import { getSpikeReachPx } from "../../sim/organs.ts";
+import { getStepIndex } from "../../sim/organSteps.ts";
+import type { CoreBodyPlanId, MaterialId, OrganId, OrganStep } from "../../sim/types.ts";
 import { drawGlow, drawGlyph, drawGrowth, getOrganSprite, strokeRing } from "./bodyArt.ts";
 import { SELF_SPOT, canWear, getRecipe, type Thing } from "./bodyLayout.ts";
 import { describeThing } from "./bodyText.ts";
@@ -94,24 +96,21 @@ function drawReach(ctx: CanvasRenderingContext2D, view: BodyView, focused: Thing
   const organ = view.drag ?? looked;
   if (!organ || ORGAN_SPECS[organ].slot !== "WEAPON") return;
   const { hunter } = view;
-  const rankOf = (id: OrganId): OrganRank => hunter.organs[id]?.rank ?? 1;
+  const stepOf = (id: OrganId): OrganStep => hunter.organs[id]?.step ?? "FORM_1";
   const worn = hunter.blueprint.organs.find((o) => ORGAN_SPECS[o.organId].slot === "WEAPON")?.organId;
-  if (worn && worn !== organ) drawWeaponReach(ctx, view, worn, rankOf(worn), 0.35);
-  if (focused?.kind === "bud" && focused.action === "RANK") {
-    drawWeaponReach(ctx, view, organ, rankOf(organ), 0.4);
-    drawWeaponReach(ctx, view, organ, (rankOf(organ) + 1) as OrganRank, 1);
-  } else {
-    drawWeaponReach(ctx, view, organ, rankOf(organ), 1);
-  }
+  if (worn && worn !== organ) drawWeaponReach(ctx, view, worn, stepOf(worn), 0.35);
+  const next = focused?.kind === "bud" && getRecipe(hunter, focused)?.step;
+  if (next) drawWeaponReach(ctx, view, organ, stepOf(organ), 0.4);
+  drawWeaponReach(ctx, view, organ, next || stepOf(organ), 1);
 }
 
-function drawWeaponReach(ctx: CanvasRenderingContext2D, view: BodyView, organ: OrganId, rank: OrganRank, alpha: number): void {
+function drawWeaponReach(ctx: CanvasRenderingContext2D, view: BodyView, organ: OrganId, step: OrganStep, alpha: number): void {
   const z = view.bodyZoom;
   const x = view.width / 2;
   const y = view.height / 2;
   const spec = ORGAN_SPECS[organ];
   const edge = CORE_BODY_PLANS[view.body].radius;
-  const grown = getOrganRankRadiusMult(organ, rank);
+  const i = getStepIndex(step);
   ctx.save();
   ctx.globalAlpha *= alpha;
   ctx.fillStyle = "rgba(190, 232, 243, 0.14)";
@@ -119,7 +118,7 @@ function drawWeaponReach(ctx: CanvasRenderingContext2D, view: BodyView, organ: O
   ctx.lineWidth = 2;
   ctx.beginPath();
   if (spec.maulReachPx && spec.maulSlamRadius) {
-    ctx.arc(x + (edge + spec.maulReachPx) * z, y, spec.maulSlamRadius * grown * z, 0, TAU);
+    ctx.arc(x + (edge + spec.maulReachPx) * z, y, spec.maulSlamRadius[i] * z, 0, TAU);
   } else if (organ === "RECOIL_SPITTER") {
     const far = x + (edge + (spec.spitterGlobSpeed! * spec.spitterGlobTicks!) / SIM_CONFIG.tickRate) * z;
     ctx.moveTo(x + edge * z, y - 5 * z);
@@ -131,8 +130,8 @@ function drawWeaponReach(ctx: CanvasRenderingContext2D, view: BodyView, organ: O
     ctx.arc(x, y, (edge + spec.finReachPx!) * z, 0, TAU);
   } else {
     const isSpike = organ === "BONE_SPIKE";
-    const length = spec.radius * 2 * grown + (isSpike ? SIM_CONFIG.spikeThrustReachPx * grown : (spec.jabReachPx ?? SIM_CONFIG.grinderClampReachPx));
-    ctx.ellipse(x + (edge + length / 2) * z, y, (length / 2) * z, (isSpike ? 9 : spec.radius) * grown * z, 0, 0, TAU);
+    const length = spec.radius * 2 + (isSpike ? getSpikeReachPx(step, 1) : (spec.jabReachPx?.[i] ?? SIM_CONFIG.grinderClampReachPx));
+    ctx.ellipse(x + (edge + length / 2) * z, y, (length / 2) * z, (isSpike ? 9 : spec.radius) * z, 0, 0, TAU);
   }
   ctx.fill();
   ctx.stroke();
@@ -289,7 +288,7 @@ function drawOrgan(
       strokeRing(ctx, t.x, t.y, 50 * u, time, time + 5);
       ctx.restore();
     }
-    if (owned) drawGrowth(ctx, t.x, t.y + 56 * u, owned, u, 1);
+    if (owned) drawGrowth(ctx, t.x, t.y + 56 * u, owned.step, u);
     if (born > 0) drawPop(ctx, t.x, t.y, 200 * u, born);
     return;
   }
@@ -297,7 +296,7 @@ function drawOrgan(
   const canBuild = view.canBuild(t);
   const isSolid = t.kind === "organ" && t.isOwned;
   const recipe = getRecipe(hunter, t);
-  const next = isBud ? recipe?.result : owned;
+  const step = (isBud ? recipe?.step : owned?.step) ?? "FORM_1";
   const isDragged = !isBud && view.drag === t.organ;
   const shake = Math.sin(time * 50) * fade(view.refused, t.id, time, 0.4) * 9;
   const x = isDragged ? view.pointer.x : lerp(start.x, t.x, shown) + shake;
@@ -306,7 +305,7 @@ function drawOrgan(
   const dim = isOther ? 0.45 * pulled : hasBuds && !isBud && t.organ !== view.openOrgan ? 0.4 : 1;
   const breath = canBuild || isSolid ? 1 + Math.sin(time * 2.6) * 0.035 : 1;
   const size =
-    (isSolid ? 200 : 165) * lerp(1, 0.86, pulled) * u * (1 + ((next?.rank ?? 1) - 1) * 0.1) * (isFocused ? 1.14 : 1) * breath;
+    (isSolid ? 200 : 165) * lerp(1, 0.86, pulled) * u * (1 + getStepIndex(step) * 0.08) * (isFocused ? 1.14 : 1) * breath;
 
   ctx.save();
   if (isBud) {
@@ -330,7 +329,7 @@ function drawOrgan(
   }
   ctx.save();
   ctx.globalAlpha *= isSolid ? 1 : canBuild ? 0.78 : isFocused ? 0.6 : isBud ? 0.5 : 0.36;
-  ctx.drawImage(getOrganSprite(t.organ, !isSolid, next, time), x - size / 2, y - size / 2, size, size);
+  ctx.drawImage(getOrganSprite(t.organ, !isSolid, step, time), x - size / 2, y - size / 2, size, size);
   ctx.restore();
   if (building > 0) {
     // It fills up from below while you hold
@@ -338,11 +337,11 @@ function drawOrgan(
     ctx.beginPath();
     ctx.rect(x - size, y + size / 2 - size * building, size * 2, size);
     ctx.clip();
-    ctx.drawImage(getOrganSprite(t.organ, false, next, time), x - size / 2, y - size / 2, size, size);
+    ctx.drawImage(getOrganSprite(t.organ, false, step, time), x - size / 2, y - size / 2, size, size);
     ctx.restore();
   }
   if (born > 0) drawPop(ctx, x, y, size, born);
-  if (next) drawGrowth(ctx, x, y + (isSolid ? 52 : 40) * u, next, u, 1);
+  if (isBud || owned) drawGrowth(ctx, x, y + (isSolid ? 52 : 40) * u, step, u);
   if (recipe) {
     ctx.globalAlpha *= isFocused ? 1 : canBuild ? 0.95 : 0.62;
     const r = (isBud ? 68 : lerp(72, 61, pulled)) * u * (isFocused ? 1.12 : 1) * (1 - building * 0.95);
@@ -418,6 +417,16 @@ function sayThing(
   isInspecting: boolean,
   detailsKey: string
 ): void {
+  if (isInspecting) {
+    // Long text has to stay readable on top of a large organ
+    const middle = clamp(x, 190, width - 190);
+    ctx.save();
+    ctx.fillStyle = "rgba(4, 12, 20, 0.78)";
+    ctx.beginPath();
+    ctx.roundRect(middle - 190, y - 22, 380, 34 + wrapText(ctx, words.details, 350).length * 22.4, 18);
+    ctx.fill();
+    ctx.restore();
+  }
   say(ctx, words.name, x, y, { size: 21, weight: 700 });
   if (isInspecting) sayWrapped(ctx, words.details, clamp(x, 190, width - 190), y + 27, 350);
   else {

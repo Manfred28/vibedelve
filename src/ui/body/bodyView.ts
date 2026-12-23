@@ -36,7 +36,6 @@ import { makeModel } from "./bodyArt.ts";
 import { drawBodyView, type BodyHints } from "./bodyDraw.ts";
 import {
   canWear,
-  getGrowth,
   getOwnedReach,
   getRecipe,
   getUnit,
@@ -217,11 +216,8 @@ export class BodyView {
     return (
       this.hasInsideNews() ||
       ALL_ORGAN_IDS.filter((id) => canWear(hunter.body, id)).some((id) => {
-        const owned = hunter.organs[id];
-        return (owned ? getGrowth(hunter, id) : (["CRAFT"] as const)).some((action) => {
-          const recipe = getCraftRecipe(id, owned, action);
-          return recipe !== null && canAfford(hunter.materials, recipe);
-        });
+        const recipe = getCraftRecipe(id, hunter.organs[id]);
+        return recipe !== null && canAfford(hunter.materials, recipe);
       })
     );
   }
@@ -300,7 +296,7 @@ export class BodyView {
     return this.getThings().find((t) => t.id === this.focusId);
   }
 
-  /** Jumps to the nearest thing that way. The buds of an opened organ come first. */
+  /** Jumps to the nearest thing that way. The bud of an opened organ comes first. */
   private moveFocus(dx: number, dy: number): void {
     const things = this.getThings();
     const from = things.find((t) => t.id === this.focusId) ?? { x: this.width / 2, y: this.height / 2 };
@@ -476,9 +472,8 @@ export class BodyView {
     if (!this.canBuild(thing)) return this.refuse(thing);
     this.hold += dt / BUILD_HOLD_SEC;
     if (this.hold < 1) return;
-    const action = thing.kind === "bud" ? thing.action : "CRAFT";
     this.release();
-    this.change((h) => rebindHunter(craftOrgan(h, thing.organ, action)));
+    this.change((h) => rebindHunter(craftOrgan(h, thing.organ)));
     this.focusId = thing.organ;
     this.openOrgan = this.isPulledBack ? null : thing.organ;
     this.born = { id: thing.organ, at: this.time };
@@ -592,7 +587,7 @@ export class BodyView {
     if (!this.drag && !this.isHolding) this.focusOn(this.pick() ?? this.keepOpen());
   }
 
-  /** The way from an organ to its buds must not close them. */
+  /** The way from an organ to its bud must not close it. */
   private keepOpen(): Thing | null {
     if (!this.openOrgan) return null;
     const opened = this.getThings().find((t) => t.kind === "organ" && t.organ === this.openOrgan);

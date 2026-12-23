@@ -17,7 +17,7 @@ Companion to [`ABILITY_DESIGN.md`](ABILITY_DESIGN.md). Boss rules in [`BOSS_DESI
 5. **Something to do between openings.** Holding the button and waiting is not enough.
 6. **Its own rhythm.** The three weapons of a class differ in tempo and in distance.
 7. **No wrong choice.** Every weapon can beat every boss. In skilled hands, clear times within a class stay within about 25% on each boss. A weapon may be the best on one boss, never on all three.
-8. **Ranks change use,** as for abilities.
+8. **A form changes use,** as for abilities. Grown, the small step on Normal, may only add numbers you can feel.
 
 ## Before the split
 
@@ -36,7 +36,7 @@ Kept for comparison, from when every weapon fit both classes. Realistic bot, Har
 
 - The Maul already has a clear tradeoff: slowest or close to it, but by far the most parts and topples of the melee weapons.
 - The Maw is the fastest or tied for it with Bastion everywhere, so it breaks rule 7.
-- The bot takes the Spitter into melee, so it says little about playing it from range. Gear is replayed, so weapon ranks can differ between rows.
+- The bot takes the Spitter into melee, so it says little about playing it from range. Gear is replayed, so weapon steps can differ between rows.
 
 ## The roster
 
@@ -55,19 +55,19 @@ Kept for comparison, from when every weapon fit both classes. Realistic bot, Har
 - **Use:** as today, tap to jab, hold for a thrust. Thrusts at the weak point are where its damage is.
 - **Dash strike:** a dash charges it fully at once, so dash and thrust are one motion.
 - **Tradeoff:** a thrust into the shell is wasted, and so is the dash that loaded it.
-- **Ranks:** R2: longer thrust. R3: a weak-point thrust gives back part of a dash.
+- **Steps:** Grown: the thrust reaches farther. Form II: a full thrust goes about 160px, so the weak point can be reached from outside. Form III: **Chain.** A full thrust into the weak point gives a whole dash back, which loads the next thrust. Any other full thrust ends the chain. After a chained thrust the spike recharges for 1s instead of 0.5s, or the chain is too strong. Flanker's Edge never adds to that dash.
 
 **Recoil Spitter** (Siphon)
 - **Use:** shots push you hard the other way. Shoot to move, not only to hurt. Best at breaking parts.
 - **Dash strike:** the next shot is a close-range scatter that throws you clear again.
 - **Tradeoff:** the lowest burst, so topples are worth less to it. Range is limited to about 420px, and damage falls off over the second half, down to 45%. It cannot sit out a fight at the rim.
-- **Ranks:** R2: shots pierce. R3: twin shot, as today.
+- **Steps:** Form II: larger shots that pierce. Form III: twin shot.
 
 **Razor Fins** (new, Angler)
 - **Use:** blades along your sides. Swimming fast past the boss cuts it; the button flares them for a wider cut. Each cut leaves a mark, up to five.
 - **Dash strike:** dashing past tears all marks open at once.
 - **Tradeoff:** no speed, no damage. You must graze a boss that wants to hit you, and marks fade after 6s without a cut.
-- **Ranks:** R2: marks last longer. R3: a full tear hits the nearest part as well.
+- **Steps:** Form II: marks last longer. Form III: a full tear hits the nearest part as well.
 
 ### Bastion
 
@@ -76,19 +76,19 @@ Kept for comparison, from when every weapon fit both classes. Realistic bot, Har
 - **Riposte:** grabs and crushes, stronger with Pressure.
 - **Tradeoff:** the shortest reach, and few parts broken. Bosses that leave must be followed.
 - **Why it is the starter:** it gives Bastion something to do while it waits for a parry, and teaches jab, parry, crush.
-- **Ranks:** R2: the third jab pulls you along with a retreating boss. R3: Pressure no longer fades.
+- **Steps:** Grown: jabs reach farther. Form II: the third jab pulls you along with a retreating boss, and Pressure no longer fades. Form III: **crush without a parry.** At full Pressure both arms open; keep the button held for 1s and they crush, with 30% of the damage of a perfect riposte and not through armor. A tap still jabs. The guard must be down while the arms open, and stays down for 0.75s after: that is the price, and what keeps standing still from winning.
 
 **Crusher Maul** (crab)
 - **Use:** as today, hold to raise and release to slam. The best at parts, guards and stagger.
 - **Riposte:** a perfect parry raises it fully at once. The slam is yours to aim.
 - **Tradeoff:** no guard from the raise until the end of the swing. A miss leaves you open longer than a hit (0.7s against 0.2s for a full swing), and a light swing frees your arms sooner. Pressing guard during the swing raises it as soon as the arms are free.
-- **Ranks:** R2: wider slam. R3: a full slam during a topple sends out a second shockwave.
+- **Steps:** Form II: wider slam. Form III: wider still, and a full slam during a topple sends out a second shockwave.
 
 **Grinder Maw** (Angler)
 - **Use:** hold to bite on. You are carried along, and the chewing speeds up the longer you hold.
 - **Riposte:** latches on at full speed.
 - **Tradeoff:** no guard while attached. You take the hit or let go and lose the speed. Rally wins the HP back by chewing, so greed can pay.
-- **Ranks:** R2: letting go keeps half the speed for 2s. R3: at full speed, the bite wears down armor for everyone.
+- **Steps:** Form II: letting go keeps half the speed for 2s. Form III: at full speed, the bite wears down armor for everyone and heals you a little.
 
 ## First tuning
 

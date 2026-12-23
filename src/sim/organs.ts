@@ -1,5 +1,5 @@
 import { getNearestHull } from "./ropeLine.ts";
-import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG, getOrganRankRadiusMult } from "../config.ts";
+import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import {
   applyForceAtWorldPoint,
   applyImpulseAtWorldPoint,
@@ -11,8 +11,8 @@ import {
   wrapAngleRad,
 } from "./physics.ts";
 import { getVoltaicMaxCharge, type InterruptResult } from "./abilityEffects.ts";
-import { refundDash } from "./skillEffects.ts";
-import { getBreakerMult, getEffectiveOrganPowerMult, hasApexTrait } from "./organPower.ts";
+import { chainDash } from "./skillEffects.ts";
+import { getStepIndex, getStepPower, hasStep } from "./organSteps.ts";
 import type {
   BossBreakableState,
   BossRuntimeState,
@@ -23,8 +23,8 @@ import type {
   CreatureBlueprint,
   CreatureEntity,
   MountedOrganState,
+  OrganStep,
   OrganId,
-  OrganRank,
   ProjectileKind,
   SimEventCueKind,
 } from "./types.ts";
@@ -86,7 +86,11 @@ export interface OrganHookContext {
   interruptBoss(boss: CreatureEntity, by: CreatureEntity, extraReelTicks: number): InterruptResult;
   /** False when nothing is close enough. */
   plantBlister(owner: CreatureEntity, organ: MountedOrganState): boolean;
+  /** Bursts the oldest one this hunter has planted. False when there is none. */
   burstBlister(owner: CreatureEntity): boolean;
+  countBlisters(owner: CreatureEntity): number;
+  /** The Maw's bite heals, at most every few seconds. */
+  healFromBite(owner: CreatureEntity): void;
   /** False when nothing is in range. */
   dischargeVoltaic(owner: CreatureEntity, organ: MountedOrganState): boolean;
   /** Lets go of an attached grapple. Returns false if there was none. */
@@ -171,22 +175,12 @@ export function computeBlueprintPhysicsPreview(blueprint: CreatureBlueprint): {
 
 const CORE_PART: ContactPartRef = { kind: "CORE", organIndex: null, organId: null };
 
-function byRank(rank: OrganRank | undefined, values: readonly [number, number, number]): number {
-  return values[(rank ?? 1) - 1];
-}
-
 export function organDamageMult(creature: CreatureEntity, organ: MountedOrganState): number {
-  const { rank, ilvl, isApex } = organ.node;
-  return getEffectiveOrganPowerMult(rank, ilvl, isApex) * (creature.damageMult ?? 1);
+  return getStepPower(organ.node.step) * (creature.damageMult ?? 1);
 }
 
 export function organStaggerMult(creature: CreatureEntity, organ: MountedOrganState): number {
-  const { rank, ilvl, isApex } = organ.node;
-  return (
-    getEffectiveOrganPowerMult(rank, ilvl, isApex) *
-    getBreakerMult(organ.node) *
-    (creature.staggerMult ?? 1)
-  );
+  return getStepPower(organ.node.step) * (creature.staggerMult ?? 1);
 }
 
 /** Where a Crusher Maul lands. Also drawn on the floor while it charges. */
@@ -200,18 +194,12 @@ export function getMaulSlamArea(
   return {
     x: creature.x + Math.cos(aimAngle) * reach,
     y: creature.y + Math.sin(aimAngle) * reach,
-    radius: spec.maulSlamRadius! * getOrganRankRadiusMult("CRUSHER_MAUL", organ.node.rank),
+    radius: spec.maulSlamRadius![getStepIndex(organ.node.step)],
   };
 }
 
-export function scaleOrganCooldown(
-  creature: CreatureEntity,
-  organ: MountedOrganState,
-  baseTicks: number,
-  minTicks = 5
-): number {
-  const apexMult = hasApexTrait(organ.node, "SIEGE_SIPHON") ? SIM_CONFIG.apexCooldownMult : 1;
-  return Math.max(minTicks, Math.round(baseTicks * (creature.organCooldownMult ?? 1) * apexMult));
+export function scaleOrganCooldown(creature: CreatureEntity, baseTicks: number): number {
+  return Math.max(5, Math.round(baseTicks * (creature.organCooldownMult ?? 1)));
 }
 
 /** Cadence shortens the wind-up of a charged weapon like any cooldown. */
@@ -220,7 +208,7 @@ function getWeaponChargeTicks(creature: CreatureEntity, baseTicks: number): numb
 }
 
 function startCooldown(creature: CreatureEntity, organ: MountedOrganState, baseTicks: number): void {
-  organ.cooldownTicks = scaleOrganCooldown(creature, organ, baseTicks);
+  organ.cooldownTicks = scaleOrganCooldown(creature, baseTicks);
   organ.maxCooldownTicks = organ.cooldownTicks;
 }
 
@@ -242,7 +230,10 @@ export function findFacingPart(
   return bestPart;
 }
 
-/** First enemy surface within reach of a weapon, along the way it faces. Boss parts come first. */
+/**
+ * First enemy surface within reach of a weapon, along the way it faces. Boss parts come before the body,
+ * except those on its far side: a long weapon does not go through it.
+ */
 export function findWeaponTarget(
   ctx: OrganHookContext,
   creature: CreatureEntity,
@@ -252,24 +243,25 @@ export function findWeaponTarget(
   const dirX = Math.cos(organ.worldAngle);
   const dirY = Math.sin(organ.worldAngle);
   const reach = organ.radius + reachPx;
+  const alongTo = (cx: number, cy: number): number => (cx - organ.worldX) * dirX + (cy - organ.worldY) * dirY;
   const touch = (cx: number, cy: number, radius: number): { x: number; y: number } | null => {
-    const along = Math.max(
-      0,
-      Math.min(reach, (cx - organ.worldX) * dirX + (cy - organ.worldY) * dirY)
-    );
-    const x = organ.worldX + dirX * along;
-    const y = organ.worldY + dirY * along;
-    return Math.hypot(cx - x, cy - y) <= radius + 4 ? { x, y } : null;
+    const middle = alongTo(cx, cy);
+    const aside = (cx - organ.worldX) * dirY - (cy - organ.worldY) * dirX;
+    const half = Math.sqrt(Math.max(0, (radius + 4) ** 2 - aside * aside));
+    if (Math.abs(aside) > radius + 4 || middle + half < 0 || middle - half > reach) return null;
+    const along = Math.max(0, middle - half);
+    return { x: organ.worldX + dirX * along, y: organ.worldY + dirY * along };
   };
   for (const target of ctx.creatures) {
     if (!target.alive || target.isPlayer || target.id === creature.id) continue;
+    const hit = touch(target.x, target.y, target.coreRadius);
     if (target.isBoss) {
       for (const part of ctx.bossBreakables) {
-        const hit = part.broken ? null : touch(part.worldX, part.worldY, part.radius);
-        if (hit) return { target, ...hit };
+        if (part.broken || (hit && alongTo(part.worldX, part.worldY) > alongTo(target.x, target.y))) continue;
+        const partHit = touch(part.worldX, part.worldY, part.radius);
+        if (partHit) return { target, ...partHit };
       }
     }
-    const hit = touch(target.x, target.y, target.coreRadius);
     if (hit) return { target, ...hit };
     if (!target.isBoss || !ctx.boss?.rope) continue;
     // Along the reach of the weapon, the first place where the body is
@@ -344,6 +336,13 @@ function blastAround(
   }
 }
 
+/** How far a thrust goes past the organ's own radius. */
+export function getSpikeReachPx(step: OrganStep | undefined, power: number): number {
+  const i = getStepIndex(step);
+  const jab = SIM_CONFIG.spikeJabReachPx[i];
+  return jab + (SIM_CONFIG.spikeFullReachPx[i] - jab) * power;
+}
+
 function strikeWithSpike(
   ctx: OrganHookContext,
   self: CreatureEntity,
@@ -373,8 +372,11 @@ function strikeWithSpike(
   const dashStrike = takeDashStrikeStagger(self);
   const stagger = spec.spikeStaggerBase! * (1 + spinBonus * 0.8) + dashStrike;
 
-  startCooldown(self, organ, SIM_CONFIG.spikeContactCooldownTicks - (organ.node.rank === 3 ? 2 : 0));
+  startCooldown(self, organ, SIM_CONFIG.spikeContactCooldownTicks);
   organ.flashTicks = 10;
+  const canChain = isFullThrust && hasStep(organ.node, "FORM_3");
+  // A chain gives the whole dash: Flanker's Edge does not add to it
+  if (canChain) self.skillState.flankRefundCooldown = Math.max(1, self.skillState.flankRefundCooldown);
   ctx.applyDamage(
     other,
     rawDamage * organDamageMult(self, organ),
@@ -386,7 +388,15 @@ function strikeWithSpike(
     "BONE_SPIKE",
     stagger * organStaggerMult(self, organ)
   );
-  if (isFullThrust && organ.node.rank === 3 && ctx.wasWeakPoint()) refundDash(self, SIM_CONFIG.spikeDashRefundFrac);
+  if (canChain && ctx.wasWeakPoint()) {
+    chainDash(self);
+    organ.comboStep = (organ.comboStep ?? 0) + 1;
+    organ.actionTicks = scaleOrganCooldown(self, SIM_CONFIG.spikeChainCooldownTicks);
+    organ.fadeTicks = SIM_CONFIG.spikeChainTicks;
+    ctx.emitCue("SKILL_PROC", self.x, self.y, 0.9, self.coreRadius + 26, "#a5f3fc", organ.comboStep > 1 ? `CHAIN ${organ.comboStep}` : "CHAIN", self.id, self.id, "BONE_SPIKE");
+  } else if (canChain) {
+    organ.comboStep = 0;
+  }
 
   if (dashStrike > 0 || strikeSpeed >= SIM_CONFIG.whipTrailSpeedThreshold) {
     ctx.requestHitStop(SIM_CONFIG.spikeHitStopTicks);
@@ -481,7 +491,7 @@ function slamMaul(
   organ.actionTicks = Math.round((landed ? SIM_CONFIG.maulSwingTicks : SIM_CONFIG.maulMissTicks) * Math.max(0.35, slam.power));
   if (!landed) return;
   if (slam.power > 0.7) ctx.requestHitStop(SIM_CONFIG.blisterHitStopTicks);
-  if (!wasToppled || slam.power < 1 || organ.node.rank !== 3) return;
+  if (!wasToppled || slam.power < 1 || !hasStep(organ.node, "FORM_3")) return;
   const wide = radius * SIM_CONFIG.maulEchoRadiusMult;
   ctx.emitCue("MAUL_SLAM", x, y, 1.5, wide, "#fed7aa", "SHOCKWAVE!", creature.id, undefined, "CRUSHER_MAUL");
   hitAround(wide, SIM_CONFIG.maulEchoDamageMult);
@@ -524,6 +534,19 @@ function counterHit(
   );
 }
 
+/** The Gauntlet's crush spends all Pressure. Only a parry opens the shell for it. */
+function crushWithGauntlet(ctx: OrganHookContext, self: CreatureEntity, organ: MountedOrganState, target: CreatureEntity, powerMult: number, isRiposte: boolean): void {
+  const pressure = (organ.charge ?? 0) / 100;
+  organ.windUpTicks = 0;
+  counterHit(ctx, self, organ, target, {
+    damage: SIM_CONFIG.counterGauntletDamage * (1 + SIM_CONFIG.counterGauntletPressureMult * pressure) * powerMult,
+    stagger: 14 * pressure,
+    armorPierceFrac: isRiposte ? SIM_CONFIG.counterGauntletArmorPierceFrac : 0,
+    label: pressure >= 1 ? "FULL CRUSH!" : "CRUSH!",
+    color: ORGAN_SPECS.PINCER_GAUNTLET.accentColor,
+  });
+}
+
 /**
  * Charges a Piercing Lunge while its button is held and launches it on release.
  * Shared with the guest predictor. Returns true on the tick it launches.
@@ -549,7 +572,7 @@ export function stepPiercingLunge(
   const power = creature.lungeChargeTicks / spec.lungeChargeTicks!;
   const distance =
     (spec.lungeMinDistancePx! + (spec.lungeMaxDistancePx! - spec.lungeMinDistancePx!) * power) *
-    byRank(organ.node.rank, [1, 1.12, 1.24]);
+    SIM_CONFIG.lungeDistanceMult[getStepIndex(organ.node.step)];
   creature.lungeChargeTicks = 0;
   if (!launchPiercingLunge(creature, input, power, distance, enemies)) return false;
   startCooldown(creature, organ, spec.cooldownTicks);
@@ -581,13 +604,9 @@ export function getLungeHit(
 export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
   JET_FLAGELLA: {
     id: "JET_FLAGELLA",
-    onSubstepForce(creature, organ, input) {
+    onSubstepForce(creature, _organ, input) {
       if (creature.dashActiveTicks > 0) return;
-      const thrust =
-        ORGAN_SPECS.JET_FLAGELLA.continuousThrust! *
-        byRank(organ.node.rank, [1, 1.15, 1.3]) *
-        (organ.node.isApex ? 1.12 : 1) *
-        getCreatureThrustMultiplier(creature);
+      const thrust = ORGAN_SPECS.JET_FLAGELLA.continuousThrust! * getCreatureThrustMultiplier(creature);
 
       if (input.scheme === "TANK") {
         if (input.throttle > 0.05) {
@@ -656,9 +675,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         radius: 8,
         damage: 6 * organDamageMult(creature, organ),
         knockback: 0,
-        ticksRemaining: Math.round(
-          spec.grappleRangeTicks! * byRank(organ.node.rank, [1, 1.2, 1.4])
-        ),
+        ticksRemaining: Math.round(spec.grappleRangeTicks! * SIM_CONFIG.grappleRangeMult[getStepIndex(organ.node.step)]),
       });
       startCooldown(creature, organ, spec.cooldownTicks);
       organ.flashTicks = 10;
@@ -680,6 +697,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
   BONE_SPIKE: {
     id: "BONE_SPIKE",
     onTickActive(ctx, creature, organ, trigger) {
+      if (organ.fadeTicks && --organ.fadeTicks <= 0) organ.comboStep = 0;
       if (trigger.held) {
         // A dash loads the thrust at once, so that the two are one motion
         if (creature.dashStrikeTicks > 0) organ.charge = 100;
@@ -687,11 +705,12 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         organ.charge = Math.min(100, (organ.charge ?? 0) + 100 / getWeaponChargeTicks(creature, SIM_CONFIG.spikeChargeTicks));
         return;
       }
-      if (!organ.charge) return;
+      // Let go early, it waits until the last thrust is over
+      if (!organ.charge || organ.actionTicks > 0) return;
       // The thrust makes its own speed: a jab when tapped, a full charge hits like a dash
       const power = organ.charge / 100;
       organ.charge = 0;
-      organ.actionTicks = scaleOrganCooldown(creature, organ, SIM_CONFIG.spikeThrustCooldownTicks);
+      organ.actionTicks = scaleOrganCooldown(creature, SIM_CONFIG.spikeThrustCooldownTicks);
       const thrustSpeed =
         SIM_CONFIG.spikeThrustMinSpeed +
         (SIM_CONFIG.spikeThrustMaxSpeed - SIM_CONFIG.spikeThrustMinSpeed) * power;
@@ -703,13 +722,11 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         creature.x,
         creature.y
       );
-      const hit = findWeaponTarget(
-        ctx,
-        creature,
-        organ,
-        SIM_CONFIG.spikeThrustReachPx + SIM_CONFIG.spikeThrustChargeReachPx * power
-      );
-      if (!hit) return;
+      const hit = findWeaponTarget(ctx, creature, organ, getSpikeReachPx(organ.node.step, power));
+      if (!hit) {
+        if (power >= 1) organ.comboStep = 0;
+        return;
+      }
       strikeWithSpike(
         ctx,
         creature,
@@ -734,20 +751,38 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
   PINCER_GAUNTLET: {
     id: "PINCER_GAUNTLET",
     onTickActive(ctx, creature, organ, trigger) {
-      const rank = organ.node.rank ?? 1;
-      if (organ.charge && rank < 3 && --organ.fadeTicks! <= 0) organ.charge = 0;
-      if (organ.actionTicks === 0) organ.comboStep = 0;
-      if (!trigger.held || organ.cooldownTicks > 0) return;
-
       const spec = ORGAN_SPECS.PINCER_GAUNTLET;
+      const staysOnIt = hasStep(organ.node, "FORM_2");
+      const jabReach = spec.jabReachPx![getStepIndex(organ.node.step)];
+      if (organ.charge && !staysOnIt && --organ.fadeTicks! <= 0) organ.charge = 0;
+      if (organ.actionTicks === 0) organ.comboStep = 0;
+
+      // At full Pressure a held button opens the arms for a crush. A tap still jabs. A raised guard closes them.
+      const canCrush = hasStep(organ.node, "FORM_3") && (organ.charge ?? 0) >= 100 && creature.guardTicks === 0;
+      const wasTap = trigger.released && (organ.windUpTicks ?? 0) > 0 && organ.windUpTicks! < SIM_CONFIG.crushHoldTicks;
+      organ.windUpTicks = canCrush && trigger.held && !trigger.pressed ? Math.min(SIM_CONFIG.crushHoldTicks, (organ.windUpTicks ?? 0) + 1) : 0;
+      if (organ.windUpTicks > 0) {
+        if (organ.windUpTicks < SIM_CONFIG.crushHoldTicks) return;
+        const caught = findWeaponTarget(ctx, creature, organ, jabReach + SIM_CONFIG.jabPullReachPx);
+        if (!caught) return;
+        pullToward(ctx, creature, organ, caught);
+        crushWithGauntlet(ctx, creature, organ, caught.target, SIM_CONFIG.crushNoParryMult, false);
+        creature.guardLockoutTicks = SIM_CONFIG.crushGuardLockTicks;
+        startCooldown(creature, organ, SIM_CONFIG.jabCooldownTicks[2]);
+        organ.windUpTicks = 0;
+        ctx.requestHitStop(SIM_CONFIG.riposteHitStopTicks);
+        return;
+      }
+      if ((!trigger.held && !wasTap) || organ.cooldownTicks > 0) return;
+
       const step = organ.comboStep ?? 0;
       const isLast = step === 2;
       startCooldown(creature, organ, SIM_CONFIG.jabCooldownTicks[step]);
       organ.actionTicks = organ.cooldownTicks + SIM_CONFIG.jabComboTicks;
       organ.comboStep = (step + 1) % 3;
       organ.flashTicks = isLast ? 12 : 8;
-      const pullReach = isLast && rank >= 2 ? SIM_CONFIG.jabPullReachPx : 0;
-      const hit = findWeaponTarget(ctx, creature, organ, spec.jabReachPx! + pullReach);
+      const pullReach = isLast && staysOnIt ? SIM_CONFIG.jabPullReachPx : 0;
+      const hit = findWeaponTarget(ctx, creature, organ, jabReach + pullReach);
       if (!hit) return;
       if (pullReach > 0) pullToward(ctx, creature, organ, hit);
       const isGuarding = creature.guardTicks > 0;
@@ -771,14 +806,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
       ctx.emitCue("GAUNTLET_JAB", hit.x, hit.y, isLast ? 1.1 : 0.7, undefined, spec.accentColor, undefined, creature.id, hit.target.id, "PINCER_GAUNTLET");
     },
     onRiposte(ctx, self, organ, attacker, powerMult) {
-      const pressure = (organ.charge ?? 0) / 100;
-      counterHit(ctx, self, organ, attacker, {
-        damage: SIM_CONFIG.counterGauntletDamage * (1 + SIM_CONFIG.counterGauntletPressureMult * pressure) * powerMult,
-        stagger: 14 * pressure,
-        armorPierceFrac: SIM_CONFIG.counterGauntletArmorPierceFrac,
-        label: pressure >= 1 ? "FULL CRUSH!" : "CRUSH!",
-        color: ORGAN_SPECS.PINCER_GAUNTLET.accentColor,
-      });
+      crushWithGauntlet(ctx, self, organ, attacker, powerMult, true);
     },
   },
 
@@ -786,8 +814,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
     id: "RAZOR_FINS",
     onTickActive(ctx, creature, organ, trigger) {
       const spec = ORGAN_SPECS.RAZOR_FINS;
-      const rank = organ.node.rank ?? 1;
-      const fadeFrom = byRank(rank, SIM_CONFIG.finCutFadeTicks);
+      const fadeFrom = SIM_CONFIG.finCutFadeTicks[getStepIndex(organ.node.step)];
       if (organ.fadeTicks && --organ.fadeTicks <= 0) organ.charge = 0;
       if (trigger.held && organ.cooldownTicks === 0) {
         startCooldown(creature, organ, spec.cooldownTicks);
@@ -819,7 +846,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         organ.flashTicks = 16;
         const damage = spec.finTearDamagePerCut! * cuts;
         strike(damage, (SIM_CONFIG.finTearStagger * cuts) / SIM_CONFIG.finMaxCuts, hit.x, hit.y);
-        const part = isFull && rank === 3 ? nearestPart(ctx, hit.x, hit.y, Infinity) : null;
+        const part = isFull && hasStep(organ.node, "FORM_3") ? nearestPart(ctx, hit.x, hit.y, Infinity) : null;
         if (part) strike(damage * SIM_CONFIG.finTearPartFrac, 0, part.worldX, part.worldY);
         ctx.requestHitStop(isFull ? 4 : 2);
         ctx.emitCue("FIN_TEAR", hit.x, hit.y, 0.7 + cuts * 0.14, 30 + cuts * 14, spec.accentColor, isFull ? "TORN OPEN!" : undefined, creature.id, hit.target.id, "RAZOR_FINS");
@@ -846,12 +873,11 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
     id: "GRINDER_MAW",
     onTickActive(ctx, creature, organ, trigger) {
       const spec = ORGAN_SPECS.GRINDER_MAW;
-      const rank = organ.node.rank ?? 1;
       if (organ.fadeTicks && --organ.fadeTicks <= 0) organ.charge = 0;
       if (trigger.released && organ.charge) {
         // A riposte that latched on leaves a moment to grab hold
         if (!organ.fadeTicks) {
-          organ.charge = rank >= 2 ? organ.charge * SIM_CONFIG.grinderKeepFrac : 0;
+          organ.charge = hasStep(organ.node, "FORM_2") ? organ.charge * SIM_CONFIG.grinderKeepFrac : 0;
           organ.fadeTicks = SIM_CONFIG.grinderKeepTicks;
         }
         return;
@@ -878,7 +904,10 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
       const speed = organ.charge / 100;
       startCooldown(creature, organ, SIM_CONFIG.grinderSlowTicks + (SIM_CONFIG.grinderFastTicks - SIM_CONFIG.grinderSlowTicks) * speed);
       organ.flashTicks = 8;
-      if (rank === 3 && speed >= 1 && hit.target.isBoss && ctx.boss) ctx.boss.armorWornTicks = SIM_CONFIG.grinderWornTicks;
+      if (speed >= 1 && hasStep(organ.node, "FORM_3")) {
+        if (hit.target.isBoss && ctx.boss) ctx.boss.armorWornTicks = SIM_CONFIG.grinderWornTicks;
+        ctx.healFromBite(creature);
+      }
       ctx.applyDamage(
         hit.target,
         spec.grinderDamagePerHit! *
@@ -959,15 +988,16 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
       const isScatter = creature.dashStrikeTicks > 0;
       if (isScatter ? creature.dashActiveTicks > 0 : organ.cooldownTicks > 0) return;
       const spec = ORGAN_SPECS.RECOIL_SPITTER;
-      const rank = organ.node.rank ?? 1;
+      const pierces = hasStep(organ.node, "FORM_2");
+      const isTwin = hasStep(organ.node, "FORM_3");
       const aim = getAimAngle(creature, organ.worldX, organ.worldY, input);
       const pellets = SIM_CONFIG.spitterScatterPellets;
       const offsets = isScatter
         ? Array.from({ length: pellets }, (_, i) => (i / (pellets - 1) - 0.5) * SIM_CONFIG.spitterScatterSpreadRad)
-        : rank === 3
+        : isTwin
           ? [-0.115, 0.115]
           : [0];
-      const damageMult = isScatter ? SIM_CONFIG.spitterScatterDamageMult : rank === 3 ? 0.68 : 1;
+      const damageMult = isScatter ? SIM_CONFIG.spitterScatterDamageMult : isTwin ? 0.68 : 1;
       const flight = isScatter ? SIM_CONFIG.spitterScatterTicks : spec.spitterGlobTicks!;
       if (isScatter) creature.dashStrikeTicks = 0;
 
@@ -982,11 +1012,11 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
           y: organ.worldY + sy * (organ.radius + 8),
           vx: creature.vx * 0.25 + sx * spec.spitterGlobSpeed!,
           vy: creature.vy * 0.25 + sy * spec.spitterGlobSpeed!,
-          radius: spec.spitterGlobRadius! * (rank >= 2 ? 1.2 : 1),
+          radius: spec.spitterGlobRadius! * (pierces ? 1.2 : 1),
           damage: spec.spitterGlobDamage! * organDamageMult(creature, organ) * damageMult,
           knockback: spec.spitterGlobKnockback!,
           ticksRemaining: flight,
-          pierceRemaining: rank >= 2 ? 1 : undefined,
+          pierceRemaining: pierces ? 1 : undefined,
           falloff: isScatter
             ? undefined
             : { fromTicks: Math.round(flight * (1 - SIM_CONFIG.spitterFullDamageFrac)), farDamageMult: SIM_CONFIG.spitterFarDamageMult },
@@ -1020,8 +1050,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
     onTickActive(ctx, creature, organ, trigger) {
       if (!trigger.held || organ.cooldownTicks > 0) return;
       const spec = ORGAN_SPECS.BUMPER_SAC;
-      const rank = organ.node.rank ?? 1;
-      const radius = spec.bumperBlastRadius!;
+      const radius = spec.bumperBlastRadius![getStepIndex(organ.node.step)];
       const isInReach = (c: CreatureEntity): boolean => {
         const hull = getNearestHull(c, ctx.boss?.rope, organ.worldX, organ.worldY);
         return c.alive && !c.isPlayer && Math.hypot(hull.x - organ.worldX, hull.y - organ.worldY) - hull.radius <= radius;
@@ -1042,8 +1071,8 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
       }
       ctx.emitCue("BUMPER_BLAST", organ.worldX, organ.worldY, 1.0, radius, spec.accentColor, undefined, creature.id, undefined, "BUMPER_SAC");
       const boss = caught.find((c) => c.isBoss && c.alive);
-      const result = boss && ctx.interruptBoss(boss, creature, rank >= 2 ? SIM_CONFIG.interruptReelRankTicks : 0);
-      if (result === "CLUTCH" && rank === 3) {
+      const result = boss && ctx.interruptBoss(boss, creature, hasStep(organ.node, "FORM_2") ? SIM_CONFIG.interruptReelExtraTicks : 0);
+      if (result === "CLUTCH" && hasStep(organ.node, "FORM_3")) {
         organ.cooldownTicks = Math.max(1, organ.cooldownTicks - SIM_CONFIG.bumperClutchRefundTicks);
       }
     },
@@ -1052,9 +1081,18 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
   VOLATILE_BLISTER: {
     id: "VOLATILE_BLISTER",
     onTickActive(ctx, creature, organ, trigger) {
-      if (trigger.pressed && (organ.node.rank ?? 1) >= 2 && ctx.burstBlister(creature)) return;
+      const planted = ctx.countBlisters(creature);
+      if (planted === 0) organ.comboStep = 0;
+      if (planted > 0 && hasStep(organ.node, "FORM_2")) {
+        if (!trigger.pressed) return;
+        // Form II: the second sac first, if there is something to put it on. Then every press bursts one.
+        if (organ.comboStep && ctx.plantBlister(creature, organ)) organ.comboStep = 0;
+        else ctx.burstBlister(creature);
+        return;
+      }
       if (!trigger.held || organ.cooldownTicks > 0) return;
       if (!ctx.plantBlister(creature, organ)) return;
+      organ.comboStep = organ.node.step === "FORM_2" ? 1 : 0;
       startCooldown(creature, organ, ORGAN_SPECS.VOLATILE_BLISTER.cooldownTicks);
       organ.flashTicks = 12;
     },
@@ -1066,7 +1104,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
       const isMoving = Math.hypot(creature.vx, creature.vy) > SIM_CONFIG.voltaicMovingSpeed;
       if (isMoving) {
         const before = organ.charge ?? 0;
-        organ.charge = Math.min(getVoltaicMaxCharge(organ), before + 100 / scaleOrganCooldown(creature, organ, SIM_CONFIG.voltaicChargeTicks));
+        organ.charge = Math.min(getVoltaicMaxCharge(organ), before + 100 / scaleOrganCooldown(creature, SIM_CONFIG.voltaicChargeTicks));
         if (Math.floor(organ.charge / 100) > Math.floor(before / 100)) organ.readyPulseTicks = 20;
       }
       if (!trigger.held || organ.cooldownTicks > 0 || (organ.charge ?? 0) < 100) return;
@@ -1079,7 +1117,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
     onTickActive(ctx, creature, organ, trigger) {
       if (!trigger.held || organ.cooldownTicks > 0) return;
       const spec = ORGAN_SPECS.INK_CLOAK;
-      creature.cloakTicks = spec.cloakTicks!;
+      creature.cloakTicks = spec.cloakTicks![getStepIndex(organ.node.step)];
       startCooldown(creature, organ, spec.cooldownTicks);
       organ.flashTicks = 12;
       ctx.emitCue(

@@ -1,6 +1,6 @@
 /** Contract checks for materials, crafting, Essence, skill selection and save migration. */
 import { isDeepStrictEqual } from "node:util";
-import { ALL_ORGAN_IDS, APEX_TRAITS, CLASS_STATS, CORE_BODY_PLANS, ECONOMY_CONFIG, ESSENCE_STATS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
+import { ALL_ORGAN_IDS, CLASS_STATS, CORE_BODY_PLANS, ECONOMY_CONFIG, ESSENCE_STATS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { BOSS_SPECS, REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import {
   addEssence,
@@ -18,13 +18,12 @@ import {
   getStatLevel,
   rollHuntRewards,
   takeBackStat,
-  type CraftAction,
 } from "../sim/economy.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
 import { getGuardParams } from "../sim/guard.ts";
 import { buildLoadoutBlueprint, createStarterBlueprint, isMadeFor } from "../sim/loadout.ts";
-import { ALL_MATERIAL_IDS, MATERIAL_SPECS, getPartMaterial, getShardOf, materialKey } from "../sim/materials.ts";
-import { getEffectiveOrganPowerMult } from "../sim/organPower.ts";
+import { ORGAN_STEPS } from "../sim/organSteps.ts";
+import { ALL_MATERIAL_IDS, MATERIAL_SPECS, getPartMaterial, getShardOf, materialKey, type HuntBossId } from "../sim/materials.ts";
 import { createCreatureEntity } from "../sim/physics.ts";
 import {
   CURRENT_PROFILE_SCHEMA_VERSION,
@@ -39,10 +38,11 @@ import {
   createDefaultProfile,
   isHuntUnlocked,
   migratePlayerProfile,
+  rebindHunter,
   sanitizePeerModifiers,
 } from "../sim/progression.ts";
 import { SKILL_NODES, SKILL_ROWS, countUnspentSkills, getActiveSkills, getSkillRow, selectSkillNode, toggleSkillMod } from "../sim/skills.ts";
-import type { CoreBodyPlanId, CreatureBlueprint, EssenceStatId, HuntResult, HunterProfile, MaterialId, OrganId, OwnedOrgan, PlayerProfile } from "../sim/types.ts";
+import type { CoreBodyPlanId, EssenceStatId, HuntResult, HunterProfile, MaterialId, MaterialTier, OrganId, OrganStep, OwnedOrgan, PlayerProfile } from "../sim/types.ts";
 import { getGearProfile, getSpentEssence, takeBackAll } from "./gearProfiles.ts";
 import { assert, createRangedTestCreature, makeInput, runCheck } from "./harness.ts";
 
@@ -66,7 +66,7 @@ function rollCrab(over: Partial<Parameters<typeof rollHuntRewards>[0]> = {}): Hu
 
 function checkMaterials(): void {
   for (const bossId of REAL_BOSS_IDS) {
-    const hunt = bossId as keyof typeof APEX_TRAITS;
+    const hunt = bossId as HuntBossId;
     assert(getShardOf(hunt), `${bossId} has no shard`);
     for (const part of BOSS_SPECS[bossId].breakables) {
       for (const kind of ["PART", "RARE"] as const) {
@@ -130,7 +130,7 @@ function checkSeparateHunters(): void {
       bossId: "SIEGE_SIPHON", difficulty: "NORMAL", prizeId: "x", gains: kill.materials, isOwnDraw: true,
     });
     const picked = selectSkillNode(buyLevel(fed, "power"), "CARAPACE_TYRANT", getSkillRow(h.body, "CARAPACE_TYRANT")[0].id);
-    return craftOrgan(picked, "BUMPER_SAC", "CRAFT");
+    return craftOrgan(picked, "BUMPER_SAC");
   };
   for (const [mine, other] of [["LANCER", "BASTION"], ["BASTION", "LANCER"]] as const) {
     const played = changeHunter(start, mine, progress);
@@ -143,10 +143,18 @@ function checkSeparateHunters(): void {
     assert(played.hunters[other] === start.hunters[other], `${other} must not change when ${mine} hunts`);
     const foreign = ALL_ORGAN_IDS.filter((id) => !isMadeFor(mine, id));
     const rich = hunterWith({ materials: Object.fromEntries(ALL_MATERIAL_IDS.map((id) => [materialKey(id, 1), 99])) }, mine);
-    assert(foreign.length > 0 && foreign.every((id) => craftOrgan(rich, id, "CRAFT") === rich), `${mine} must not build what it cannot wear`);
+    assert(foreign.length > 0 && foreign.every((id) => craftOrgan(rich, id) === rich), `${mine} must not build what it cannot wear`);
     assert(Object.keys(fresh.organs).every((id) => isMadeFor(mine, id as OrganId)), `${mine} starts with an organ it cannot wear`);
   }
 }
+
+/** The agreed prices, written out: "Agreed" in docs/UPGRADE_DESIGN.md. */
+const STEP_PRICES: ReadonlyArray<{ step: OrganStep; tier: MaterialTier; parts: number; shards: number; rares: number }> = [
+  { step: "FORM_1", tier: 1, parts: 3, shards: 5, rares: 0 },
+  { step: "GROWN", tier: 1, parts: 0, shards: 5, rares: 0 },
+  { step: "FORM_2", tier: 2, parts: 3, shards: 5, rares: 0 },
+  { step: "FORM_3", tier: 3, parts: 3, shards: 5, rares: 1 },
+];
 
 /** Every recipe must be payable from bosses met no later than the organ's own. */
 function checkRecipes(): void {
@@ -160,23 +168,17 @@ function checkRecipes(): void {
       assert(MATERIAL_SPECS[part].kind === "PART", `${id}: ${part} is not a part material`);
       assert(order(part) <= REAL_BOSS_IDS.indexOf(sourceBoss), `${id} needs ${part} from a later boss`);
     }
-    const seen: string[] = [];
     let owned: OwnedOrgan | undefined;
-    for (const action of ["CRAFT", "RANK", "RANK", "LEVEL", "LEVEL", "APEX"] as CraftAction[]) {
-      const recipe = getCraftRecipe(id, owned, action);
-      assert(recipe && recipe.costs.length > 0, `${id}: no ${action} recipe`);
-      const parts = recipe!.costs.filter((c) => MATERIAL_SPECS[c.id].kind === "PART");
-      if (action === "RANK") seen.push(String(parts.reduce((n, c) => n + c.count, 0)));
-      assert(
-        getEffectiveOrganPowerMult(recipe!.result.rank, recipe!.result.ilvl, recipe!.result.isApex) >
-          (owned ? getEffectiveOrganPowerMult(owned.rank, owned.ilvl, owned.isApex) : 0),
-        `${id}: ${action} must make it stronger`
-      );
-      owned = recipe!.result;
+    for (const { step, tier, parts, shards, rares } of STEP_PRICES) {
+      const recipe = getCraftRecipe(id, owned)!;
+      const count = (kind: "PART" | "SHARD" | "RARE") =>
+        recipe.costs.filter((c) => MATERIAL_SPECS[c.id].kind === kind).reduce((n, c) => n + c.count, 0);
+      assert(recipe.step === step && recipe.minTier === tier, `${id}: after ${owned?.step ?? "nothing"} comes ${step}, from tier ${tier}`);
+      assert(count("PART") === parts && count("SHARD") === shards && count("RARE") === rares, `${id}: the price of ${step} is wrong`);
+      assert(recipe.costs.every((c) => MATERIAL_SPECS[c.id].kind !== "SHARD" || c.id === getShardOf(sourceBoss as HuntBossId)), `${id}: shards must come from its own boss`);
+      owned = { step: recipe.step };
     }
-    assert(seen.join() === "5,8", `${id}: rank costs are ${seen}`);
-    assert(!getCraftRecipe(id, owned, "RANK") && !getCraftRecipe(id, owned, "LEVEL") && !getCraftRecipe(id, owned, "APEX"), `${id}: a finished organ has no upgrades`);
-    assert(!getCraftRecipe(id, { rank: 2, ilvl: 1, isApex: false }, "APEX"), `${id}: Apex needs rank 3`);
+    assert(!getCraftRecipe(id, owned), `${id}: Form III is the last step`);
   }
   assert(pool.CARAPACE_TYRANT === 5 && pool.SIEGE_SIPHON === 5 && pool.ABYSSAL_ANGLER === 3 && pool.HOLLOW_CANTOR === 1 && pool.GYRE_WYRM === 1, `Organs per boss: ${JSON.stringify(pool)}`);
 
@@ -195,18 +197,42 @@ function checkRecipes(): void {
 }
 
 function checkCrafting(): void {
-  const blade = (tier: 1 | 2 | 3) => materialKey("PINCER_BLADE", tier);
-  const shard = (tier: 1 | 2 | 3) => materialKey("CARAPACE_SHARD", tier);
+  const blade = (tier: MaterialTier) => materialKey("PINCER_BLADE", tier);
+  const shard = (tier: MaterialTier) => materialKey("CARAPACE_SHARD", tier);
   const poor = hunterWith({ materials: { [blade(1)]: 2, [shard(1)]: 5 } });
-  assert(craftOrgan(poor, "BUMPER_SAC", "CRAFT") === poor, "An unaffordable craft changes nothing");
+  assert(craftOrgan(poor, "BUMPER_SAC") === poor, "An unaffordable craft changes nothing");
   const mixed = hunterWith({ materials: { [blade(1)]: 2, [blade(2)]: 4, [shard(1)]: 9 } });
-  const made = craftOrgan(mixed, "BUMPER_SAC", "CRAFT");
-  assert(made.organs.BUMPER_SAC?.rank === 1 && made.organs.BUMPER_SAC.ilvl === 1, "Crafting gives a rank 1 organ");
+  const made = craftOrgan(mixed, "BUMPER_SAC");
+  assert(made.organs.BUMPER_SAC?.step === "FORM_1", "Building gives Form I");
   assert(!made.materials[blade(1)] && made.materials[blade(2)] === 3 && made.materials[shard(1)] === 4, "Lower-tier materials are spent first");
-  const level = getCraftRecipe("BONE_SPIKE", made.organs.BONE_SPIKE, "LEVEL")!;
-  assert(!canAfford(made.materials, level), "Raising an item level needs materials of that level");
   const converted = convertMaterial(made, blade(2), 99);
   assert(!converted.materials[blade(2)] && converted.essence.unspent === 3 * getMaterialEssence("PINCER_BLADE", 2), "Surplus converts to Essence");
+
+  // Easier pieces never pay for a form, harder ones always do, and nobody skips a step
+  const stock = (tier: MaterialTier) => ({ [blade(tier)]: 99, [shard(tier)]: 99, [materialKey("PRISTINE_PINCER", tier)]: 99 });
+  const growAll = (materials: Record<string, number>): string[] => {
+    const seen: string[] = [];
+    for (let h = hunterWith({ materials }), next = craftOrgan(h, "BONE_SPIKE"); next !== h; h = next, next = craftOrgan(h, "BONE_SPIKE")) {
+      seen.push(next.organs.BONE_SPIKE!.step);
+    }
+    return seen;
+  };
+  assert(growAll(stock(1)).join() === "GROWN", "Normal pieces reach Grown and no further");
+  assert(growAll(stock(2)).join() === "GROWN,FORM_2", "Hard pieces reach Form II and no further");
+  assert(growAll(stock(3)).join() === "GROWN,FORM_2,FORM_3", "Nightmare pieces reach Form III, step by step");
+}
+
+/** The first kill pays for the first step, whatever broke: a new hunter always has something to do at home. */
+function checkFirstKill(): void {
+  for (const [body, weapon] of [["LANCER", "BONE_SPIKE"], ["BASTION", "PINCER_GAUNTLET"]] as const) {
+    for (let seed = 1; seed <= 50; seed++) {
+      const home = applyHuntResult(createDefaultHunter(body), rollCrab({ seed, breaksByPart: {} }));
+      const grown = craftOrgan(home, weapon);
+      assert(grown.organs[weapon]?.step === "GROWN", `${body}: a first kill without a broken part must grow the ${weapon}`);
+      const worn = grown.blueprint.organs.find((o) => o.organId === weapon);
+      assert(rebindHunter(grown).blueprint.organs.find((o) => o.organId === weapon)?.step === "GROWN", `${body}: the grown ${weapon} must be worn (was ${worn?.step})`);
+    }
+  }
 }
 
 const ALL_STATS = Object.keys(ESSENCE_STATS) as EssenceStatId[];
@@ -286,7 +312,6 @@ function checkRespec(): void {
 function checkStatsInFight(): void {
   const fullHunter = (body: CoreBodyPlanId): HunterProfile =>
     CLASS_STATS[body].reduce((h, stat) => buyLevels(h, stat), addEssence(hunterWith({ tiersCleared: 3 }, body), 1e6));
-  const best = { rank: 3, ilvl: 3, isApex: true } as const;
   const guardOf = (hunter: HunterProfile, item: Partial<OwnedOrgan> = {}) => {
     const { blueprint } = hunter;
     const worn = { ...blueprint, organs: blueprint.organs.map((o) => ({ ...o, ...item })) };
@@ -294,7 +319,7 @@ function checkStatsInFight(): void {
   };
   const rich = addEssence(hunterWith({ tiersCleared: 3 }, "BASTION"), 1e6);
   const step = ESSENCE_STATS.bulwark.perLevel.guardReduction!;
-  for (const item of [{}, best]) {
+  for (const item of ORGAN_STEPS.map((s) => ({ step: s }))) {
     for (let level = 1; level <= getMaxLevels("bulwark"); level++) {
       const [before, after] = [guardOf(buyLevels(rich, "bulwark", level - 1), item), guardOf(buyLevels(rich, "bulwark", level), item)];
       assert(isClose(after.goodDamageReduction - before.goodDamageReduction, step), `Bulwark ${level}: a cap eats part of its good parry`);
@@ -302,7 +327,7 @@ function checkStatsInFight(): void {
       assert(after.perfectTicks === before.perfectTicks && after.goodTicks === before.goodTicks, "Bulwark must not widen the parry window");
     }
   }
-  assert(guardOf(fullHunter("BASTION"), best).goodDamageReduction < 1, "Only a perfect parry may stop a hit completely");
+  assert(guardOf(fullHunter("BASTION"), { step: "FORM_3" }).goodDamageReduction < 1, "Only a perfect parry may stop a hit completely");
   assert(CORE_BODY_PLANS.LANCER.guard === null || CORE_BODY_PLANS.LANCER.guard === undefined, "Setup: Lancer has no guard");
 
   const chargeTicks = (body: CoreBodyPlanId, weapon: OrganId, hunter: HunterProfile): number => {
@@ -357,48 +382,77 @@ function checkSkillSelection(): void {
   }
 }
 
-function checkRanksAndApex(): void {
-  const withItem = (bp: CreatureBlueprint, item: Partial<OwnedOrgan>): CreatureBlueprint => ({
-    ...bp,
-    organs: bp.organs.map((o) => ({ ...o, ...item })),
-  });
-  const arena = (bp: CreatureBlueprint) =>
-    new ArenaSimulation({ seed: 7801, playerBlueprint: bp, bossId: "TRAINING_DUMMY", autoCycleBossMoves: false });
-  const spikeRadius = (rank: 1 | 3): number =>
-    arena(withItem(createStarterBlueprint("LANCER"), { rank })).getPlayer().organs[0].radius;
-  assert(spikeRadius(3) > spikeRadius(1) * 1.3, "Rank 3 Bone Spike must physically grow");
+type OldOrgan = { rank: 1 | 2 | 3; ilvl: MaterialTier; isApex: boolean };
+const OLD_ORGANS: OldOrgan[] = ([1, 2, 3] as const).flatMap((rank) =>
+  ([1, 2, 3] as const).flatMap((ilvl) => (rank === 3 ? [false, true] : [false]).map((isApex) => ({ rank, ilvl, isApex })))
+);
 
-  const aim = { aimWorldX: 0, aimWorldY: 0, hasAimTarget: true };
-  const fire = (item: Partial<OwnedOrgan>) => {
-    const sim = arena(withItem(createRangedTestCreature(), item));
-    const globs = sim.step(makeInput({ firePrimary: true, ...aim })).projectiles.length;
-    return { globs, cooldown: sim.getPlayer().organs[0].maxCooldownTicks };
-  };
-  assert(fire({ rank: 1 }).globs === 1 && fire({ rank: 3 }).globs === 2, "Rank 3 Spitter must fire two globs");
-  assert(fire({ isApex: true }).cooldown < fire({}).cooldown, "Pressurized must shorten the cooldown of Siphon organs");
-
-  // Breaker: the same hit staggers more; Hunger: a hit heals
-  const hit = (weapon: OrganId, isApex: boolean) => {
-    const sim = arena(withItem(buildLoadoutBlueprint(ORGAN_SPECS[weapon].body!, { weapon }), { isApex }));
-    const p = sim.getPlayer();
-    const boss = sim.getBoss()!;
-    sim.applyDamage(p, 60, { kind: "CORE", organIndex: null, organId: null }, boss.x, boss.y, boss);
-    const hp = p.hp;
-    sim.createOrganHookContext().applyDamage(boss, 20, { kind: "CORE", organIndex: null, organId: null }, p.x, p.y, p, false, weapon, 10);
-    return { healed: p.hp - hp, partMult: sim.getBossState()!.stagger };
-  };
-  assert(hit("GRINDER_MAW", true).healed > 0 && hit("GRINDER_MAW", false).healed === 0, "Hunger must heal on a hit");
-  assert(SIM_CONFIG.apexStaggerBonus > 0 && ALL_ORGAN_IDS.every((id) => APEX_TRAITS[ORGAN_SPECS[id].sourceBoss]), "Every boss an organ comes from has an Apex trait");
+/** A hunter as v12 saved it, with other organs. */
+function toV12(h: HunterProfile, organs: Partial<Record<OrganId, OldOrgan>>): HunterProfile {
+  return { ...h, organs } as unknown as HunterProfile;
 }
+
+/**
+ * v12 had Rank, level and Apex. Written out by hand here, for a Bone Spike: what each one becomes, and the
+ * parts, shards and rares that come back.
+ */
+function checkV12Organs(): void {
+  const start = createDefaultProfile();
+  for (const old of OLD_ORGANS) {
+    const { rank, ilvl, isApex } = old;
+    const step = ilvl === 3 ? "FORM_3" : ilvl === 2 ? "FORM_2" : rank > 1 ? "GROWN" : "FORM_1";
+    const back = {
+      PINCER_BLADE: rank === 1 ? 0 : rank === 2 ? 5 : 5 + 8,
+      CARAPACE_SHARD: (rank === 1 ? 0 : 10 - 5) + (isApex ? 10 : 0),
+      PRISTINE_PINCER: (rank < 3 ? 0 : ilvl === 3 ? 2 - 1 : 2) + (isApex ? 4 : 0),
+    };
+    const label = `Rank ${rank}, level ${ilvl}${isApex ? ", Apex" : ""}`;
+    const had = { [materialKey("PINCER_BLADE", ilvl)]: 7, [materialKey("LURE_FILAMENT", 2)]: 3 };
+    for (const version of [11, 12]) {
+      const hunter = toV12({ ...start.hunters.LANCER, materials: had }, { BONE_SPIKE: old, JET_FLAGELLA: { rank: 1, ilvl: 1, isApex: false } });
+      const saved = { ...start, schemaVersion: version, hunters: { ...start.hunters, LANCER: hunter, BASTION: toV12(start.hunters.BASTION, {}) } };
+      const now = migratePlayerProfile(JSON.parse(JSON.stringify(saved))).hunters.LANCER;
+      assert(now.organs.BONE_SPIKE?.step === step, `v${version}, ${label}: must become ${step}, is ${now.organs.BONE_SPIKE?.step}`);
+      assert(now.organs.JET_FLAGELLA?.step === "FORM_1", `v${version}, ${label}: the other organ must stay as it was`);
+      assert(now.blueprint.organs.find((o) => o.organId === "BONE_SPIKE")?.step === step, `v${version}, ${label}: the new step must be worn`);
+      const want: Record<string, number> = { ...had };
+      for (const [id, count] of Object.entries(back)) {
+        const key = materialKey(id as MaterialId, ilvl);
+        if (count > 0) want[key] = (want[key] ?? 0) + count;
+      }
+      const sort = (stock: object) => Object.entries(stock).sort(([x], [y]) => x.localeCompare(y));
+      assert(isDeepStrictEqual(sort(now.materials), sort(want)), `v${version}, ${label}: got ${JSON.stringify(now.materials)}, want ${JSON.stringify(want)}`);
+    }
+  }
+
+  // Every organ of both hunters, at every old state: none is lost, and loading again pays nothing more
+  for (const body of CLASSES) {
+    const ids = ALL_ORGAN_IDS.filter((id) => isMadeFor(body, id));
+    for (const old of OLD_ORGANS) {
+      const hunter = toV12(start.hunters[body], Object.fromEntries(ids.map((id) => [id, old])));
+      const once = migratePlayerProfile({ ...start, schemaVersion: 12, hunters: { ...start.hunters, [body]: hunter } });
+      const now = once.hunters[body];
+      assert(ids.every((id) => now.organs[id]), `${body}: migrating lost an organ`);
+      assert(Object.keys(now.materials).every((key) => key.endsWith(`:${old.ilvl}`)), "What comes back is of the organ's level");
+      assert(isDeepStrictEqual(migratePlayerProfile(JSON.parse(JSON.stringify(once))), once), "Nothing may be refunded twice");
+    }
+  }
+}
+
+const LEVEL_OF: Record<OrganStep, MaterialTier> = { FORM_1: 1, GROWN: 1, FORM_2: 2, FORM_3: 3 };
 
 /** v11 had six stats that both classes shared. Nothing but the way Essence is spent may change. */
 function checkV11Saves(played: PlayerProfile): void {
   const invested = { coreHp: 431, damage: 430, thrust: 101, dashCooldown: 0, staggerPower: 77, organCooldown: 5 };
   const toV11 = (h: HunterProfile, unspent: number, spent: object): object => {
     const { tiersCleared: _new, ...rest } = h;
-    return { ...rest, essence: { unspent, invested: spent } };
+    const organs = Object.fromEntries(Object.entries(h.organs).map(([id, o]) => [id, { rank: 1, ilvl: LEVEL_OF[o!.step], isApex: false }]));
+    return { ...rest, organs, essence: { unspent, invested: spent } };
   };
-  const { LANCER, BASTION } = played.hunters;
+  // Without Ranks nothing but Essence comes back. Grown needs a Rank, so it goes back to Form I here
+  const ungrow = (h: HunterProfile): HunterProfile =>
+    rebindHunter({ ...h, organs: Object.fromEntries(Object.entries(h.organs).map(([id, o]) => [id, o!.step === "GROWN" ? { step: "FORM_1" } : o])) });
+  const [LANCER, BASTION] = [ungrow(played.hunters.LANCER), ungrow(played.hunters.BASTION)];
   const old = { ...played, schemaVersion: 11, hunters: { LANCER: toV11(LANCER, 39, invested), BASTION: toV11(BASTION, 7, {}) } };
   const text = JSON.stringify(old);
   const now = migratePlayerProfile(old);
@@ -424,7 +478,7 @@ function checkSaves(): void {
     assert(JSON.stringify(migratePlayerProfile(nothing)) === fresh, `${JSON.stringify(nothing)?.slice(0, 20)} must give a new profile`);
   }
   for (let version = 1; version < 11; version++) {
-    const old = { ...played, schemaVersion: version, essence: 500, firstClears: ["CARAPACE_TYRANT:NORMAL"], organs: { BONE_SPIKE: { rank: 3, ilvl: 3 } } };
+    const old = { ...played, schemaVersion: version, essence: 500, firstClears: ["CARAPACE_TYRANT:NORMAL"], organs: { BONE_SPIKE: { step: "FORM_3" } } };
     assert(JSON.stringify(migratePlayerProfile(old)) === fresh, `A v${version} save must start over`);
   }
   for (const profile of [starter, played]) {
@@ -449,7 +503,7 @@ function checkSaves(): void {
       LANCER: {
         body: "BASTION",
         essence: { unspent: -50, bought: "?" },
-        organs: { NONEXISTENT: { rank: 3 }, CRUSHER_MAUL: { rank: 2 }, BONE_SPIKE: { rank: 9, ilvl: 2 } },
+        organs: { NONEXISTENT: { step: "GROWN" }, CRUSHER_MAUL: { step: "GROWN" }, BONE_SPIKE: { step: "FORM_9" }, JET_FLAGELLA: { step: "FORM_2" } },
         materials: { GOLD: 5, [materialKey("PINCER_BLADE", 1)]: "3" },
         clears: ["CARAPACE_TYRANT:NORMAL", "MOON:HARD"],
         skills: { CARAPACE_TYRANT: { nodeId: "shatter", mods: "A" } },
@@ -460,7 +514,7 @@ function checkSaves(): void {
   });
   const { LANCER: saved, BASTION: missing } = broken.hunters;
   assert(broken.activeBody === "LANCER" && saved.body === "LANCER" && saved.essence.unspent === 0 && saved.progressionStep === LINEAR_HUNT_STEPS.length, "A corrupted save must fall back to safe values");
-  assert(Object.keys(saved.organs).sort().join() === "BONE_SPIKE,JET_FLAGELLA" && saved.organs.BONE_SPIKE!.rank === 1 && saved.organs.BONE_SPIKE!.ilvl === 2, "Unknown and foreign organs must go, broken ranks must be safe");
+  assert(Object.keys(saved.organs).sort().join() === "BONE_SPIKE,JET_FLAGELLA" && saved.organs.BONE_SPIKE!.step === "FORM_1" && saved.organs.JET_FLAGELLA!.step === "FORM_2", "Unknown and foreign organs must go, broken steps must be safe");
   assert(JSON.stringify(saved.materials) === JSON.stringify({ [materialKey("PINCER_BLADE", 1)]: 3 }), "Unknown materials must go");
   assert(saved.clears.join() === "CARAPACE_TYRANT:NORMAL" && Object.keys(saved.skills).length === 0, "Unknown clears and foreign skills must go");
   assert(saved.blueprint.coreBodyPlan === "LANCER" && saved.blueprint.organs.every((o) => isMadeFor("LANCER", o.organId)), "A foreign build must not be worn");
@@ -471,12 +525,13 @@ export function runEconomyChecks(): void {
   runCheck("Economy: every boss part has its materials", checkMaterials);
   runCheck("Economy: shards per kill, parts per break, the 3-break rare, wipes and unlocks", checkRewards);
   runCheck("Economy: the two hunters share nothing, and build only what they can wear", checkSeparateHunters);
-  runCheck("Economy: recipes, rank costs, and counters craftable before they are needed", checkRecipes);
+  runCheck("Economy: recipes, the price of every step, and counters craftable before they are needed", checkRecipes);
   runCheck("Economy: crafting spends the right materials and surplus becomes Essence", checkCrafting);
+  runCheck("Economy: a first kill always pays for growing the starting weapon", checkFirstKill);
   runCheck("Economy: every stat level gives the same, costs its price, and opens with its tier", checkStatLevels);
   runCheck("Economy: a respec returns exactly what was paid", checkRespec);
   runCheck("Economy: stat levels reach the fight: guard and weapon charge", checkStatsInFight);
   runCheck("Economy: skill rows, free respec, modifier slots and partner modifiers", checkSkillSelection);
-  runCheck("Economy: rank upgrades and Apex traits work", checkRanksAndApex);
+  runCheck("Economy: Rank, level and Apex become steps, the rest is paid back once", checkV12Organs);
   runCheck("Economy: saves from before the split start over, v11 is refunded, current ones load unchanged, broken ones load safely", checkSaves);
 }

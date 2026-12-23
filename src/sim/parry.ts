@@ -2,7 +2,6 @@
 import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { wrapAngleRad } from "./angles.ts";
 import { consumeGuard, evaluateGuard, getGuardParams, getParryCounterMult } from "./guard.ts";
-import { getBreakerMult } from "./organPower.ts";
 import { SKILL_CONFIG } from "./skills.ts";
 import { hasSkill, notePerfectParry, reflectProjectile } from "./skillEffects.ts";
 import { findWeaponTarget, ORGAN_PLUGINS, pullToward } from "./organs.ts";
@@ -53,10 +52,8 @@ export function resolvePerfectParry(
   move: ParriedMove,
   leadMs = target.guardTicks * TICK_MS
 ): void {
-  const guardOrgan = target.organs.find((o) => ORGAN_SPECS[o.node.organId].slot === "GUARD");
   const shatterMult = hasSkill(target, "shatter") ? 1 + SKILL_CONFIG.shatterBonus : 1;
-  const staggerOnPerfectParry =
-    move.staggerOnPerfectParry * shatterMult * getBreakerMult(guardOrgan?.node);
+  const staggerOnPerfectParry = move.staggerOnPerfectParry * shatterMult;
   consumeGuard(target, "PERFECT");
   target.dashStrikeTicks = 0;
   notePerfectParry(sim, target);

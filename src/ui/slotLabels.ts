@@ -1,4 +1,4 @@
-import type { OrganIlvl, SlotBinding } from "../sim/types.ts";
+import type { MaterialTier, SlotBinding } from "../sim/types.ts";
 
 /** What the player last used. Keys on screen are written for it. */
 export type InputDevice = "MOUSE" | "KEYS" | "PAD";
@@ -10,8 +10,8 @@ export const BINDING_LABELS: Readonly<Record<InputDevice, Readonly<Record<SlotBi
   PAD: { LMB: "RT", RMB: "LT", Q: "LB", E: "RB" },
 };
 
-/** Which difficulty a material tier or item level comes from. */
-export const TIER_LABELS: Readonly<Record<OrganIlvl, string>> = {
+/** Which difficulty a material comes from. */
+export const TIER_LABELS: Readonly<Record<MaterialTier, string>> = {
   1: "Normal",
   2: "Hard",
   3: "Nightmare",

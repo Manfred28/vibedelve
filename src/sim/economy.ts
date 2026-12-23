@@ -10,6 +10,7 @@ import {
   parseMaterialKey,
   type HuntBossId,
 } from "./materials.ts";
+import { getNextStep } from "./organSteps.ts";
 import { SeededPRNG } from "./prng.ts";
 import type {
   BossDifficulty,
@@ -21,8 +22,8 @@ import type {
   MaterialId,
   MaterialStock,
   OrganId,
-  OrganIlvl,
-  OrganRank,
+  MaterialTier,
+  OrganStep,
   OwnedOrgan,
   PrizeClaim,
   StatEffects,
@@ -34,7 +35,7 @@ const DIFFICULTIES: readonly BossDifficulty[] = ["NORMAL", "HARD", "NIGHTMARE"];
 // Hunt rewards
 // ============================================================================
 
-export function getDifficultyIlvl(difficulty: BossDifficulty): OrganIlvl {
+export function getDifficultyTier(difficulty: BossDifficulty): MaterialTier {
   return difficulty === "NIGHTMARE" ? 3 : difficulty === "HARD" ? 2 : 1;
 }
 
@@ -57,7 +58,7 @@ export function rollHuntRewards(options: {
 
   const cfg = ECONOMY_CONFIG;
   const prng = new SeededPRNG((options.seed ^ 0x9e3779b9) >>> 0);
-  const tier = getDifficultyIlvl(difficulty);
+  const tier = getDifficultyTier(difficulty);
   const materials: HuntResult["materials"] = [];
   const add = (id: MaterialId, count: number, note?: string): void => {
     if (count > 0) materials.push({ id, tier, count, note });
@@ -101,7 +102,7 @@ export function rollHuntRewards(options: {
 /** One player's own reward from an elite or a glimmer. It is theirs at once, whatever happens next. */
 export function rollPrize(options: { seed: number; bossId: HuntBossId; difficulty: BossDifficulty; prize: PrizeClaim }): MaterialGain[] {
   const { bossId, difficulty, prize } = options;
-  const tier = getDifficultyIlvl(difficulty);
+  const tier = getDifficultyTier(difficulty);
   const gains: MaterialGain[] = [{ id: getShardOf(bossId), tier, count: 1 }];
   if (!prize.isBig) return gains;
   let seed = options.seed >>> 0;
@@ -115,19 +116,17 @@ export function rollPrize(options: { seed: number; bossId: HuntBossId; difficult
 // Crafting
 // ============================================================================
 
-export type CraftAction = "CRAFT" | "RANK" | "LEVEL" | "APEX";
-
 export interface MaterialCost {
   id: MaterialId;
   count: number;
 }
 
 export interface CraftRecipe {
-  action: CraftAction;
+  /** What the organ becomes. Form I is building it. */
+  step: OrganStep;
   costs: MaterialCost[];
   /** Materials from this tier or higher count. */
-  minTier: OrganIlvl;
-  result: OwnedOrgan;
+  minTier: MaterialTier;
 }
 
 function rareOf(part: MaterialId): MaterialId {
@@ -144,54 +143,28 @@ function split(ids: readonly MaterialId[], total: number): MaterialCost[] {
     .filter((c) => c.count > 0);
 }
 
-/** Everything that can be done to an organ next. `craftTier` picks the level of a new organ. */
-export function getCraftRecipe(
-  organId: OrganId,
-  owned: OwnedOrgan | undefined,
-  action: CraftAction,
-  craftTier: OrganIlvl = 1
-): CraftRecipe | null {
+/** What parts, shards and rares mean for one organ. */
+export function getOrganCosts(organId: OrganId, price: { parts: number; shards: number; rares: number }): MaterialCost[] {
   const { recipeParts, sourceBoss } = ORGAN_SPECS[organId];
-  const shard = getShardOf(sourceBoss);
-  const cfg = ECONOMY_CONFIG;
-  const priced = (
-    price: { parts: number; shards: number; rares: number },
-    minTier: OrganIlvl,
-    result: OwnedOrgan
-  ): CraftRecipe => ({
-    action,
-    minTier,
-    result,
-    costs: [
-      ...split(recipeParts, price.parts),
-      ...(price.shards > 0 ? [{ id: shard, count: price.shards }] : []),
-      ...split(recipeParts.map(rareOf), price.rares),
-    ],
-  });
+  return [
+    ...split(recipeParts, price.parts),
+    ...(price.shards > 0 ? [{ id: getShardOf(sourceBoss), count: price.shards }] : []),
+    ...split(recipeParts.map(rareOf), price.rares),
+  ];
+}
 
-  if (action === "CRAFT") {
-    if (owned) return null;
-    return priced(cfg.rankCosts[0], craftTier, { rank: 1, ilvl: craftTier, isApex: false });
-  }
-  if (!owned) return null;
-  if (action === "RANK") {
-    if (owned.rank === 3) return null;
-    const rank = (owned.rank + 1) as OrganRank;
-    return priced(cfg.rankCosts[rank - 1], owned.ilvl, { ...owned, rank });
-  }
-  if (action === "LEVEL") {
-    if (owned.ilvl === 3) return null;
-    const ilvl = (owned.ilvl + 1) as OrganIlvl;
-    return priced(cfg.levelCost, ilvl, { ...owned, ilvl });
-  }
-  if (owned.isApex || owned.rank < 3) return null;
-  return priced(cfg.apexCost, owned.ilvl, { ...owned, isApex: true });
+/** The one thing that can be done to an organ next: build it, or grow it by a step. Null when it is grown up. */
+export function getCraftRecipe(organId: OrganId, owned: OwnedOrgan | undefined): CraftRecipe | null {
+  const step = owned ? getNextStep(owned.step) : "FORM_1";
+  if (!step) return null;
+  const { minTier, ...price } = ECONOMY_CONFIG.stepCosts[step];
+  return { step, minTier, costs: getOrganCosts(organId, price) };
 }
 
 /** How many of a material are in stock at a tier or above. */
-export function countMaterial(stock: MaterialStock, id: MaterialId, minTier: OrganIlvl): number {
+export function countMaterial(stock: MaterialStock, id: MaterialId, minTier: MaterialTier): number {
   let total = 0;
-  for (let tier = minTier; tier <= 3; tier++) total += stock[materialKey(id, tier as OrganIlvl)] ?? 0;
+  for (let tier = minTier; tier <= 3; tier++) total += stock[materialKey(id, tier as MaterialTier)] ?? 0;
   return total;
 }
 
@@ -199,15 +172,15 @@ export function canAfford(stock: MaterialStock, recipe: CraftRecipe): boolean {
   return recipe.costs.every((c) => countMaterial(stock, c.id, recipe.minTier) >= c.count);
 }
 
-/** Pays for a recipe and applies it. Lower-tier materials are spent first. Unchanged if unaffordable or made for another body. */
-export function craftOrgan(hunter: HunterProfile, organId: OrganId, action: CraftAction, craftTier: OrganIlvl = 1): HunterProfile {
-  const recipe = getCraftRecipe(organId, hunter.organs[organId], action, craftTier);
+/** Builds an organ or grows it by one step. Lower-tier materials are spent first. Unchanged if unaffordable or made for another body. */
+export function craftOrgan(hunter: HunterProfile, organId: OrganId): HunterProfile {
+  const recipe = getCraftRecipe(organId, hunter.organs[organId]);
   if (!recipe || !isMadeFor(hunter.body, organId) || !canAfford(hunter.materials, recipe)) return hunter;
   const materials: MaterialStock = { ...hunter.materials };
   for (const cost of recipe.costs) {
     let left = cost.count;
     for (let tier = recipe.minTier; tier <= 3 && left > 0; tier++) {
-      const key = materialKey(cost.id, tier as OrganIlvl);
+      const key = materialKey(cost.id, tier as MaterialTier);
       const used = Math.min(left, materials[key] ?? 0);
       left -= used;
       const rest = (materials[key] ?? 0) - used;
@@ -215,10 +188,10 @@ export function craftOrgan(hunter: HunterProfile, organId: OrganId, action: Craf
       else delete materials[key];
     }
   }
-  return { ...hunter, materials, organs: { ...hunter.organs, [organId]: recipe.result } };
+  return { ...hunter, materials, organs: { ...hunter.organs, [organId]: { step: recipe.step } } };
 }
 
-export function getMaterialEssence(id: MaterialId, tier: OrganIlvl): number {
+export function getMaterialEssence(id: MaterialId, tier: MaterialTier): number {
   const cfg = ECONOMY_CONFIG;
   return Math.round(cfg.essencePerMaterial[MATERIAL_SPECS[id].kind] * cfg.essenceTierMult[tier - 1]);
 }

@@ -36,6 +36,7 @@ import {
   isCarried,
   recomputeMassProperties,
   yankToward,
+  bendDash,
   stepCreatureDashTimers,
   stepPhysicsSubsteps,
   syncOrganWorldTransforms,
@@ -43,11 +44,11 @@ import {
   wrapAngleRad,
 } from "./physics.ts";
 import { SeededPRNG } from "./prng.ts";
-import { burstOwnBlister, dischargeVoltaic, endDecoy, feedBlisters, interruptBoss, leaveDecoy, plantBlister, stepBlisters } from "./abilityEffects.ts";
+import { burstOwnBlister, countBlisters, dischargeVoltaic, endDecoy, feedBlisters, interruptBoss, leaveDecoy, plantBlister, stepBlisters } from "./abilityEffects.ts";
 import { addRally, evaluateGuard, stepCreatureGuard, stepRally } from "./guard.ts";
 import { DEN_CONFIG, DenRuntime, type DenPlan } from "./den.ts";
 import { isSlotHeld } from "./loadout.ts";
-import { getBreakerMult, getEffectiveOrganPowerMult, hasApexTrait } from "./organPower.ts";
+import { findOrganNode, getStepIndex, hasStep } from "./organSteps.ts";
 import {
   noteGuardPress,
   resolvePerfectParry,
@@ -1040,13 +1041,11 @@ export class ArenaSimulation {
 
       const guard = this.getActiveBossSpec().guard;
       const isGuardOpen = this.bossState.guardOpenTicks > 0;
-      const breakerMult = getBreakerMult(sourceNode);
       const guardFill =
-        dmg * breakerMult * (sourceOrganId ? (ORGAN_SPECS[sourceOrganId].guardFillMult ?? 1) : 1);
+        dmg * (sourceOrganId ? (ORGAN_SPECS[sourceOrganId].guardFillMult ?? 1) : 1);
       if (hitBreakable) {
         this.bossTicksSincePartHit = 0;
         const partMult =
-          breakerMult *
           (sourceOrganId ? (ORGAN_SPECS[sourceOrganId].partDamageMult ?? 1) : 1) *
           (this.counterHit?.partDamageMult ?? 1);
         if (fortress) hitFortressVent(this, target, fortress, dmg * partMult);
@@ -1203,7 +1202,6 @@ export class ArenaSimulation {
       const isTrickOver = isWeapon && target.isBoss && !isWeakPointHit && this.bossState?.stage !== "STAGGERED";
       if (isTrickOver && this.bossState?.decoy?.ownerId === attacker.id) endDecoy(this, "TRICK OVER");
       if (isWeakPointHit) noteWeakPointHit(attacker);
-      if (hasApexTrait(sourceNode, "ABYSSAL_ANGLER")) this.feedHunger(attacker);
     } else if (target.isPlayer) {
       dmg *= getChallengeProtectionMult(this, target);
     }
@@ -1339,8 +1337,8 @@ export class ArenaSimulation {
     if (!target.isPlayer || target.cloakTicks <= 0) return false;
     target.cloakTicks = 0;
     const cloak = target.organs.find((o) => o.node.organId === "INK_CLOAK");
-    if (cloak && hasApexTrait(cloak.node, "HOLLOW_CANTOR")) {
-      cloak.cooldownTicks = Math.max(1, cloak.cooldownTicks - Math.round(cloak.maxCooldownTicks * SIM_CONFIG.apexHushRefundFrac));
+    if (cloak && hasStep(cloak.node, "FORM_3")) {
+      cloak.cooldownTicks = Math.max(1, cloak.cooldownTicks - Math.round(cloak.maxCooldownTicks * SIM_CONFIG.cloakHushRefundFrac));
     }
     leaveDecoy(this, target, attacker);
     this.emitCue(
@@ -1358,11 +1356,10 @@ export class ArenaSimulation {
     return true;
   }
 
-  /** Apex "Hunger" trait: heals on a hit, with a cooldown. */
-  private feedHunger(player: CreatureEntity): void {
+  private healFromBite(player: CreatureEntity): void {
     if (player.skillState.hungerCooldown > 0) return;
-    player.skillState.hungerCooldown = SIM_CONFIG.apexHungerCooldownTicks;
-    this.healCreature(player, player.maxHp * SIM_CONFIG.apexHungerHealFrac);
+    player.skillState.hungerCooldown = SIM_CONFIG.grinderHealEveryTicks;
+    this.healCreature(player, player.maxHp * SIM_CONFIG.grinderHealFrac);
     this.emitCue("RALLY_HEAL", player.x, player.y, 0.8, undefined, "#34d399", undefined, player.id, player.id);
   }
 
@@ -1459,6 +1456,8 @@ export class ArenaSimulation {
       interruptBoss: (boss, by, extraReelTicks) => interruptBoss(this, boss, by, extraReelTicks),
       plantBlister: (owner, organ) => plantBlister(this, owner, organ),
       burstBlister: (owner) => burstOwnBlister(this, owner),
+      countBlisters: (owner) => countBlisters(this, owner),
+      healFromBite: (owner) => this.healFromBite(owner),
       dischargeVoltaic: (owner, organ) => dischargeVoltaic(this, owner, organ),
       bossBreakables: this.bossState?.breakables ?? [],
       applyDamage: (t, dmg, part, sx, sy, atk, isAoE, orgId, stag, pierce) =>
@@ -1850,8 +1849,7 @@ export class ArenaSimulation {
   }
 
   private getGrappleReelMult(owner: CreatureEntity, sourceNodeId: string): number {
-    const rank = owner.organs.find((o) => o.node.nodeId === sourceNodeId)?.node.rank ?? 1;
-    return 1 + (rank - 1) * 0.15;
+    return SIM_CONFIG.grappleReelMult[getStepIndex(owner.organs.find((o) => o.node.nodeId === sourceNodeId)?.node.step)];
   }
 
   /** Bosses reel the owner in, minor enemies are dragged, and allies are pulled to the owner. */
@@ -1954,10 +1952,10 @@ export class ArenaSimulation {
     this.emitCue("GRAPPLE_LATCH", x, y, 1.0, undefined, ORGAN_SPECS.GRAPPLE.accentColor, undefined, owner.id, undefined, "GRAPPLE");
   }
 
-  /** The Wyrm's trait. */
+  /** Form III hooks in and dashes out. */
   private coilOnLatch(owner: CreatureEntity, sourceNodeId: string): void {
     const hook = owner.organs.find((o) => o.node.nodeId === sourceNodeId);
-    if (hook && hasApexTrait(hook.node, "GYRE_WYRM")) refundDash(owner, SIM_CONFIG.apexCoilDashFrac);
+    if (hasStep(hook?.node, "FORM_3")) refundDash(owner, SIM_CONFIG.grappleCoilDashFrac);
   }
 
   /** Lets go. Leaving a terrain zip early keeps the speed as a slingshot. */
@@ -2181,7 +2179,10 @@ export class ArenaSimulation {
           }
           if (c.downed) c.guardTicks = 0;
         }
-        if (!c.downed) stepCreatureDashTimers(c);
+        if (!c.downed) {
+          bendDash(c, input);
+          stepCreatureDashTimers(c);
+        }
         stepSkillTimers(c);
         stepFlankDash(this, c);
       }

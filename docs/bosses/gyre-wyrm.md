@@ -20,7 +20,7 @@ The last boss of each tier, open once that tier's Cantor is beaten. The other bo
 
 ## 3. Availability
 
-Every organ of the crab, the Siphon and the Angler at Rank 1 can be there. No answer needs one: the dash and the step every hunter owns are enough.
+Every organ of the crab, the Siphon and the Angler at Form I can be there. No answer needs one: the dash and the step every hunter owns are enough.
 
 ## 4. The rope
 
@@ -123,7 +123,7 @@ Tail Crack, Bristle and Ring are the attacks without a parry. Ring is never part
 ## 9. Organ and skills
 
 - **Grapple** is made from its Crest Spine and Rattle Plate. In the flank of a rope boss the hook pulls its owner over the body, like a dash that costs no charge.
-- **Apex trait "Coil":** latching on takes 60% off the wait for the next dash.
+- **Grapple at Form III, "Coil":** latching on takes 60% off the wait for the next dash.
 - **Skill row:** Slipstream or Hunter's Line for Lancer, Advancing Guard or Anchor for Bastion. They came from the Siphon. A pull that drags you and a boss you have to dash at are what they are about.
 
 ## 10. Intended counter-organs

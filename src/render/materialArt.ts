@@ -1,6 +1,6 @@
 /** One piece of boss material: full when you have it, hollow when you lack it, cracked when it is from a harder boss. */
 import { MATERIAL_SPECS } from "../sim/materials.ts";
-import type { MaterialId, OrganIlvl } from "../sim/types.ts";
+import type { MaterialId, MaterialTier } from "../sim/types.ts";
 import { BOSS_TINT } from "./bossPortrait.ts";
 
 const SHAPES = {
@@ -12,7 +12,7 @@ const SHAPES = {
 export interface PieceLook {
   size: number;
   isFull?: boolean;
-  tier?: OrganIlvl;
+  tier?: MaterialTier;
   angle?: number;
 }
 

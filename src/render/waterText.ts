@@ -25,15 +25,8 @@ export function say(ctx: CanvasRenderingContext2D, text: string, x: number, y: n
   ctx.restore();
 }
 
-/** Several lines under each other. Returns the y after the last one. */
-export function sayWrapped(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  maxWidth: number,
-  size = 16
-): number {
+/** Splits a text into lines no wider than `maxWidth`. */
+export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, size = 16): string[] {
   ctx.save();
   ctx.font = `500 ${size}px ${FONT}`;
   const lines: string[] = [];
@@ -49,6 +42,19 @@ export function sayWrapped(
   }
   if (line) lines.push(line);
   ctx.restore();
+  return lines;
+}
+
+/** Several lines under each other. Returns the y after the last one. */
+export function sayWrapped(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  size = 16
+): number {
+  const lines = wrapText(ctx, text, maxWidth, size);
   lines.forEach((l, i) => say(ctx, l, x, y + i * size * 1.4, { size, weight: 500 }));
   return y + lines.length * size * 1.4;
 }

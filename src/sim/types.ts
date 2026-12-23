@@ -51,9 +51,11 @@ export type SlotType = "WEAPON" | "MOBILITY" | "GUARD" | "ABILITY";
 /** The button that uses a slot. */
 export type SlotBinding = "LMB" | "RMB" | "Q" | "E";
 
-export type OrganRank = 1 | 2 | 3;
+/** How far an organ has grown, in order. Its rules are in `organSteps.ts`. */
+export type OrganStep = "FORM_1" | "GROWN" | "FORM_2" | "FORM_3";
 
-export type OrganIlvl = 1 | 2 | 3;
+/** Where a material comes from: Normal, Hard or Nightmare. */
+export type MaterialTier = 1 | 2 | 3;
 
 /** An organ equipped on a hardpoint. Position and facing always come from the hardpoint. */
 export interface OrganNode {
@@ -62,9 +64,7 @@ export interface OrganNode {
   localX: number;           // Position in creature local space (relative to Core center)
   localY: number;
   mountAngleRad: number;    // Facing in creature local space
-  rank?: OrganRank;         // 1..3 (default 1)
-  ilvl?: OrganIlvl;         // 1..3 (default 1)
-  isApex?: boolean;         // Nightmare Apex variant
+  step?: OrganStep;         // Default FORM_1
 }
 
 export interface CreatureBlueprint {
@@ -119,8 +119,10 @@ export interface MountedOrganState {
   charge?: number;
   /** Until built-up Pressure or cuts are lost. */
   fadeTicks?: number;
-  /** Which strike of a combo comes next. */
+  /** Which strike of a combo comes next. A Spike counts its chain, a Blister the sacs it may still plant. */
   comboStep?: number;
+  /** How long the arms have been opening for a crush. */
+  windUpTicks?: number;
 }
 
 export interface ContactPartRef {
@@ -1082,6 +1084,8 @@ export interface CreatureEntity {
   dashTotalTicks: number;
   /** Carried over the body of a rope boss: nothing solid stops the hunter meanwhile. */
   vaultTicks: number;
+  /** Whose doing the running burst is: 0 anything else, 1 the hunter's own dash, 2 two of them joined. */
+  dashParts: 0 | 1 | 2;
   dashDirX: number;
   dashDirY: number;
   dashTargetSpeed: number;
@@ -1099,7 +1103,7 @@ export interface CreatureEntity {
   riposteTicks: number;         // After a perfect parry: time left to land the weapon's riposte
   // Ink Cloak and Piercing Lunge
   cloakTicks: number;           // The next hit within this time is negated
-  ambushTicks: number;          // Ink Cloak rank 3: the next weapon hit within this time is stronger
+  ambushTicks: number;          // Ink Cloak, Form III: the next weapon hit within this time is stronger
   lungeChargeTicks: number;     // Piercing Lunge hold time (0 = not charging)
   lungeActive: boolean;         // The current dash is a Piercing Lunge: passes through enemies
   lungePower: number;           // 0..1 charge of the current lunge
@@ -1157,7 +1161,7 @@ export interface SkillState {
   /** The current rally window has Anchor's extra time. */
   anchorRally: boolean;
   ticksSincePerfectParry: number;
-  /** Apex "Hunger" heal cooldown. */
+  /** Wait until the Grinder Maw can heal again. */
   hungerCooldown: number;
 }
 
@@ -1341,9 +1345,7 @@ export type EssenceStatId = "vitality" | "power" | "cadence" | "agility" | "bulw
 
 /** An organ the player has crafted. There is one of each. */
 export interface OwnedOrgan {
-  rank: OrganRank;
-  ilvl: OrganIlvl;
-  isApex: boolean;
+  step: OrganStep;
 }
 
 export type MaterialId =
@@ -1451,7 +1453,7 @@ export interface HuntResult {
 
 export interface MaterialGain {
   id: MaterialId;
-  tier: OrganIlvl;
+  tier: MaterialTier;
   count: number;
   note?: string;
 }

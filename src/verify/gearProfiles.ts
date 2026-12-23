@@ -2,7 +2,7 @@
  * Gear a player would really have when they first meet a hunt. Each profile replays the hunts before
  * it through the real rewards, crafting and Essence rules, so it can never own the impossible.
  */
-import { CLASS_STATS } from "../config.ts";
+import { CLASS_STATS, STEP_NAMES } from "../config.ts";
 import { BOSS_SPECS } from "../sim/bosses/registry.ts";
 import {
   buyLevel,
@@ -14,8 +14,8 @@ import {
   getStatLevel,
   rollHuntRewards,
   takeBackStat,
-  type CraftAction,
 } from "../sim/economy.ts";
+import { ORGAN_STEPS } from "../sim/organSteps.ts";
 import { STARTER_LOADOUTS, equipOrgan, type Loadout } from "../sim/loadout.ts";
 import {
   LINEAR_HUNT_STEPS,
@@ -32,6 +32,7 @@ import type {
   EssenceStatId,
   HunterProfile,
   OrganId,
+  OrganStep,
 } from "../sim/types.ts";
 
 /**
@@ -81,22 +82,19 @@ function equipWishes(
   return rebindHunter({ ...hunter, blueprint });
 }
 
-/** Spends materials greedily: missing organs first, then levels, ranks and Apex in wish order. */
+/** Spends materials greedily: missing organs first, then whichever organ is furthest behind, in wish order. */
 function craftWishes(
   start: HunterProfile,
   wishes: ReadonlyArray<readonly [string, OrganId]>
 ): HunterProfile {
   let hunter = start;
-  const tryCraft = (organId: OrganId, action: CraftAction, tier: 1 | 2 | 3 = 1): boolean => {
-    const recipe = getCraftRecipe(organId, hunter.organs[organId], action, tier);
-    if (!recipe || !canAfford(hunter.materials, recipe)) return false;
-    hunter = craftOrgan(hunter, organId, action, tier);
+  const tryStep = (organId: OrganId, step: OrganStep): boolean => {
+    const recipe = getCraftRecipe(organId, hunter.organs[organId]);
+    if (recipe?.step !== step || !canAfford(hunter.materials, recipe)) return false;
+    hunter = craftOrgan(hunter, organId);
     return true;
   };
-  const step = (): boolean =>
-    wishes.some(([, id]) => ([3, 2, 1] as const).some((tier) => tryCraft(id, "CRAFT", tier))) ||
-    (["LEVEL", "RANK", "APEX"] as const).some((action) => wishes.some(([, id]) => tryCraft(id, action)));
-  while (step());
+  while (ORGAN_STEPS.some((step) => wishes.some(([, id]) => tryStep(id, step))));
   return hunter;
 }
 
@@ -206,7 +204,7 @@ export function getGearProfile(
 /** One line for reports: what is equipped and the Essence spent. */
 export function describeGear(hunter: HunterProfile): string {
   const organs = hunter.blueprint.organs
-    .map((o) => `${o.organId} R${o.rank}/L${o.ilvl}${o.isApex ? "*" : ""}`)
+    .map((o) => `${o.organId} ${STEP_NAMES[o.step ?? "FORM_1"]}`)
     .join(", ");
   const stats = CLASS_STATS[hunter.body].map((stat) => `${stat} ${getStatLevel(hunter, stat)}`).join(", ");
   return `${organs} | ${stats}, ${hunter.essence.unspent} Essence left`;

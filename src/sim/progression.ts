@@ -4,6 +4,7 @@ import {
   ALL_ORGAN_IDS,
   APPROACH_CONFIG,
   CLASS_STATS,
+  ECONOMY_CONFIG,
   ESSENCE_STATS,
 } from "../config.ts";
 import { REAL_BOSS_IDS } from "./bosses/registry.ts";
@@ -12,12 +13,14 @@ import {
   addEssence,
   countTiersCleared,
   getMaxLevels,
+  getOrganCosts,
   getOpenLevels,
   getStatEffects,
   getStatLevel,
 } from "./economy.ts";
 import type { ApproachKey } from "./levels/types.ts";
 import { materialKey, parseMaterialKey } from "./materials.ts";
+import { readStep } from "./organSteps.ts";
 import {
   STARTER_LOADOUTS,
   createStarterBlueprint,
@@ -43,7 +46,9 @@ import type {
   HunterProfile,
   MaterialGain,
   MaterialStock,
+  MaterialTier,
   OrganId,
+  OrganStep,
   OwnedOrgan,
   PlayerModifiers,
   PlayerProfile,
@@ -52,7 +57,7 @@ import type {
 } from "./types.ts";
 
 export const PROFILE_STORAGE_KEY = "abyssal_hunter_profile_v1";
-export const CURRENT_PROFILE_SCHEMA_VERSION = 12;
+export const CURRENT_PROFILE_SCHEMA_VERSION = 13;
 
 export interface HuntStepDef {
   stepIndex: number;
@@ -86,11 +91,11 @@ export const STARTER_ORGANS: ReadonlySet<OrganId> = new Set(
 
 function createStarterOrgans(body: CoreBodyPlanId): Partial<Record<OrganId, OwnedOrgan>> {
   return Object.fromEntries(
-    Object.values(STARTER_LOADOUTS[body]).map((id) => [id, { rank: 1, ilvl: 1, isApex: false } satisfies OwnedOrgan])
+    Object.values(STARTER_LOADOUTS[body]).map((id) => [id, { step: "FORM_1" } satisfies OwnedOrgan])
   );
 }
 
-/** Gives every equipped organ the rank, level and Apex status the player owns, and takes off the rest. */
+/** Gives every equipped organ the step the player owns, and takes off the rest. */
 export function bindBlueprintToOwned(
   blueprint: CreatureBlueprint,
   organs: HunterProfile["organs"]
@@ -290,13 +295,57 @@ function refundV11(raw: unknown): unknown {
   return { ...hunter, essence: { unspent: toCount(unspent) + spent, bought: {} } };
 }
 
-function readOwnedOrgan(raw: unknown): OwnedOrgan {
-  const { rank, ilvl, isApex } = toFields(raw);
-  return {
-    rank: rank === 3 ? 3 : rank === 2 ? 2 : 1,
-    ilvl: ilvl === 3 ? 3 : ilvl === 2 ? 2 : 1,
-    isApex: Boolean(isApex),
+/** What Ranks and Apex cost until v12. Building an organ and raising its level are paid for by its form. */
+interface Price {
+  parts: number;
+  shards: number;
+  rares: number;
+}
+const V12_PRICES = {
+  RANK_2: { parts: 5, shards: 10, rares: 0 },
+  RANK_3: { parts: 8, shards: 0, rares: 2 },
+  APEX: { parts: 0, shards: 10, rares: 4 },
+} satisfies Record<string, Price>;
+
+/**
+ * Until v12 an organ had a rank, a level and Apex. Level 2 is now Form II and level 3 Form III; level 1 is
+ * Grown from Rank 2 on, and Form I below that. What was paid for Ranks and Apex comes back, at the organ's
+ * level as tier, less what the new step would have cost beyond a level: the 5 shards of Grown count as paid
+ * by Rank 2, and the rare of Form III by Rank 3. Whoever never bought those ranks gets them for nothing.
+ */
+function convertV12Organ(organId: OrganId, raw: unknown): { step: OrganStep; refund: MaterialGain[] } {
+  const saved = toFields(raw);
+  const rank = saved.rank === 3 ? 3 : saved.rank === 2 ? 2 : 1;
+  const tier: MaterialTier = saved.ilvl === 3 ? 3 : saved.ilvl === 2 ? 2 : 1;
+  const step: OrganStep = tier === 3 ? "FORM_3" : tier === 2 ? "FORM_2" : rank >= 2 ? "GROWN" : "FORM_1";
+  const refund: MaterialGain[] = [];
+  const giveBack = (paid: Price, used: Partial<Price> = {}): void => {
+    const kept = getOrganCosts(organId, { parts: 0, shards: 0, rares: 0, ...used });
+    for (const { id, count } of getOrganCosts(organId, paid)) {
+      const left = count - (kept.find((k) => k.id === id)?.count ?? 0);
+      if (left > 0) refund.push({ id, tier, count: left });
+    }
   };
+  if (rank >= 2) giveBack(V12_PRICES.RANK_2, { shards: ECONOMY_CONFIG.stepCosts.GROWN.shards });
+  if (rank === 3) giveBack(V12_PRICES.RANK_3, { rares: step === "FORM_3" ? ECONOMY_CONFIG.stepCosts.FORM_3.rares : 0 });
+  // Apex needed Rank 3
+  if (rank === 3 && saved.isApex) giveBack(V12_PRICES.APEX);
+  return { step, refund };
+}
+
+function convertV12Hunter(raw: unknown, body: CoreBodyPlanId): unknown {
+  const hunter = toFields(raw);
+  const organs = { ...toFields(hunter.organs) };
+  let materials: MaterialStock = Object.fromEntries(
+    Object.entries(toFields(hunter.materials)).map(([key, count]) => [key, toCount(count)])
+  );
+  for (const id of ALL_ORGAN_IDS) {
+    if (!organs[id] || !isMadeFor(body, id)) continue;
+    const { step, refund } = convertV12Organ(id, organs[id]);
+    organs[id] = { step };
+    materials = addMaterials(materials, refund);
+  }
+  return { ...hunter, organs, materials };
 }
 
 function readHunter(raw: unknown, body: CoreBodyPlanId): HunterProfile {
@@ -306,7 +355,7 @@ function readHunter(raw: unknown, body: CoreBodyPlanId): HunterProfile {
   const savedOrgans = toFields(saved.organs);
   const organs = { ...starter.organs };
   for (const id of ALL_ORGAN_IDS) {
-    if (savedOrgans[id] && isMadeFor(body, id)) organs[id] = readOwnedOrgan(savedOrgans[id]);
+    if (savedOrgans[id] && isMadeFor(body, id)) organs[id] = { step: readStep(toFields(savedOrgans[id]).step) };
   }
   const materials: MaterialStock = {};
   for (const [key, value] of Object.entries(toFields(saved.materials))) {
@@ -350,13 +399,17 @@ function readHunter(raw: unknown, body: CoreBodyPlanId): HunterProfile {
  * v10 -> v11 split every bit of progress per class, and older saves were reset instead of converted.
  * From v11 on, every version is migrated.
  * v11 -> v12 replaced the shared Essence stats with levels per class, and refunded what was invested.
+ * v12 -> v13 replaced Rank, item level and Apex with one step per organ, and refunded the rest.
  */
 export function migratePlayerProfile(raw: unknown): PlayerProfile {
   const saved = toFields(raw);
   const version = toCount(saved.schemaVersion);
   if (version < OLDEST_READABLE_VERSION) return createDefaultProfile();
   const hunters = { ...toFields(saved.hunters) };
-  if (version === 11) for (const body of ALL_CORE_BODY_PLAN_IDS) hunters[body] = refundV11(hunters[body]);
+  for (const body of ALL_CORE_BODY_PLAN_IDS) {
+    if (version < 12) hunters[body] = refundV11(hunters[body]);
+    if (version < 13) hunters[body] = convertV12Hunter(hunters[body], body);
+  }
   return {
     schemaVersion: CURRENT_PROFILE_SCHEMA_VERSION,
     activeBody: saved.activeBody === "BASTION" ? "BASTION" : "LANCER",

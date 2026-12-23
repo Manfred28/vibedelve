@@ -499,3 +499,16 @@ Strength is damage dealt divided by damage taken, against the same hunter withou
 - **Siphon health on Nightmare** `4.2` → `3.8`: Bastion 171 → 151s, Lancer 119 → 106s.
 - **Submerged crab:** health on Nightmare `0.94` → `0.78`, its pause between charges `80` → `110` ticks and its elites' health `0.75` → `0.6` on every tier. Bastion on Nightmare wins 78 → 84% in 151 → 130s; without a modifier it wins 93%. Most losses come later, in Shell Fortress. The holdout cell was seen while this was tuned (5 of 10 wins twice, then 9), but the values were chosen on the fresh seeds.
 - **Cantor's Snap** was 39% of picks on ten seeds and 29% on 160, so the boss was not changed. Realistic tuning cells now run 20 seeds.
+
+## Organ steps
+
+Steps replace Rank, item level and Apex. Bosses were not touched. Solo bots, 160 to 200 fights on fresh seeds.
+
+- **Damage and stagger per step:** `1.0 / 1.15 / 1.3 / 1.45`, as agreed. Before: up to +18% and +38% for ranks, +12% per level, +15% for Apex.
+- **Crush without a parry** (`crushNoParryMult`) `0.45` (design) → `0.3`, **hold** (`crushHoldTicks`) `40` → `60`, **no guard after** (`crushGuardLockTicks`) new, `45`. A parked Bastion on Nightmare won 74% against the Siphon, 56% against the Angler, 66% against the Cantor and 43% against the crab as designed. Now 33, 35 and 13% on the first three, and 11% against the crab; without any crush 14, 11 and 4%. At 0.2 it is safer still, but worth less than jabbing.
+- **Third jab pulls** (`jabPullReachPx`) `70` (as Rank 2 had it) → `25`. A parked Bastion won 45% against the Nightmare crab at 70, 39% at 45 and 7% at 25.
+- **Recharge after a chained thrust** (`spikeChainCooldownTicks`) new, `60` instead of the usual 30. Lancer on Nightmare, at 30 → 60: Siphon 53 → 62s, Angler 65 → 77s, Cantor 78 → 86s. At 75: 73, 91 and 96s.
+- **Piercing Lunge** (bug): its speed limit cut every lunge at 364px, so more distance did nothing. A longer lunge now takes longer. Form I reaches its written 400px for the first time.
+- **Weapon reach** (bug): a long thrust went through the boss and hit parts on its far side. The first surface along the reach now takes the hit.
+- **Silence pays** (`hearingChecks.ts`) runs on 48 seeds instead of 12, with the same 5% limit. Single fights differ by about 25s.
+- **The crush belongs into a topple.** Used in every opening it made Bastion slower than Form II against the Nightmare Wyrm (217 against 177s), because most openings end before the arms are open. Only on toppled bosses it takes 164s. The bot now does that; the rule is unchanged.

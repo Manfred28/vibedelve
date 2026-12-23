@@ -153,11 +153,11 @@ export interface SnapshotMeta {
   creatures: PackedCreatureMeta[];
 }
 
-// [cooldownTicks, maxCooldownTicks, flashTicks, tipSpeed, charge, actionTicks]
-export type PackedOrganTuple = [number, number, number, number, number, number];
+// [cooldownTicks, maxCooldownTicks, flashTicks, tipSpeed, charge, actionTicks, comboStep, windUpTicks]
+export type PackedOrganTuple = [number, number, number, number, number, number, number, number];
 
-// [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks, surge, speedTicks, lastBreathUses, dashBoostTicks, riposteTicks], or 0 when all are zero
-export type PackedStatusTuple = [number, number, number, number, number, number, number, number, number, number, number];
+// [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks, surge, speedTicks, lastBreathUses, dashBoostTicks, riposteTicks, vaultTicks, dashParts, dashTotalTicks, dashAngle], or 0 when all are zero
+export type PackedStatusTuple = [number, number, number, number, number, number, number, number, number, number, number, number, number, number];
 
 // [id, x, y, vx, vy, angle, angularVelocity, hp, flags, hitFlashTicks, wobblePhase, wobbleAmp, dashCharges, dashActiveTicks, iframeTicks, guardTicks, tailAngleOffset, organsCompact, status]
 export type PackedCreatureTuple = [
@@ -285,6 +285,8 @@ export class SnapshotPacker {
         Math.round(o.tipSpeed),
         o.charge ? Math.round(o.charge) : 0,
         o.actionTicks,
+        o.comboStep ?? 0,
+        o.windUpTicks ?? 0,
       ]);
       const status: PackedStatusTuple = [
         c.guardLockoutTicks,
@@ -298,6 +300,9 @@ export class SnapshotPacker {
         c.dashBoostTicks,
         c.riposteTicks,
         c.vaultTicks,
+        c.dashParts,
+        c.dashActiveTicks > 0 ? c.dashTotalTicks : 0,
+        c.dashActiveTicks > 0 ? r2(Math.atan2(c.dashDirY, c.dashDirX)) : 0,
       ];
 
       return [
@@ -498,11 +503,13 @@ export class SnapshotUnpacker {
           charge: oTuple ? oTuple[4] : 0,
           triggerHeld: false,
           actionTicks: oTuple ? oTuple[5] : 0,
+          comboStep: oTuple ? oTuple[6] : 0,
+          windUpTicks: oTuple ? oTuple[7] : 0,
         };
       });
 
-      const [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks, surge, speedTicks, lastBreathUses, dashBoostTicks, riposteTicks, vaultTicks] =
-        packedStatus || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      const [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks, surge, speedTicks, lastBreathUses, dashBoostTicks, riposteTicks, vaultTicks, dashParts, dashTotalTicks, dashAngle] =
+        packedStatus || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
       const skills = cm.skills ?? [];
       const rvEntry = packed.rv?.find((r) => r[0] === id);
       creatures.push({
@@ -550,10 +557,11 @@ export class SnapshotUnpacker {
         dashRechargeTicks: 0,
         dashMaxRechargeTicks: plan.dashCooldownTicks,
         dashActiveTicks,
-        dashTotalTicks: plan.dashDurationTicks,
+        dashTotalTicks: dashTotalTicks || plan.dashDurationTicks,
+        dashParts: dashParts === 1 || dashParts === 2 ? dashParts : 0,
         vaultTicks,
-        dashDirX: cos,
-        dashDirY: sin,
+        dashDirX: Math.cos(dashAngle),
+        dashDirY: Math.sin(dashAngle),
         dashTargetSpeed: 0,
         dashWasPressed: false,
         iframeTicks,

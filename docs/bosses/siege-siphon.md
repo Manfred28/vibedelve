@@ -18,7 +18,7 @@ Second boss of every tier. The crab's weak rear is always there and the crab tur
 
 ## 3. Availability
 
-From the ledger in `ORGANS.md`. Normal may only assume the starting organs, Bumper Sac and Crusher Maul, plus the crab's skill row. Hard and Nightmare may assume every organ at Rank 1 or 2.
+From the ledger in `ORGANS.md`. Normal may only assume the starting organs, Bumper Sac and Crusher Maul, plus the crab's skill row. Hard and Nightmare may assume every organ at Form I or Grown.
 
 ## 4. Anatomy
 

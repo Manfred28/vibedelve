@@ -10,11 +10,11 @@ Every family of features, how it is judged, and whether that judgement still hol
 | **Boss modifiers** | [`BOSS_DESIGN`, Modifiers](../docs/BOSS_DESIGN.md#modifiers) | None. Use the five questions | The crab's four | Never | Not recorded | The boss under it changes |
 | **Levels** | [`LEVEL_DESIGN`](../docs/LEVEL_DESIGN.md) | [Rubric, 10 lines](../.claude/skills/level-design/references/rubric.md) | Carapace Trench | 7.2 for design version 14, **stale:** what was built differs | Not recorded | Escorts, the boss or rewards change |
 | **Escorts and elites** | [`ENEMIES`](../docs/ENEMIES.md) | [Draft below](#draft-scorecard-escorts) | None yet. Gulper is closest on paper | Never | Not recorded | Weapons, levels or rewards change |
-| **Weapons** | [`WEAPON_DESIGN`](../docs/WEAPON_DESIGN.md) | Its eight rules, pass or fail. [Upgrades](#draft-scorecard-upgrades) on top | None named yet | Clear times only, December 2026 | No | Bosses, classes or upgrades change |
+| **Weapons** | [`WEAPON_DESIGN`](../docs/WEAPON_DESIGN.md) | Its eight rules, pass or fail. [Upgrades](#draft-scorecard-upgrades) on top | None named yet | Clear times only, December 2026. **Stale:** steps came after | No | Bosses, classes or upgrades change |
 | **Abilities** | [`ABILITY_DESIGN`](../docs/ABILITY_DESIGN.md) | Its review table; four of seven questions have no check yet. Upgrades on top | None named yet | Never | No | As weapons |
 | **Mobility and guard organs** | [`ORGANS`](../docs/ORGANS.md) only | None. Use the five questions | None named yet | Never | Not recorded | As weapons |
 | **Classes** | [`AGENTS`](../AGENTS.md), section 3 | None. Use the five questions | Lancer | Never | Yes: Bastion "not great", before its new weapons | Any organ, parry or dash changes |
-| **Progression:** crafting, Essence, skills, Apex | [`ORGANS`, Crafting](../docs/ORGANS.md#crafting), [`PROGRESSION_DESIGN`](../docs/PROGRESSION_DESIGN.md) | Essence stats and ladder: [`PROGRESSION_REVIEW`](../docs/PROGRESSION_REVIEW.md), target 8.0. The rest: [Upgrades, draft below](#draft-scorecard-upgrades) | None yet | Measured half only, December 2026: stats 8.8 (Lancer) and 8.6 (Bastion), judged lines open. Ladder 5.3 is **stale** | Not recorded | Costs, fight length or drops change |
+| **Progression:** crafting, steps, Essence, skills | [`ORGANS`, Crafting](../docs/ORGANS.md#crafting), [`PROGRESSION_DESIGN`](../docs/PROGRESSION_DESIGN.md) | Essence stats and ladder: [`PROGRESSION_REVIEW`](../docs/PROGRESSION_REVIEW.md), target 8.0. The rest: [Upgrades, draft below](#draft-scorecard-upgrades) | None yet | Measured half only, December 2026: stats 8.8 (Lancer) and 8.6 (Bastion), judged lines open. Both **stale:** steps came after | Not recorded | Costs, fight length or drops change |
 | **UI** | [`UI_DESIGN`](../docs/UI_DESIGN.md) | 8 questions per feature, 100 points for the whole | The carcass | Never taken: it needs players | Yes, one round of changes | A screen or a flow is added |
 | **Co-op** | Spread over the other docs | None. Use the five questions | None | Never | No | Anything is added that two players meet |
 | **Looks** | [`VISUALS`](VISUALS.md) | Its four levels | Carapace Tyrant | December 2026 | — | Something is drawn |
@@ -34,7 +34,7 @@ Full history in [`RATINGS.md`](../docs/bosses/RATINGS.md). Normal tier only: **H
 
 ## Draft scorecard: upgrades
 
-For anything that makes the player's creature stronger: ranks, levels, Apex, Essence, skills. **Not used yet.** Try it on two upgrades we agree are good and bad before trusting it.
+For anything that makes the player's creature stronger: steps, Essence, skills. **Not used yet.** Try it on two upgrades we agree are good and bad before trusting it.
 
 The idea behind it: an upgrade keeps the organ what it is, and you feel it in the next fight. That is hard to pin down, so these lines ask for evidence instead of an opinion.
 

@@ -5,7 +5,7 @@
  */
 import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG, type GuardSpec } from "../config.ts";
 import { wrapAngleRad } from "./angles.ts";
-import { hasApexTrait } from "./organPower.ts";
+import { getStepIndex } from "./organSteps.ts";
 import { SKILL_CONFIG } from "./skills.ts";
 import type { CreatureEntity } from "./types.ts";
 
@@ -24,13 +24,10 @@ export function getGuardParams(body: CreatureEntity): GuardSpec | null {
   const organ = body.organs.find((o) => ORGAN_SPECS[o.node.organId].slot === "GUARD")?.node;
   if (organ) {
     const spec = ORGAN_SPECS[organ.organId];
-    const rank = organ.rank ?? 1;
+    const step = getStepIndex(organ.step);
     params.perfectTicks += spec.guardPerfectTicksBonus ?? 0;
-    if (spec.guardGoodTicksBonus) params.goodTicks += spec.guardGoodTicksBonus + (rank === 3 ? 3 : 0);
-    if (spec.guardReductionBonus) reduction += spec.guardReductionBonus + (rank - 1) * 0.05 + (organ.isApex ? 0.05 : 0);
-    if (hasApexTrait(organ, "SIEGE_SIPHON")) {
-      params.whiffLockoutTicks = Math.round(base.whiffLockoutTicks * SIM_CONFIG.apexCooldownMult);
-    }
+    params.goodTicks += spec.guardGoodTicksBonus?.[step] ?? 0;
+    reduction += spec.guardReductionBonus?.[step] ?? 0;
   }
   params.goodDamageReduction = Math.min(SIM_CONFIG.maxGoodDamageReduction, base.goodDamageReduction + reduction);
   params.heldDamageReduction = Math.min(SIM_CONFIG.maxHeldDamageReduction, base.heldDamageReduction + reduction);
@@ -40,8 +37,7 @@ export function getGuardParams(body: CreatureEntity): GuardSpec | null {
 /** Multiplier the guard organ puts on the weapon's counter after a perfect parry. */
 export function getParryCounterMult(body: CreatureEntity): number {
   const organ = body.organs.find((o) => ORGAN_SPECS[o.node.organId].slot === "GUARD")?.node;
-  const base = organ ? ORGAN_SPECS[organ.organId].parryCounterMult : undefined;
-  return base ? base + ((organ!.rank ?? 1) - 1) * SIM_CONFIG.parryCounterMultPerRank : 1;
+  return organ ? (ORGAN_SPECS[organ.organId].parryCounterMult?.[getStepIndex(organ.step)] ?? 1) : 1;
 }
 
 /** Some weapons take both arms: no guard while they are raised, swinging, or biting. */

@@ -69,14 +69,14 @@ function checkSolidAndVault(): void {
   }
 }
 
-/** A hook in its flank pulls the hunter over the body, and the trait makes the next dash come sooner. */
+/** A hook in its flank pulls the hunter over the body, and Form III makes the next dash come sooner. */
 function checkGrapple(): void {
   for (const bossId of ROPE_BOSSES) {
-    for (const isApex of [false, true]) {
+    for (const step of ["FORM_2", "FORM_3"] as const) {
       const build = buildLoadoutBlueprint("LANCER", { mobility1: "GRAPPLE" });
       const sim = new ArenaSimulation({
         seed: 419,
-        playerBlueprint: { ...build, organs: build.organs.map((o) => ({ ...o, isApex })) },
+        playerBlueprint: { ...build, organs: build.organs.map((o) => ({ ...o, step })) },
         bossId,
         skipApproach: true,
         autoCycleBossMoves: false,
@@ -95,7 +95,7 @@ function checkGrapple(): void {
         const snap = sim.step(makeInput({ ...aim, slotQ: t === 2 }));
         if (latchedAt >= 0 || !snap.cues.some((c) => c.kind === "GRAPPLE_LATCH")) continue;
         latchedAt = t;
-        assert(waited - p.dashRechargeTicks > p.dashMaxRechargeTicks * 0.5 === isApex, `${bossId}: only an Apex hook may give a dash back`);
+        assert(waited - p.dashRechargeTicks > p.dashMaxRechargeTicks * 0.5 === (step === "FORM_3"), `${bossId}: only a hook of Form III may give a dash back`);
       }
       assert(latchedAt >= 0, `${bossId}: the hook must catch the body`);
       const across = (p.x - start.x) * to.x + (p.y - start.y) * to.y;

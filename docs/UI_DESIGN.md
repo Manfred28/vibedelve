@@ -196,13 +196,22 @@ The one place for everything you own and everything you can become. `Tab` opens 
 - **As a button it would lose:** seeing both creatures and what each is made of, side by side.
 - **Score by the author, before play:** 2, 2, 2, 1, 2, 2, 2, 2 = 15 of 16.
 
-**Upgrades are the same gesture as building.** Point at an organ you own and its next forms bud off it. Hold on a bud to grow into it. An organ has at most two buds, so they are always side by side.
+**Upgrades are the same gesture as building.** Point at an organ you own and its next form buds off it. Hold on the bud to grow into it. There is only ever one next form, so an organ has one bud or none.
 
-| Step | The bud shows | Mark it leaves |
-|---|---|---|
-| Rank | The organ, larger, and the new reach on the water next to the old one | One more ridge under the organ |
-| Level | The organ, with cracked pieces that only harder bosses give | One more dot |
-| Apex, instead of Rank at Rank 3 | The organ with its halo and the boss's trait | The halo |
+### Card: the next form
+
+- **Sentence:** "I want to see what my claw turns into, because I just beat the crab with it."
+- **Where:** on the body (step 3). Not earlier: shards also build new organs, so growing is a choice the game cannot make.
+- **Verb:** hold to grow.
+- **Glance:** the bud is the next form itself, in its own outline and size, with its price around it: full pieces you have, hollow ones you lack, cracked ones for harder tiers. For a weapon, its new reach is on the water next to the old one. **Near:** what it lets you do, in at most eight words. **Inspect:** its power, the full effect, and which tier the pieces come from.
+- **States:** ready (glows and breathes), not enough (still, with hollow pieces), wrong tier (hollow cracked pieces), refused (shudder, thud), grown up (no bud, near text says so).
+- **First / fiftieth time:** about 6s / 1.5s: open, point, hold.
+- **Undo:** none. It takes a hold of 0.6s that visibly fills.
+- **Keyboard, gamepad:** directions jump from the organ to its bud first. The strike button, held.
+- **Friend:** sees the new form on your body from the next hunt on, and in the den.
+- **As a button it would lose:** seeing the shape you are about to become next to the one you are.
+- **Three versions looked at:** a row of all four forms (a list on an object); two buds, as before (there is one choice left, not two); one bud (chosen).
+- **Score by the author, before play:** 2, 2, 2, 2, 2, 2, 2, 1 = 15 of 16. Question 8 gets 1: other games show the next form too. Eleven organs only grow larger until they get their own outlines, so question 7 holds fully for four.
 
 ### Inside
 

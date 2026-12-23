@@ -18,7 +18,7 @@ The fourth boss of each tier, open once that tier's Angler is beaten. The other 
 
 ## 3. Availability
 
-From the ledger in `ORGANS.md`. The Normal Cantor opens after the Normal Angler, so every starting organ and every Rank 1 organ of the three bosses can be there. No answer needs one.
+From the ledger in `ORGANS.md`. The Normal Cantor opens after the Normal Angler, so every starting organ and every Form I organ of the three bosses can be there. No answer needs one.
 
 ## 4. The mark
 

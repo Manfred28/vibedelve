@@ -1,11 +1,12 @@
 /** Small pictures the body view is made of: organs, glyphs, growth marks and light. */
 import { ALL_CORE_BODY_PLAN_IDS, CORE_BODY_PLANS, ORGAN_SPECS } from "../../config.ts";
 import { drawMountedOrgan } from "../../render/canvasRenderer.ts";
-import type { OrganStep } from "../../render/organForms.ts";
+import { getStepSize } from "../../render/organForms.ts";
 import { buildSlotNode } from "../../sim/loadout.ts";
+import { getStepIndex } from "../../sim/organSteps.ts";
 import { createCreatureEntity } from "../../sim/physics.ts";
 import type { SkillNodeId } from "../../sim/skills.ts";
-import type { CreatureBlueprint, CreatureEntity, EssenceStatId, OrganId, OwnedOrgan } from "../../sim/types.ts";
+import type { CreatureBlueprint, CreatureEntity, EssenceStatId, OrganId, OrganStep } from "../../sim/types.ts";
 import { canWear } from "./bodyLayout.ts";
 
 const TAU = Math.PI * 2;
@@ -67,29 +68,31 @@ const sprites = new Map<string, Sprite>();
 
 /** Later steps are drawn smaller to fit, but still larger than the step before. */
 const SPRITE_SCALE: Record<OrganStep, number> = { FORM_1: 5, GROWN: 4.6, FORM_2: 3.9, FORM_3: 3.3 };
+/** How much larger an organ without outlines of its own looks at each step, in a picture that must still hold it. */
+const PLAIN_SPRITE_GROWTH: Record<OrganStep, number> = { FORM_1: 1, GROWN: 1.12, FORM_2: 1.24, FORM_3: 1.36 };
+/** Large organs start smaller, so that they have room to grow. */
+const PLAIN_SPRITE_ROOM: Partial<Record<OrganId, number>> = { CHITIN_PLATE: 0.72, RAZOR_FINS: 0.68, GRINDER_MAW: 0.8, THORN_BUCKLER: 0.86, CRUSHER_MAUL: 0.78 };
 const SPRITE_SHIFT_X: Partial<Record<OrganId, Partial<Record<OrganStep, number>>>> = {
   BONE_SPIKE: { FORM_2: -22, FORM_3: -40 },
   PINCER_GAUNTLET: { FORM_2: -20, FORM_3: -16 },
   JET_FLAGELLA: { GROWN: 14, FORM_2: 20, FORM_3: 26 },
+  CRUSHER_MAUL: { FORM_1: -6, GROWN: -7, FORM_2: -9, FORM_3: -10 },
 };
 
 /** One organ by itself. A shadow is what you have not built. */
 export function getOrganSprite(
   organ: OrganId,
   isShadow: boolean,
-  item: Pick<OwnedOrgan, "rank" | "isApex"> | undefined,
-  time: number,
-  step: OrganStep = "FORM_1"
+  step: OrganStep,
+  time: number
 ): HTMLCanvasElement {
-  const rank = item?.rank ?? 1;
-  const isApex = Boolean(item?.isApex);
-  const key = `${organ}:${isShadow}:${rank}:${isApex}:${step}`;
+  const key = `${organ}:${isShadow}:${step}`;
   let sprite = sprites.get(key);
   if (!sprite) {
     const canvas = document.createElement("canvas");
     canvas.width = SPRITE_PX;
     canvas.height = SPRITE_PX;
-    sprite = { canvas, ctx: canvas.getContext("2d")!, carrier: makeCarrier(organ, { rank, isApex }), drawnAt: -Infinity };
+    sprite = { canvas, ctx: canvas.getContext("2d")!, carrier: makeCarrier(organ, step), drawnAt: -Infinity };
     sprites.set(key, sprite);
   } else if (isShadow || Math.abs(time - sprite.drawnAt) < SPRITE_REDRAW_SEC) {
     return sprite.canvas;
@@ -99,12 +102,15 @@ export function getOrganSprite(
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = "source-over";
   ctx.clearRect(0, 0, SPRITE_PX, SPRITE_PX);
-  const scale = SPRITE_SCALE[step];
+  const { zoom, outPx } = getStepSize(organ, step);
+  const scale = zoom ? (SPRITE_SCALE.FORM_1 * PLAIN_SPRITE_GROWTH[step] * (PLAIN_SPRITE_ROOM[organ] ?? 1)) / zoom : SPRITE_SCALE[step];
   ctx.setTransform(scale, 0, 0, scale, SPRITE_PX / 2, SPRITE_PX / 2);
   // A long organ sits further back in its picture, so that its tip still fits
   ctx.translate(SPRITE_SHIFT_X[organ]?.[step] ?? 0, 0);
+  // Its carrier is up and to the left, and a larger organ sits further out from it
+  if (zoom) ctx.translate(-outPx * Math.SQRT1_2, -outPx * Math.SQRT1_2);
   ctx.save();
-  drawMountedOrgan(ctx, carrier, carrier.organs[0], 0, time, step);
+  drawMountedOrgan(ctx, carrier, carrier.organs[0], 0, time);
   ctx.restore();
   if (isShadow) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -116,11 +122,11 @@ export function getOrganSprite(
 }
 
 /** Organs are drawn by the game as part of a creature, so each sprite has one, far out of its own picture. */
-function makeCarrier(organ: OrganId, item: Pick<OwnedOrgan, "rank" | "isApex">): CreatureEntity {
+function makeCarrier(organ: OrganId, step: OrganStep): CreatureEntity {
   const body = ALL_CORE_BODY_PLAN_IDS.find((b) => canWear(b, organ))!;
   const { slot } = ORGAN_SPECS[organ];
   const hardpoint = CORE_BODY_PLANS[body].hardpoints.find((h) => h.type === slot)!;
-  const carrier = makeModel({ id: organ, name: organ, color: "#ffffff", coreBodyPlan: body, organs: [buildSlotNode(body, hardpoint, organ, item)] });
+  const carrier = makeModel({ id: organ, name: organ, color: "#ffffff", coreBodyPlan: body, organs: [buildSlotNode(body, hardpoint, organ, { step })] });
   Object.assign(carrier.organs[0], { worldX: 0, worldY: 0, worldAngle: slot === "MOBILITY" ? Math.PI : slot === "ABILITY" ? 0.5 : 0 });
   carrier.x = -1000;
   carrier.y = -1000;
@@ -132,23 +138,16 @@ export function makeModel(blueprint: CreatureBlueprint): CreatureEntity {
   return createCreatureEntity({ id: 1, blueprint, isPlayer: true, x: 0, y: 0, angle: 0 });
 }
 
-/** Growth on an organ: one ridge for each rank, one dot for each level. */
-export function drawGrowth(ctx: CanvasRenderingContext2D, x: number, y: number, item: OwnedOrgan, u: number, alpha: number): void {
+/** Growth on an organ: one ridge for each step it has taken. */
+export function drawGrowth(ctx: CanvasRenderingContext2D, x: number, y: number, step: OrganStep, u: number): void {
   ctx.save();
-  ctx.globalAlpha *= alpha;
   ctx.lineCap = "round";
   ctx.strokeStyle = "#e9f6fb";
   ctx.lineWidth = 3.2 * u;
-  for (let i = 0; i < item.rank; i++) {
+  for (let i = 0; i <= getStepIndex(step); i++) {
     ctx.beginPath();
     ctx.arc(x, y + (i * 7 - 26) * u, 26 * u, 1.05, 2.09);
     ctx.stroke();
-  }
-  ctx.fillStyle = "#9fd8e6";
-  for (let i = 0; i < item.ilvl; i++) {
-    ctx.beginPath();
-    ctx.arc(x + (i - (item.ilvl - 1) / 2) * 12 * u, y + (item.rank * 7 + 5) * u, 3.8 * u, 0, TAU);
-    ctx.fill();
   }
   ctx.restore();
 }

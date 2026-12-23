@@ -283,7 +283,8 @@ function checkSilencePays(): void {
   for (const bossId of HEARING_BOSSES) {
     for (const difficulty of ["NORMAL", "NIGHTMARE"] as const) {
       const average = (noisy: boolean): number => {
-        const seeds = Array.from({ length: 12 }, (_, i) => 5201 + i);
+        // One fight differs from the next by about 25s, so a dozen of them would mostly measure luck
+      const seeds = Array.from({ length: 48 }, (_, i) => 5201 + i);
         const fights = seeds.map((seed) => runBotTrial({ bossId, difficulty, mode: "SOLO", gear: "EXPECTED", body: "LANCER", seed, realisticDelayTicks: 15, maxSec: 240, noisy }));
         return fights.reduce((sum, f) => sum + f.bossSec, 0) / seeds.length;
       };

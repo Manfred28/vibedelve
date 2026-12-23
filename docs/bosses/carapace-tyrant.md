@@ -25,7 +25,7 @@ Both answers must work on Normal, and both should feel sharp.
 |---|---|
 | Normal | The starting loadout only. After the first kills: Bumper Sac or Crusher Maul |
 | Hard | Organs from all three bosses, one skill node per row, Normal's Essence levels |
-| Nightmare | The same organs at item level 2, one sub-modifier per row, Essence levels of Normal and Hard |
+| Nightmare | The same organs at Form II, one sub-modifier per row, Essence levels of Normal and Hard |
 
 Nothing may be mandatory on Normal, because the player has only the starting loadout.
 

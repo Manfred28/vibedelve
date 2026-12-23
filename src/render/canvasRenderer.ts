@@ -5,6 +5,7 @@ import { getGuardParams } from "../sim/guard.ts";
 import { getRimHazards } from "../sim/arenaHazards.ts";
 import { ARENA_MAPS, type ArenaMapSpec } from "../sim/maps.ts";
 import { getMaulSlamArea } from "../sim/organs.ts";
+import { findOrganNode } from "../sim/organSteps.ts";
 import type {
   ArenaToyEntity,
   BossRuntimeState,
@@ -71,12 +72,10 @@ import {
   drawPincerGauntlet,
   getOutward,
   getStepSize,
-  type OrganStep,
-  type OrganSteps,
 } from "./organForms.ts";
 import { TELEGRAPH_STYLES } from "../sim/telegraphStyle.ts";
 import { HAZARD_EDGE_COLOR } from "../sim/telegraphStyle.ts";
-import { drawBossTelegraphs, drawParryWindowFlash, drawSlamMark } from "./telegraphs.ts";
+import { drawBossTelegraphs, drawParryShields, drawParryWindowFlash, drawSlamMark } from "./telegraphs.ts";
 
 export interface CameraState {
   x: number;
@@ -99,8 +98,6 @@ export interface RenderOptions {
   drawPlace?: (ctx: CanvasRenderingContext2D) => void;
   /** Drawn on the floor, below every creature. */
   drawBelow?: (ctx: CanvasRenderingContext2D) => void;
-  /** Upgrade steps to draw the hunters' organs in. Only the review sheet sets it: no rule knows steps yet. */
-  organSteps?: OrganSteps;
 }
 
 /**
@@ -411,13 +408,22 @@ export function renderArenaSnapshot(
     if (c.downed) {
       drawDownedReviveRing(ctx, c, timeSec);
     }
-    drawCreature(ctx, c, timeSec, isTestDrive || Boolean(opts.hideHpBars), isLocal, isAlly, opts.organSteps);
+    drawCreature(ctx, c, timeSec, isTestDrive || Boolean(opts.hideHpBars), isLocal, isAlly);
   }
 
-  for (const implant of snapshot.implants) drawImplant(ctx, implant, timeSec, opts.organSteps?.VOLATILE_BLISTER);
+  for (const implant of snapshot.implants) {
+    const owner = snapshot.creatures.find((c) => c.id === implant.ownerId);
+    drawImplant(ctx, implant, timeSec, owner && findOrganNode(owner, "VOLATILE_BLISTER")?.step);
+  }
   if (approach) drawPackBars(ctx, snapshot.creatures);
 
-  // 7a. Attackers whose hit can be parried right now
+  // 7a. The parry shields of the warnings, then attackers whose hit can be parried right now
+  for (const t of snapshot.telegraphs) {
+    ctx.save();
+    if (plan) clipByWalls(ctx, plan, t);
+    drawParryShields(ctx, t);
+    ctx.restore();
+  }
   for (const t of snapshot.telegraphs) {
     const attacker = t.parryWindowOpen && snapshot.creatures.find((c) => c.id === t.bossCreatureId);
     if (attacker) drawParryWindowFlash(ctx, attacker, t);
@@ -1345,8 +1351,7 @@ export function drawCreature(
   timeSec: number,
   hideHpBar: boolean,
   isLocal = creature.isPlayer,
-  isAlly = false,
-  organSteps: OrganSteps = {}
+  isAlly = false
 ): void {
   ctx.save();
 
@@ -1631,14 +1636,7 @@ export function drawCreature(
   // 2. Mounted Organs
   for (let i = 0; i < creature.organs.length; i++) {
     const org = creature.organs[i];
-    drawMountedOrgan(
-      ctx,
-      creature,
-      org,
-      i,
-      timeSec,
-      organSteps[org.node.organId]
-    );
+    drawMountedOrgan(ctx, creature, org, i, timeSec);
   }
 
   // 3. Living Organism Core Body-Plan (unmistakably distinct 5-hull silhouettes, materials & biological details)
@@ -2150,10 +2148,10 @@ export function drawMountedOrgan(
   creature: CreatureEntity,
   organ: MountedOrganState,
   index: number,
-  timeSec: number,
-  step: OrganStep = "FORM_1"
+  timeSec: number
 ): void {
   const spec = ORGAN_SPECS[organ.node.organId];
+  const step = organ.node.step ?? "FORM_1";
   const isFlashing = organ.flashTicks > 0;
   // A planted Blister leaves an empty socket, in which the next one grows
   const isRegrowing = organ.node.organId === "VOLATILE_BLISTER" && organ.cooldownTicks > 0;
@@ -2167,6 +2165,7 @@ export function drawMountedOrgan(
   ctx.translate(organ.worldX, organ.worldY);
   ctx.rotate(organ.worldAngle);
   if (size.outPx > 0) ctx.translate(outward.x * size.outPx, outward.y * size.outPx);
+  if (size.zoom) ctx.scale(size.zoom, size.zoom);
 
   if (isRegrowing) {
     const progress = 1 - organ.cooldownTicks / Math.max(1, organ.maxCooldownTicks);
@@ -2178,27 +2177,6 @@ export function drawMountedOrgan(
   // STATE 2 (Cooling): Dim organ body fill while on active cooldown for zero-HUD readability
   if (isCoolingDown) {
     ctx.globalAlpha = 0.68;
-  }
-
-  // Rank 2/3 physical mastery ring & Golden Apex Resonance halo
-  const orgRank = organ.node.rank ?? 1;
-  if (organ.node.isApex) {
-    const apexPulse = 0.55 + Math.sin(timeSec * 6.5 + index) * 0.25;
-    ctx.save();
-    ctx.strokeStyle = `rgba(251, 191, 36, ${apexPulse.toFixed(2)})`;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(0, 0, r + 3.5, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  } else if (orgRank >= 2) {
-    ctx.save();
-    ctx.strokeStyle = orgRank === 3 ? "rgba(56, 189, 248, 0.45)" : "rgba(148, 163, 184, 0.30)";
-    ctx.lineWidth = orgRank === 3 ? 1.8 : 1.2;
-    ctx.beginPath();
-    ctx.arc(0, 0, r + 2.2, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
   }
 
   if (spec.slot === "ABILITY" && organ.cooldownTicks === 0 && (organ.node.organId !== "VOLTAIC_NODE" || (organ.charge ?? 0) >= 100)) {
@@ -2865,7 +2843,7 @@ function drawOffscreenPointers(
     wy: number,
     color: string,
     isBloom: boolean,
-    isApex: boolean
+    isPulsing: boolean
   ) => {
     const sx = (wx - camera.x) * scale + width * 0.5;
     const sy = (wy - camera.y) * scale + height * 0.5;
@@ -2884,7 +2862,7 @@ function drawOffscreenPointers(
 
     ctx.save();
     ctx.translate(px, py);
-    const pulse = isApex ? 1 + Math.sin(timeSec * 8) * 0.14 : 1;
+    const pulse = isPulsing ? 1 + Math.sin(timeSec * 8) * 0.14 : 1;
     ctx.scale(pulse, pulse);
 
     // Arrowhead chevron pointing toward off-screen target

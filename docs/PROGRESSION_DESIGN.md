@@ -159,4 +159,4 @@ What Essence and wins buy after Nightmare.
 
 ## Later, not in the first version
 
-**Extra feeding between tiers.** Feed a boss more to add one harder trait at a time. Always optional. It pays more loot of the same tier, never a higher item level. It needs a new shared pool of traits: today's modifiers are tuned not to make a hunt harder, and only the crab has them. This could grow into the endgame.
+**Extra feeding between tiers.** Feed a boss more to add one harder trait at a time. Always optional. It pays more loot of the same tier, never materials of a higher tier. It needs a new shared pool of traits: today's modifiers are tuned not to make a hunt harder, and only the crab has them. This could grow into the endgame.

@@ -7,6 +7,7 @@ import { getNextBeat } from "./bossStrings.ts";
 import { getChargingFortress } from "./bossFortress.ts";
 import type { ArenaSimulation } from "./engine.ts";
 import { getNearestHull, getPointOnLine } from "./ropeLine.ts";
+import { findOrganNode, getStepIndex, hasStep } from "./organSteps.ts";
 import { findFacingPart, organDamageMult, organStaggerMult } from "./organs.ts";
 import type { BlisterImplant, BossMoveSpec, ContactPartRef, CreatureEntity, MountedOrganState } from "./types.ts";
 
@@ -20,11 +21,6 @@ export function isUnstoppable(move: Pick<BossMoveSpec, "atHpFracs">): boolean {
 
 function getActiveMove(sim: ArenaSimulation): BossMoveSpec | undefined {
   return sim.getActiveBossSpec().moves.find((m) => m.id === sim.bossState?.activeMoveId);
-}
-
-function isHelpless(sim: ArenaSimulation): boolean {
-  const bs = sim.bossState;
-  return bs !== null && (bs.stage === "STAGGERED" || bs.reelTicks > 0);
 }
 
 // ============================================================================
@@ -93,9 +89,18 @@ function getBlister(owner: CreatureEntity | undefined): MountedOrganState | unde
   return owner?.organs.find((o) => o.node.organId === "VOLATILE_BLISTER");
 }
 
-/** 0 small, 1 swollen, 2 full. */
-export function getBlisterSize(fed: number): 0 | 1 | 2 {
-  return fed >= 1 ? 2 : fed >= C.blisterSwollenFrac ? 1 : 0;
+/** 0 small, 1 swollen, 2 full, 3 overfilled. */
+export function getBlisterSize(fed: number): 0 | 1 | 2 | 3 {
+  return fed >= C.blisterOverfillFrac ? 3 : fed >= 1 ? 2 : fed >= C.blisterSwollenFrac ? 1 : 0;
+}
+
+/** Only Form III swells past full. */
+function getMostFed(organ: MountedOrganState): number {
+  return hasStep(organ.node, "FORM_3") ? C.blisterOverfillFrac : 1;
+}
+
+export function countBlisters(sim: ArenaSimulation, owner: CreatureEntity): number {
+  return sim.implants.filter((b) => b.ownerId === owner.id).length;
 }
 
 /** Sticks a blister to the closest enemy or part in reach. Returns false when there is none. */
@@ -147,19 +152,27 @@ export function feedBlisters(sim: ArenaSimulation, target: CreatureEntity, damag
     const organ = getBlister(owner);
     if (!owner || !organ) continue;
     const before = getBlisterSize(b.fed);
-    b.fed = Math.min(1, b.fed + damage / (C.blisterFullFeedDamage * organDamageMult(owner, organ)));
+    b.fed = Math.min(getMostFed(organ), b.fed + damage / (C.blisterFullFeedDamage * organDamageMult(owner, organ)));
     if (getBlisterSize(b.fed) > before) {
       sim.emitCue("BLISTER_SWELL", b.worldX, b.worldY, 0.7 + b.fed * 0.6, 34 + b.fed * 30, "#fb923c", undefined, b.ownerId, target.id, "VOLATILE_BLISTER");
     }
   }
 }
 
-/** Rank 2: burst it now. Returns false when this hunter has none planted. */
+/** From Form II on: burst the oldest one now, which swells the next by a size. False when none is planted. */
 export function burstOwnBlister(sim: ArenaSimulation, owner: CreatureEntity): boolean {
   const planted = sim.implants.find((b) => b.ownerId === owner.id);
   if (!planted) return false;
-  planted.fuseTicks = 0;
+  takeOff(sim, [planted]);
   return true;
+}
+
+/** One after the other: each is taken off first, so that it feeds the ones still planted but not itself. */
+function takeOff(sim: ArenaSimulation, bursting: readonly BlisterImplant[]): void {
+  for (const b of bursting) {
+    sim.implants = sim.implants.filter((other) => other !== b);
+    burst(sim, b);
+  }
 }
 
 export function stepBlisters(sim: ArenaSimulation): void {
@@ -178,14 +191,13 @@ export function stepBlisters(sim: ArenaSimulation): void {
       }
     }
     const owner = sim.creatures.find((c) => c.id === b.ownerId);
-    const isWaiting = target?.isBoss && isHelpless(sim) && (getBlister(owner)?.node.rank ?? 1) >= 3;
-    if (b.fuseTicks > 0 && !isWaiting) b.fuseTicks--;
-    if (b.fuseTicks <= 0 || b.fed >= 1 || !target?.alive) bursting.push(b);
+    const isOwnersToBurst = hasStep(getBlister(owner)?.node, "FORM_3");
+    if (b.fuseTicks > 0) b.fuseTicks--;
+    // Left too long, the great sac of Form III fizzles
+    if (b.fuseTicks <= 0 && isOwnersToBurst) b.fed = 0;
+    if (b.fuseTicks <= 0 || (b.fed >= 1 && !isOwnersToBurst) || !target?.alive) bursting.push(b);
   }
-  if (bursting.length === 0) return;
-  // Taken off first, so that a burst cannot feed itself
-  sim.implants = sim.implants.filter((b) => !bursting.includes(b));
-  for (const b of bursting) burst(sim, b);
+  if (bursting.length > 0) takeOff(sim, bursting);
 }
 
 function burst(sim: ArenaSimulation, b: BlisterImplant): void {
@@ -194,18 +206,21 @@ function burst(sim: ArenaSimulation, b: BlisterImplant): void {
   if (!owner || !organ || sim.runPhase === "VICTORY") return;
   const spec = ORGAN_SPECS.VOLATILE_BLISTER;
   const size = getBlisterSize(b.fed);
-  const damage = spec.blisterDamage![size] * organDamageMult(owner, organ);
-  const stagger = spec.blisterStagger! * (0.5 + size * 0.25) * organStaggerMult(owner, organ);
-  const isFull = size === 2;
+  const isTwin = organ.node.step === "FORM_2";
+  const share = isTwin ? C.blisterTwinMult : 1;
+  const splash = spec.blisterSplashRadius![getStepIndex(organ.node.step)];
+  const damage = spec.blisterDamage![size] * share * organDamageMult(owner, organ);
+  const stagger = spec.blisterStagger! * (0.5 + size * 0.25) * share * organStaggerMult(owner, organ);
+  const isFull = size >= 2;
   sim.hitStopTicks = Math.max(sim.hitStopTicks, isFull ? C.blisterFullHitStopTicks : C.blisterHitStopTicks);
   sim.emitCue(
     "BLISTER_EXPLODE",
     b.worldX,
     b.worldY,
     0.8 + size * 0.4,
-    C.blisterSplashRadius * (0.6 + size * 0.2),
+    splash,
     spec.accentColor,
-    isFull ? "FULL BURST!" : undefined,
+    size === 3 ? "OVERFULL!" : isFull ? "FULL BURST!" : undefined,
     owner.id,
     b.targetId,
     "VOLATILE_BLISTER"
@@ -213,9 +228,11 @@ function burst(sim: ArenaSimulation, b: BlisterImplant): void {
   for (const c of sim.creatures) {
     if (!c.alive || c.isPlayer) continue;
     const isCarrier = c.id === b.targetId;
-    if (!isCarrier && (c.isBoss || Math.hypot(c.x - b.worldX, c.y - b.worldY) > C.blisterSplashRadius + c.coreRadius)) continue;
+    if (!isCarrier && (c.isBoss || Math.hypot(c.x - b.worldX, c.y - b.worldY) > splash + c.coreRadius)) continue;
     sim.applyDamage(c, damage * (isCarrier ? 1 : 0.6), findFacingPart(c, b.worldX, b.worldY), b.worldX, b.worldY, owner, false, "VOLATILE_BLISTER", stagger);
   }
+  const next = isTwin ? sim.implants.find((other) => other.ownerId === owner.id) : undefined;
+  if (next) next.fed = Math.max(next.fed, getBlisterSize(next.fed) === 0 ? C.blisterSwollenFrac : 1);
 }
 
 // ============================================================================
@@ -279,13 +296,13 @@ export function dischargeVoltaic(sim: ArenaSimulation, owner: CreatureEntity, or
     sim.applyDamageToBossBreakable(boss, part, damage, owner);
     brokeOne ||= part.broken;
   }
-  if (brokeOne && (organ.node.rank ?? 1) >= 3) organ.charge = Math.min(getVoltaicMaxCharge(organ), organ.charge + C.voltaicBreakRefund);
+  if (brokeOne && hasStep(organ.node, "FORM_3")) organ.charge = Math.min(getVoltaicMaxCharge(organ), organ.charge + C.voltaicBreakRefund);
   sim.hitStopTicks = Math.max(sim.hitStopTicks, C.voltaicHitStopTicks);
   return true;
 }
 
 export function getVoltaicMaxCharge(organ: MountedOrganState): number {
-  return (organ.node.rank ?? 1) >= 2 ? 200 : 100;
+  return hasStep(organ.node, "FORM_2") ? 200 : 100;
 }
 
 // ============================================================================
@@ -298,9 +315,9 @@ export function leaveDecoy(sim: ArenaSimulation, owner: CreatureEntity, attacker
   if (!attacker?.isBoss || !bs || bs.decoy) return;
   const move = getActiveMove(sim);
   if (move && isUnstoppable(move)) return;
-  const rank = owner.organs.find((o) => o.node.organId === "INK_CLOAK")?.node.rank ?? 1;
-  bs.decoy = { ownerId: owner.id, x: owner.x, y: owner.y, angle: owner.angle, ticksRemaining: C.decoyTicks, attacksLeft: rank >= 2 ? 2 : 1 };
-  if (rank >= 3) owner.ambushTicks = C.ambushTicks;
+  const cloak = findOrganNode(owner, "INK_CLOAK");
+  bs.decoy = { ownerId: owner.id, x: owner.x, y: owner.y, angle: owner.angle, ticksRemaining: C.decoyTicks, attacksLeft: hasStep(cloak, "FORM_2") ? 2 : 1 };
+  if (hasStep(cloak, "FORM_3")) owner.ambushTicks = C.ambushTicks;
 }
 
 export function endDecoy(sim: ArenaSimulation, label?: string): void {

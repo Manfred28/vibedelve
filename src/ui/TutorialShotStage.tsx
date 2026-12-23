@@ -441,14 +441,11 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
     ctx.fillRect(WIDTH / 2 - 1, 0, 2, HEIGHT);
   },
 
-  // The same Lancer at Rank 1 and with Apex organs
+  // The same Lancer with new organs and with every organ in its last form
   crafting(ctx) {
-    const loadout = { weapon: "RECOIL_SPITTER", mobility1: "JET_FLAGELLA", mobility2: "PIERCING_LUNGE" } as const;
+    const loadout = { weapon: "BONE_SPIKE", mobility1: "JET_FLAGELLA", mobility2: "PIERCING_LUNGE", ability1: "VOLATILE_BLISTER" } as const;
     const upgraded = buildLoadoutBlueprint("LANCER", loadout);
-    for (const node of upgraded.organs) {
-      node.rank = 3;
-      node.isApex = true;
-    }
+    for (const node of upgraded.organs) node.step = "FORM_3";
     const sim = new ArenaSimulation({
       seed: 7105,
       playerBlueprint: buildLoadoutBlueprint("LANCER", loadout),
@@ -457,14 +454,14 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
       autoCycleBossMoves: false,
     });
     const particles = new ParticlePool();
-    const [plain, apex] = sim.getPlayers();
+    const [plain, grown] = sim.getPlayers();
     for (const toy of sim.arenaToys) toy.y += 3000;
     sim.getBoss()!.x += 2000;
     plain.x = -90;
-    apex.x = 90;
+    grown.x = 90;
     plain.y = 0;
-    apex.y = 0;
-    play(sim, particles, 2, () => aimAt(plain.x + 300, 0), undefined, () => aimAt(apex.x + 300, 0));
+    grown.y = 0;
+    play(sim, particles, 2, () => aimAt(plain.x + 300, 0), undefined, () => aimAt(grown.x + 300, 0));
     draw(ctx, sim, particles, { x: 0, y: 0, zoom: 2.6 });
   },
 };

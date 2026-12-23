@@ -2,7 +2,7 @@
 
 One entry per organ, kept current with the code. Numbers live in `ORGAN_SPECS` and `SIM_CONFIG` (`src/config.ts`); this file records identity and intent.
 
-**Status:** slots, every organ below, crafting and Apex traits are in the game.
+**Status:** slots, every organ below, crafting and steps are in the game.
 
 ## Slot model
 
@@ -15,7 +15,7 @@ One entry per organ, kept current with the code. Numbers live in `ORGAN_SPECS` a
 - Slots map to fixed hardpoints on the body.
 - Every ranged or aimed organ aims at the cursor, whatever its hardpoint.
 - Cooldown damage spikes live in the Ability slot. That is the main progression lever.
-- Slot count and crafted ranks are the power budget. There is no Biomass.
+- Slot count and steps are the power budget. There is no Biomass.
 - Weapons belong to one class. Everything else fits either class, if it has the slot. Rules for new ones: [`WEAPON_DESIGN.md`](WEAPON_DESIGN.md) and [`ABILITY_DESIGN.md`](ABILITY_DESIGN.md).
 
 **Starting loadouts:** Lancer has Bone Spike and Jet Flagella. Bastion has Pincer Gauntlet and Chitin Plate. Neither starts with an ability.
@@ -26,55 +26,56 @@ One entry per organ, kept current with the code. Numbers live in `ORGAN_SPECS` a
 
 Each has a **dash strike**: what the first strike after a dash does.
 
-| Organ | Identity | Source | Dash strike | Ranks change |
+| Organ | Identity | Source | Dash strike | Grown → Form II → Form III |
 |---|---|---|---|---|
-| Bone Spike | Tap to jab, hold and release for a lunging thrust | Starter; crab materials | A thrust at full charge | Longer spike; then a full weak-point thrust gives back part of a dash |
-| Recoil Spitter | Aimed shots that push you the other way, +50% to breakable parts. About 420px of range, weaker in its second half | Siphon | A close scatter that throws you clear | Piercing shots; then a twin shot |
-| Razor Fins | Swimming fast past an enemy cuts it, up to five open cuts on a boss | Angler and crab | Tears every cut open | Cuts stay open longer; then a full tear hits a part too |
+| Bone Spike | Tap to jab, hold and release for a lunging thrust | Starter; crab materials | A thrust at full charge | 15px more reach → a full thrust goes about 160px → a full weak-point thrust gives a whole dash back |
+| Recoil Spitter | Aimed shots that push you the other way, +50% to breakable parts. About 420px of range, weaker in its second half | Siphon | A close scatter that throws you clear | 15% harder → larger, piercing shots → twin shot |
+| Razor Fins | Swimming fast past an enemy cuts it, up to five open cuts on a boss | Angler and crab | Tears every cut open | 15% harder → cuts stay open 10s → a full tear hits a part too |
 
 ### Weapons (Bastion)
 
-| Organ | Identity | Source | Riposte | Ranks change |
+| Organ | Identity | Source | Riposte | Grown → Form II → Form III |
 |---|---|---|---|---|
-| Pincer Gauntlet | Three quick jabs, also behind the guard. Builds Pressure | Starter; crab materials | A crushing grab that spends all Pressure | Third jab pulls you along; then Pressure stops fading |
-| Crusher Maul | Slow slam, charged on hold; huge stagger. No guard until the swing ends | Crab | A full slam at once | Wider slam; then a second shockwave on a toppled boss |
-| Grinder Maw | Bites on and chews faster and faster. No guard while attached | Angler and crab | Latches on at full speed | Keeps half its speed for a while; then wears armor down for everyone |
+| Pincer Gauntlet | Three quick jabs, also behind the guard. Builds Pressure | Starter; crab materials | A crushing grab that spends all Pressure | Jabs reach farther → the third jab pulls you along, Pressure stays → crush without a parry |
+| Crusher Maul | Slow slam, charged on hold; huge stagger. No guard until the swing ends | Crab | A full slam at once | 15% harder → 14% wider slam → wider still, and a second shockwave on a toppled boss |
+| Grinder Maw | Bites on and chews faster and faster. No guard while attached | Angler and crab | Latches on at full speed | 15% harder → keeps half its speed for 2s → wears armor down for everyone and heals you |
 
 ### Mobility (Lancer)
 
-| Organ | Identity | Source | Ranks change |
+| Organ | Identity | Source | Grown → Form II → Form III |
 |---|---|---|---|
-| Jet Flagella | More dash distance, faster recharge | Starter; Siphon materials | Stronger thrust and reach |
-| Piercing Lunge | Hold to charge, drive through the boss, end behind it | Siphon and crab | Longer lunge |
-| Grapple | Cursor-aimed hook: on a boss reels you in, on terrain zips you, on an ally pulls them out, and over the body of a rope boss | Gyre Wyrm | Longer range, stronger reel |
+| Jet Flagella | More dash distance, faster recharge | Starter; Siphon materials | Dashes go 18% farther → hold to bend the dash → join two dashes into one curve |
+| Piercing Lunge | Hold to charge, drive through the boss, end behind it | Siphon and crab | 15% harder → 12% farther → 24% farther |
+| Grapple | Cursor-aimed hook: on a boss reels you in, on terrain zips you, on an ally pulls them out, and over the body of a rope boss | Gyre Wyrm | 10% more range → 20%, stronger pull → latching on brings the next dash 60% sooner |
 
 ### Guard (Bastion)
 
-| Organ | Identity | Source | Ranks change |
+| Organ | Identity | Source | Grown → Form II → Form III |
 |---|---|---|---|
-| Chitin Plate | Baseline guard: wider good window, stronger reduction | Starter; crab materials | A better good parry |
-| Thorn Buckler | Narrower perfect window, much bigger riposte | Crab and Siphon | Bigger riposte |
+| Chitin Plate | Baseline guard: wider good window, stronger reduction | Starter; crab materials | Stops 3% more → 6% → 10%, and a longer good window |
+| Thorn Buckler | Narrower perfect window, much bigger riposte | Crab and Siphon | Riposte 2.2× → 2.4× → 2.7× |
 
 ### Ability (both classes)
 
-| Organ | Identity | Source | Ranks change |
+| Organ | Identity | Source | Grown → Form II → Form III |
 |---|---|---|---|
-| Bumper Sac | Knocks a boss out of its wind-up, longer at the last moment; throws adds back | Crab | Longer reel; then a refund for a last-moment interrupt |
-| Volatile Blister | A bomb planted on a boss or part, fed by the damage you and an ally deal | Siphon | Burst it early; then its fuse waits during openings |
-| Voltaic Node | Charges while moving, at any speed, then strikes the boss and all its parts through any armor | Angler | Holds a second charge; then a broken part gives back half a charge |
-| Ink Cloak | Negates one hit and leaves a double that the boss attacks next | Cantor | The double lasts one more attack; then a stronger first hit |
+| Bumper Sac | Knocks a boss out of its wind-up, longer at the last moment; throws adds back | Crab | 30px wider wave → the reel lasts 0.5s longer → a last-moment interrupt gives back 5s |
+| Volatile Blister | A bomb planted on a boss or part, fed by the damage you and an ally deal | Siphon | 30% wider burst → two bombs, burst when you want → overfill to a fourth size |
+| Voltaic Node | Charges while moving, at any speed, then strikes the boss and all its parts through any armor | Angler | 15% harder → a second charge → a broken part gives back half a charge |
+| Ink Cloak | Negates one hit and leaves a double that the boss attacks next | Cantor | Waits longer → the double lasts one more attack → next hit +40%, half the cooldown back |
 
 **Cut:** Calcified Spine, Mirror Shell and Living Carapace. Harpoon Tendril and Bio-Anchor merge into Grapple. Ink Vent becomes Ink Cloak.
 
 ## Crafting
 
-| Step | Part materials | Shards | Rares |
-|---|---|---|---|
-| Craft (Rank 1) | 3 | 5 | |
-| Rank 2 | 5 | 10 | |
-| Rank 3 | 8 | | 2 |
-| Next item level | 3 | 5 | |
-| Apex (needs Rank 3) | | 10 | 4 |
+| Step | Opens with | Part materials | Shards | Rares | Damage and stagger |
+|---|---|---|---|---|---|
+| Form I (build it) | Normal | 3 | 5 | | 1.0 |
+| Grown | Normal | | 5 | | 1.15 |
+| Form II | Hard | 3 | 5 | | 1.3 |
+| Form III | Nightmare | 3 | 5 | 1 | 1.45 |
+
+Steps come in order. Materials of a harder tier also pay for an easier step. The first crab kill always pays for growing a starting weapon: Grown costs no parts, and every kill gives 5 shards. Jet Flagella, Ink Cloak and the guard organs deal no damage of their own, so for them only the effect counts.
 
 Shards come from the organ's boss. Parts:
 
@@ -97,16 +98,6 @@ Shards come from the organ's boss. Parts:
 | Ink Cloak | Throat Reed |
 
 A build holds each organ once, so a Lancer with two mobility slots combines Jet Flagella with Piercing Lunge or Grapple.
-
-**Apex traits** depend on the organ's boss. Every Apex organ also gains 15% power.
-
-| Boss | Trait | Effect |
-|---|---|---|
-| Carapace Tyrant | Breaker | +25% stagger, part damage and guard-meter damage |
-| Siege Siphon | Pressurized | 20% shorter cooldown |
-| Abyssal Angler | Hunger | Landing it heals 2.5% of max HP, at most once every 3s |
-| Hollow Cantor | Hush | Negating a hit gives back 50% of its cooldown |
-| Gyre Wyrm | Coil | Latching on takes 60% off the wait for the next dash |
 
 ## Matchups
 

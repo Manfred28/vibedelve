@@ -1,22 +1,23 @@
 import React, { useEffect, useRef } from "react";
-import { ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
+import { ALL_ORGAN_IDS, CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import { buildLoadoutBlueprint, type Loadout } from "../sim/loadout.ts";
-import type { CoreBodyPlanId, MountedOrganState, OrganId, SimSnapshot } from "../sim/types.ts";
+import { ORGAN_STEPS } from "../sim/organSteps.ts";
+import type { CoreBodyPlanId, CreatureBlueprint, MountedOrganState, OrganId, OrganStep, SimSnapshot } from "../sim/types.ts";
 import { renderArenaSnapshot } from "../render/canvasRenderer.ts";
-import { ORGAN_STEPS, type OrganStep, type OrganSteps } from "../render/organForms.ts";
 import { ParticlePool } from "../render/particles.ts";
 import { getOrganSprite } from "./body/bodyArt.ts";
+import { canWear } from "./body/bodyLayout.ts";
 
 /**
- * The upgrade steps of the first four organs, for the designer to judge (docs/UPGRADE_DESIGN.md). Not part of the game.
- * `?organSheet=steps` all steps · `states` charging, Pressure, fuse and so on · `worn` Form III beside a warning
+ * The upgrade steps, for the designer to judge (docs/UPGRADE_DESIGN.md). Not part of the game.
+ * `?organSheet=steps` all steps of the four organs with outlines of their own · `rest` the ones that only grow larger · `states` charging, Pressure, fuse and so on · `worn` Form III beside a warning
  * · `blind` the steps shuffled and without names, for asking someone fresh
  */
-const VIEWS = ["steps", "states", "worn", "blind"] as const;
+const VIEWS = ["steps", "rest", "states", "worn", "blind"] as const;
 type View = (typeof VIEWS)[number];
 
-const STEP_NAMES: Record<OrganStep, string> = { FORM_1: "FORM I (today)", GROWN: "GROWN (Normal)", FORM_2: "FORM II (Hard)", FORM_3: "FORM III (Nightmare)" };
+const STEP_NAMES: Record<OrganStep, string> = { FORM_1: "FORM I", GROWN: "GROWN (Normal)", FORM_2: "FORM II (Hard)", FORM_3: "FORM III (Nightmare)" };
 /** Pixels per world unit in a fight on a 900px high window. */
 const PLAY_SCALE = (900 / 760) * 0.92;
 const TIME_SEC = 1.4;
@@ -35,6 +36,19 @@ const SUBJECTS: readonly Subject[] = [
   { organ: "VOLATILE_BLISTER", body: "LANCER", slotId: "ability1", lookAt: { x: 0, y: 20 } },
   { organ: "JET_FLAGELLA", body: "LANCER", slotId: "mobility1", lookAt: { x: -25, y: -20 } },
 ];
+
+const REST: readonly Subject[] = ALL_ORGAN_IDS.filter((id) => !SUBJECTS.some((s) => s.organ === id)).map((organ) => {
+  const body = canWear("LANCER", organ) ? "LANCER" : "BASTION";
+  return { organ, body, slotId: CORE_BODY_PLANS[body].hardpoints.find((h) => h.type === ORGAN_SPECS[organ].slot)!.slotId, lookAt: { x: 0, y: 0 } };
+});
+
+/** The steps to draw organs at. One that is missing is Form I. */
+type OrganSteps = Partial<Record<OrganId, OrganStep>>;
+
+function buildAtSteps(body: CoreBodyPlanId, loadout: Loadout, steps: OrganSteps): CreatureBlueprint {
+  const blueprint = buildLoadoutBlueprint(body, loadout);
+  return { ...blueprint, organs: blueprint.organs.map((node) => ({ ...node, step: steps[node.organId] })) };
+}
 
 export function getOrganSheetView(search: string): View | null {
   const wanted = new URLSearchParams(search).get("organSheet");
@@ -59,7 +73,7 @@ interface Shot {
 function shoot({ body, loadout, steps, width, height, scale, pose, isDashing, planted, lookAt = HUNTER_CENTER }: Shot): HTMLCanvasElement {
   const sim = new ArenaSimulation({
     seed: 7105,
-    playerBlueprint: buildLoadoutBlueprint(body, loadout),
+    playerBlueprint: buildAtSteps(body, loadout, steps),
     bossId: "CARAPACE_TYRANT",
     difficulty: "NORMAL",
     skipApproach: true,
@@ -77,10 +91,10 @@ function shoot({ body, loadout, steps, width, height, scale, pose, isDashing, pl
     snap.implants = [{ ownerId: p.id, targetId: boss.id, partId: null, localX: 0, localY: 0, worldX: hunter.x + 95, worldY: hunter.y, ...planted }];
   }
   const alone: SimSnapshot = { ...snap, telegraphs: [], boss: null, creatures: [hunter] };
-  return render(alone, p.id, steps, { x: hunter.x + (planted ? 45 : lookAt.x), y: hunter.y + lookAt.y }, width, height, scale);
+  return render(alone, p.id, { x: hunter.x + (planted ? 45 : lookAt.x), y: hunter.y + lookAt.y }, width, height, scale);
 }
 
-function render(snap: SimSnapshot, localId: number, organSteps: OrganSteps, at: { x: number; y: number }, width: number, height: number, scale: number): HTMLCanvasElement {
+function render(snap: SimSnapshot, localId: number, at: { x: number; y: number }, width: number, height: number, scale: number): HTMLCanvasElement {
   const tile = document.createElement("canvas");
   tile.width = width;
   tile.height = height;
@@ -91,7 +105,6 @@ function render(snap: SimSnapshot, localId: number, organSteps: OrganSteps, at: 
     localCreatureId: localId,
     hideHpBars: true,
     camera: { ...at, zoom: scale / (Math.min(width, height) / 760) },
-    organSteps,
   });
   return tile;
 }
@@ -109,7 +122,7 @@ interface Sheet {
   draw: Draw;
 }
 
-function getStepsSheet(): Sheet {
+function getStepsSheet(subjects: readonly Subject[]): Sheet {
   const cell = { w: 330, h: 230 };
   const big = { w: 330, h: 300 };
   const sprite = 180;
@@ -118,10 +131,10 @@ function getStepsSheet(): Sheet {
   const rowH = head + cell.h + big.h + sprite + 26;
   return {
     width: left + ORGAN_STEPS.length * cell.w,
-    height: 34 + SUBJECTS.length * rowH,
+    height: 34 + subjects.length * rowH,
     draw(ctx) {
       label(ctx, `For each organ: at play zoom (${PLAY_SCALE.toFixed(2)}px per unit, as in a 900px high window), twice as large, and as the body view draws it`, 8, 22);
-      SUBJECTS.forEach(({ organ, body, slotId, lookAt }, row) => {
+      subjects.forEach(({ organ, body, slotId, lookAt }, row) => {
         const y = 34 + row * rowH;
         ORGAN_STEPS.forEach((step, col) => {
           const x = left + col * cell.w;
@@ -129,7 +142,7 @@ function getStepsSheet(): Sheet {
           label(ctx, `${ORGAN_SPECS[organ].name} · ${STEP_NAMES[step]}`, x + 8, y + 22);
           ctx.drawImage(shoot({ ...shot, width: cell.w, height: cell.h, scale: PLAY_SCALE }), x, y + head);
           ctx.drawImage(shoot({ ...shot, width: big.w, height: big.h, scale: PLAY_SCALE * 2.0 }), x, y + head + cell.h + 2);
-          ctx.drawImage(getOrganSprite(organ, false, undefined, TIME_SEC, step), x + (cell.w - sprite) / 2, y + head + cell.h + big.h + 6, sprite, sprite);
+          ctx.drawImage(getOrganSprite(organ, false, step, TIME_SEC), x + (cell.w - sprite) / 2, y + head + cell.h + big.h + 6, sprite, sprite);
         });
       });
     },
@@ -207,7 +220,7 @@ function getWornSheet(): Sheet {
         [ALL_FORM_3, {}].forEach((steps, col) => {
           const sim = new ArenaSimulation({
             seed: 7300,
-            playerBlueprint: buildLoadoutBlueprint(body, loadout),
+            playerBlueprint: buildAtSteps(body, loadout, steps),
             bossId: "CARAPACE_TYRANT",
             difficulty: "NORMAL",
             skipApproach: true,
@@ -231,7 +244,7 @@ function getWornSheet(): Sheet {
           }
           const y = row * (cell.h + head);
           label(ctx, `${body} · ${col ? "Form I" : "Form III of everything drawn so far"} · ${moveId}`, col * cell.w + 8, y + 20);
-          ctx.drawImage(render(snap!, p.id, steps, { x: (p.x + boss.x) / 2, y: (p.y + boss.y) / 2 }, cell.w, cell.h, PLAY_SCALE), col * cell.w, y + head);
+          ctx.drawImage(render(snap!, p.id, { x: (p.x + boss.x) / 2, y: (p.y + boss.y) / 2 }, cell.w, cell.h, PLAY_SCALE), col * cell.w, y + head);
         })
       );
     },
@@ -263,7 +276,7 @@ function getBlindSheet(): Sheet {
   };
 }
 
-const SHEETS: Record<View, () => Sheet> = { steps: getStepsSheet, states: getStatesSheet, worn: getWornSheet, blind: getBlindSheet };
+const SHEETS: Record<View, () => Sheet> = { steps: () => getStepsSheet(SUBJECTS), rest: () => getStepsSheet(REST), states: getStatesSheet, worn: getWornSheet, blind: getBlindSheet };
 
 export const OrganSheetStage: React.FC<{ view: View }> = ({ view }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);

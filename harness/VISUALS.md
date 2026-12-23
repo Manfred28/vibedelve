@@ -37,10 +37,8 @@ First look by Claude in December 2026: the first moves on each boss sheet, three
 | Grapple | 2 | A small disc with hooks |
 | Bumper Sac, Volatile Blister, Voltaic Node, Ink Cloak | **1 to 2** | At least two are plain discs as a shadow, so you cannot tell them apart before you own one |
 | **Upgrades** | | |
-| Rank 2 and 3 in a fight | **1** | A thin grey or blue ring, and a slightly larger organ |
-| Apex in a fight | **1** | A golden ring |
-| Item level in a fight | **0** | Not visible at all |
-| Grown, Form II and Form III of Bone Spike, Pincer Gauntlet, Volatile Blister, Jet Flagella | **Built, not in use, not scored** | Waits for the designer. No rule knows the steps, so the game still draws Form I. See them with `?organSheet=steps`, `states`, `worn` or `blind`. Art is in `src/render/organForms.ts` |
+| Grown, Form II and Form III of Bone Spike, Pincer Gauntlet, Volatile Blister, Jet Flagella | **In the game, not scored** | Waits for the designer. See them with `?organSheet=steps`, `states`, `worn` or `blind` |
+| Steps of the other eleven organs | **1** | Only larger, up to 1.75 times. `?organSheet=rest`. No outlines yet: `organ-art` |
 | **Arenas** | | |
 | Molting den, crater, Rift, Belfry, Gyre | 2 to 3 | Each has its own floor and its own objects |
 | The way to the boss | 2 | Plain walls and round rocks |

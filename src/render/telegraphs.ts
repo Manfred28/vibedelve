@@ -344,14 +344,6 @@ function drawAreaTelegraph(
     }
   }
   ctx.restore();
-
-  if (style.meaning === "PARRYABLE") {
-    const dist = isLine ? length * 0.42 : isCone ? t.radius * 0.6 : 0;
-    ctx.save();
-    ctx.translate(Math.cos(t.angle) * dist, Math.sin(t.angle) * dist);
-    drawShieldGlyph(ctx, t.parryWindowOpen ? 25 : 18, t.parryWindowOpen ? "#ffffff" : style.color);
-    ctx.restore();
-  }
 }
 
 function traceLine(ctx: CanvasRenderingContext2D, points: readonly number[]): void {
@@ -501,16 +493,6 @@ function drawRingTelegraph(
       }
     }
   }
-
-  if (style.meaning === "PARRYABLE") {
-    const r = t.stage === "ACTIVE" ? (t.currentRadius ?? launchRadius) : launchRadius;
-    for (let k = 0; k < 4; k++) {
-      ctx.save();
-      ctx.translate(Math.cos((k * Math.PI) / 2) * r, Math.sin((k * Math.PI) / 2) * r);
-      drawShieldGlyph(ctx, 13, style.color);
-      ctx.restore();
-    }
-  }
 }
 
 /** The lane a boss sprays with bolts. Kept faint: the bolts do the damage, not the lane. */
@@ -549,10 +531,29 @@ function drawFiringLane(ctx: CanvasRenderingContext2D, t: BossTelegraph, style: 
     ctx.arc(0, 0, 40, -Math.PI / 2, -Math.PI / 2 + (1 - t.progress) * Math.PI * 2);
     ctx.stroke();
   }
-  ctx.save();
-  ctx.translate(Math.cos(t.angle) * 190, Math.sin(t.angle) * 190);
-  drawShieldGlyph(ctx, 18, style.color);
-  ctx.restore();
+}
+
+/** The shields that say "parry this". Drawn after the hunters: a grown organ must never hide one. */
+export function drawParryShields(ctx: CanvasRenderingContext2D, t: BossTelegraph): void {
+  const style = getTelegraphStyle(t);
+  const isPlainArea = t.shape === "CONE" || t.shape === "LINE" || t.shape === "CIRCLE" || t.shape === "TARGET_ZONE";
+  if (style.meaning !== "PARRYABLE" || t.unstoppable || !(t.isFiringLane || isPlainArea || t.shape === "RING")) return;
+  const draw = (angle: number, dist: number, size: number, color: string): void => {
+    ctx.save();
+    ctx.translate(t.x + Math.cos(angle) * dist, t.y + Math.sin(angle) * dist);
+    drawShieldGlyph(ctx, size, color);
+    ctx.restore();
+  };
+  if (t.isFiringLane) {
+    draw(t.angle, 190, 18, style.color);
+  } else if (t.shape === "RING") {
+    const launchRadius = t.innerRadius ?? 90;
+    const r = t.stage === "ACTIVE" ? (t.currentRadius ?? launchRadius) : launchRadius;
+    for (let k = 0; k < 4; k++) draw((k * Math.PI) / 2, r, 13, style.color);
+  } else {
+    const dist = t.shape === "LINE" ? (t.length ?? t.radius) * 0.42 : t.shape === "CONE" ? t.radius * 0.6 : 0;
+    draw(t.angle, dist, t.parryWindowOpen ? 25 : 18, t.parryWindowOpen ? "#ffffff" : style.color);
+  }
 }
 
 /** Where a player's charged slam will land, filling up with the charge. */

@@ -3,7 +3,6 @@ import {
   ORGAN_SPECS,
   APPROACH_CONFIG,
   SIM_CONFIG,
-  getOrganRankRadiusMult,
 } from "../config.ts";
 import { wrapAngleRad } from "./angles.ts";
 import { findNearestOnLine } from "./ropeLine.ts";
@@ -11,6 +10,7 @@ import type { Whirlpool } from "./maps.ts";
 import { pullIntoWater } from "./levels/geometry.ts";
 import type { Capsule, PlannedCarry } from "./levels/types.ts";
 import { getGuardParams } from "./guard.ts";
+import { findOrganNode, getStepIndex, hasStep } from "./organSteps.ts";
 import { SKILL_CONFIG } from "./skills.ts";
 import { createSkillState, isAnchored } from "./skillEffects.ts";
 import type {
@@ -87,26 +87,15 @@ export function computeEffectiveDashParams(body: CreatureEntity): {
   maxCharges: number;
 } {
   const plan = CORE_BODY_PLANS[body.coreBodyPlan];
-  const jetSpec = ORGAN_SPECS.JET_FLAGELLA;
-  let distBonusRaw = 0;
-  let cdReduceRaw = 0;
-  for (let i = 0; i < body.organs.length; i++) {
-    const org = body.organs[i];
-    if (org.node.organId !== "JET_FLAGELLA") continue;
-    const rank = org.node.rank ?? 1;
-    const rankDistExtra = rank === 3 ? 0.06 : rank === 2 ? 0.03 : 0;
-    const rankCdExtra = rank === 3 ? 0.03 : 0;
-    const apexCdExtra = org.node.isApex ? 0.08 : 0;
-    distBonusRaw += (jetSpec.dashDistanceBonusFrac ?? 0.1) + rankDistExtra;
-    cdReduceRaw += (jetSpec.dashCooldownReduceFrac ?? 0.08) + rankCdExtra + apexCdExtra;
-  }
-  const distBonus = Math.min(SIM_CONFIG.dashJetDistanceBonusCap + 0.12, distBonusRaw);
-  const cdReduce = Math.min(SIM_CONFIG.dashJetCooldownReduceCap + 0.10, cdReduceRaw);
+  const jet = findOrganNode(body, "JET_FLAGELLA");
+  const distBonus = jet ? ORGAN_SPECS.JET_FLAGELLA.dashDistanceBonusFrac![getStepIndex(jet.step)] : 0;
+  const cdReduce = jet ? ORGAN_SPECS.JET_FLAGELLA.dashCooldownReduceFrac! : 0;
   const metaCdMult = body.dashCooldownMult ?? 1;
   return {
     distancePx: plan.dashDistancePx * (1 + distBonus),
     durationTicks: plan.dashDurationTicks,
-    iframeTicks: plan.dashIframeTicks,
+    // Two joined dashes must not have a gap, so there the first one covers all of itself
+    iframeTicks: hasStep(jet, "FORM_3") ? Math.max(plan.dashIframeTicks, plan.dashDurationTicks) : plan.dashIframeTicks,
     cooldownTicks: Math.max(24, Math.round(plan.dashCooldownTicks * (1 - cdReduce) * metaCdMult)),
     maxCharges: Math.max(plan.dashMaxCharges, body.dashMaxCharges || plan.dashMaxCharges),
   };
@@ -155,9 +144,6 @@ export function createCreatureEntity(params: {
   const organs: MountedOrganState[] = params.blueprint.organs
     .map((node) => {
       const spec = ORGAN_SPECS[node.organId];
-      const rank = node.rank ?? 1;
-      const effRadius = spec.radius * getOrganRankRadiusMult(node.organId, rank);
-      const effMass = spec.mass;
       return {
         node: { ...node },
         localX: node.localX,
@@ -165,8 +151,9 @@ export function createCreatureEntity(params: {
         worldX: params.x + node.localX,
         worldY: params.y + node.localY,
         worldAngle: params.angle + node.mountAngleRad,
-        radius: effRadius,
-        mass: effMass,
+        // The same at every step: a long lance is drawn and reaches further, but does not make its owner bulky
+        radius: spec.radius,
+        mass: spec.mass,
         restitution: spec.restitution,
         cooldownTicks: 0,
         maxCooldownTicks: spec.cooldownTicks,
@@ -225,6 +212,7 @@ export function createCreatureEntity(params: {
     dashActiveTicks: 0,
     dashTotalTicks: plan.dashDurationTicks,
     vaultTicks: 0,
+    dashParts: 0,
     dashDirX: 1,
     dashDirY: 0,
     dashTargetSpeed: 0,
@@ -485,6 +473,8 @@ export function getAimAngle(
   return body.angle;
 }
 
+const MAX_BURST_SPEED = SIM_CONFIG.maxSpeed * 0.96;
+
 /** Replaces the current velocity with a burst along a direction that covers a distance. */
 function launchBurst(
   body: CreatureEntity,
@@ -493,7 +483,7 @@ function launchBurst(
   durationTicks: number
 ): void {
   const targetSpeed = Math.min(
-    SIM_CONFIG.maxSpeed * 0.96,
+    MAX_BURST_SPEED,
     distancePx / Math.max(0.05, durationTicks * SIM_CONFIG.dt)
   );
   applyImpulseAtWorldPoint(
@@ -505,6 +495,7 @@ function launchBurst(
   );
   body.dashActiveTicks = durationTicks;
   body.dashTotalTicks = durationTicks;
+  body.dashParts = 0;
   body.dashDirX = dir.x;
   body.dashDirY = dir.y;
   body.dashTargetSpeed = targetSpeed;
@@ -567,22 +558,27 @@ function applyWhirlpool(body: CreatureEntity, pool: Whirlpool, dt: number): void
   body.y += (-oy * pool.inwardSpeed + ox * pool.aroundSpeed) * pace;
 }
 
-/** Lancer dash or Bastion step. Returns true if it activated this tick. A free dash needs no charge. */
+/** Lancer dash or Bastion step. Returns true if it started, or joined the running one, this tick. A free dash needs no charge. */
 export function triggerCreatureDash(
   body: CreatureEntity,
   input: ControlInput,
   { distanceMult = 1, free = false }: { distanceMult?: number; free?: boolean } = {}
 ): boolean {
   if (!body.alive || body.downed || body.immovable) return false;
-  if ((body.dashCharges <= 0 && !free) || body.dashActiveTicks > 0) return false;
+  if (body.dashCharges <= 0 && !free) return false;
 
   const params = computeEffectiveDashParams(body);
-  launchBurst(
-    body,
-    getDashDirection(body, input),
-    params.distancePx * distanceMult,
-    params.durationTicks
-  );
+  if (body.dashActiveTicks > 0) {
+    // Form III of the Jet: the second dash goes on where the first one is
+    if (body.dashParts !== 1 || !hasStep(findOrganNode(body, "JET_FLAGELLA"), "FORM_3")) return false;
+    body.iframeTicks = Math.max(body.iframeTicks, body.dashActiveTicks + params.iframeTicks);
+    body.dashActiveTicks += params.durationTicks;
+    body.dashTotalTicks += params.durationTicks;
+    body.dashParts = 2;
+  } else {
+    launchBurst(body, getDashDirection(body, input), params.distancePx * distanceMult, params.durationTicks);
+    body.dashParts = 1;
+  }
 
   if (!free) body.dashCharges -= 1;
   body.dashMaxCharges = params.maxCharges;
@@ -592,6 +588,31 @@ export function triggerCreatureDash(
   body.dashStrikeTicks = CORE_BODY_PLANS[body.coreBodyPlan].dashStrikeWindowTicks;
   body.lungeChargeTicks = 0;
   return true;
+}
+
+/**
+ * From Form II of the Jet on, holding the dash button bends the dash toward the cursor, or toward the
+ * swim keys without one. A tap stays straight, so that a dash away never turns back by itself.
+ */
+export function bendDash(body: CreatureEntity, input: ControlInput): void {
+  if (!input.dash || body.dashParts === 0 || body.dashActiveTicks <= 0) return;
+  if (body.dashTotalTicks - body.dashActiveTicks < SIM_CONFIG.dashBendAfterTicks) return;
+  if (!hasStep(findOrganNode(body, "JET_FLAGELLA"), "FORM_2")) return;
+  let toward: number;
+  if (input.hasAimTarget && input.aimWorldX !== undefined && input.aimWorldY !== undefined) {
+    const [dx, dy] = [input.aimWorldX - body.x, input.aimWorldY - body.y];
+    if (Math.hypot(dx, dy) <= SIM_CONFIG.mouseAimDeadzonePx) return;
+    toward = Math.atan2(dy, dx);
+  } else if (Math.hypot(input.moveX, input.moveY) > 0.08) {
+    toward = Math.atan2(input.moveY, input.moveX);
+  } else {
+    return;
+  }
+  const max = SIM_CONFIG.dashBendRadPerTick;
+  const turn = Math.max(-max, Math.min(max, wrapAngleRad(toward - Math.atan2(body.dashDirY, body.dashDirX))));
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  [body.dashDirX, body.dashDirY] = [body.dashDirX * cos - body.dashDirY * sin, body.dashDirX * sin + body.dashDirY * cos];
+  [body.vx, body.vy] = [body.vx * cos - body.vy * sin, body.vx * sin + body.vy * cos];
 }
 
 /** An automatic dash that spends every charge. */
@@ -644,7 +665,9 @@ export function launchPiercingLunge(
     const exit = along + Math.sqrt(reach * reach - perp * perp) + SIM_CONFIG.lungeExitMarginPx;
     distance = Math.max(distance, exit);
   }
-  launchBurst(body, dir, distance, SIM_CONFIG.lungeDurationTicks);
+  // What top speed cannot cover in the usual time takes longer
+  const ticksNeeded = Math.ceil(distance / (MAX_BURST_SPEED * SIM_CONFIG.dt));
+  launchBurst(body, dir, distance, Math.max(SIM_CONFIG.lungeDurationTicks, ticksNeeded));
   body.lungeActive = true;
   body.lungePower = power;
   return true;

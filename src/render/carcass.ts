@@ -4,7 +4,7 @@
  */
 import { BOSS_SPECS } from "../sim/bosses/registry.ts";
 import { MATERIAL_SPECS, materialKey, type HuntBossId } from "../sim/materials.ts";
-import type { MaterialGain, MaterialId, MaterialStock, OrganIlvl } from "../sim/types.ts";
+import type { MaterialGain, MaterialId, MaterialStock, MaterialTier } from "../sim/types.ts";
 import { BOSS_TINT, PORTRAIT_SPAN, getBossPortrait } from "./bossPortrait.ts";
 import { drawPiece } from "./materialArt.ts";
 
@@ -20,7 +20,7 @@ const CRACKS: ReadonlyArray<readonly number[]> = [
 
 interface Piece {
   id: MaterialId;
-  tier: OrganIlvl;
+  tier: MaterialTier;
   /** What it comes off with: a broken part, or the shell. */
   group: string;
   x: number;

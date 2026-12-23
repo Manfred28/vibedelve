@@ -1,23 +1,21 @@
 /**
- * The upgrade steps of the first four organs (docs/UPGRADE_DESIGN.md), and how each looks at every step.
- * Art only: no rule knows a step yet, so everything in play is Form I. `?organSheet` shows the rest.
+ * How the organs look at every upgrade step (docs/UPGRADE_DESIGN.md). Four have an outline of their own for
+ * each; the rest are drawn larger until they get theirs. Size here never changes what an organ or a hunter
+ * collides with. `?organSheet` shows them side by side.
  * Every function draws around the mount, with +x pointing where the organ faces.
  */
 import { SIM_CONFIG } from "../config.ts";
-import type { CreatureEntity, MountedOrganState, OrganId } from "../sim/types.ts";
+import type { CreatureEntity, MountedOrganState, OrganId, OrganStep } from "../sim/types.ts";
 
 const TAU = Math.PI * 2;
-
-export const ORGAN_STEPS = ["FORM_1", "GROWN", "FORM_2", "FORM_3"] as const;
-export type OrganStep = (typeof ORGAN_STEPS)[number];
-/** The step of each organ a hunter wears. One that is missing is Form I. */
-export type OrganSteps = Partial<Record<OrganId, OrganStep>>;
 
 interface StepSize {
   /** Rings and glows around the organ, as a share of its own radius. */
   ring: number;
   /** How far its middle moves away from the body, so that growth does not vanish under the hull. */
   outPx: number;
+  /** Draws the whole organ larger: a stand-in for an outline of its own. */
+  zoom?: number;
 }
 const FORM_1_SIZE: StepSize = { ring: 1, outPx: 0 };
 const STEP_SIZES: Partial<Record<OrganId, Record<OrganStep, StepSize>>> = {
@@ -26,9 +24,15 @@ const STEP_SIZES: Partial<Record<OrganId, Record<OrganStep, StepSize>>> = {
   VOLATILE_BLISTER: { FORM_1: FORM_1_SIZE, GROWN: { ring: 1.32, outPx: 5 }, FORM_2: { ring: 2, outPx: 9 }, FORM_3: { ring: 1.95, outPx: 17 } },
   JET_FLAGELLA: { FORM_1: FORM_1_SIZE, GROWN: { ring: 1.45, outPx: 5 }, FORM_2: { ring: 1.8, outPx: 10 }, FORM_3: { ring: 2, outPx: 10 } },
 };
+const PLAIN_SIZES: Record<OrganStep, StepSize> = {
+  FORM_1: { ring: 1, outPx: 0, zoom: 1 },
+  GROWN: { ring: 1, outPx: 4, zoom: 1.25 },
+  FORM_2: { ring: 1, outPx: 8, zoom: 1.5 },
+  FORM_3: { ring: 1, outPx: 12, zoom: 1.75 },
+};
 
 export function getStepSize(organId: OrganId, step: OrganStep): StepSize {
-  return STEP_SIZES[organId]?.[step] ?? FORM_1_SIZE;
+  return (STEP_SIZES[organId] ?? PLAIN_SIZES)[step];
 }
 
 /** The direction away from the body, in the organ's own frame. */
@@ -55,6 +59,9 @@ const SPIKE_EDGES: Record<OrganStep, ReadonlyArray<readonly [number, number]>> =
   FORM_3: [[-9, -12], [6, -11], [17, -10], [2, -29], [32, -9], [42, -8.4], [29, -23], [54, -7.2], [62, -6.4], [51, -17], [72, -5], [90, 0]],
 };
 
+/** How far a thrust throws the blade. With the surge of the body behind it, the tip lands where the hit does. */
+const SPIKE_THROW_PX: Record<OrganStep, number> = { FORM_1: 20, GROWN: 20, FORM_2: 35, FORM_3: 24 };
+
 export function drawBoneSpike(
   ctx: CanvasRenderingContext2D,
   organ: MountedOrganState,
@@ -71,10 +78,11 @@ export function drawBoneSpike(
 
   // Drawn back while it charges, then shot forward
   const charge = (organ.charge ?? 0) / 100;
-  const sinceThrust = SIM_CONFIG.spikeThrustCooldownTicks - organ.actionTicks;
+  const recharge = organ.comboStep ? SIM_CONFIG.spikeChainCooldownTicks : SIM_CONFIG.spikeThrustCooldownTicks;
+  const sinceThrust = recharge - organ.actionTicks;
   const isThrusting = organ.actionTicks > 0 && sinceThrust < SIM_CONFIG.spikeThrustAnimTicks;
   if (isThrusting) {
-    ctx.translate(20 * (1 - sinceThrust / SIM_CONFIG.spikeThrustAnimTicks), 0);
+    ctx.translate(SPIKE_THROW_PX[step] * (1 - sinceThrust / SIM_CONFIG.spikeThrustAnimTicks), 0);
     ctx.scale(step === "FORM_1" ? 1.25 : 1 + 6 / tipX, 1);
   } else if (charge > 0) {
     const tremble = charge >= 1 ? Math.sin(timeSec * 60) * 0.9 : 0;
@@ -113,11 +121,12 @@ export function drawBoneSpike(
 
   ctx.lineCap = "round";
   if (step === "FORM_3") {
-    // The core glows, and burns while a thrust builds up
-    const heat = isThrusting || isFlashing ? 1 : charge;
+    // The core glows, and burns while a thrust builds up or a chain can go on
+    const isChaining = (organ.comboStep ?? 0) > 0;
+    const heat = isThrusting || isFlashing || isChaining ? 1 : charge;
     const pulse = 0.5 + Math.sin(timeSec * 4 + index) * 0.5;
     for (const [width, color] of [
-      [10, `rgba(56, 189, 248, ${(0.22 + pulse * 0.1 + heat * 0.3).toFixed(3)})`],
+      [isChaining ? 16 : 10, `rgba(56, 189, 248, ${(0.22 + pulse * 0.1 + heat * 0.3).toFixed(3)})`],
       [4.6, "#0284c7"],
       [2, heat >= 1 ? "#ffffff" : "#a5f3fc"],
     ] as const) {
@@ -277,11 +286,13 @@ function drawTwinCrushers(ctx: CanvasRenderingContext2D, organ: MountedOrganStat
   const isJabbing = organ.flashTicks > 0;
   const isFull = pressure >= SIM_CONFIG.jabMaxPressure;
   const next = organ.comboStep ?? 0;
+  // Held at full Pressure, the arms draw apart until they close
+  const windUp = (organ.windUpTicks ?? 0) / SIM_CONFIG.crushHoldTicks;
   for (const side of [-1, 1]) {
     const strikes = isJabbing && (next === 0 || (next === 1) === (side === 1));
     const reach = strikes ? organ.flashTicks * 2 : 0;
-    const spread = isFull && !isJabbing ? 0.42 : 0.1;
-    const wrist = { x: 10 + reach, y: side * (isJabbing ? 20 : isFull ? 32 : 25) };
+    const spread = (isFull && !isJabbing ? 0.42 : 0.1) + windUp * 0.45;
+    const wrist = { x: 10 + reach - windUp * 10, y: side * ((isJabbing ? 20 : isFull ? 32 : 25) + windUp * 12) };
     // Upper arm and elbow
     ctx.lineCap = "round";
     for (const [width, color] of [[17, CLAW_DARK], [12.5, ARM_COLOR]] as const) {
@@ -456,7 +467,7 @@ export function drawBlisterBud(
 }
 
 /**
- * A planted sac, `r` across its growth. `size` is how far it has swollen: 0, 1 or 2.
+ * A planted sac, `r` across its growth. `size` is how far it has swollen, 0 to 3.
  * Returns how far out the fuse ring belongs.
  */
 export function drawPlantedSac(ctx: CanvasRenderingContext2D, r: number, size: number, timeSec: number, step: OrganStep): number {
@@ -465,7 +476,7 @@ export function drawPlantedSac(ctx: CanvasRenderingContext2D, r: number, size: n
     ctx.save();
     ctx.translate(sac.x, sac.y);
     const skin = ctx.createRadialGradient(-sac.r * 0.3, -sac.r * 0.35, sac.r * 0.1, 0, 0, sac.r);
-    skin.addColorStop(0, size === 2 ? "#fff1f2" : "#fecaca");
+    skin.addColorStop(0, size >= 2 ? "#fff1f2" : "#fecaca");
     skin.addColorStop(0.45, "#ef4444");
     skin.addColorStop(1, "#7f1d1d");
     ctx.fillStyle = skin;
@@ -542,7 +553,7 @@ function traceStrand(ctx: CanvasRenderingContext2D, y: number, length: number, p
   return end;
 }
 
-/** A plain bell with three strands, or a wider one with four. */
+/** A plain bell with three strands. Grown, it is wider and trails a fourth: long, bright and lit at the tip. */
 function drawSmallJet(ctx: CanvasRenderingContext2D, isThrusting: boolean, isFlashing: boolean, index: number, timeSec: number, isGrown: boolean): void {
   const freq = isThrusting ? 25 : 9;
   const amp = isThrusting ? 7.4 : 3.2;
@@ -552,10 +563,10 @@ function drawSmallJet(ctx: CanvasRenderingContext2D, isThrusting: boolean, isFla
   const thin = { width: isThrusting ? 2.1 : 1.4, color: isFlashing ? "#ffffff" : "#bae6fd" };
   const strands = isGrown
     ? [
-        { ...thick, y: -10.5, length: 36, phase: 0 },
-        { ...thin, y: -3.5, length: 42, phase: 1.4 },
-        { ...thin, y: 3.5, length: 42, phase: 2.8 },
-        { ...thick, y: 10.5, length: 36, phase: 4.2 },
+        { ...thick, y: -10.5, length: 33, phase: 0 },
+        { ...thin, y: -4.5, length: 36, phase: 1.4 },
+        { ...thick, y: 10.5, length: 33, phase: 4.2 },
+        { width: 5, color: "#e0f2fe", y: 3, length: 62, phase: 2.8 },
       ]
     : [
         { ...thick, y: -4.4, length: 26.4, phase: 0 },
@@ -566,8 +577,13 @@ function drawSmallJet(ctx: CanvasRenderingContext2D, isThrusting: boolean, isFla
   for (const strand of strands) {
     ctx.strokeStyle = strand.color;
     ctx.lineWidth = strand.width;
-    traceStrand(ctx, strand.y, strand.length, index + strand.phase, freq, amp, timeSec);
+    const tip = traceStrand(ctx, strand.y, strand.length, index + strand.phase, freq, amp, timeSec);
     ctx.stroke();
+    if (strand.length < 50) continue;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(tip.x, tip.y, 5, 0, TAU);
+    ctx.fill();
   }
 
   // Peristaltic pressurized propulsion bell

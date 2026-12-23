@@ -1,8 +1,8 @@
 /** Art for docs/WEAPON_DESIGN.md and docs/ABILITY_DESIGN.md: marks weapons and abilities leave in the world, and the Razor Fins. */
 import { SIM_CONFIG } from "../config.ts";
 import { getBlisterSize } from "../sim/abilityEffects.ts";
-import type { BlisterImplant, BossRuntimeState, CreatureEntity, InkDecoy, MountedOrganState, SimSnapshot } from "../sim/types.ts";
-import { drawPlantedSac, type OrganStep } from "./organForms.ts";
+import type { BlisterImplant, BossRuntimeState, CreatureEntity, InkDecoy, MountedOrganState, OrganStep, SimSnapshot } from "../sim/types.ts";
+import { drawPlantedSac } from "./organForms.ts";
 import { drawCracks } from "./telegraphs.ts";
 
 const TAU = Math.PI * 2;
@@ -88,7 +88,7 @@ export function drawImplant(ctx: CanvasRenderingContext2D, implant: BlisterImpla
   const size = getBlisterSize(implant.fed);
   const urgency = 1 - Math.min(1, implant.fuseTicks / SIM_CONFIG.blisterFuseTicks);
   const beat = 1 + Math.sin(timeSec * (7 + urgency * 26)) * (0.05 + urgency * 0.08);
-  const r = [15, 23, 32][size] * beat;
+  const r = [15, 23, 32, 42][size] * beat;
   ctx.save();
   ctx.translate(implant.worldX, implant.worldY);
   const glow = ctx.createRadialGradient(0, 0, r * 0.6, 0, 0, r * 1.9);

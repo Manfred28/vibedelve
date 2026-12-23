@@ -5,6 +5,7 @@ import {
   SIM_CONFIG,
   type HardpointSpec,
 } from "../config.ts";
+import { readStep } from "./organSteps.ts";
 import type {
   ControlInput,
   CoreBodyPlanId,
@@ -38,7 +39,7 @@ export function buildSlotNode(
   body: CoreBodyPlanId,
   hardpoint: HardpointSpec,
   organId: OrganId,
-  item: Pick<OrganNode, "rank" | "ilvl" | "isApex"> = {}
+  item: Pick<OrganNode, "step"> = {}
 ): OrganNode {
   const dist =
     CORE_BODY_PLANS[body].radius + ORGAN_SPECS[organId].radius * SIM_CONFIG.organEmbedFactor;
@@ -49,9 +50,7 @@ export function buildSlotNode(
     localX: Math.round(Math.cos(attach) * dist * 10) / 10,
     localY: Math.round(Math.sin(attach) * dist * 10) / 10,
     mountAngleRad: hardpoint.facingDeg * DEG,
-    rank: item.rank ?? 1,
-    ilvl: item.ilvl ?? 1,
-    isApex: Boolean(item.isApex),
+    step: item.step ?? "FORM_1",
   };
 }
 
@@ -82,7 +81,7 @@ export function equipOrgan(
   blueprint: CreatureBlueprint,
   slotId: string,
   organId: OrganId,
-  item: Pick<OrganNode, "rank" | "ilvl" | "isApex"> = {}
+  item: Pick<OrganNode, "step"> = {}
 ): CreatureBlueprint {
   const hardpoint = getHardpoint(blueprint.coreBodyPlan, slotId);
   if (!hardpoint || getEquipError(blueprint, slotId, organId)) return blueprint;
@@ -126,11 +125,7 @@ export function normalizeBlueprint(raw: CreatureBlueprint): CreatureBlueprint {
   let out: CreatureBlueprint = { ...raw, organs: [] };
   for (const node of Array.isArray(raw.organs) ? raw.organs : []) {
     if (!node || out.organs.some((o) => o.nodeId === node.nodeId)) continue;
-    out = equipOrgan(out, node.nodeId, node.organId, {
-      rank: node.rank === 2 || node.rank === 3 ? node.rank : 1,
-      ilvl: node.ilvl === 2 || node.ilvl === 3 ? node.ilvl : 1,
-      isApex: Boolean(node.isApex),
-    });
+    out = equipOrgan(out, node.nodeId, node.organId, { step: readStep(node.step) });
   }
   return out;
 }

@@ -21,14 +21,14 @@ Every scan checks whether these moved. "Signal" is what to look at.
 
 | Danger | Signal | Today | Our answer |
 |---|---|---|---|
-| **Nothing new after Normal** | Empty cells in the cadence map | **Open.** Every organ can be had by the end of Normal | `organ-upgrades` in the backlog |
+| **Nothing new after Normal** | Empty cells in the cadence map | **Half open.** Every organ can be had by the end of Normal, but Hard and Nightmare each bring a form of it | `organ-art`: eleven organs only grow so far |
 | **The tenth kill is the first again** | What differs between two hunts of the same boss | **Open.** Three casts and elites on the way, but only the crab has modifiers | `boss-modifiers` |
 | **No end goal** | What a player who beat everything still wants | **Open.** Endgame was left out on purpose in V2 | `end-goal`. Not urgent |
-| **Upgrades nobody notices** | Can you tell two creatures apart by looks? Does the next fight feel different? | **Open.** In a fight, a rank is a slightly larger organ with a thin ring | `organ-upgrades` |
+| **Upgrades nobody notices** | Can you tell two creatures apart by looks? Does the next fight feel different? | **Half open.** Four organs change their outline with every step, the other eleven only their size | `organ-art` |
 | **The way is something to swim past** | Reasons to fight an ordinary escort | **Open.** Only elites and glimmers pay | `escort-reward`, `escort-depth` |
 | **One class is less fun** | The designer's words; time and wins per class | **Open.** Bastion "feels not great to play". Its weapons were redone since, and nobody has said if that helped | `bastion-feel` |
 | **Standing still wins** | Parked Bastion in `sim:balance` | **Held** on most bosses, still weak on Normal Siphon and Cantor | Weak points in the boss files |
-| **A farming wall** | Kills needed for the next upgrade that matters | Not measured | Measure it with `organ-upgrades` |
+| **A farming wall** | Kills needed for the next upgrade that matters | A step is one or two kills away: Grown one, a form about two (calculated from drops, not played) | Prices in `ECONOMY_CONFIG.stepCosts` |
 | **Bland or samey** | G2 scores; two bosses with the same question | **Held.** Five bosses, five questions | One wild option in every workshop |
 | **Scores drift away from fun** | Features no person has played | **Watch.** Four of five bosses are unplayed in their current form | [`PLAYLIST.md`](PLAYLIST.md) |
 
@@ -40,13 +40,13 @@ What is new at each stage. **A new boss, organ or system says here where it land
 |---|---|---|---|---|
 | Start | Two classes, a dash or a parry | Bone Spike and Jet Flagella, or Pincer Gauntlet and Chitin Plate | The den | The first gate |
 | **Crab, Normal** | Get past an armored front | Bumper Sac, Crusher Maul · first skill row | Molting den | Two organs |
-| Crab again | Modifiers, elites, three casts | Ranks | Four forms of the crab | Materials |
+| Crab again | Modifiers, elites, three casts | The starting weapon Grown (the first kill pays for it) | Four forms of the crab | Materials |
 | **Siphon, Normal** | Strike while its gun is hot | Recoil Spitter, Piercing Lunge, Volatile Blister, Thorn Buckler | Crater with pylons | Four organs |
 | **Angler, Normal** | Give it something else to bite | Razor Fins, Grinder Maw, Voltaic Node · second skill row | Lights out | A boss that cannot see |
 | **Cantor, Normal** | Be quiet | Ink Cloak | Drowned Belfry | A boss that is a rope |
 | **Wyrm, Normal** | Tie it in a knot, then face two halves | Grapple · third skill row · Hard's Essence levels | Eye of the Gyre | Hard |
-| **Hard** (five bosses) | Changed moves: molt, pools, live wire | **No new organ.** Item level 2 · first skill modifier · Nightmare's Essence levels | Little | A higher number |
-| **Nightmare** (five bosses) | Set pieces: Shell Fortress, Eruption, Abyssal Maw, Ouroboros | **No new organ.** Item level 3 · second skill modifier | The set pieces | *Nothing* |
+| **Hard** (five bosses) | Changed moves: molt, pools, live wire · Form II: thrust from outside, two bombs, a dash that bends | **Form II of every organ** · first skill modifier · Nightmare's Essence levels | Four organs in a new shape | Form III |
+| **Nightmare** (five bosses) | Set pieces: Shell Fortress, Eruption, Abyssal Maw, Ouroboros · Form III: chain, crush without a parry, overfill, one long curve | **Form III of every organ** · second skill modifier | The set pieces, four organs at full size | *Nothing* |
 | After | — | — | — | *Nothing* |
 
-**What it says:** Normal brings something every hunt. Hard and Nightmare are ten of the fifteen hunts, and what they give is mostly numbers. The line got longer in December 2026, so that stretch did too.
+**What it says:** Normal brings something every hunt. Hard and Nightmare are ten of the fifteen hunts, and what they give is a form of each organ, with no new organ. The line got longer in December 2026, so that stretch did too.

@@ -6,14 +6,15 @@ import { BOSS_SPECS } from "../sim/bosses/registry.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
 import { buildLoadoutBlueprint, type Loadout } from "../sim/loadout.ts";
+import { computePlayerModifiers, createDefaultHunter } from "../sim/progression.ts";
 import { getTelegraphStyle } from "../sim/telegraphStyle.ts";
-import type { BossId, ControlInput, CoreBodyPlanId, CreatureEntity, MountedOrganState, OrganId, OrganRank, SimSnapshot } from "../sim/types.ts";
+import type { BossId, ControlInput, CoreBodyPlanId, CreatureEntity, MountedOrganState, OrganId, OrganStep, PlayerModifiers, SimSnapshot } from "../sim/types.ts";
 import { assert, makeInput, runCheck } from "./harness.ts";
 
 const C = SIM_CONFIG;
 const CRAB_SWEEP = "carapace_claw_sweep";
 
-interface Fight {
+export interface Fight {
   sim: ArenaSimulation;
   p: CreatureEntity;
   boss: CreatureEntity;
@@ -23,14 +24,14 @@ interface Fight {
   place: (gapPx: number, side?: "FRONT" | "REAR") => void;
 }
 
-function fight(body: CoreBodyPlanId, loadout: Loadout, opts: { rank?: OrganRank; bossId?: BossId; ally?: Loadout } = {}): Fight {
+export function fight(body: CoreBodyPlanId, loadout: Loadout, opts: { step?: OrganStep; bossId?: BossId; ally?: Loadout; skills?: PlayerModifiers["skills"] } = {}): Fight {
   const blueprint = buildLoadoutBlueprint(body, loadout);
-  for (const node of blueprint.organs) node.rank = opts.rank ?? 1;
+  for (const node of blueprint.organs) node.step = opts.step;
   const sim = new ArenaSimulation({
     seed: 77,
     playerBlueprint: blueprint,
     allyBlueprint: opts.ally && buildLoadoutBlueprint("BASTION", opts.ally),
-    playerModifiers: undefined,
+    playerModifiers: opts.skills && { ...computePlayerModifiers(createDefaultHunter(body)), skills: opts.skills },
     bossId: opts.bossId ?? "CARAPACE_TYRANT",
     difficulty: "NORMAL",
     skipApproach: true,
@@ -60,20 +61,20 @@ function fight(body: CoreBodyPlanId, loadout: Loadout, opts: { rank?: OrganRank;
 }
 
 /** Runs a wind-up until this many ticks are left. */
-function windUp(f: Fight, moveId: string, ticksLeft: number): void {
+export function windUp(f: Fight, moveId: string, ticksLeft: number): void {
   f.sim.triggerBossMove(moveId);
   for (let t = 0; t < 600 && f.sim.getBossState()!.stageTicksRemaining > ticksLeft; t++) f.step();
   assert(f.sim.getBossState()!.stage === "TELL", `Setup: ${moveId} is not winding up`);
 }
 
 /** Skips whatever freezes the fight for a moment. */
-function settle(f: Fight): void {
+export function settle(f: Fight): void {
   while (f.sim.hitStopTicks > 0) f.step();
 }
 
 function checkInterrupts(): void {
-  const press = (ticksLeft: number, rank: OrganRank = 1) => {
-    const f = fight("LANCER", { ability1: "BUMPER_SAC" }, { rank });
+  const press = (ticksLeft: number, form?: OrganStep) => {
+    const f = fight("LANCER", { ability1: "BUMPER_SAC" }, { step: form });
     f.place(40);
     windUp(f, CRAB_SWEEP, ticksLeft);
     const hp = f.p.hp;
@@ -87,8 +88,8 @@ function checkInterrupts(): void {
   assert(Math.abs(early.stagger - C.interruptStaggerFrac) < 0.02, `An interrupt must fill a share of the bar (${early.stagger.toFixed(2)})`);
   const clutch = press(C.interruptClutchTicks);
   assert(clutch.reel > early.reel + 30 && clutch.stagger > early.stagger, "A last-moment interrupt must be worth more");
-  assert(press(35, 2).reel === early.reel + C.interruptReelRankTicks, "Rank 2 must lengthen the reel");
-  assert(press(C.interruptClutchTicks, 3).cooldown < clutch.cooldown - C.bumperClutchRefundTicks + 10, "Rank 3 must give back cooldown on a clutch");
+  assert(press(35, "FORM_2").reel === early.reel + C.interruptReelExtraTicks, "Form II must lengthen the reel");
+  assert(press(C.interruptClutchTicks, "FORM_3").cooldown < clutch.cooldown - C.bumperClutchRefundTicks + 10, "Form III must give back cooldown on a clutch");
   for (let t = 0; t < C.interruptReelTicks - 4; t++) {
     early.f.step();
     assert(early.bs.stage === "IDLE" && early.bs.activeMoveId === null, "A reeling boss must do nothing");
@@ -154,8 +155,8 @@ function checkUnstoppable(): void {
 }
 
 function checkBlister(): void {
-  const plant = (rank: OrganRank = 1): Fight => {
-    const f = fight("LANCER", { ability1: "VOLATILE_BLISTER" }, { rank });
+  const plant = (step?: OrganStep): Fight => {
+    const f = fight("LANCER", { ability1: "VOLATILE_BLISTER" }, { step });
     f.place(10, "REAR");
     f.step({ altFire: true });
     assert(f.sim.implants.length === 1, "Setup: the blister did not stick");
@@ -184,16 +185,6 @@ function checkBlister(): void {
   const afterHit = fed.boss.hp;
   fed.step();
   assert(fed.sim.implants.length === 0 && fed.boss.hp < afterHit && afterHit < hp, "A full blister must burst at once");
-
-  const early = plant(2);
-  early.step();
-  early.step({ altFire: true });
-  assert(early.sim.implants.length === 0, "Rank 2 must burst on a second press");
-
-  const waiting = plant(3);
-  waiting.sim.getBossState()!.reelTicks = 400;
-  for (let t = 0; t < C.blisterFuseTicks + 20; t++) waiting.step();
-  assert(waiting.sim.implants.length === 1, "Rank 3 must hold the fuse while the boss reels");
 }
 
 function checkVoltaic(): void {
@@ -229,8 +220,8 @@ function checkVoltaic(): void {
 }
 
 function checkInkCloak(): void {
-  const tricked = (rank: OrganRank = 1): Fight => {
-    const f = fight("LANCER", { weapon: "BONE_SPIKE", ability1: "INK_CLOAK" }, { rank });
+  const tricked = (step?: OrganStep): Fight => {
+    const f = fight("LANCER", { weapon: "BONE_SPIKE", ability1: "INK_CLOAK" }, { step });
     f.place(40);
     windUp(f, CRAB_SWEEP, 8);
     const hp = f.p.hp;
@@ -264,7 +255,7 @@ function checkInkCloak(): void {
   const missed = fight("LANCER", { ability1: "INK_CLOAK" });
   missed.place(400);
   missed.step({ altFire: true });
-  for (let t = 0; t < ORGAN_SPECS.INK_CLOAK.cloakTicks! + 2; t++) missed.step();
+  for (let t = 0; t < ORGAN_SPECS.INK_CLOAK.cloakTicks![0] + 2; t++) missed.step();
   const { cooldownTicks, maxCooldownTicks } = missed.organ("INK_CLOAK");
   assert(cooldownTicks < maxCooldownTicks * (1 - C.cloakMissRefundFrac), "A cloak nothing hit must give back part of its cooldown");
 }

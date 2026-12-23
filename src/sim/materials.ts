@@ -1,5 +1,5 @@
 /** Boss materials: a shard from every kill, one part material per break, and a rare per part. */
-import type { BossId, MaterialId, OrganIlvl } from "./types.ts";
+import type { BossId, MaterialId, MaterialTier } from "./types.ts";
 
 export type HuntBossId = Exclude<BossId, "TRAINING_DUMMY">;
 
@@ -58,11 +58,11 @@ export function getPartMaterial(partId: string, kind: "PART" | "RARE"): Material
 }
 
 /** Materials stack per tier: the same claw from Hard is a separate stack from the Normal one. */
-export function materialKey(id: MaterialId, tier: OrganIlvl): string {
+export function materialKey(id: MaterialId, tier: MaterialTier): string {
   return `${id}:${tier}`;
 }
 
-export function parseMaterialKey(key: string): { id: MaterialId; tier: OrganIlvl } | null {
+export function parseMaterialKey(key: string): { id: MaterialId; tier: MaterialTier } | null {
   const [id, tierText] = key.split(":");
   const tier = Number(tierText);
   if (!Object.hasOwn(MATERIAL_SPECS, id) || (tier !== 1 && tier !== 2 && tier !== 3)) return null;

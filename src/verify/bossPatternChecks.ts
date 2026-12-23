@@ -415,7 +415,8 @@ function checkFeeding(): void {
   const boss = sim.getBoss()!;
   const p = sim.getPlayer();
   for (const toy of sim.arenaToys) toy.y += 5000;
-  boss.hp = Math.round(boss.maxHp * 0.7); // Room for the whole meal
+  const frac = getBossSpec("ABYSSAL_ANGLER", "NORMAL").moves.find((m) => m.feedsBossFrac)!.feedsBossFrac!;
+  boss.hp = Math.round(boss.maxHp * (0.95 - frac)); // Room for the whole meal
   let swallowed = 0;
   let lastString = "";
   let lastHp = boss.hp;
@@ -429,7 +430,6 @@ function checkFeeding(): void {
     if (boss.hp > lastHp) swallowed = boss.hp - lastHp;
     lastHp = boss.hp;
   }
-  const frac = getBossSpec("ABYSSAL_ANGLER", "NORMAL").moves.find((m) => m.feedsBossFrac)!.feedsBossFrac!;
   assert(Math.abs(swallowed / boss.maxHp - frac) < 0.005, "Whoever parks in front of the mouth must be swallowed and feed it");
   assert(lastString === "gulp_lunge", `That bite must open its own string, got ${lastString}`);
 }

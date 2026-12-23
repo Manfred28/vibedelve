@@ -108,6 +108,13 @@ export function refundDash(body: CreatureEntity, frac: number): void {
   body.dashRechargeTicks = Math.max(1, body.dashRechargeTicks - body.dashMaxRechargeTicks * frac);
 }
 
+/** A whole dash back, at once. Whatever the next one had already recharged stays. */
+export function chainDash(body: CreatureEntity): void {
+  if (body.dashCharges >= body.dashMaxCharges) return;
+  body.dashCharges++;
+  if (body.dashCharges >= body.dashMaxCharges) body.dashRechargeTicks = 0;
+}
+
 // ============================================================================
 // Hooks called by the simulation
 // ============================================================================

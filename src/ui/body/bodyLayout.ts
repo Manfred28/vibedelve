@@ -1,6 +1,6 @@
 /** Where everything floats in the body view (docs/UI_DESIGN.md, "The body view"). Positions only, no drawing. */
 import { ALL_ORGAN_IDS, CLASS_STATS, CORE_BODY_PLANS, ORGAN_SPECS } from "../../config.ts";
-import { countMaterial, getCraftRecipe, type CraftAction, type CraftRecipe } from "../../sim/economy.ts";
+import { countMaterial, getCraftRecipe, type CraftRecipe } from "../../sim/economy.ts";
 import { isMadeFor } from "../../sim/loadout.ts";
 import { ALL_MATERIAL_IDS, MATERIAL_SPECS, type HuntBossId } from "../../sim/materials.ts";
 import { REAL_BOSS_IDS } from "../../sim/bosses/registry.ts";
@@ -36,7 +36,6 @@ export interface OrganThing extends Placed {
 export interface BudThing extends Placed {
   kind: "bud";
   organ: OrganId;
-  action: CraftAction;
 }
 export interface HeapThing extends Placed {
   kind: "heap";
@@ -91,7 +90,7 @@ export interface LayoutInput {
   hunters: Readonly<Record<CoreBodyPlanId, HunterProfile>>;
   /** Material keys that were melted and can still be taken back. */
   melted: readonly string[];
-  /** The organ whose buds are out. */
+  /** The organ whose bud is out. */
   openOrgan: OrganId | null;
   /** Where a worn organ is on screen. */
   wornAt: (slotId: string) => { x: number; y: number } | null;
@@ -133,16 +132,10 @@ export function getWornSlot(hunter: HunterProfile, organ: OrganId): string | und
   return hunter.blueprint.organs.find((o) => o.organId === organ)?.nodeId;
 }
 
-/** The ways an organ can still grow, at most two. */
-export function getGrowth(hunter: HunterProfile, organ: OrganId): CraftAction[] {
-  const owned = hunter.organs[organ];
-  return owned ? (["RANK", "APEX", "LEVEL"] as const).filter((a) => getCraftRecipe(organ, owned, a)) : [];
-}
-
 /** What building a thing costs. The other hunter's organs cannot be built from here. */
 export function getRecipe(hunter: HunterProfile, thing: Thing): CraftRecipe | null {
-  if (thing.kind === "bud") return getCraftRecipe(thing.organ, hunter.organs[thing.organ], thing.action);
-  if (thing.kind === "organ" && !thing.isOwned && thing.body === hunter.body) return getCraftRecipe(thing.organ, undefined, "CRAFT");
+  if (thing.kind === "bud") return getCraftRecipe(thing.organ, hunter.organs[thing.organ]);
+  if (thing.kind === "organ" && !thing.isOwned && thing.body === hunter.body) return getCraftRecipe(thing.organ, undefined);
   return null;
 }
 
@@ -181,20 +174,15 @@ export function layoutClose(input: LayoutInput): Thing[] {
     });
   }
   const opened = out.find((t): t is OrganThing => t.kind === "organ" && t.organ === input.openOrgan && t.isOwned);
-  if (opened) {
-    const growth = getGrowth(hunter, opened.organ);
-    const away = Math.atan2(opened.y - cy, opened.x - cx);
-    growth.forEach((action, i) => {
-      const angle = away + (growth.length > 1 ? (i ? 0.95 : -0.95) : 0);
-      const d = (opened.slotId ? 170 : 158) * u;
-      out.push({
-        kind: "bud",
-        id: `${action}@${opened.organ}`,
-        organ: opened.organ,
-        action,
-        x: clamp(opened.x + Math.cos(angle) * d, 100 * u, width - 100 * u),
-        y: clamp(opened.y + Math.sin(angle) * d, 92 * u, height - 125 * u),
-      });
+  if (opened && getCraftRecipe(opened.organ, hunter.organs[opened.organ])) {
+    const angle = Math.atan2(opened.y - cy, opened.x - cx);
+    const d = (opened.slotId ? 170 : 158) * u;
+    out.push({
+      kind: "bud",
+      id: `BUD@${opened.organ}`,
+      organ: opened.organ,
+      x: clamp(opened.x + Math.cos(angle) * d, 100 * u, width - 100 * u),
+      y: clamp(opened.y + Math.sin(angle) * d, 92 * u, height - 125 * u),
     });
   }
   // One row for each boss, in the order they are fought, so that no heap ever moves

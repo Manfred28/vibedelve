@@ -2,8 +2,10 @@
 import { ROPE_STEP_PX, getRingLoop, getWhirlpoolTurn } from "../sim/bossRope.ts";
 import { findCrossing, findNearestOnLine, getNearestHull, isInsideLoop } from "../sim/ropeLine.ts";
 import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
+import { getBlisterSize } from "../sim/abilityEffects.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import type { Loadout } from "../sim/loadout.ts";
+import { findOrganNode, getStepIndex, hasStep } from "../sim/organSteps.ts";
 import { wrapAngleRad } from "../sim/physics.ts";
 import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
 import { getBossSpec, getCurrentBossSpec } from "../sim/bosses/tiers.ts";
@@ -337,11 +339,6 @@ function isOpening(snap: SimSnapshot): boolean {
   return snap.boss?.stage === "RECOVERY" || (snap.boss?.hearing != null && areEarsOpen(snap.boss));
 }
 
-function isBossOpen(snap: SimSnapshot): boolean {
-  const bs = snap.boss;
-  return !bs || bs.stage === "RECOVERY" || bs.stage === "STAGGERED" || bs.reelTicks > 0;
-}
-
 function wantsWeapon(snap: SimSnapshot, p: CreatureEntity, gap: number, wantGuard: boolean, delayTicks: number): boolean {
   const weapon = p.organs.find((o) => ORGAN_SPECS[o.node.organId].slot === "WEAPON");
   if (!weapon) return false;
@@ -350,9 +347,17 @@ function wantsWeapon(snap: SimSnapshot, p: CreatureEntity, gap: number, wantGuar
   const isFull = (weapon.charge ?? 0) >= 100;
   // A parry is coming up, so both arms have to be free
   const needsGuard = wantGuard || snap.telegraphs.some((tg) => tg.parryable && isInTelegraph(p, tg, 40) && (getTellTicksLeft(snap, tg) ?? 99) - delayTicks < 34);
+  const isAttackNear = snap.telegraphs.some((tg) => isInTelegraph(p, tg, 60) && (getTellTicksLeft(snap, tg) ?? 0) - delayTicks < SIM_CONFIG.crushHoldTicks);
+  const step = getStepIndex(weapon.node.step);
   switch (weapon.node.organId) {
     case "BONE_SPIKE":
-      return !(isFull && gap < 115);
+      // One far thrust closes the ears of a boss that listens, so there it comes close enough for everything it has
+      return !(isFull && gap < 115 + (snap.boss?.hearing ? 0 : SIM_CONFIG.spikeFullReachPx[step] - SIM_CONFIG.spikeFullReachPx[0]));
+    case "PINCER_GAUNTLET":
+      // At full Pressure it holds on for a crush on a toppled boss: other openings end before the arms are open.
+      // At any other time it taps, which still jabs
+      if (hasStep(weapon.node, "FORM_3") && isFull) return gap < 105 && (snap.boss?.stage === "STAGGERED" && !isAttackNear ? true : !weapon.triggerHeld);
+      return gap < (95 + ORGAN_SPECS.PINCER_GAUNTLET.jabReachPx![step] - ORGAN_SPECS.PINCER_GAUNTLET.jabReachPx![0]);
     case "CRUSHER_MAUL":
       // Raising it takes the guard and the legs, so not with an attack coming
       if (snap.telegraphs.some((tg) => isInTelegraph(p, tg, 60))) return false;
@@ -367,8 +372,16 @@ function wantsWeapon(snap: SimSnapshot, p: CreatureEntity, gap: number, wantGuar
 }
 
 function wantsAbility(snap: SimSnapshot, p: CreatureEntity, organ: MountedOrganState, gap: number, delayTicks: number): boolean {
-  if (organ.cooldownTicks > 0) return false;
   const bs = snap.boss;
+  if (organ.node.organId === "VOLATILE_BLISTER") {
+    const own = snap.implants.filter((b) => b.ownerId === p.id);
+    const oldest = own[0];
+    if (oldest && organ.triggerHeld) return false;
+    if (oldest && organ.node.step === "FORM_2") return organ.comboStep === 1 && gap < 90;
+    // The great sac is burst when it cannot swell any more, or just before it fizzles
+    if (oldest && organ.node.step === "FORM_3") return getBlisterSize(oldest.fed) === 3 || oldest.fuseTicks - delayTicks < 12;
+  }
+  if (organ.cooldownTicks > 0) return false;
   const isFightingEscorts = snap.creatures.some((c) => c.minorEnemyKind && c.alive);
   switch (organ.node.organId) {
     case "BUMPER_SAC": {
@@ -389,6 +402,35 @@ function wantsAbility(snap: SimSnapshot, p: CreatureEntity, organ: MountedOrganS
     default:
       return false;
   }
+}
+
+/**
+ * What the later steps of the Jet and the Spike add. A dash that runs is only held on purpose: to bend back to
+ * the boss when nothing threatens there, or to join a second one when the first ends inside an attack.
+ */
+function useTheSteps(snap: SimSnapshot, p: CreatureEntity, input: ControlInput, delayTicks: number): ControlInput {
+  const boss = snap.creatures.find((c) => c.isBoss && c.alive);
+  if (!boss || p.downed || p.coreBodyPlan !== "LANCER") return input;
+  const isThreatened = (x: number, y: number, withinTicks: number): boolean =>
+    snap.telegraphs.some((tg) => tg.answer !== "BREAK_ORGAN" && isInTelegraph({ x, y }, tg, 30) && (getTellTicksLeft(snap, tg) ?? 0) - delayTicks < withinTicks);
+  const jet = findOrganNode(p, "JET_FLAGELLA");
+  if (p.dashActiveTicks > 0 && hasStep(jet, "FORM_2")) {
+    const ahead = p.dashActiveTicks / SIM_CONFIG.tickRate;
+    const [endX, endY] = [p.x + p.vx * ahead, p.y + p.vy * ahead];
+    if (hasStep(jet, "FORM_3") && p.dashParts === 1 && p.dashCharges > 0 && p.dashActiveTicks <= 5 && isThreatened(endX, endY, 12)) {
+      return { ...input, dash: !p.dashWasPressed };
+    }
+    return { ...input, dash: !isThreatened(p.x, p.y, 40) && !isThreatened(boss.x, boss.y, 40) };
+  }
+  // The chain: spend the dash a weak-point thrust gave back on loading the next one
+  const spike = p.organs.find((o) => o.node.organId === "BONE_SPIKE");
+  if (!spike || !hasStep(spike.node, "FORM_3") || !snap.boss || input.dash || p.dashCharges === 0 || spike.actionTicks > 10 || (spike.charge ?? 0) >= 60) return input;
+  const [dx, dy] = [boss.x - p.x, boss.y - p.y];
+  const d = Math.max(1, Math.hypot(dx, dy));
+  const isAtWeakPoint = Math.abs(wrapAngleRad(Math.atan2(-dy, -dx) - getWeakPointAngle(snap.boss, boss.angle))) < snap.boss.rearWeakArcRad * 0.4;
+  const canHit = d < boss.coreRadius + 200 && (snap.boss.stage === "STAGGERED" || (isAtWeakPoint && isWeakPointOpen(snap.boss)));
+  if (!canHit || !spike.comboStep || isThreatened(p.x, p.y, 45)) return input;
+  return { ...input, moveX: dx / d, moveY: dy / d, dash: !p.dashWasPressed, firePrimary: true };
 }
 
 /** Weapons that are not for standing in front of the boss: the Fins circle it, the Spitter keeps its range. */
@@ -1422,6 +1464,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     if (in2 && p2) in2 = useTheRope(snap, p2, in2, 0);
     if (!params.noisy) in1 = mindTheNoise(delayTicks > 0 ? snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)] : snap, p1, in1);
     in1 = useTheRope(delayTicks > 0 ? snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)] : snap, p1, in1, delayTicks);
+    in1 = useTheSteps(delayTicks > 0 ? snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)] : snap, p1, in1, delayTicks);
     if (params.parked) in1 = computeParkedBotInput(snap, p1, in1);
     const stageBefore = snap.boss?.stage;
     const bossBefore = snap.creatures.find((c) => c.isBoss);

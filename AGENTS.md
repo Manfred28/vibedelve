@@ -50,7 +50,7 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 
 ---
 
-## 3. Player Bodies, Organs, Rank & Item Level Contract
+## 3. Player Bodies, Organs & Steps Contract
 
 1. **Two Player Bodies, fixed slots:** `LANCER` (2-charge long dash, momentum bonus; weapon, 2 mobility, 1 ability) and `BASTION` (rear shell, guard with parry and rally, short step; weapon, guard, 2 abilities). Slots, their buttons and mount points live in `CORE_BODY_PLANS[body].hardpoints`. There is no Biomass and no free placement.
 2. **Player Organs Are Invulnerable:** Player organs never take limb HP damage, never sever, and never drop edible scrap. All incoming player damage goes to Core HP, reduced only by Bastion's guard (improved by its guard organ) and rear shell. `INK_CLOAK` negates one whole hit. Hits are a share of `getBaseMaxHp`, never of `maxHp`, so that Essence health counts.
@@ -60,12 +60,13 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
    - **A new or changed ability follows [`docs/ABILITY_DESIGN.md`](docs/ABILITY_DESIGN.md), a weapon [`docs/WEAPON_DESIGN.md`](docs/WEAPON_DESIGN.md). Read it first, write the organ's sheet there before its code, and add its promises to `src/verify/arsenalChecks.ts`.**
    - Weapons belong to one class (`ORGAN_SPECS[id].body`, checked by `isMadeFor`); all other organs fit any class with the slot. Lancer weapons have a dash strike, Bastion weapons a riposte.
    - No organ can be equipped twice.
-   - Every organ is themed on one boss (`ORGAN_SPECS[id].sourceBoss`: recipe shards and Apex trait) and lists its `recipeParts`. Recipes may only use bosses met by then.
+   - Every organ is themed on one boss (`ORGAN_SPECS[id].sourceBoss`: recipe shards) and lists its `recipeParts`. Recipes may only use bosses met by then.
    - Every `OrganId` must document its explicit PvE role in `ORGAN_SPECS[id].description`.
    - A new Lancer owns `BONE_SPIKE` and `JET_FLAGELLA`, a new Bastion `PINCER_GAUNTLET` and `CHITIN_PLATE`. The body view only equips crafted organs. A hunter holds at most one of each organ, and builds only what it can wear.
 4. **Hunters and crafting.** Each class is its own `HunterProfile` in `PlayerProfile.hunters`: build, organs, materials, Essence, clears, open hunts, skills, kill counts and prizes. **Classes share nothing;** switching class is switching character. Rules take a `HunterProfile`; change one through `changeHunter`. Crafting (`src/sim/economy.ts`, costs in `ECONOMY_CONFIG`, materials in `src/sim/materials.ts`):
    - Materials need a kill; a wipe only pays Essence. The one exception is elites and glimmers on the way, which are kept. A kill gives shards, every part break gives that part's material, and three breaks of one part in a fight guarantee its rare. Rewards are rolled per player from shared break counts.
-   - **Rank (1–3)** changes how an organ works, not just its numbers. **Item level (1–3)** is the tier its materials came from, `+12%` per level. **Apex** needs Rank 3 and rares, and adds the boss's trait (`APEX_TRAITS`).
+   - **One upgrade per tier.** An organ has one step (`OrganStep`, `src/sim/organSteps.ts`), taken in order: Form I (built), Grown (Normal), Form II (Hard), Form III (Nightmare). Prices are in `ECONOMY_CONFIG.stepCosts`, damage and stagger in `SIM_CONFIG.stepPower`. **Every step does something real for every organ,** and a form changes what you can do: its promise is `ORGAN_SPECS[id].stepDesc`, its check is in `src/verify/stepChecks.ts`. The first Normal crab kill always pays for growing the starting weapon.
+   - **Drawn size is not body size.** How large a step looks is in `src/render/organForms.ts`; a step never changes `radius` or `mass`.
    - A hunt pays the hunter who set out.
    - **Essence stats** belong to a class (`CLASS_STATS`, `ESSENCE_STATS` in `src/config.ts`): Vitality, Power and Cadence for both, Agility for Lancer, Bulwark for Bastion. They are bought in countable levels. Normal's are open from the start; beating every boss of a tier opens the next tier's, and `HunterProfile.tiersCleared` keeps that when a boss is added. Taking levels back is free and returns exactly what was paid. Bulwark acts through `getGuardParams`, whose caps are in `SIM_CONFIG`.
    - Bot gear comes from `src/verify/gearProfiles.ts`, which replays hunts through these rules. Never type gear in by hand.
@@ -81,7 +82,7 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 - **Strict Solver Encapsulation:** ONLY `src/sim/physics.ts` may directly mutate `x`, `y`, `vx`, `vy`, `angle`, or `angularVelocity` on entities.
 - **Force/Impulse Helpers Only:** All organ plugins (`onSubstepForce`, `onTickActive`, `onContact`, `modifyIncomingDamage`), dash impulses, boss movement/knocks, and tether constraints MUST act exclusively through `applyForceAtWorldPoint`, `applyTorque`, `applyImpulseAtWorldPoint`, and `OrganHookContext` helpers.
 - **Boss Immovability & Clean Separation:** Bosses have effectively infinite collision mass against players; passive contact gently separates players without chip damage or pinball launches.
-- **Zero NaN / Zero OOB:** Every organ at every rank must survive headless boss combat with zero `NaN`/`Infinity` and zero out-of-bounds escapes.
+- **Zero NaN / Zero OOB:** Every organ at every step must survive headless boss combat with zero `NaN`/`Infinity` and zero out-of-bounds escapes.
 
 ---
 

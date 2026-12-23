@@ -39,6 +39,15 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 | 2026-12-23 | Essence stats, Bulwark | 5 points a level | 4, as agreed | Closer to what a level of Cadence is worth |
 | 2026-12-23 | Glands | One ring per tier, cut into its levels. A strike takes the whole stat back | A ring per level, taken back one by one | Six thin rings are hard to count, and respec is free |
 | 2026-12-23 | Hollow Cantor, Requiem | Waits until a bell is whole | Dropping the Great Bell on whoever stands there | Nobody gets hit by something they cannot see coming |
+| 2026-12-23 | Gauntlet, Form III | A crush without a parry has 30% of the damage, not through armor, after holding 1s, and leaves you 0.75s without a guard | 45%, as designed | At 45% standing still won up to 74% on Nightmare |
+| 2026-12-23 | Gauntlet, Form II | The third jab pulls you 25px | 70px, as Rank 2 did | At 70px standing still won 45% against the Nightmare crab, at 25px 7% |
+| 2026-12-23 | Spike, Form III | The next chained thrust takes 1s | 0.5s | Nightmare fights fell to 53s, and the bosses should not get tougher for it |
+| 2026-12-23 | Blister, Form II | Two sacs worth 62% each | Two whole ones | Twice the bombs is twice the damage |
+| 2026-12-23 | Jet, Forms II and III | Bends only while you hold the dash. Two dashes join, never three | Always bending | A dash away from the boss must stay a dash away |
+| 2026-12-23 | The other eleven organs | Old Rank 2 became Form II, Rank 3 Form III. Grown is mostly 15% more damage, or a little more reach or guard | New effects | They get their own when they get outlines |
+| 2026-12-23 | Apex traits | Hunger went to the Maw, Hush to the Cloak, Coil to the Grapple, all at Form III. Breaker and Pressurized are gone | Keeping them for every organ of a boss | They fit those three organs |
+| 2026-12-23 | Old saves | The form pays for building and levels. Grown counts as paid by Rank 2, the rare of Form III by Rank 3. The rest comes back | Paying back everything and keeping the form | Nothing is lost and nothing is paid twice |
+| 2026-12-23 | Body view | Long texts have a dark plate behind them | Text on the organ | Large organs made it unreadable |
 
 ## Said no to
 
@@ -66,7 +75,7 @@ Exceptions of a single boss are under "Deviations" in its file. Here are those t
 | Save migrations | Saves older than version 11 start over, agreed by the designer | Separate hunters without converting ten old formats | Never again: from version 11 on, saves are migrated |
 | Materials need a kill | Elites and glimmers pay at once | A reason to stop on the way | — |
 
-**Under review:** "Ranks change use, not only size" (`ABILITY_DESIGN.md` rule 7, `WEAPON_DESIGN.md` rule 8, `AGENTS.md` section 3). The designer doubts it, and several ranks break it already. It stands until `organ-upgrades` is worked out. The draft of a better one is in [`FEATURES.md`](FEATURES.md#draft-scorecard-upgrades).
+**Changed:** "Ranks change use, not only size" is now "a form changes use". Grown, the small step on Normal, may be only numbers (`ABILITY_DESIGN.md` rule 7, `WEAPON_DESIGN.md` rule 8, `AGENTS.md` section 3). Known exceptions: Piercing Lunge, Chitin Plate and Thorn Buckler only get larger numbers at every step.
 
 ## Rules that do not bend
 

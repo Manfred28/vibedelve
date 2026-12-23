@@ -1,9 +1,10 @@
 /** The words of the body view. A name, what changes in at most 8 words, and the exact rules in at most 40. */
-import { APEX_TRAITS, CORE_BODY_PLANS, ECONOMY_CONFIG, ESSENCE_STATS, ORGAN_SPECS, SIM_CONFIG } from "../../config.ts";
+import { CORE_BODY_PLANS, ECONOMY_CONFIG, ESSENCE_STATS, ORGANS_WITHOUT_HITS, ORGAN_SPECS, STEP_NAMES } from "../../config.ts";
 import { BOSS_SPECS } from "../../sim/bosses/registry.ts";
 import {
   canAfford,
   countMaterial,
+  getCraftRecipe,
   getMaterialEssence,
   getMaxLevels,
   getNextLevelPrice,
@@ -12,12 +13,13 @@ import {
   type CraftRecipe,
 } from "../../sim/economy.ts";
 import { MATERIAL_SPECS, materialKey } from "../../sim/materials.ts";
+import { getStepIndex, getStepPower } from "../../sim/organSteps.ts";
 import { countUnspentSkills, getSkillModSlots, type SkillNodeId } from "../../sim/skills.ts";
-import type { CoreBodyPlanId, EssenceStatId, HunterProfile, MaterialId, OrganIlvl, StatEffects } from "../../sim/types.ts";
+import type { CoreBodyPlanId, EssenceStatId, HunterProfile, MaterialId, MaterialTier, OrganId, OrganStep, StatEffects } from "../../sim/types.ts";
 import { TIER_LABELS } from "../slotLabels.ts";
 import { getRecipe, type Thing } from "./bodyLayout.ts";
 
-const TIERS: readonly OrganIlvl[] = [1, 2, 3];
+const TIERS: readonly MaterialTier[] = [1, 2, 3];
 
 /** What a skill changes, without numbers. The rules come from the skill's own description. */
 const SKILL_NEAR: Readonly<Record<SkillNodeId, string>> = {
@@ -137,7 +139,7 @@ function describeGland(stat: EssenceStatId, hunter: HunterProfile): Words {
   const level = getStatLevel(hunter, stat);
   const price = getNextLevelPrice(hunter, stat);
   const isGrown = level >= getMaxLevels(stat);
-  const tier = TIER_LABELS[(hunter.tiersCleared + 1) as OrganIlvl];
+  const tier = TIER_LABELS[(hunter.tiersCleared + 1) as MaterialTier];
   const now = level > 0 ? `${describeLevels(stat, level)} now. ` : "";
   const inside = hunter.essence.bought[stat]?.paid ?? 0;
   return {
@@ -172,9 +174,13 @@ function describeCost(recipe: CraftRecipe, hunter: HunterProfile): string {
   return `Needs ${joinWords(costs)}${recipe.minTier > 1 ? `, from ${TIER_LABELS[recipe.minTier]} or harder` : ""}.`;
 }
 
-/** The game writes "R2: +18% longer spike & ...". The rank is already in the name here. */
-function withoutRank(text: string): string {
-  return text.replace(/^R\d: /, "");
+/** What a step does, in full: the effect, its rule and the numbers every step brings. */
+function describeStep(organ: OrganId, step: OrganStep): string {
+  const { stepDesc, stepRules } = ORGAN_SPECS[organ];
+  const i = getStepIndex(step) - 1;
+  if (i < 0) return "";
+  const power = Math.round((getStepPower(step) - 1) * 100);
+  return [`${stepDesc[i]}.`, stepRules?.[i], !ORGANS_WITHOUT_HITS.includes(organ) ? `+${power}% damage and topple.` : ""].filter(Boolean).join(" ");
 }
 
 function describeOrgan(thing: Extract<Thing, { kind: "bud" | "organ" }>, hunter: HunterProfile): Words {
@@ -182,26 +188,21 @@ function describeOrgan(thing: Extract<Thing, { kind: "bud" | "organ" }>, hunter:
   const owned = hunter.organs[thing.organ];
   const recipe = getRecipe(hunter, thing);
   const cost = recipe ? describeCost(recipe, hunter) : "";
-  const trait = APEX_TRAITS[spec.sourceBoss];
-  if (thing.kind === "bud" && owned) {
-    if (thing.action === "RANK") {
-      const change = withoutRank(spec.rankPhysicalDesc[owned.rank - 1]);
-      return { name: `Rank ${owned.rank + 1}`, near: change.split(/ & |, /)[0], details: `${change}. ${cost}` };
-    }
-    if (thing.action === "LEVEL") {
-      const change = `${Math.round(SIM_CONFIG.ilvlPowerBonusPerStep * 100)}% stronger`;
-      return { name: `Level ${owned.ilvl + 1}`, near: change, details: `${change}. ${cost}` };
-    }
-    return { name: `Apex: ${trait.name}`, near: "Its final form", details: `${trait.description} ${cost}` };
+  if (thing.kind === "bud" && recipe) {
+    return {
+      name: `${spec.name}, ${STEP_NAMES[recipe.step]}`,
+      near: spec.stepDesc[getStepIndex(recipe.step) - 1],
+      details: `${describeStep(thing.organ, recipe.step)} ${cost}`,
+    };
   }
   if (!owned) {
     const canBuild = recipe !== null && canAfford(hunter.materials, recipe);
     return { name: spec.name, near: canBuild ? "Hold to build" : spec.role, details: `${spec.role}. ${cost}`.trim() };
   }
-  const rank = owned.rank > 1 ? ` ${withoutRank(spec.rankPhysicalDesc[owned.rank - 2])}.` : "";
+  const isGrownUp = getCraftRecipe(thing.organ, owned) === null;
   return {
-    name: spec.name,
-    near: spec.role,
-    details: `${spec.description} Rank ${owned.rank}, level ${owned.ilvl}${owned.isApex ? `, Apex: ${trait.name}` : ""}.${rank}`,
+    name: `${spec.name}, ${STEP_NAMES[owned.step]}`,
+    near: isGrownUp ? "Its last form" : spec.role,
+    details: `${spec.description} ${describeStep(thing.organ, owned.step)}`.trim(),
   };
 }

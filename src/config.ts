@@ -3,11 +3,16 @@ import type {
   CoreBodyPlanId,
   EssenceStatId,
   MaterialId,
+  MaterialTier,
   OrganId,
+  OrganStep,
   SlotBinding,
   SlotType,
   StatEffects,
 } from "./sim/types.ts";
+
+/** One value for each step of an organ: Form I, Grown, Form II, Form III. */
+export type PerStep<T> = readonly [T, T, T, T];
 
 /** A fixed organ mount on a body's outline. */
 export interface HardpointSpec {
@@ -81,7 +86,7 @@ export interface OrganSpec {
   id: OrganId;
   name: string;
   shortLabel: string;
-  /** The boss this organ is themed on: recipe shards come from it, and so does the Apex trait. */
+  /** The boss this organ is themed on. The shards of every step come from it. */
   sourceBoss: Exclude<BossId, "TRAINING_DUMMY">;
   /** Part materials in the recipe. They may come from several bosses. */
   recipeParts: readonly MaterialId[];
@@ -95,7 +100,10 @@ export interface OrganSpec {
   role: string;
   keybindHint: string;
   description: string;
-  rankPhysicalDesc: readonly [string, string]; // [Rank 2 upgrade, Rank 3 upgrade]
+  /** What Grown, Form II and Form III add, in at most eight words. */
+  stepDesc: readonly [string, string, string];
+  /** The rest of the rule for Grown, Form II and Form III, where those words leave something out. */
+  stepRules?: readonly [string, string, string];
   accentColor: string;
   mass: number;
   radius: number;
@@ -107,12 +115,12 @@ export interface OrganSpec {
   guardFillMult?: number;
   // Optional organ-specific parameters
   continuousThrust?: number;
-  dashDistanceBonusFrac?: number;
+  dashDistanceBonusFrac?: PerStep<number>;
   dashCooldownReduceFrac?: number;
   spikeBaseDamage?: number;
   spikeSpeedScale?: number;
   spikeStaggerBase?: number;
-  bumperBlastRadius?: number;
+  bumperBlastRadius?: PerStep<number>;
   bumperBlastImpulse?: number;
   bumperBlastDamage?: number;
   grappleSpeed?: number;
@@ -136,7 +144,7 @@ export interface OrganSpec {
   spitterStagger?: number;
   jabDamage?: readonly [number, number, number];
   jabStagger?: readonly [number, number, number];
-  jabReachPx?: number;
+  jabReachPx?: PerStep<number>;
   finReachPx?: number;
   finCutDamage?: number;
   finCutStagger?: number;
@@ -148,24 +156,26 @@ export interface OrganSpec {
   /** Swim speed while the weapon is being charged. */
   chargeMoveSpeedMult?: number;
   maulReachPx?: number;
-  maulSlamRadius?: number;
+  maulSlamRadius?: PerStep<number>;
   maulMinDamage?: number;
   maulMaxDamage?: number;
   maulMinStagger?: number;
   maulMaxStagger?: number;
   blisterReachPx?: number;
-  /** Burst damage when small, swollen and full. */
-  blisterDamage?: readonly [number, number, number];
+  /** Burst damage when small, swollen, full and overfilled. Only Form III can be overfilled. */
+  blisterDamage?: readonly [number, number, number, number];
+  /** Escorts this close to the burst are caught in it. */
+  blisterSplashRadius?: PerStep<number>;
   blisterStagger?: number;
-  guardGoodTicksBonus?: number;
-  guardReductionBonus?: number;
+  guardGoodTicksBonus?: PerStep<number>;
+  guardReductionBonus?: PerStep<number>;
   guardPerfectTicksBonus?: number;
   /** Damage multiplier on the weapon's riposte after a parry. */
-  parryCounterMult?: number;
+  parryCounterMult?: PerStep<number>;
   voltaicZapRange?: number;
   voltaicZapDamage?: number;
   voltaicZapStagger?: number;
-  cloakTicks?: number;
+  cloakTicks?: PerStep<number>;
 }
 
 export interface EssenceStatSpec {
@@ -361,8 +371,8 @@ export const SIM_CONFIG = {
   directionalAutoFaceSpinFadeEnd: 7.0,
 
   // Universal Dash Defaults & Jet Scaling
-  dashJetDistanceBonusCap: 0.30,   // Up to +30% dash distance from Jets
-  dashJetCooldownReduceCap: 0.24,  // Up to -24% dash cooldown from Jets
+  dashBendAfterTicks: 4,           // A tap of the dash button stays straight
+  dashBendRadPerTick: 0.24,        // About 95 degrees over one dash
   // Over the body of a rope boss: how long it takes, and how far beyond it a hunter lands
   vaultTicks: 10,
   vaultClearPx: 14,
@@ -450,17 +460,19 @@ export const SIM_CONFIG = {
   spikeSpinBonusMax: 0.42,
   spikeBaseRawDamageCap: 60,
   spikeContactCooldownTicks: 16,
-  spikeThrustReachPx: 30,
+  /** Past the organ's own radius: what is drawn of the horn, and a full thrust. */
+  spikeJabReachPx: [30, 42, 60, 96] as PerStep<number>,
+  spikeFullReachPx: [90, 105, 149, 174] as PerStep<number>,
   // A thrust makes its own speed, so its damage does not depend on the class
   spikeThrustMinSpeed: 120,       // Tapped
   spikeThrustMaxSpeed: 700,       // Fully charged: about as fast as a dash
   spikeChargeTicks: 40,
-  spikeThrustChargeReachPx: 60,   // Extra reach at full charge
   spikeThrustSurgeSpeed: 900,     // Carries the body about 65px forward at full charge
   spikeThrustCooldownTicks: 30,
+  spikeChainCooldownTicks: 60,    // Form III: until the next thrust after one that chained
   spikeRamMinSpeed: 200,          // Slower contact is leaning, not ramming
   spikeThrustAnimTicks: 9,        // The visible part of the thrust, at the start of its recharge
-  spikeDashRefundFrac: 0.25,      // Rank 3: a full thrust into the weak point gives back this much of a dash
+  spikeChainTicks: 180,           // Form III: a chain also ends when no thrust follows for this long
 
   // Recoil Spitter
   spitterFullDamageFrac: 0.5,     // Share of the flight at full damage
@@ -476,13 +488,13 @@ export const SIM_CONFIG = {
   finFullSpeed: 420,
   finCutEveryTicks: 14,
   finMaxCuts: 5,
-  finCutFadeTicks: [360, 600, 600] as readonly [number, number, number],
+  finCutFadeTicks: [360, 360, 600, 600] as PerStep<number>,
   finFlareTicks: 20,              // A press spreads the fins for this long
   finFlareReachMult: 2,
   finFlareDamageMult: 1.6,
   finTearReachPx: 44,
   finTearStagger: 26,
-  finTearPartFrac: 0.6,           // Rank 3: a full tear also hits the nearest part for this share
+  finTearPartFrac: 0.6,           // Form III: a full tear also hits the nearest part for this share
 
   // Pincer Gauntlet
   jabCooldownTicks: [15, 15, 32] as readonly [number, number, number],
@@ -490,10 +502,13 @@ export const SIM_CONFIG = {
   jabGuardingDamageMult: 0.5,
   jabMaxPressure: 5,
   jabPressureFadeTicks: 300,
-  jabPullReachPx: 70,             // Rank 2: how much further the third jab reaches, pulling you along
+  jabPullReachPx: 25,             // Form II: how much further the third jab reaches, pulling you along
+  crushHoldTicks: 60,             // Form III: how long the arms take to open for a crush without a parry
+  crushGuardLockTicks: 45,        // Both arms were in it: no guard for this long
+  crushNoParryMult: 0.3,         // ...and its strength against the crush of a perfect parry
 
   // Crusher Maul
-  maulEchoDamageMult: 0.45,       // Rank 3: the second shockwave of a full slam on a toppled boss
+  maulEchoDamageMult: 0.45,       // Form III: the second shockwave of a full slam on a toppled boss
   /** How long a full slam keeps the guard down: when it lands, and when it hits nothing. Light swings are shorter. */
   maulSwingTicks: 14,
   maulMissTicks: 40,
@@ -504,23 +519,25 @@ export const SIM_CONFIG = {
   grinderSlowTicks: 17,           // Between bites when it has just latched on
   grinderFastTicks: 9,            // ...and once it is up to speed
   grinderRampTicks: 180,
-  grinderKeepFrac: 0.5,           // Rank 2: speed kept for a while after letting go
+  grinderKeepFrac: 0.5,           // Form II: speed kept for a while after letting go
   grinderKeepTicks: 120,
-  grinderWornTicks: 90,           // Rank 3: how long a bite at full speed wears the armor down
+  grinderWornTicks: 90,           // Form III: how long a bite at full speed wears the armor down
   grinderWornPierceFrac: 0.25,
+  grinderHealFrac: 0.025,         // Form III: a bite at full speed heals this share of max HP...
+  grinderHealEveryTicks: 180,     // ...at most this often
 
   // Bumper Sac: knocking a boss out of its attack
   interruptReelTicks: 60,
   interruptClutchTicks: 18,       // Pressed this late in the wind-up, it is a clutch interrupt
   interruptClutchReelTicks: 108,
-  interruptReelRankTicks: 30,
+  interruptReelExtraTicks: 30,    // Form II
   interruptImmuneTicks: 360,
   interruptKnockbackPx: 46,
   interruptStaggerFrac: 0.15,     // Shares of the current stagger bar
   interruptClutchStaggerFrac: 0.25,
   bumperStaggerFrac: 0.05,
   bumperWhiffRefundFrac: 0.5,
-  bumperClutchRefundTicks: 300,
+  bumperClutchRefundTicks: 300,   // Form III
   interruptHitStopTicks: 5,
   interruptClutchHitStopTicks: 8,
 
@@ -529,19 +546,21 @@ export const SIM_CONFIG = {
   blisterFullFeedDamage: 165,     // Damage that swells it to full, before the blister's own power
   blisterSwollenFrac: 0.45,
   blisterFullHitStopTicks: 7,
-  blisterSplashRadius: 120,       // Escorts next to the burst are caught in it
+  blisterOverfillFrac: 1.6,       // Form III: as much damage as this many full ones swells it to the fourth size
+  blisterTwinMult: 0.62,          // Form II: each of the two sacs is this strong
 
   // Voltaic Node
   voltaicChargeTicks: 480,        // Time spent moving for one full charge
   voltaicMovingSpeed: 60,
   voltaicMaxEscorts: 3,
-  voltaicBreakRefund: 50,
+  voltaicBreakRefund: 50,         // Form III
   voltaicHitStopTicks: 4,
 
   // Ink Cloak
   cloakMissRefundFrac: 0.4,
   decoyTicks: 240,
-  ambushTicks: 240,
+  cloakHushRefundFrac: 0.5,       // Form III: share of the cooldown back when it negates a hit
+  ambushTicks: 240,               // Form III
   ambushDamageMult: 1.4,
 
   // Difficulty Scaling (single source of truth for engine, UI, and docs)
@@ -570,21 +589,18 @@ export const SIM_CONFIG = {
   /** Two hunters break what a boss carries about as fast as one. */
   coopCarriedPartHpMult: 1.7,
 
-  // Rank, Item Level, Apex & Netcode Constants
-  ilvlPowerBonusPerStep: 0.12,
-  rankPowerMults: [1.0, 1.18, 1.38] as readonly [number, number, number],
-  apexPowerBonus: 0.15,
-  parryCounterMultPerRank: 0.35, // Thorn Buckler ranks
-  apexCooldownMult: 0.80,        // Siphon trait
-  apexStaggerBonus: 0.25,        // Crab trait: stagger, part damage and guard-meter fill
-  apexHungerHealFrac: 0.025,     // Angler trait: heal on hit
-  apexHungerCooldownTicks: 180,
-  apexHushRefundFrac: 0.5,       // Cantor trait: share of the cooldown back when the organ negates a hit
-  apexCoilDashFrac: 0.6,         // Wyrm trait: share of the dash recharge back when the hook latches on
+  /** Damage and stagger of an organ's steps. */
+  stepPower: [1, 1.15, 1.3, 1.45] as PerStep<number>,
+
+  // Netcode
   hostDodgeRewindCapMs: 150,   // Guest dashes and parries
   guestReconcileBlendMs: 100,
   guestReconcileSnapPx: 160,
 
+  grappleRangeMult: [1, 1.1, 1.2, 1.4] as PerStep<number>,
+  grappleReelMult: [1, 1, 1.15, 1.3] as PerStep<number>,
+  grappleCoilDashFrac: 0.6,      // Form III: share of the dash recharge back when the hook latches on
+  lungeDistanceMult: [1, 1, 1.12, 1.24] as PerStep<number>,
   grappleTerrainReelImpulse: 2800,
   grappleFlankSpeed: 1000,       // px/s toward the body of a rope boss, and then over it
   grappleReleaseSlingshotImpulse: 3800,
@@ -654,20 +670,29 @@ export const APPROACH_CONFIG = {
   pursuerArrivesAfterPx: 1000,
 } as const;
 
-export function getOrganRankRadiusMult(organId: OrganId, rank: 1 | 2 | 3 = 1): number {
-  if (rank <= 1) return 1.0;
-  const step = rank === 3 ? 2 : 1;
-  switch (organId) {
-    case "BONE_SPIKE":
-      return 1 + 0.18 * step; // 1.18x / 1.36x longer & thicker lance
-    case "PINCER_GAUNTLET":
-    case "GRINDER_MAW":
-    case "CRUSHER_MAUL":
-      return 1 + 0.14 * step; // 1.14x / 1.28x wider jaw or maul head
-    default:
-      return 1 + 0.08 * step; // Subtle physical growth on utility/ranged organs
-  }
-}
+/** These deal no damage of their own, so the power of a step does nothing for them. Their steps change something else. */
+export const ORGANS_WITHOUT_HITS: readonly OrganId[] = ["JET_FLAGELLA", "CHITIN_PLATE", "THORN_BUCKLER", "INK_CLOAK"];
+
+export const STEP_NAMES: Readonly<Record<OrganStep, string>> = {
+  FORM_1: "Form I",
+  GROWN: "Grown",
+  FORM_2: "Form II",
+  FORM_3: "Form III",
+};
+
+const pct = (frac: number): string => `${Math.round(frac * 100)}%`;
+const GROWN_POWER = pct(SIM_CONFIG.stepPower[1] - 1);
+/** A full thrust, from the organ's middle. */
+const spikeReach = (i: number): number => 11 + SIM_CONFIG.spikeFullReachPx[i];
+
+/** Values that a description needs as well. */
+const CHITIN_REDUCTION: PerStep<number> = [0.12, 0.15, 0.18, 0.22];
+const BUMPER_RADIUS: PerStep<number> = [210, 240, 240, 240];
+const MAUL_RADIUS: PerStep<number> = [58, 58, 66, 74];
+const BUCKLER_MULT: PerStep<number> = [2, 2.2, 2.4, 2.7];
+const JET_DISTANCE: PerStep<number> = [0.1, 0.18, 0.18, 0.18];
+const BLISTER_SPLASH: PerStep<number> = [120, 156, 156, 180];
+const CLOAK_TICKS: PerStep<number> = [90, 114, 114, 114];
 
 export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
   // === Carapace Tyrant ===
@@ -683,10 +708,12 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "Tap LMB to jab · hold and release to thrust",
     description:
       "Calcified horn. Tap to jab, or hold and release for a lunging thrust. A dash charges it fully at once. Best into the weak point: the shell wastes it.",
-    rankPhysicalDesc: [
-      "R2: +18% longer spike",
-      `R3: +36% longer spike & a full thrust into the weak point gives back ${Math.round(SIM_CONFIG.spikeDashRefundFrac * 100)}% of a dash`,
+    stepDesc: [
+      `A full thrust reaches ${spikeReach(1) - spikeReach(0)}px farther`,
+      `Thrust into the weak point from outside: ${spikeReach(2)}px`,
+      "Weak-point thrusts give the whole dash back",
     ],
+    stepRules: ["", "", `Only full thrusts count, and a dash loads one at once. The next can follow after ${SIM_CONFIG.spikeChainCooldownTicks / 60}s. Any other full thrust ends the chain.`],
     accentColor: "#f8fafc",
     mass: 2.2,
     radius: 11,
@@ -708,9 +735,15 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "LMB: three jabs, also while guarding",
     description:
       `Three quick jabs, the third heavier. You can jab while guarding, at ${Math.round(SIM_CONFIG.jabGuardingDamageMult * 100)}% damage. Each jab that lands adds Pressure, up to ${SIM_CONFIG.jabMaxPressure}. Riposte: a crushing grab that spends it all. Very short reach, and poor against parts and guards.`,
-    rankPhysicalDesc: [
-      "R2: the third jab reaches further and pulls you along",
-      "R3: Pressure no longer fades",
+    stepDesc: [
+      `Jabs reach farther, everything hits ${GROWN_POWER} harder`,
+      "Third jab pulls you along. Pressure stays",
+      "Hold at full Pressure: crush without a parry",
+    ],
+    stepRules: [
+      "",
+      "",
+      `That crush has ${pct(SIM_CONFIG.crushNoParryMult)} of the damage of a perfect riposte, does not go through armor, and leaves you without a guard for ${SIM_CONFIG.crushGuardLockTicks / 60}s.`,
     ],
     accentColor: "#f97316",
     mass: 3.4,
@@ -722,7 +755,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     worksBehindGuard: true,
     jabDamage: [12, 12, 21],
     jabStagger: [4, 4, 9],
-    jabReachPx: 24,
+    jabReachPx: [24, 36, 54, 54],
   },
   CHITIN_PLATE: {
     id: "CHITIN_PLATE",
@@ -735,17 +768,18 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "RMB or R: guard and parry",
     description:
       "Carapace guard that makes parrying forgiving: a longer good-parry window and more damage stopped by good parries and held guards.",
-    rankPhysicalDesc: [
-      "R2: good parries and held guards stop 5% more damage",
-      "R3: good parries and held guards stop 10% more damage & +50ms good window",
+    stepDesc: [
+      `Guards and good parries stop ${pct(CHITIN_REDUCTION[1] - CHITIN_REDUCTION[0])} more`,
+      `Guards and good parries stop ${pct(CHITIN_REDUCTION[2] - CHITIN_REDUCTION[0])} more`,
+      `${pct(CHITIN_REDUCTION[3] - CHITIN_REDUCTION[0])} more stopped, longer time for good parries`,
     ],
     accentColor: "#94a3b8",
     mass: 6.5,
     radius: 17,
     restitution: 0.2,
     cooldownTicks: 0,
-    guardGoodTicksBonus: 6,
-    guardReductionBonus: 0.12,
+    guardGoodTicksBonus: [6, 6, 6, 9],
+    guardReductionBonus: CHITIN_REDUCTION,
   },
   BUMPER_SAC: {
     id: "BUMPER_SAC",
@@ -758,16 +792,17 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "Ability button during a wind-up",
     description:
       `A shockwave that knocks a boss out of its wind-up and leaves it reeling for ${(SIM_CONFIG.interruptReelTicks / 60).toFixed(0)}s. At the last moment it reels for ${(SIM_CONFIG.interruptClutchReelTicks / 60).toFixed(1)}s. Black attacks cannot be stopped. Also throws small enemies back.`,
-    rankPhysicalDesc: [
-      `R2: the boss reels ${(SIM_CONFIG.interruptReelRankTicks / 60).toFixed(1)}s longer`,
-      `R3: a last-moment interrupt gives back ${SIM_CONFIG.bumperClutchRefundTicks / 60}s of cooldown`,
+    stepDesc: [
+      `The wave reaches ${BUMPER_RADIUS[1] - BUMPER_RADIUS[0]}px farther`,
+      `The boss reels ${(SIM_CONFIG.interruptReelExtraTicks / 60).toFixed(1)}s longer`,
+      `A last-moment interrupt gives back ${SIM_CONFIG.bumperClutchRefundTicks / 60}s`,
     ],
     accentColor: "#f59e0b",
     mass: 2.6,
     radius: 14,
     restitution: 0.95,
     cooldownTicks: 20 * 60,
-    bumperBlastRadius: 210,
+    bumperBlastRadius: BUMPER_RADIUS,
     bumperBlastImpulse: 8800,
     bumperBlastDamage: 20,
     guardFillMult: 2.2,
@@ -784,7 +819,11 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "Hold LMB, release to slam",
     description:
       "A crab claw on a haft. Hold to raise it, which slows you down, and release to slam the marked circle: huge stagger. Best against parts and guards. No guarding from the raise until the swing is over, and a miss leaves you open longer. Riposte: one full slam at once, where you aim it.",
-    rankPhysicalDesc: ["R2: +14% wider slam", "R3: +28% wider slam & a full slam on a toppled boss sends a second shockwave"],
+    stepDesc: [
+      `Slams hit ${GROWN_POWER} harder`,
+      `A ${pct(MAUL_RADIUS[2] / MAUL_RADIUS[0] - 1)} wider slam`,
+      "Full slams on a toppled boss echo wide",
+    ],
     accentColor: "#d97706",
     mass: 6.5,
     radius: 19,
@@ -796,7 +835,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     maulChargeTicks: 42,
     chargeMoveSpeedMult: 0.55,
     maulReachPx: 46,
-    maulSlamRadius: 58,
+    maulSlamRadius: MAUL_RADIUS,
     maulMinDamage: 16,
     maulMaxDamage: 68,
     maulMinStagger: 6,
@@ -815,14 +854,18 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "RMB or R: guard and parry",
     description:
       "A small barbed guard for exact timing: the perfect-parry window is shorter, but the ripostes it earns hit twice as hard.",
-    rankPhysicalDesc: ["R2: ripostes deal 2.35x damage", "R3: ripostes deal 2.7x damage"],
+    stepDesc: [
+      `Ripostes hit ${BUCKLER_MULT[1]} times as hard`,
+      `Ripostes hit ${BUCKLER_MULT[2]} times as hard`,
+      `Ripostes hit ${BUCKLER_MULT[3]} times as hard`,
+    ],
     accentColor: "#c084fc",
     mass: 3.4,
     radius: 14,
     restitution: 0.3,
     cooldownTicks: 0,
     guardPerfectTicksBonus: -4,
-    parryCounterMult: 2,
+    parryCounterMult: BUCKLER_MULT,
   },
   JET_FLAGELLA: {
     id: "JET_FLAGELLA",
@@ -834,18 +877,20 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     role: "Dash Upgrade",
     keybindHint: "Passive",
     description:
-      "Thruster that adds swim acceleration and upgrades your dash (+10% distance, -8% recharge time).",
-    rankPhysicalDesc: [
-      "R2: +15% swim thrust & +3% dash reach",
-      "R3: +30% swim thrust, +6% dash reach & -3% dash CD",
+      `Thruster that adds swim acceleration and upgrades your dash: it goes farther and recharges 8% sooner.`,
+    stepDesc: [
+      `Dashes go ${pct(JET_DISTANCE[1])} farther instead of ${pct(JET_DISTANCE[0])}`,
+      "Hold the dash: it bends toward the cursor",
+      "Dash again on the way: one long curve",
     ],
+    stepRules: ["", "A tapped dash stays straight.", "Two dashes at most, and nothing hits you on the whole way."],
     accentColor: "#38bdf8",
     mass: 1.5,
     radius: 10.5,
     restitution: 0.35,
     cooldownTicks: 0,
     continuousThrust: 2900,
-    dashDistanceBonusFrac: 0.10,
+    dashDistanceBonusFrac: JET_DISTANCE,
     dashCooldownReduceFrac: 0.08,
   },
   PIERCING_LUNGE: {
@@ -859,9 +904,10 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "Hold Q / E, release",
     description:
       "Hold to charge, release to drive straight through the boss and end up behind it. Longer charges go farther and hit harder. It does not make you invulnerable.",
-    rankPhysicalDesc: [
-      "R2: +12% lunge distance",
-      "R3: +24% lunge distance",
+    stepDesc: [
+      `Hits ${GROWN_POWER} harder`,
+      `The lunge goes ${pct(SIM_CONFIG.lungeDistanceMult[2] - 1)} farther`,
+      `The lunge goes ${pct(SIM_CONFIG.lungeDistanceMult[3] - 1)} farther`,
     ],
     accentColor: "#fb923c",
     mass: 2.6,
@@ -888,9 +934,10 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "LMB, aims at cursor",
     description:
       `Fires acid at the cursor, and every shot pushes you the other way. +50% to breakable parts. Loses strength in the second half of its short range. Out of a dash it fires a close scatter that throws you clear.`,
-    rankPhysicalDesc: [
-      "R2: +20% larger glob & pierces +1 target",
-      "R3: Twin shot (2 angled piercing globs)",
+    stepDesc: [
+      `Shots hit ${GROWN_POWER} harder`,
+      "Larger shots that go through one target",
+      "Fires two shots at once",
     ],
     accentColor: "#a3e635",
     mass: 2.4,
@@ -917,9 +964,15 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "Ability button, close to the enemy",
     description:
       `Sticks to the enemy or part you are next to. Damage you and your ally deal swells it, and it bursts after ${SIM_CONFIG.blisterFuseTicks / 60}s, or at once when full. A full one does more than three times the damage of a small one, so plant it when an opening starts.`,
-    rankPhysicalDesc: [
-      "R2: press again to burst it early",
-      "R3: its fuse waits while the boss reels or is toppled",
+    stepDesc: [
+      `A ${pct(BLISTER_SPLASH[1] / BLISTER_SPLASH[0] - 1)} wider burst, ${GROWN_POWER} harder`,
+      "Plant two. Burst them when you want",
+      "Overfill it, and burst it yourself in time",
+    ],
+    stepRules: [
+      "",
+      "Press again for the second, and again to burst the older. The first burst swells the next.",
+      "It takes a fourth size. When its fuse runs out it only fizzles, as if it were small.",
     ],
     accentColor: "#ef4444",
     mass: 2.0,
@@ -927,7 +980,8 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     restitution: 0.4,
     cooldownTicks: 18 * 60,
     blisterReachPx: 95,
-    blisterDamage: [38, 76, 122],
+    blisterDamage: [38, 76, 122, 190],
+    blisterSplashRadius: BLISTER_SPLASH,
     blisterStagger: 22,
   },
 
@@ -944,9 +998,10 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "Swim past · LMB spreads the fins",
     description:
       `Blades along your sides. Swimming fast past an enemy cuts it, and LMB spreads them for a wider cut. Each cut on a boss stays open, up to ${SIM_CONFIG.finMaxCuts}. Dashing past tears them all open. No speed, no damage.`,
-    rankPhysicalDesc: [
-      `R2: cuts stay open for ${SIM_CONFIG.finCutFadeTicks[1] / 60}s instead of ${SIM_CONFIG.finCutFadeTicks[0] / 60}s`,
-      "R3: tearing all five cuts also hits the nearest part",
+    stepDesc: [
+      `Cuts and tears hit ${GROWN_POWER} harder`,
+      `Cuts stay open ${SIM_CONFIG.finCutFadeTicks[2] / 60}s, not ${SIM_CONFIG.finCutFadeTicks[0] / 60}s`,
+      "Tearing all cuts also hits a part",
     ],
     accentColor: "#67e8f9",
     mass: 2.0,
@@ -970,9 +1025,10 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "Hold LMB to bite on",
     description:
       `Hold to bite on and be carried along. It chews faster the longer you hold, up to full speed after ${SIM_CONFIG.grinderRampTicks / 60}s. No guarding while attached: let go, or take the hit and win it back. Riposte: latches on at full speed.`,
-    rankPhysicalDesc: [
-      `R2: letting go keeps half the speed for ${SIM_CONFIG.grinderKeepTicks / 60}s`,
-      "R3: at full speed it wears the armor down for everyone",
+    stepDesc: [
+      `Bites hit ${GROWN_POWER} harder`,
+      `Letting go keeps half the speed ${SIM_CONFIG.grinderKeepTicks / 60}s`,
+      "At full speed: wears armor down, heals you",
     ],
     accentColor: "#fb7185",
     mass: 5.5,
@@ -997,9 +1053,10 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "Q / E, aims at cursor",
     description:
       "Cursor-aimed hook. On a boss it reels you in, or over its body if that is in the way. On rocks and the rim it zips you across the arena. On an ally it pulls them out of danger. Press again or dash to let go.",
-    rankPhysicalDesc: [
-      "R2: +20% range & +15% reel strength",
-      "R3: +40% range & +30% reel strength",
+    stepDesc: [
+      `The hook reaches ${pct(SIM_CONFIG.grappleRangeMult[1] - 1)} farther`,
+      `${pct(SIM_CONFIG.grappleRangeMult[2] - 1)} more range, a stronger pull`,
+      `Latching on brings your next dash ${pct(SIM_CONFIG.grappleCoilDashFrac)} sooner`,
     ],
     accentColor: "#2dd4bf",
     mass: 2.3,
@@ -1023,9 +1080,10 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     keybindHint: "Ability button when charged",
     description:
       `Charges over ${SIM_CONFIG.voltaicChargeTicks / 60}s of moving, at any speed. Then lightning hits the boss and every unbroken part at once, from any side and through a raised guard. Standing still pauses the charge.`,
-    rankPhysicalDesc: [
-      "R2: holds a second charge",
-      "R3: a part broken by it gives back half a charge",
+    stepDesc: [
+      `Lightning hits ${GROWN_POWER} harder`,
+      "Holds a second charge",
+      "Breaking a part gives back half a charge",
     ],
     accentColor: "#818cf8",
     mass: 1.6,
@@ -1046,59 +1104,35 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     role: "Make It Hit a Ghost",
     keybindHint: "Ability button, just before a hit",
     description:
-      `For 1.5s the next hit is negated and leaves a double of ink, which the boss attacks next instead of you. Hitting the boss anywhere but its weak point breaks the trick. If no hit comes, ${Math.round(SIM_CONFIG.cloakMissRefundFrac * 100)}% of the cooldown comes back.`,
-    rankPhysicalDesc: [
-      "R2: the double lasts for one more attack",
-      `R3: your first weapon hit after the trick deals +${Math.round((SIM_CONFIG.ambushDamageMult - 1) * 100)}%`,
+      `For a moment the next hit is negated and leaves a double of ink, which the boss attacks next instead of you. Hitting the boss anywhere but its weak point breaks the trick. If no hit comes, ${Math.round(SIM_CONFIG.cloakMissRefundFrac * 100)}% of the cooldown comes back.`,
+    stepDesc: [
+      `Waits ${CLOAK_TICKS[1] / 60}s for a hit instead of ${CLOAK_TICKS[0] / 60}s`,
+      "The double fools one more attack",
+      `Next hit +${pct(SIM_CONFIG.ambushDamageMult - 1)}. A trick recharges half`,
     ],
     accentColor: "#a855f7",
     mass: 2.1,
     radius: 13,
     restitution: 0.4,
     cooldownTicks: 20 * 60,
-    cloakTicks: 90,
+    cloakTicks: CLOAK_TICKS,
   },
 };
 
 export const ALL_ORGAN_IDS: readonly OrganId[] = Object.keys(ORGAN_SPECS) as OrganId[];
 
-/** The bonus trait every Apex organ carries, set by the boss it is themed on. */
-export const APEX_TRAITS: Record<OrganSpec["sourceBoss"], { name: string; description: string }> = {
-  CARAPACE_TYRANT: {
-    name: "Breaker",
-    description: `+${Math.round(SIM_CONFIG.apexStaggerBonus * 100)}% stagger, part damage and guard-meter damage.`,
-  },
-  SIEGE_SIPHON: {
-    name: "Pressurized",
-    description: `${Math.round((1 - SIM_CONFIG.apexCooldownMult) * 100)}% shorter cooldown. A Jet recharges the dash faster, a Buckler recovers sooner from a missed parry.`,
-  },
-  ABYSSAL_ANGLER: {
-    name: "Hunger",
-    description: `Hitting with it or latching on heals ${SIM_CONFIG.apexHungerHealFrac * 100}% of your max HP, at most once every ${SIM_CONFIG.apexHungerCooldownTicks / 60}s.`,
-  },
-  HOLLOW_CANTOR: {
-    name: "Hush",
-    description: `Negating a hit gives back ${SIM_CONFIG.apexHushRefundFrac * 100}% of its cooldown.`,
-  },
-  GYRE_WYRM: {
-    name: "Coil",
-    description: `Latching on takes ${SIM_CONFIG.apexCoilDashFrac * 100}% off the wait for your next dash.`,
-  },
-};
-
-/** Costs are per organ. Rank costs are for crafting rank 1 and for reaching ranks 2 and 3. */
+/** What an organ's steps cost. Shards come from its own boss. */
 export const ECONOMY_CONFIG = {
   shardsPerKill: 5,
   breaksForRare: 3,
   rareChancePerBreak: 0.05,
-  rankCosts: [
-    { parts: 3, shards: 5, rares: 0 },
-    { parts: 5, shards: 10, rares: 0 },
-    { parts: 8, shards: 0, rares: 2 },
-  ],
-  /** Raising an organ to the next item level, at any rank. */
-  levelCost: { parts: 3, shards: 5, rares: 0 },
-  apexCost: { parts: 0, shards: 10, rares: 4 },
+  /** Pieces from `minTier` or harder count. Every kill gives enough shards for Grown, whatever broke. */
+  stepCosts: {
+    FORM_1: { minTier: 1, parts: 3, shards: 5, rares: 0 },
+    GROWN: { minTier: 1, parts: 0, shards: 5, rares: 0 },
+    FORM_2: { minTier: 2, parts: 3, shards: 5, rares: 0 },
+    FORM_3: { minTier: 3, parts: 3, shards: 5, rares: 1 },
+  } satisfies Record<OrganStep, { minTier: MaterialTier; parts: number; shards: number; rares: number }>,
   // Essence
   essencePerKill: 65,
   essencePerBreak: 18,

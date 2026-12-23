@@ -18,7 +18,7 @@ import { TRAINING_DUMMY_SPEC } from "../sim/bosses/trainingDummy.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
 import { buildLoadoutBlueprint, createStarterBlueprint, equipOrgan } from "../sim/loadout.ts";
-import { getEffectiveOrganPowerMult } from "../sim/organPower.ts";
+import { ORGAN_STEPS } from "../sim/organSteps.ts";
 import { ORGAN_PLUGINS } from "../sim/organs.ts";
 import { createArenaToyEntity, getBaseMaxHp, wrapAngleRad } from "../sim/physics.ts";
 import { getTellTicks } from "../sim/moveTiming.ts";
@@ -37,6 +37,7 @@ import {
 } from "./harness.ts";
 import { runEconomyChecks } from "./economyChecks.ts";
 import { runArsenalChecks } from "./arsenalChecks.ts";
+import { runStepChecks } from "./stepChecks.ts";
 import { runHunterChecks } from "./hunterChecks.ts";
 import { runTierChecks } from "./tierChecks.ts";
 import { runBossPatternChecks } from "./bossPatternChecks.ts";
@@ -532,8 +533,8 @@ runCheck("Invariant 9: Rear weak point amplifies damage and full Stagger topples
 // ----------------------------------------------------------------------------
 // Invariant 10: All-Organs Combat Stress Safety (Zero NaN / OOB)
 // ----------------------------------------------------------------------------
-runCheck("Invariant 10: Every organ at every rank survives active fire + dash + utility boss combat with zero NaN/OOB", () => {
-  // Every organ is in at least one of these builds; each fights at ranks 1 to 3
+runCheck("Invariant 10: Every organ at every step survives active fire + dash + utility boss combat with zero NaN/OOB", () => {
+  // Every organ is in at least one of these builds; each fights at all four steps
   const builds = [
     buildLoadoutBlueprint("LANCER", { weapon: "BONE_SPIKE", mobility1: "JET_FLAGELLA", mobility2: "GRAPPLE", ability1: "VOLTAIC_NODE" }),
     buildLoadoutBlueprint("LANCER", { weapon: "RECOIL_SPITTER", mobility1: "PIERCING_LUNGE", mobility2: "JET_FLAGELLA", ability1: "INK_CLOAK" }),
@@ -545,10 +546,10 @@ runCheck("Invariant 10: Every organ at every rank survives active fire + dash + 
   const covered = new Set(builds.flatMap((b) => b.organs.map((o) => o.organId)));
   assert(ALL_ORGAN_IDS.every((id) => covered.has(id)), "Every organ must be in a stress build");
 
-  const runs = builds.flatMap((build) => ([1, 2, 3] as const).map((rank) => ({ build, rank })));
-  for (const [idx, { build, rank }] of runs.entries()) {
+  const runs = builds.flatMap((build) => ORGAN_STEPS.map((step) => ({ build, step })));
+  for (const [idx, { build, step }] of runs.entries()) {
     const bp = { ...build, organs: build.organs.map((o) => ({ ...o })) };
-    for (const node of bp.organs) node.rank = rank;
+    for (const node of bp.organs) node.step = step;
     const sim = new ArenaSimulation({
       seed: 6001 + idx,
       playerBlueprint: bp,
@@ -1761,6 +1762,7 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
 
 runHunterChecks();
 runArsenalChecks();
+runStepChecks();
 runApproachChecks();
 runDenChecks();
 runTierChecks();

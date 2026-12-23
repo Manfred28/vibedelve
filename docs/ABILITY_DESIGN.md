@@ -18,7 +18,7 @@ Weapons are what you do all the time. Mobility and guard are how you survive. An
 4. **Both classes.** Every ability works for Lancer and Bastion. They may use it differently, but it is not clearly worse for one of them. A charge counts time or actions, never speed: speed is Lancer's strength.
 5. **Never a replacement.** An ability does not do a weapon's, dash's or guard's job better than they do. Pressing it on cooldown is never the main source of damage.
 6. **It never solves the boss.** Moves must still be answered. What an ability can cancel follows [the warning colors](#what-can-be-cancelled).
-7. **Ranks change use, not only size.** At least one rank adds or changes something the player does. "+20% radius" alone is not a rank.
+7. **A form changes use, not only size.** Form II or Form III adds or changes something the player does. "+20% radius" alone is not a form. Grown, the small step on Normal, may be only numbers, but never nothing.
 8. **Wasted presses are clear.** Hitting nothing looks and sounds different from landing.
 
 ## What can be cancelled
@@ -88,7 +88,7 @@ Kept as the reason for the redesign. Measured with the realistic bot on Crab Har
 | Voltaic Node | 46 / 23 | 27% / 9% | 88s / 124s | A second weapon on Lancer |
 | Ink Cloak | 8 / 8 | — | 142s / 137s | Clear job; nothing happens beyond the saved HP |
 
-Bots replay hunts to get their gear, so different abilities can also mean different weapon ranks. The Bumper and Bone Spike share a material, which may explain Lancer's slow fights with it.
+Bots replay hunts to get their gear, so different abilities can also mean different weapon steps. The Bumper and Bone Spike share a material, which may explain Lancer's slow fights with it.
 
 ## After the redesign
 
@@ -125,7 +125,7 @@ Same bot and boss, now pressing at the right moment, with each class's starting 
    Minor enemies are thrown back, and an ally is bumped clear, as today.
 4. **Cooldown:** 20s, Standard.
 5. **Lancer / Bastion:** Lancer interrupts to stay on the boss instead of dodging away. Bastion uses it on orange attacks, or to follow a parry with a second opening.
-6. **Ranks:** R2: the reel lasts 0.5s longer. R3: a clutch interrupt gives back 5s of the cooldown. Today's ranks only widen the wave.
+6. **Steps:** Grown: the wave reaches farther. Form II: the reel lasts 0.5s longer. Form III: a clutch interrupt gives back 5s of the cooldown.
 7. **Feedback:**
    - Ready: the sac swells and pulses, with a low gulp.
    - Press: it squeezes flat on the same tick.
@@ -154,7 +154,7 @@ Damage is before gear and weak-point multipliers.
    On a part, the burst hits that part. If it cannot stick, nothing is spent.
 4. **Cooldown:** 18s from planting, Standard. Today's Blister does 60 about every 8s, so a fully fed one gives about as much over a fight, and an unfed one much less.
 5. **Lancer / Bastion:** it swells by damage, not by number of hits, so a riposte or a full Maul slam feeds it as well as a Lancer flurry.
-6. **Ranks:** R2: press again to burst it early. R3: its fuse pauses while the boss reels or is toppled.
+6. **Steps:** Grown: a wider burst. Form II: **two bombs, burst when you want.** The second press plants another, the next presses burst them, oldest first, and the first burst swells the second by a size. Each is a smaller sac, worth 62% of a whole one. Form III: **overfill.** One large sac that you burst yourself. It no longer bursts when full but swells to a fourth size. If its fuse runs out first, it fizzles as a small one.
 7. **Feedback:**
    - Ready: it glows and throbs on your body.
    - Press: it tears off with a wet snap and leaves an empty socket until it regrows.
@@ -173,7 +173,7 @@ Damage is before gear and weak-point multipliers.
 3. **Effect:** lightning hits the boss for 45 and jumps to every unbroken part for 45 each, from any side and through a raised guard. It fires at full charge only. With no boss in range it hits up to three minor enemies.
 4. **Cooldown:** Quick. A full charge takes 8s spent moving (faster than 60 px/s), however fast you go. Dashes give no bonus. Standing still pauses it and never drains it.
 5. **Lancer / Bastion:** in bot fights on Hard, Lancer moves 74–81% of the time and Bastion 46–63%. That is a charge about every 10–11s for Lancer and 13–17s for Bastion.
-6. **Ranks:** R2: holds a second charge, so you can save up for a moment. R3: a part broken by the arc refunds half a charge.
+6. **Steps:** Form II: holds a second charge, so you can save up for a moment. Form III: a part broken by the arc refunds half a charge.
 7. **Feedback:**
    - Ready: sparks run over the body and a crackle locks into a steady hum.
    - Press: the body flashes white.
@@ -198,7 +198,7 @@ Damage is before gear and weak-point multipliers.
    | On a black move | Negates it only if a dash could dodge it. No double |
 4. **Cooldown:** 20s, Standard.
 5. **Lancer / Bastion:** Lancer uses the double to reach the rear. Bastion gets an answer to orange hits and time for a charged weapon.
-6. **Ranks:** R2: the double lasts for one more attack. R3: the first hit after the trick deals +40%.
+6. **Steps:** Grown: the cloak waits longer for a hit. Form II: the double lasts for one more attack. Form III: the first hit after the trick deals +40%, and a negated hit gives back half the cooldown.
 7. **Feedback:**
    - Ready: ink drips off the body.
    - Press: the body turns to a dark outline, with a muffled sound.
@@ -228,10 +228,24 @@ Grapple sits in a mobility slot, but follows the same sheet. Only what is new fo
 3. **Effect:** in time, the flank is between you and the head, and the Lunge ties a knot. Too early, it looks for another line.
 4. **Cooldown:** 4s, as everywhere else. It costs no dash charge.
 5. **Class:** Lancer only, like every mobility organ.
-6. **Ranks:** longer range, faster pull. **Apex, Coil:** 60% off the wait for the next dash, so that you can hook in and dash out.
+6. **Steps:** longer range from Grown on, a faster pull from Form II. Form III, **Coil:** latching on takes 60% off the wait for the next dash, so that you can hook in and dash out.
 7. **Feedback:** the line shows, the pull is as quick as a dash, and nothing hits you while you are over the body.
 8. **Overlap:** Piercing Lunge also crosses a body, but has to charge first and does damage.
 9. **Source:** the Gyre Wyrm, so it is there from Hard on.
+
+### Jet Flagella from Form II on: steer the dash
+
+Passive on Normal: a dash that carries farther, and more so when Grown.
+
+1. **Verb:** steer.
+2. **Moment:** a claw or a flank is in the way, or one dash is too short.
+3. **Effect:** Form II: **keep the dash button held and the dash bends toward the cursor** (toward your swim keys if there is no cursor). A tap stays straight, so that a dash away from the boss never turns back into it. Form III: **press again on the way and both dashes become one long curve,** with no gap in invulnerability. Two are the most, also with Third Wind's third charge.
+4. **Cooldown:** none of its own. A joined dash costs its charge.
+5. **Class:** Lancer only.
+6. **Steps:** see above.
+7. **Feedback:** the wake follows the curve; joining sounds and flashes like a dash.
+8. **Overlap:** Piercing Lunge goes straight through, Grapple needs something to hold.
+9. **Source:** the Siphon.
 
 ## Still open
 
@@ -247,7 +261,7 @@ Written before the code, one per ability, in this file.
 3. **Effect:** when timed well, and when not.
 4. **Band and cooldown,** with a reason if not Standard.
 5. **Lancer / Bastion:** how each uses it.
-6. **Ranks:** what each one changes in use.
+6. **Steps:** what Grown, Form II and Form III change in use.
 7. **Feedback:** the five beats.
 8. **Overlap:** the closest existing organ, and why this is different.
 9. **Availability and source boss.**

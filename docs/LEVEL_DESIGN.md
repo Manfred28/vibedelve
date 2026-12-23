@@ -96,7 +96,7 @@ The choice of what to farm is made by playing, not on a sign: want Pincer Blades
 **The reason to stop and fight.** In the Trench and the Caldera, one enemy of the wave may be an elite: 40% of hunts on Normal, 50% on Hard, 60% on Nightmare. Never on the very first hunt of a level, always on the second.
 
 - It has twice the health and one **affix** that changes how you fight it (`ENEMIES.md`). Its tells and damage stay the same.
-- It always pays **1 part material of this level's boss**, a random part at the tier's item level, **and 1 shard**.
+- It always pays **1 part material of this level's boss**, a random part of the tier you hunt on, **and 1 shard**.
 - **It pays at once**, and you keep it if you die later. That cannot be farmed by restarting, because the draw is fixed until the boss dies: a dead elite stays dead.
 - `elite` in the layout marks the enemy that can become one. It is on known ground too. You can always swim past it.
 - You see it before you meet it: larger, with the affix as a shape above it and its own sound.

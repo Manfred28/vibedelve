@@ -6,6 +6,7 @@ import {
   applyCoreControlForces,
   createArenaToyEntity,
   createCreatureEntity,
+  bendDash,
   stepCreatureDashTimers,
   stepPhysicsSubsteps,
   syncOrganWorldTransforms,
@@ -222,6 +223,7 @@ export class GuestSelfPredictor {
         if (triggerCreatureDash(body, input, { distanceMult }) && isSurge) body.skillState.surge = 0;
       }
       stepCreatureGuard(body, input.altFire);
+      bendDash(body, input);
       stepCreatureDashTimers(body);
       stepSkillTimers(body);
       for (const org of body.organs) {
@@ -345,6 +347,9 @@ export class GuestSelfPredictor {
       selfRevivesRemaining: auth.selfRevivesRemaining,
       dashCharges: auth.dashCharges,
       dashActiveTicks: auth.dashActiveTicks,
+      ...(auth.dashActiveTicks > 0
+        ? { dashParts: auth.dashParts, dashTotalTicks: auth.dashTotalTicks, dashDirX: auth.dashDirX, dashDirY: auth.dashDirY }
+        : {}),
       dashBoostTicks: auth.dashBoostTicks,
       iframeTicks: auth.iframeTicks,
       vaultTicks: auth.vaultTicks,
