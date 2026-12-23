@@ -24,6 +24,18 @@ import { closeFortressVents, startFortress } from "./bossFortress.ts";
 import { getGuardBrokenFrac } from "./bossGuard.ts";
 import { getCastShell, noteBossMoveLanded, stepBossModifier } from "./bossModifiers.ts";
 import { getNearestHunter, getWholeBells, leaveRinging, stepHearing, stepListening, strikeBells, answerStaleSpot } from "./bossHearing.ts";
+import {
+  aimRopeCharge,
+  aimWhip,
+  canRopeStrike,
+  endRing,
+  getRopeTelegraphShape,
+  stepRingCircling,
+  stepRingShrink,
+  stepRopeCatch,
+  stepRopeHunt,
+  takeRingMove,
+} from "./bossRope.ts";
 import type { ArenaSimulation } from "./engine.ts";
 
 /**
@@ -524,6 +536,28 @@ function buildBossTelegraphs(
   const weakened = isMoveWeakenedByBreakable(sim, move.id);
   const effRadius = move.radius * (weakened ? 0.86 : 1);
 
+  if ((move.encircles || move.runsAlongRope) && sim.bossState?.rope) {
+    const shape = getRopeTelegraphShape(sim.bossState.rope, move, stage, progress);
+    if (!shape) return [];
+    return [
+      {
+        id: `${boss.id}_${move.id}`,
+        bossCreatureId: boss.id,
+        moveId: move.id,
+        moveName: move.name,
+        answer: move.answer,
+        parryable: move.parryable,
+        stage,
+        progress,
+        x: boss.x,
+        y: boss.y,
+        angle: 0,
+        radius: move.radius,
+        ...shape,
+      },
+    ];
+  }
+
   // Hard+ SPREAD: in 2P co-op each alive player carries a spread circle; in Solo, fall back to the move's native shape (boss-centered CIRCLE or ground-anchored TARGET_ZONE)
   if (move.coopMechanic === "SPREAD") {
     const alivePlayers = sim.creatures.filter((c) => c.isPlayer && c.alive && !c.downed);
@@ -668,7 +702,7 @@ function buildBossTelegraphs(
   const drawAngle = move.isRearAttack
     ? wrapAngleRad(boss.angle + Math.PI)
     : sim.bossLockedAngle;
-  const lane = move.catchesPylons ? getLane(sim, boss, move) : null;
+  const lane = move.catchesPylons || move.tiesRope ? getLane(sim, boss, move) : null;
   const lineLen = lane
     ? lane.length
     :
@@ -1011,7 +1045,9 @@ function stepBossTick(sim: ArenaSimulation): void {
       }
     }
 
-    if (spec.skitter) {
+    if (spec.rope) {
+      stepRopeHunt(sim, boss, spec.rope, target);
+    } else if (spec.skitter) {
       skitterToTarget(sim, boss, spec.skitter, toTargetAng, dist);
     } else if (spec.prowl && (bs.hearing || target.creatureId !== null)) {
       prowlAroundTarget(sim, boss, spec.prowl, target, 1);
@@ -1085,12 +1121,18 @@ function stepBossTick(sim: ArenaSimulation): void {
       }
       // It turns to where it heard something before it strikes there
       const isFacing = !bs.hearing || Math.abs(wrapAngleRad(toTargetAng - boss.angle)) < 0.7;
-      if (bs.stageTicksRemaining > 1 || isFacing) bs.stageTicksRemaining--;
+      const isReady = spec.rope ? canRopeStrike(sim, boss, spec.rope, target) : isFacing;
+      if (bs.stageTicksRemaining > 1 || isReady) bs.stageTicksRemaining--;
       if (bs.stageTicksRemaining <= 0) {
         const stale = answerStaleSpot(sim);
         if (stale) {
           if (stale === "SEARCH") startSearch(sim, boss, spec);
           else startBossMove(sim, stale);
+          return;
+        }
+        const ringMove = takeRingMove(sim);
+        if (ringMove) {
+          startBossMove(sim, ringMove);
           return;
         }
         const beat = isBehind && !bs.hearing ? null : pickString(sim, dist);
@@ -1109,6 +1151,11 @@ function stepBossTick(sim: ArenaSimulation): void {
     bs.stage = "IDLE";
     bs.stageTicksRemaining = spec.idlePauseTicks;
     bs.stageTotalTicks = spec.idlePauseTicks;
+    return;
+  }
+
+  if (bs.stage === "TELL" && activeMove.encircles) {
+    stepRingCircling(sim, boss, target);
     return;
   }
 
@@ -1165,7 +1212,9 @@ function stepBossTick(sim: ArenaSimulation): void {
         if (stalkSpeed && Math.hypot(trackTarget.x - boss.x, trackTarget.y - boss.y) > boss.coreRadius + 70) {
           walkBoss(sim, boss, Math.cos(ang) * stalkSpeed, Math.sin(ang) * stalkSpeed);
         }
+        if (activeMove.runsAlongRope) aimWhip(sim, trackTarget);
       }
+      aimRopeCharge(sim, boss, activeMove, trackTarget, progress);
     }
 
     const parryWindowOpen = updateParryWindow(sim, boss, activeMove, bs.stageTicksRemaining, NO_HITS);
@@ -1300,8 +1349,13 @@ function stepBossTick(sim: ArenaSimulation): void {
     const unstoppable = isUnstoppable(activeMove);
     for (const tg of tgs) sim.telegraphs.push({ ...tg, parryWindowOpen, unstoppable });
 
-    if (!activeMove.volley) {
+    if (activeMove.encircles) stepRingShrink(sim, boss);
+    if (activeMove.encircles && bs.stageTicksRemaining > 1) {
+      // Only the end of it hurts
+    } else if (!activeMove.volley) {
       resolveBossMoveHits(sim, boss, activeMove, currentRadius);
+      if (activeMove.encircles && endRing(sim, boss)) return;
+      if (stepRopeCatch(sim, boss, activeMove)) return;
       strikeBells(sim, boss, activeMove);
       if (activeMove.catchesPylons && activeMove.isChargeDash && stepChargeCatch(sim, boss, activeMove)) {
         leaveTrench(sim, boss, activeMove);

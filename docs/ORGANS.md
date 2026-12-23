@@ -139,6 +139,8 @@ Which organs a player can have before each step. Boss files design against this.
 | Crab Hard and later | Grinder Maw (Bastion), Razor Fins (Lancer), Grapple, Voltaic Node |
 | Any tier after a Normal side hunt | Ink Cloak, from the Cantor. It is optional, so other bosses may name it as a counter but never need it |
 
+The Gyre Wyrm, the second side hunt, drops five materials that no recipe uses yet. Which organ it teaches is still to be decided.
+
 `sim:contract` checks that every counter a boss lists in `intendedCounters` can be crafted before the step that relies on it.
 
 ## Evaluating a new organ

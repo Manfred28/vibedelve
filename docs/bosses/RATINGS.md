@@ -20,6 +20,8 @@ No person has played the second Siphon or the second Angler yet. A playtest over
 
 **The Cantor** would have 7.9, but no total may be more than two points above the lowest line (M3, parking). Its reviewers' main points were then built. Measured again: 8.4 (9.8 / 8.9 / 5.8 / 9.0 / 8.5). The judged half was not repeated, so 7.6 stands.
 
+**The Gyre Wyrm** is built, but not reviewed yet. Only its idea was scored (7.6 and 7.7).
+
 **How far to trust it.** The crab did not change and still moved by 0.3, so smaller differences mean nothing. Scores also shift with the boss that is reviewed alongside. The bots learned to use the new openings in the same round, which helps the Siphon's measured half.
 
 **About the Angler's 8.5.** Target was 7.5, reached in the first round. The two reviewers' means were 7.96 and 7.98. Read it with care:

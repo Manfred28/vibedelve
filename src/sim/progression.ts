@@ -77,6 +77,9 @@ export const SIDE_HUNTS: readonly SideHuntDef[] = [
   { bossId: "HOLLOW_CANTOR", difficulty: "NORMAL", opensAtStep: 3 },
   { bossId: "HOLLOW_CANTOR", difficulty: "HARD", opensAtStep: 6 },
   { bossId: "HOLLOW_CANTOR", difficulty: "NIGHTMARE", opensAtStep: 9 },
+  { bossId: "GYRE_WYRM", difficulty: "NORMAL", opensAtStep: 3 },
+  { bossId: "GYRE_WYRM", difficulty: "HARD", opensAtStep: 6 },
+  { bossId: "GYRE_WYRM", difficulty: "NIGHTMARE", opensAtStep: 9 },
 ];
 
 export const ALL_HUNTS: ReadonlyArray<Pick<HuntStepDef, "bossId" | "difficulty">> = [...LINEAR_HUNT_STEPS, ...SIDE_HUNTS];

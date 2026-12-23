@@ -1,3 +1,4 @@
+import { getBossSpec } from "../sim/bosses/tiers.ts";
 import React, { useEffect, useRef } from "react";
 import { SIM_CONFIG } from "../config.ts";
 import { getCastShell } from "../sim/bossModifiers.ts";
@@ -19,6 +20,7 @@ export const TUTORIAL_SHOT_IDS = [
   "siphon",
   "angler",
   "cantor",
+  "wyrm",
   "arena",
   "abilities",
   "crafting",
@@ -348,6 +350,31 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
     p.vx = p.vy = 0;
     play(sim, new ParticlePool(), 26, () => aimAt(boss.x, boss.y));
     draw(ctx, sim, new ParticlePool(), { x: boss.x, y: boss.y, zoom: 1.2 });
+  },
+
+  // A Wyrm about to lunge, with its own flank between it and a Lancer who has just climbed over
+  wyrm(ctx) {
+    const sim = new ArenaSimulation({
+      seed: 7113,
+      playerBlueprint: createStarterBlueprint("LANCER"),
+      bossId: "GYRE_WYRM",
+      skipApproach: true,
+      autoCycleBossMoves: false,
+    });
+    const particles = new ParticlePool();
+    const boss = sim.getBoss()!;
+    const p = sim.getPlayer();
+    const rope = sim.getBossState()!.rope!;
+    // Behind the arc its body makes, as seen from the head
+    const flank = { x: rope.points[36], y: rope.points[37] };
+    const out = Math.atan2(flank.y - boss.y, flank.x - boss.x);
+    [p.x, p.y] = [flank.x + Math.cos(out) * 95, flank.y + Math.sin(out) * 95];
+    const move = getBossSpec("GYRE_WYRM", "NORMAL").moves.find((m) => m.id === "gyre_lunge")!;
+    sim.triggerBossMove(move.id);
+    // It has planted itself: from here on it only turns
+    sim.getBossState()!.stageTicksRemaining = Math.round(sim.getBossState()!.stageTotalTicks * 0.5);
+    play(sim, particles, 26, () => aimAt(boss.x, boss.y));
+    draw(ctx, sim, new ParticlePool(), { x: (p.x + boss.x) / 2, y: (p.y + boss.y) / 2, zoom: 0.95 });
   },
 
   // A Lancer reeling itself to a pylon

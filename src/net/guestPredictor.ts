@@ -16,8 +16,10 @@ import { stepCreatureGuard } from "../sim/guard.ts";
 import { getDashDistanceMult, isSurgeReady, stepSkillTimers } from "../sim/skillEffects.ts";
 import { isSlotHeld } from "../sim/loadout.ts";
 import { ORGAN_PLUGINS, stepPiercingLunge } from "../sim/organs.ts";
+import { ARENA_MAPS, type Whirlpool } from "../sim/maps.ts";
 import type {
   ArenaToyEntity,
+  BossRopeState,
   ControlInput,
   CreatureBlueprint,
   CreatureEntity,
@@ -139,6 +141,8 @@ export class GuestSelfPredictor {
   private arenaToys: ArenaToyEntity[];
   private approach: ApproachPlan | null = null;
   private walls: ArenaToyEntity[] = [];
+  private whirlpool: Whirlpool | undefined;
+  private rope: BossRopeState | null = null;
 
   private predicted: CreatureEntity;
   private inputBuffer: BufferedGuestInput[] = [];
@@ -245,6 +249,8 @@ export class GuestSelfPredictor {
         dragEnabled: true,
         arenaContainmentEnabled: true,
         approach: this.approach ?? undefined,
+        whirlpool: this.approach ? undefined : this.whirlpool,
+        rope: this.rope,
       },
     });
     syncOrganWorldTransforms(body);
@@ -293,6 +299,8 @@ export class GuestSelfPredictor {
    */
   reconcileFromHost(hostSnapshot: SimSnapshot, hostApproxReceiptTimeMs: number, estimatedRttMs = 120): void {
     this.setApproach(hostSnapshot);
+    this.whirlpool = ARENA_MAPS[hostSnapshot.mapId]?.whirlpool;
+    this.rope = hostSnapshot.boss?.rope ?? null;
     const auth = hostSnapshot.creatures.find((c) => c.id === this.creatureId);
     if (!auth) return;
 
@@ -338,6 +346,7 @@ export class GuestSelfPredictor {
       dashActiveTicks: auth.dashActiveTicks,
       dashBoostTicks: auth.dashBoostTicks,
       iframeTicks: auth.iframeTicks,
+      vaultTicks: auth.vaultTicks,
       dashWasPressed: this.ackedInput?.dash ?? false,
       guardTicks: auth.guardTicks,
       guardBlocked: auth.guardBlocked,

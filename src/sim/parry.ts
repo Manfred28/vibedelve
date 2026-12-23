@@ -8,6 +8,7 @@ import { findWeaponTarget, ORGAN_PLUGINS, pullToward } from "./organs.ts";
 import { pushBossBack } from "./bossMovement.ts";
 import { echoParryIntoVent } from "./bossFortress.ts";
 import { getNextBeat } from "./bossStrings.ts";
+import { throwHead } from "./bossRope.ts";
 import { deafen, makeNoise } from "./bossHearing.ts";
 import type { ArenaSimulation } from "./engine.ts";
 import type { BossMoveSpec, CreatureEntity, MountedOrganState, ProjectileEntity } from "./types.ts";
@@ -16,7 +17,7 @@ export const PARRY_COLOR = "#F0E442";
 /** What a perfect parry needs to know about the attack. */
 export type ParriedMove = Pick<
   BossMoveSpec,
-  "staggerOnPerfectParry" | "parryOpensGuard" | "parryCracksShellTicks" | "cracksOnLastBeat" | "isChargeDash" | "crackLabel" | "parryKnockbackPx" | "tiedBreakableId" | "nextMoveId" | "riposteMult"
+  "staggerOnPerfectParry" | "parryOpensGuard" | "parryCracksShellTicks" | "cracksOnLastBeat" | "isChargeDash" | "crackLabel" | "parryKnockbackPx" | "parrySteersPx" | "tiedBreakableId" | "nextMoveId" | "riposteMult"
 >;
 
 /** What a perfect parry earned. Spent by the next weapon strike that lands within the window. */
@@ -87,6 +88,7 @@ export function resolvePerfectParry(
     }
     // Its jaws are on the shield: the charge goes no further
     if (move.isChargeDash && move.parryCracksShellTicks && sim.bossState?.stage === "ACTIVE") sim.bossState.stageTicksRemaining = 1;
+    if (move.parrySteersPx) throwHead(sim, attacker, target, move.parrySteersPx);
     if (move.parryKnockbackPx) pushBossBack(sim, attacker, target, move.parryKnockbackPx);
   }
 

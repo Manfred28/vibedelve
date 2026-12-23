@@ -6,6 +6,8 @@ import {
   getOrganRankRadiusMult,
 } from "../config.ts";
 import { wrapAngleRad } from "./angles.ts";
+import { findNearestOnLine } from "./ropeLine.ts";
+import type { Whirlpool } from "./maps.ts";
 import { pullIntoWater } from "./levels/geometry.ts";
 import type { Capsule, PlannedCarry } from "./levels/types.ts";
 import { getGuardParams } from "./guard.ts";
@@ -222,6 +224,7 @@ export function createCreatureEntity(params: {
     dashMaxRechargeTicks: Math.round(plan.dashCooldownTicks * (mods?.dashCooldownMult ?? 1)),
     dashActiveTicks: 0,
     dashTotalTicks: plan.dashDurationTicks,
+    vaultTicks: 0,
     dashDirX: 1,
     dashDirY: 0,
     dashTargetSpeed: 0,
@@ -506,6 +509,56 @@ function launchBurst(
   body.dashTargetSpeed = targetSpeed;
 }
 
+/**
+ * The body of a rope boss is solid for a swimming hunter. A dash into it carries them over, and so does
+ * being squeezed between it and the rim.
+ */
+function resolveRopeContact(body: CreatureEntity, rope: { points: readonly number[]; halfWidth: number }, arenaRadius: number): void {
+  if (!body.isPlayer || body.downed || body.lungeActive || body.vaultTicks > 0) return;
+  const hit = findNearestOnLine(rope.points, body.x, body.y);
+  const minDist = rope.halfWidth + body.coreRadius;
+  if (!hit || hit.distance >= minDist) return;
+  let [nx, ny] = [body.x - hit.x, body.y - hit.y];
+  const d = Math.hypot(nx, ny);
+  [nx, ny] = d > 1e-4 ? [nx / d, ny / d] : [-hit.dirY, hit.dirX];
+
+  const isInArena = (x: number, y: number): boolean => Math.hypot(x, y) <= arenaRadius - body.coreRadius;
+  const clear = minDist + SIM_CONFIG.vaultClearPx;
+  const landing = { x: hit.x - nx * clear, y: hit.y - ny * clear };
+  const isDashingIn = body.dashActiveTicks > 0 && body.dashDirX * nx + body.dashDirY * ny < -0.15;
+  if (isDashingIn) {
+    landing.x += body.dashDirX * SIM_CONFIG.vaultCarryPx;
+    landing.y += body.dashDirY * SIM_CONFIG.vaultCarryPx;
+  }
+  const isSqueezed = !isInArena(hit.x + nx * minDist, hit.y + ny * minDist);
+  if ((isDashingIn || isSqueezed) && isInArena(landing.x, landing.y)) {
+    const [dx, dy] = [landing.x - body.x, landing.y - body.y];
+    const px = Math.max(1, Math.hypot(dx, dy));
+    launchBurst(body, { x: dx / px, y: dy / px }, px, SIM_CONFIG.vaultTicks);
+    body.vaultTicks = SIM_CONFIG.vaultTicks;
+    body.iframeTicks = Math.max(body.iframeTicks, SIM_CONFIG.vaultTicks + 1);
+    return;
+  }
+  body.x = hit.x + nx * minDist;
+  body.y = hit.y + ny * minDist;
+  const inward = body.vx * nx + body.vy * ny;
+  if (inward < 0) {
+    body.vx -= inward * nx;
+    body.vy -= inward * ny;
+  }
+}
+
+/** A standing whirlpool moves the water itself, so whoever swims in it moves along. A dash is too quick for it. */
+function applyWhirlpool(body: CreatureEntity, pool: Whirlpool, dt: number): void {
+  if (!body.isPlayer || body.dashActiveTicks > 0 || isAnchored(body)) return;
+  const r = Math.hypot(body.x, body.y);
+  if (r <= pool.fromPx) return;
+  const pace = Math.min(1, (r - pool.fromPx) / pool.rampPx) * dt;
+  const [ox, oy] = [body.x / r, body.y / r];
+  body.x += (-ox * pool.inwardSpeed - oy * pool.aroundSpeed) * pace;
+  body.y += (-oy * pool.inwardSpeed + ox * pool.aroundSpeed) * pace;
+}
+
 /** Lancer dash or Bastion step. Returns true if it activated this tick. A free dash needs no charge. */
 export function triggerCreatureDash(
   body: CreatureEntity,
@@ -598,6 +651,7 @@ export function stepCreatureDashTimers(body: CreatureEntity): void {
   }
 
   if (body.iframeTicks > 0) body.iframeTicks--;
+  if (body.vaultTicks > 0) body.vaultTicks--;
   if (body.dashStrikeTicks > 0) body.dashStrikeTicks--;
   if (body.dashBoostTicks > 0) body.dashBoostTicks--;
 
@@ -1299,6 +1353,7 @@ export function stepPhysicsSubsteps(params: {
       if (!c.immovable) {
         c.x += c.vx * subDt;
         c.y += c.vy * subDt;
+        if (options?.whirlpool) applyWhirlpool(c, options.whirlpool, subDt);
       }
       c.angle = wrapAngleRad(c.angle + c.angularVelocity * subDt);
 
@@ -1356,7 +1411,7 @@ export function stepPhysicsSubsteps(params: {
           // Players in co-op pass softly past each other (no hard PvP collision)
           if (a.isPlayer && b.isPlayer) continue;
           // A Piercing Lunge drives through enemies; its damage is resolved in the engine
-          if (a.lungeActive || b.lungeActive) continue;
+          if (a.lungeActive || b.lungeActive || a.vaultTicks > 0 || b.vaultTicks > 0) continue;
 
           const dxBroad = b.x - a.x;
           const dyBroad = b.y - a.y;
@@ -1526,6 +1581,14 @@ export function stepPhysicsSubsteps(params: {
           }
           syncOrganWorldTransforms(c);
         }
+      }
+    }
+
+    if (options?.rope) {
+      for (const c of creatures) {
+        if (!c.alive) continue;
+        resolveRopeContact(c, options.rope, arenaRadius);
+        syncOrganWorldTransforms(c);
       }
     }
   }

@@ -34,6 +34,8 @@ export function getLane(
 ): { x: number; y: number; length: number; pylon?: ArenaToyEntity } {
   const isCharging = move.isChargeDash && sim.bossState?.stage === "ACTIVE";
   const from = isCharging ? { x: sim.bossChargeOriginX, y: sim.bossChargeOriginY } : { x: boss.x, y: boss.y };
+  const crossing = move.tiesRope ? sim.bossState?.rope?.crossing : null;
+  if (crossing) return { ...from, length: Math.max(0, crossing.alongPx - sim.bossState!.rope!.halfWidth) };
   const length = move.reachPastPx !== undefined || sim.isBossAfterBait ? sim.bossLaneLength : move.radius;
   const caught = move.catchesPylons ? findPylonInLane(sim, from, length, move.width ?? 68) : null;
   return caught ? { ...from, length: Math.max(0, caught.along), pylon: caught.pylon } : { ...from, length };
@@ -48,7 +50,7 @@ export function aimLaneLength(sim: ArenaSimulation, boss: CreatureEntity, move: 
 }
 
 /** Ends whatever the boss is doing and leaves it stunned, open from every side. */
-function stunBoss(sim: ArenaSimulation, boss: CreatureEntity, ticks: number, stagger: number, label: string): void {
+export function stunBoss(sim: ArenaSimulation, boss: CreatureEntity, ticks: number, stagger: number, label: string): void {
   const bs = sim.bossState!;
   const move = sim.getActiveBossSpec().moves.find((m) => m.id === bs.activeMoveId);
   if (move) sim.bossMoveCooldowns.set(move.id, move.cooldownTicks);

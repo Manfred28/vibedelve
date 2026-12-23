@@ -8,6 +8,7 @@
  * The Siphon Caldera is a crater of cracked basalt: broken terraces around a vent that glows faintly, and scars
  * where the Siphon's recoil has dragged it back and forth. Its pylons are iron posts driven into the rock.
  */
+import type { Whirlpool } from "../sim/maps.ts";
 import type { ArenaToyEntity } from "../sim/types.ts";
 
 const TAU = Math.PI * 2;
@@ -832,5 +833,103 @@ export function drawBelfryWall(ctx: CanvasRenderingContext2D, arenaR: number): v
   ctx.strokeStyle = "rgba(196, 210, 206, 0.6)";
   ctx.lineWidth = 3.5;
   ctx.stroke(p.wall);
+  ctx.restore();
+}
+
+/** Streaks of a spiral: angle, where they start, how long they are and how bright. */
+const GYRE_STREAKS = Array.from({ length: 46 }, (_, i) => ({ angle: hash(i) * TAU, at: hash(i + 90), length: 0.35 + hash(i + 180) * 0.5, tone: hash(i + 270) }));
+/** Wreckage the whirlpool never lets go of. */
+const GYRE_WRECKAGE = Array.from({ length: 9 }, (_, i) => ({ angle: hash(i + 400) * TAU, at: 0.25 + hash(i + 410) * 0.6, size: 18 + hash(i + 420) * 26 }));
+
+/** A calm, bare floor, and the whirlpool that turns around it. Where the water starts to pull is a clear edge. */
+export function drawGyreFloor(ctx: CanvasRenderingContext2D, arenaR: number, pool: Whirlpool, timeSec: number): void {
+  const depth = arenaR - pool.fromPx;
+  ctx.save();
+  ctx.lineCap = "round";
+  // Sand combed into a spiral by the turning water
+  ctx.strokeStyle = "rgba(148, 210, 200, 0.05)";
+  ctx.lineWidth = 9;
+  for (let arm = 0; arm < 7; arm++) {
+    ctx.beginPath();
+    for (let k = 0; k <= 26; k++) {
+      const r = 60 + (pool.fromPx - 60) * (k / 26);
+      const a = (arm / 7) * TAU + Math.log(r / 60) * 1.5;
+      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.stroke();
+  }
+  const pull = ctx.createRadialGradient(0, 0, pool.fromPx - 30, 0, 0, arenaR);
+  pull.addColorStop(0, "rgba(45, 160, 150, 0)");
+  pull.addColorStop(0.3, "rgba(45, 160, 150, 0.1)");
+  pull.addColorStop(1, "rgba(120, 220, 210, 0.2)");
+  ctx.fillStyle = pull;
+  ctx.beginPath();
+  ctx.arc(0, 0, arenaR, 0, TAU);
+  ctx.arc(0, 0, pool.fromPx - 30, 0, TAU, true);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(153, 230, 220, 0.2)";
+  ctx.lineWidth = 3;
+  ctx.setLineDash([46, 30]);
+  ctx.lineDashOffset = -timeSec * pool.aroundSpeed * 0.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, pool.fromPx, 0, TAU);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // Streaks run the way the water carries a hunter: around, and in
+  const turn = (timeSec * pool.aroundSpeed) / arenaR;
+  for (const s of GYRE_STREAKS) {
+    const from = 1 - ((s.at + (timeSec * pool.inwardSpeed) / depth / 3) % 1);
+    const r = pool.fromPx + depth * from;
+    const a = s.angle + turn * (1 + (1 - from) * 0.4);
+    ctx.strokeStyle = `rgba(190, 245, 235, ${(0.07 + s.tone * 0.12) * Math.min(1, from * 3)})`;
+    ctx.lineWidth = 2 + s.tone * 4;
+    ctx.beginPath();
+    for (let k = 0; k <= 6; k++) {
+      const f = (k / 6) * s.length;
+      const rr = Math.min(arenaR, r + f * 80);
+      ctx.lineTo(Math.cos(a - f) * rr, Math.sin(a - f) * rr);
+    }
+    ctx.stroke();
+  }
+  for (const w of GYRE_WRECKAGE) {
+    const a = w.angle + turn;
+    const r = pool.fromPx + depth * w.at;
+    ctx.save();
+    ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
+    ctx.rotate(a + timeSec * 0.4 + w.at * 9);
+    ctx.fillStyle = "rgba(42, 58, 52, 0.75)";
+    ctx.fillRect(-w.size, -5, w.size * 2, 10);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/** Water standing upright around the eye. */
+export function drawGyreWall(ctx: CanvasRenderingContext2D, arenaR: number, timeSec: number): void {
+  ctx.save();
+  const body = ctx.createRadialGradient(0, 0, arenaR, 0, 0, arenaR + WALL_DEPTH);
+  body.addColorStop(0, "#3d8b84");
+  body.addColorStop(0.25, "#174844");
+  body.addColorStop(1, "#030809");
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.arc(0, 0, arenaR + WALL_DEPTH, 0, TAU);
+  ctx.arc(0, 0, arenaR, 0, TAU, true);
+  ctx.fill();
+  ctx.lineCap = "round";
+  for (let i = 0; i < 40; i++) {
+    const a = hash(i + 600) * TAU + timeSec * (0.12 + hash(i + 640) * 0.12);
+    const r = arenaR + 10 + hash(i + 680) * (WALL_DEPTH - 40);
+    ctx.strokeStyle = `rgba(200, 250, 240, ${0.06 + hash(i + 720) * 0.18})`;
+    ctx.lineWidth = 3 + hash(i + 760) * 6;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, a, a + 0.12 + hash(i + 800) * 0.35);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "rgba(214, 255, 247, 0.65)";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(0, 0, arenaR, 0, TAU);
+  ctx.stroke();
   ctx.restore();
 }

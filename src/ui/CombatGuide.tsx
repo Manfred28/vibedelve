@@ -3,6 +3,7 @@ import { APPROACH_CONFIG, CORE_BODY_PLANS, ECONOMY_CONFIG, ELITE_CONFIG, ORGAN_S
 import { ABYSSAL_ANGLER_SPEC } from "../sim/bosses/abyssalAngler.ts";
 import { CARAPACE_TYRANT_SPEC } from "../sim/bosses/carapaceTyrant.ts";
 import { getBossDamageMult } from "../sim/bosses/tiers.ts";
+import { GYRE_WYRM_SPEC } from "../sim/bosses/gyreWyrm.ts";
 import { HOLLOW_CANTOR_SPEC } from "../sim/bosses/hollowCantor.ts";
 import { SIEGE_SIPHON_SPEC } from "../sim/bosses/siegeSiphon.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
@@ -33,7 +34,9 @@ const ERUPTION_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_caldera_eruption").t
 const VOLLEY_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_suppressing_volley").activeTicks);
 const CRACK_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_siege_shot").parryCracksShellTicks!, 1);
 const MAW_SEC = sec(getMove(ABYSSAL_ANGLER_SPEC, "angler_abyssal_maw").tellTicks, 1);
-const BOSSES = [CARAPACE_TYRANT_SPEC, SIEGE_SIPHON_SPEC, ABYSSAL_ANGLER_SPEC, HOLLOW_CANTOR_SPEC];
+const BOSSES = [CARAPACE_TYRANT_SPEC, SIEGE_SIPHON_SPEC, ABYSSAL_ANGLER_SPEC, HOLLOW_CANTOR_SPEC, GYRE_WYRM_SPEC];
+const ROPE = GYRE_WYRM_SPEC.rope!;
+const CRUSH = getMove(GYRE_WYRM_SPEC, ROPE.ring.moveId);
 const HEARING = HOLLOW_CANTOR_SPEC.hearing!;
 const REQUIEM_SEC = sec(getMove(HOLLOW_CANTOR_SPEC, "cantor_requiem").tellTicks);
 const RINGING_SEC = sec(getBossSpec("HOLLOW_CANTOR", "HARD").moves.find((m) => m.id === "cantor_toll")!.leavesRinging!.ticks);
@@ -138,6 +141,14 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     lookFor: `Its two fans. Folded, they cover its ears and hits do almost nothing. After ${sec(HEARING.fadeTicks, 1)}s of silence they spread and its ears glow blue: strike from behind. They close ${sec(HEARING.closeTicks, 1)}s after your first hit.`,
     howToUse: `Strike a bell to send it there. When it hits the bell, the bell cracks and it is deaf for ${sec(HEARING.deafTicks)}s, with its ears open. Bastion deafens it by parrying the last attack of a series, then walks behind it. Do not stay on one spot, or it uses attacks you cannot parry. The big bell of phase 2 swings before it tolls: while it does, open ears stay open.`,
     stats: `Hard: Toll leaves water that rings for ${RINGING_SEC}s and gives you away · Nightmare: get behind a bell within ${REQUIEM_SEC}s when it sings`,
+  },
+  {
+    id: "wyrm",
+    title: "Gyre Wyrm: Tie It in a Knot",
+    summary: `A side hunt, open once you have beaten the Abyssal Angler. Its long body follows its head and is solid: swimming stops at it, a dash or a step carries you over. Hits on it do almost nothing. Make it lunge into its own body, and it lies in a knot for ${sec(ROPE.knot.ticks)}s, soft all over.`,
+    lookFor: `A spread hood means a Lunge. It first slides around you to find a clear line, then stands still. A white cross on its body means that the Lunge will get caught there. Blue scales mean soft.`,
+    howToUse: `Wait beside its body. When it stands still, dash over the body, so that it lies between you and the head. Bastion can also throw the head: it goes where your cursor is after a perfect parry of the Lunge, so aim at its body. When it circles you and the loop turns red, get out over any side within ${sec(CRUSH.activeTicks, 1)}s. It is then left in a loose knot.`,
+    stats: `Breaking the Rattle ends Tail Cracks, but shortens its body by ${GYRE_WYRM_SPEC.breakables.find((b) => b.shortensRopePx)!.shortensRopePx}px · Hard: spines drive you away from its body · Nightmare: it gets out of a knot sooner`,
   },
   {
     id: "arena",

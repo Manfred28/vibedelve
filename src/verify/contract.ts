@@ -48,6 +48,7 @@ import { getWaterDepth } from "../sim/levels/geometry.ts";
 import { runApproachChecks } from "./approachChecks.ts";
 import { runDenChecks } from "./denChecks.ts";
 import { runHearingChecks } from "./hearingChecks.ts";
+import { runRopeChecks } from "./ropeChecks.ts";
 import { runBossDesignChecks } from "./bossDesignChecks.ts";
 import { runModifierChecks } from "./modifierChecks.ts";
 import { runSkillChecks } from "./skillChecks.ts";
@@ -628,8 +629,8 @@ runCheck("Invariant 11: Target Barrage threatens ranged kiters, and only after i
 // Invariant 12: All Bosses & Minor Enemies Telegraph Timing & Design Contract
 // ----------------------------------------------------------------------------
 runCheck("Invariant 12: All bosses and minor enemies satisfy >=600ms Normal / >=450ms Nightmare tells & >=800ms recovery", () => {
-  assert(ALL_BOSS_IDS.length === 5, `Expected 5 bosses, got ${ALL_BOSS_IDS.length}`);
-  assert(REAL_BOSS_IDS.length === 4, `Expected 4 real bosses, got ${REAL_BOSS_IDS.length}`);
+  assert(ALL_BOSS_IDS.length === 6, `Expected 6 bosses, got ${ALL_BOSS_IDS.length}`);
+  assert(REAL_BOSS_IDS.length === 5, `Expected 5 real bosses, got ${REAL_BOSS_IDS.length}`);
 
   for (const bossId of ALL_BOSS_IDS) {
     const spec = BOSS_SPECS[bossId];
@@ -1769,6 +1770,7 @@ runTierChecks();
 runBossPatternChecks();
 runBossDesignChecks();
 runHearingChecks();
+runRopeChecks();
 runModifierChecks();
 runEconomyChecks();
 runSkillChecks();

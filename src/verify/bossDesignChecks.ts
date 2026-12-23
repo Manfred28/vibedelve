@@ -93,6 +93,8 @@ function checkTellVariety(): void {
 
 /** When a hunter who only watches the floor starts to act. */
 function getReactionTick(bossId: BossId, difficulty: BossDifficulty, move: BossMoveSpec): number {
+  // Being circled is the warning, and it starts at once
+  if (move.encircles) return REACTION_TICKS;
   const tell = getTellTicks(move, difficulty);
   return tell - getMarkerTicks(getBossSpec(bossId, difficulty, 2), move, difficulty, tell) + REACTION_TICKS;
 }

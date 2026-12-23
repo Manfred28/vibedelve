@@ -11,13 +11,14 @@ export function getWeakPointAngle(bs: BossRuntimeState, bossAngle: number): numb
 /** Whether the boss lies stunned after running into something, open from every side. */
 export function isCrashedOpen(bs: BossRuntimeState): boolean {
   const spec = getCurrentBossSpec(bs);
-  return Boolean(bs.burrowCrashRecovery) && Boolean(spec.isRearArmored || spec.shutter);
+  return Boolean(bs.burrowCrashRecovery) && Boolean(spec.isRearArmored || spec.shutter || spec.rope);
 }
 
 /** Whether hits on the weak point count as such right now. */
 export function isWeakPointOpen(bs: BossRuntimeState): boolean {
   const spec = getCurrentBossSpec(bs);
   if (spec.isRearArmored) return false;
+  if (spec.rope) return isCrashedOpen(bs) || bs.stage === "STAGGERED";
   if (spec.hearing) return bs.stage === "STAGGERED" || areEarsOpen(bs);
   if (!spec.shutter) return true;
   if (isCrashedOpen(bs) || bs.stage === "STAGGERED") return true;

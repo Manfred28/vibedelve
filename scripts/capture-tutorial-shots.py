@@ -29,6 +29,7 @@ SCENES = [
     "siphon",
     "angler",
     "cantor",
+    "wyrm",
     "arena",
     "abilities",
     "crafting",

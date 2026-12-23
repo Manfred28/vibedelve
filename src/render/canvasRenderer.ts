@@ -1,3 +1,4 @@
+import { drawGyreWyrmBody, drawGyreWyrmBoss } from "./bosses/gyreWyrm.ts";
 import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { getGuardParams } from "../sim/guard.ts";
 import { getRimHazards } from "../sim/arenaHazards.ts";
@@ -31,6 +32,8 @@ import { drawHollowCantorBoss } from "./bosses/hollowCantor.ts";
 import { drawBell, drawHeardFigure, drawRingingWater } from "./hearing.ts";
 import {
   drawBelfryFloor,
+  drawGyreFloor,
+  drawGyreWall,
   drawBelfryWall,
   drawCalderaFloor,
   drawCalderaWall,
@@ -172,7 +175,9 @@ export function updateFollowCamera(
     const speed = Math.hypot(player.vx, player.vy);
     const sizePenalty = Math.max(0, (player.boundingRadius - 55) * 0.0018);
     const speedPenalty = Math.min(0.11, (speed / SIM_CONFIG.maxSpeed) * 0.11);
-    targetZoom = Math.max(0.72, Math.min(1.0, 0.96 - sizePenalty - speedPenalty));
+    // Whoever fights a rope has to see where the rest of it lies
+    const ropePenalty = snapshot.boss?.rope ? 0.18 : 0;
+    targetZoom = Math.max(0.72, Math.min(1.0, 0.96 - sizePenalty - speedPenalty - ropePenalty));
   } else {
     // Follow centroid of living hunters after KO
     const alive = snapshot.creatures.filter((c) => c.alive);
@@ -208,9 +213,16 @@ export function drawBossBody(ctx: CanvasRenderingContext2D, boss: CreatureEntity
       return drawAbyssalAnglerBoss(ctx, boss, state, timeSec);
     case "HOLLOW_CANTOR":
       return drawHollowCantorBoss(ctx, boss, state, timeSec);
+    case "GYRE_WYRM":
+      return drawGyreWyrmBoss(ctx, boss, state, timeSec);
     default:
       return drawTrainingDummyBoss(ctx, boss, state, timeSec);
   }
+}
+
+/** What of a boss lies below the hunters: a body they climb over. */
+export function drawBossUnderlay(ctx: CanvasRenderingContext2D, boss: CreatureEntity, state: BossRuntimeState | null, timeSec: number): void {
+  if (boss.bossId === "GYRE_WYRM") drawGyreWyrmBody(ctx, state, boss.hitFlashTicks > 0, timeSec);
 }
 
 /** The boss, plus what hunters did to it: it reels, blackens before an unstoppable attack, and shows open cuts. */
@@ -292,6 +304,7 @@ export function renderArenaSnapshot(
       ctx.clip();
       if (mapSpec.scenery === "MOLTING_DEN") drawDenFloor(ctx, snapshot.arenaRadius, timeSec);
       else if (mapSpec.scenery === "RIFT") drawRiftFloor(ctx, snapshot.arenaRadius);
+      else if (mapSpec.whirlpool) drawGyreFloor(ctx, snapshot.arenaRadius, mapSpec.whirlpool, timeSec);
       else drawCalderaFloor(ctx, snapshot.arenaRadius, timeSec);
       ctx.restore();
     }
@@ -355,6 +368,9 @@ export function renderArenaSnapshot(
   if (bait) drawLooseLamp(ctx, bait, timeSec);
   const decoy = snapshot.boss?.decoy;
   if (decoy) drawInkDecoy(ctx, decoy, snapshot, timeSec, (hunter) => drawCreature(ctx, hunter, timeSec, true));
+
+  const bossBelow = snapshot.creatures.find((c) => c.isBoss && c.alive);
+  if (bossBelow) drawBossUnderlay(ctx, bossBelow, snapshot.boss, timeSec);
 
   // 7. Creatures (Bosses + Minor Wave Enemies + Branching Hunters)
   const localCreature =
@@ -585,10 +601,12 @@ function drawAbyssalStage(
   const isBelfry = mapSpec.scenery === "BELFRY" && !isTestDrive;
   const isCaldera = mapSpec.scenery === "CALDERA" && !isTestDrive;
   const isRift = mapSpec.scenery === "RIFT" && !isTestDrive;
+  const isGyre = mapSpec.scenery === "GYRE" && !isTestDrive;
   if (isDen) drawDenFloor(ctx, arenaR, timeSec);
   else if (isCaldera) drawCalderaFloor(ctx, arenaR, timeSec);
   else if (isBelfry) drawBelfryFloor(ctx, arenaR, timeSec);
   else if (isRift) drawRiftFloor(ctx, arenaR);
+  else if (isGyre) drawGyreFloor(ctx, arenaR, mapSpec.whirlpool!, timeSec);
   else drawOpenFloor(ctx, arenaR, currentR, mapSpec, timeSec, isTestDrive);
   ctx.restore();
 
@@ -687,6 +705,7 @@ function drawAbyssalStage(
   if (isCaldera) drawCalderaWall(ctx, arenaR);
   if (isBelfry) drawBelfryWall(ctx, arenaR);
   if (isRift) drawRiftWall(ctx, arenaR);
+  if (isGyre) drawGyreWall(ctx, arenaR, timeSec);
 
   // Arena Rim Hazards (e.g. Carapace Trench Abyssal Urchin Beds — punishing edge/throw zones)
   // Once the boss is dead nothing here hurts any more, and the way home may lead across

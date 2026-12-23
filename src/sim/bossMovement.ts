@@ -4,6 +4,7 @@ import { applyTickForce, getBossTurnLead, stepBossKinematicTranslate, wrapAngleR
 import { pushByRecoil } from "./bossRecoil.ts";
 import type { ArenaToyEntity, BossMoveSpec, BossProwlSpec, BossSkitterSpec, CreatureEntity } from "./types.ts";
 import type { ArenaSimulation } from "./engine.ts";
+import { stepRopeSlide } from "./bossRope.ts";
 
 export function turnTowards(sim: ArenaSimulation, boss: CreatureEntity, targetAngle: number, rateRad: number): number {
   const err = wrapAngleRad(targetAngle - boss.angle);
@@ -182,6 +183,7 @@ export function stepBossSlide(sim: ArenaSimulation, boss: CreatureEntity): void 
   } else if (slide.kind === "CARRY") {
     orbit(sim, boss, slide, slide.arcPx);
   } else {
+    if (stepRopeSlide(sim, boss, slide.dirX, slide.dirY, slide.px)) return;
     const speed = slide.px / SIM_CONFIG.dt;
     slideBoss(sim, boss, slide.dirX * speed, slide.dirY * speed);
   }

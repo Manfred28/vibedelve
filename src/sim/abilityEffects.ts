@@ -5,6 +5,7 @@ import { pushBossBack } from "./bossMovement.ts";
 import { getNextBeat } from "./bossStrings.ts";
 import { getChargingFortress } from "./bossFortress.ts";
 import type { ArenaSimulation } from "./engine.ts";
+import { getNearestHull, getPointOnLine } from "./ropeLine.ts";
 import { findFacingPart, organDamageMult, organStaggerMult } from "./organs.ts";
 import type { BlisterImplant, BossMoveSpec, ContactPartRef, CreatureEntity, MountedOrganState } from "./types.ts";
 
@@ -92,26 +93,27 @@ export function getBlisterSize(fed: number): 0 | 1 | 2 {
 
 /** Sticks a blister to the closest enemy or part in reach. Returns false when there is none. */
 export function plantBlister(sim: ArenaSimulation, owner: CreatureEntity, organ: MountedOrganState): boolean {
-  let best: { target: CreatureEntity; partId: string | null; x: number; y: number } | null = null;
+  let best: { target: CreatureEntity; partId: string | null; x: number; y: number; ropeIndex?: number } | null = null;
   let bestGap: number = ORGAN_SPECS.VOLATILE_BLISTER.blisterReachPx!;
-  const consider = (target: CreatureEntity, partId: string | null, x: number, y: number, radius: number): void => {
+  const consider = (target: CreatureEntity, partId: string | null, x: number, y: number, radius: number, ropeIndex?: number): void => {
     const d = Math.hypot(x - organ.worldX, y - organ.worldY);
     // Hunters reach for a part: it wins over the body behind it
     const gap = d - radius - (partId ? 12 : 0);
     if (gap >= bestGap) return;
     bestGap = gap;
     const edge = partId ? 0 : (radius * 0.9) / Math.max(1, d);
-    best = { target, partId, x: x + (organ.worldX - x) * edge, y: y + (organ.worldY - y) * edge };
+    best = { target, partId, x: x + (organ.worldX - x) * edge, y: y + (organ.worldY - y) * edge, ropeIndex };
   };
   const isPartOpen = !getChargingFortress(sim) && sim.getActiveBossSpec().submergedDamageMult === undefined;
   for (const c of sim.creatures) {
     if (!c.alive || c.isPlayer) continue;
-    consider(c, null, c.x, c.y, c.coreRadius);
+    const hull = getNearestHull(c, sim.bossState?.rope, organ.worldX, organ.worldY);
+    consider(c, null, hull.x, hull.y, hull.radius, hull.ropeIndex);
     if (!c.isBoss || !isPartOpen) continue;
     for (const b of sim.bossState?.breakables ?? []) if (!b.broken) consider(c, b.id, b.worldX, b.worldY, b.radius);
   }
   if (!best) return false;
-  const { target, partId, x, y } = best as { target: CreatureEntity; partId: string | null; x: number; y: number };
+  const { target, partId, x, y, ropeIndex } = best as { target: CreatureEntity; partId: string | null; x: number; y: number; ropeIndex?: number };
   const [dx, dy] = [x - target.x, y - target.y];
   const [cos, sin] = [Math.cos(target.angle), Math.sin(target.angle)];
   sim.implants.push({
@@ -120,6 +122,7 @@ export function plantBlister(sim: ArenaSimulation, owner: CreatureEntity, organ:
     partId,
     localX: dx * cos + dy * sin,
     localY: dy * cos - dx * sin,
+    ...(ropeIndex === undefined ? {} : { ropeIndex }),
     worldX: x,
     worldY: y,
     fuseTicks: C.blisterFuseTicks,
@@ -162,6 +165,10 @@ export function stepBlisters(sim: ArenaSimulation): void {
       const [cos, sin] = [Math.cos(target.angle), Math.sin(target.angle)];
       b.worldX = part?.worldX ?? target.x + b.localX * cos - b.localY * sin;
       b.worldY = part?.worldY ?? target.y + b.localX * sin + b.localY * cos;
+      if (!part && b.ropeIndex !== undefined && sim.bossState?.rope) {
+        const at = getPointOnLine(sim.bossState.rope.points, b.ropeIndex);
+        [b.worldX, b.worldY] = [at.x, at.y];
+      }
     }
     const owner = sim.creatures.find((c) => c.id === b.ownerId);
     const isWaiting = target?.isBoss && isHelpless(sim) && (getBlister(owner)?.node.rank ?? 1) >= 3;
@@ -211,7 +218,8 @@ function burst(sim: ArenaSimulation, b: BlisterImplant): void {
 /** Lightning into the boss and every unbroken part. With no boss in range, into the closest escorts. */
 export function dischargeVoltaic(sim: ArenaSimulation, owner: CreatureEntity, organ: MountedOrganState): boolean {
   const spec = ORGAN_SPECS.VOLTAIC_NODE;
-  const gapTo = (c: CreatureEntity): number => Math.hypot(c.x - organ.worldX, c.y - organ.worldY) - c.coreRadius;
+  const hullOf = (c: CreatureEntity) => getNearestHull(c, sim.bossState?.rope, organ.worldX, organ.worldY);
+  const gapTo = (c: CreatureEntity): number => Math.hypot(hullOf(c).x - organ.worldX, hullOf(c).y - organ.worldY) - hullOf(c).radius;
   const inRange = sim.creatures.filter((c) => c.alive && !c.isPlayer && gapTo(c) <= spec.voltaicZapRange!);
   if (inRange.length === 0) return false;
 
@@ -249,8 +257,9 @@ export function dischargeVoltaic(sim: ArenaSimulation, owner: CreatureEntity, or
     return true;
   }
 
-  arcTo(boss);
-  from = boss;
+  const hull = hullOf(boss);
+  arcTo(hull);
+  from = hull;
   const isPartOpen = !getChargingFortress(sim) && sim.getActiveBossSpec().submergedDamageMult === undefined;
   const parts = isPartOpen ? sim.bossState!.breakables.filter((b) => !b.broken) : [];
   sim.ignoresArmor = true;

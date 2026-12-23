@@ -80,7 +80,7 @@ export interface OrganSpec {
   name: string;
   shortLabel: string;
   /** The boss this organ is themed on: recipe shards come from it, and so does the Apex trait. */
-  sourceBoss: Exclude<BossId, "TRAINING_DUMMY">;
+  sourceBoss: Exclude<BossId, "TRAINING_DUMMY" | "GYRE_WYRM">;
   /** Part materials in the recipe. They may come from several bosses. */
   recipeParts: readonly MaterialId[];
   slot: SlotType;
@@ -375,6 +375,10 @@ export const SIM_CONFIG = {
   // Universal Dash Defaults & Jet Scaling
   dashJetDistanceBonusCap: 0.30,   // Up to +30% dash distance from Jets
   dashJetCooldownReduceCap: 0.24,  // Up to -24% dash cooldown from Jets
+  // Over the body of a rope boss: how long it takes, and how far beyond it a hunter lands
+  vaultTicks: 10,
+  vaultClearPx: 14,
+  vaultCarryPx: 20,
   dashExitResidualSpeedFrac: 0.26, // Crisp exit settle without dead-stop stutter
   lancerDashStrikeBonusStagger: 28,
   momentumMinSpeed: 260,

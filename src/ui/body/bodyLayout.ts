@@ -199,9 +199,10 @@ export function layoutClose(input: LayoutInput): Thing[] {
     });
   }
   const hunted = REAL_BOSS_IDS.filter((bossId) => ALL_MATERIAL_IDS.some((m) => MATERIAL_SPECS[m].bossId === bossId && isHeld(input, m)));
-  // The side hunt's heap makes a fourth, and then all of them move closer together
+  // With the heaps of side hunts all of them move closer together
   const isTight = hunted.length > SKILL_ROWS.length;
-  const [top, rowGap, line] = isTight ? [-305, 178, 58] : [-268, 215, 72];
+  const tightGap = Math.min(178, 725 / hunted.length);
+  const [top, rowGap, line] = isTight ? [-305, tightGap, tightGap * 0.326] : [-268, 215, 72];
   (isTight ? hunted : REAL_BOSS_IDS.filter((id) => (SKILL_ROWS as readonly HuntBossId[]).includes(id) || hunted.includes(id))).forEach((bossId, b) => {
     const held = ALL_MATERIAL_IDS.filter((m) => MATERIAL_SPECS[m].bossId === bossId && isHeld(input, m));
     held.forEach((material, i) => {

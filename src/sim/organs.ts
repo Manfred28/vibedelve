@@ -1,3 +1,4 @@
+import { getNearestHull } from "./ropeLine.ts";
 import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG, getOrganRankRadiusMult } from "../config.ts";
 import {
   applyForceAtWorldPoint,
@@ -265,6 +266,13 @@ export function findWeaponTarget(
     }
     const hit = touch(target.x, target.y, target.coreRadius);
     if (hit) return { target, ...hit };
+    if (!target.isBoss || !ctx.boss?.rope) continue;
+    // Along the reach of the weapon, the first place where the body is
+    for (let along = 0; along <= reach; along += 12) {
+      const [x, y] = [organ.worldX + dirX * along, organ.worldY + dirY * along];
+      const hull = getNearestHull(target, ctx.boss.rope, x, y);
+      if (Math.hypot(hull.x - x, hull.y - y) <= hull.radius + 4) return { target, x, y };
+    }
   }
   return null;
 }
@@ -304,10 +312,11 @@ function blastAround(
 ): void {
   for (const target of ctx.creatures) {
     if (!target.alive || target.id === creature.id) continue;
-    const dx = target.x - organ.worldX;
-    const dy = target.y - organ.worldY;
+    const hull = getNearestHull(target, ctx.boss?.rope, organ.worldX, organ.worldY);
+    const dx = hull.x - organ.worldX;
+    const dy = hull.y - organ.worldY;
     const dist = Math.hypot(dx, dy);
-    const edgeDist = Math.max(0, dist - target.coreRadius);
+    const edgeDist = Math.max(0, dist - hull.radius);
     if (edgeDist > blast.radius) continue;
 
     const falloff = Math.max(0.4, 1 - edgeDist / (blast.radius * 1.15));
@@ -417,7 +426,8 @@ function findGrazed(
   };
   for (const c of ctx.creatures) {
     if (!c.alive || c.isPlayer) continue;
-    consider(c, c.x, c.y, c.coreRadius);
+    const hull = getNearestHull(c, ctx.boss?.rope, body.x, body.y);
+    consider(c, hull.x, hull.y, hull.radius);
     if (c.isBoss) for (const p of ctx.bossBreakables) if (!p.broken) consider(c, p.worldX, p.worldY, p.radius);
   }
   return best;
@@ -437,7 +447,11 @@ function slamMaul(
   const { x, y, radius } = getMaulSlamArea(creature, organ, aimAngle);
   const hitAround = (reach: number, mult: number): boolean => {
     const victims = ctx.creatures.filter(
-      (t) => t.alive && !t.isPlayer && (Math.hypot(t.x - x, t.y - y) <= reach + t.coreRadius || (t.isBoss && nearestPart(ctx, x, y, reach) !== null))
+      (t) => {
+        if (!t.alive || t.isPlayer) return false;
+        const hull = getNearestHull(t, ctx.boss?.rope, x, y);
+        return Math.hypot(hull.x - x, hull.y - y) <= reach + hull.radius || (t.isBoss && nearestPart(ctx, x, y, reach) !== null);
+      }
     );
     for (const target of victims) {
       const part = target.isBoss ? nearestPart(ctx, x, y, reach) : null;
@@ -1003,8 +1017,10 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
       const spec = ORGAN_SPECS.BUMPER_SAC;
       const rank = organ.node.rank ?? 1;
       const radius = spec.bumperBlastRadius!;
-      const isInReach = (c: CreatureEntity): boolean =>
-        c.alive && !c.isPlayer && Math.hypot(c.x - organ.worldX, c.y - organ.worldY) - c.coreRadius <= radius;
+      const isInReach = (c: CreatureEntity): boolean => {
+        const hull = getNearestHull(c, ctx.boss?.rope, organ.worldX, organ.worldY);
+        return c.alive && !c.isPlayer && Math.hypot(hull.x - organ.worldX, hull.y - organ.worldY) - hull.radius <= radius;
+      };
       const caught = ctx.creatures.filter(isInReach);
       startCooldown(creature, organ, spec.cooldownTicks);
       organ.flashTicks = 16;

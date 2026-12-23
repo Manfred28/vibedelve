@@ -30,6 +30,7 @@ export const DEN_CONFIG = {
     { x: -185, y: -235 },
     { x: 185, y: -235 },
     { x: 330, y: -222 },
+    { x: 0, y: -262 },
   ],
   reachPx: 150,
   /** How near a gate counts as standing at it. */
@@ -68,8 +69,8 @@ export function getGateId(bossId: string, difficulty: BossDifficulty): string {
 }
 
 export function createDenPlan(progressionStep: number): DenPlan {
-  /** `row` counts down the shaft. A side hunt hangs across from the hunt that opens it. */
-  const createGate = (hunt: { bossId: HuntBossId; difficulty: BossDifficulty }, row: number, isAcross: boolean): DenGate => {
+  /** `row` counts down the shaft. The first side hunt hangs across from the hunt that opens it, the next one row higher. */
+  const createGate = (hunt: { bossId: HuntBossId; difficulty: BossDifficulty }, row: number, isAcross: boolean, after: number): DenGate => {
     const side = (row % 2 === 0) !== isAcross ? 1 : -1;
     return {
       id: getGateId(hunt.bossId, hunt.difficulty),
@@ -79,12 +80,13 @@ export function createDenPlan(progressionStep: number): DenPlan {
       x: side * HALL_HALF_WIDTH,
       y: FIRST_GATE_Y + row * GATE_GAP,
       isOpen: isHuntUnlocked(progressionStep, hunt.bossId, hunt.difficulty),
-      after: LINEAR_HUNT_STEPS[isAcross ? row : row - 1],
+      after: LINEAR_HUNT_STEPS[after],
     };
   };
+  const sideBosses = [...new Set(SIDE_HUNTS.map((h) => h.bossId))];
   const gates = [
-    ...LINEAR_HUNT_STEPS.map((step, i) => createGate(step, i, false)),
-    ...SIDE_HUNTS.map((hunt) => createGate(hunt, hunt.opensAtStep - 1, true)),
+    ...LINEAR_HUNT_STEPS.map((step, i) => createGate(step, i, false, i - 1)),
+    ...SIDE_HUNTS.map((hunt) => createGate(hunt, hunt.opensAtStep - 1 - sideBosses.indexOf(hunt.bossId), true, hunt.opensAtStep - 1)),
   ];
   const alcoves = gates
     .filter((gate) => gate.isOpen)

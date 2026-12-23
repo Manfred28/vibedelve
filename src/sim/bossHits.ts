@@ -16,6 +16,8 @@ import { applyTickForce, applyImpulseAtWorldPoint, getBaseMaxHp, wrapAngleRad } 
 import type { BossMoveSpec, ControlInput, CreatureEntity } from "./types.ts";
 import { hasSkill, isAnchored, noteEvade, noteGrabEscape } from "./skillEffects.ts";
 import { isMoveWeakenedByBreakable, SHELL_BURST_TICKS } from "./bossController.ts";
+import { getRopeStrike, isInRing } from "./bossRope.ts";
+import { findNearestOnLine } from "./ropeLine.ts";
 import { isInSoundShadow, stickMark } from "./bossHearing.ts";
 import type { ArenaSimulation, BossGrabTether } from "./engine.ts";
 
@@ -116,6 +118,19 @@ export function resolveBossMoveHits(
           hitSrcY = z.y;
           break;
         }
+      }
+    } else if (move.encircles) {
+      if (isInRing(sim.bossState?.rope, target)) {
+        overlaps = true;
+        [hitSrcX, hitSrcY] = [sim.bossState!.rope!.ring!.x, sim.bossState!.rope!.ring!.y];
+      }
+    } else if (move.runsAlongRope && sim.bossState?.rope) {
+      const { stageTicksRemaining, stageTotalTicks } = sim.bossState;
+      const strike = getRopeStrike(sim.bossState.rope, move.runsAlongRope, 1 - stageTicksRemaining / Math.max(1, stageTotalTicks));
+      const hit = findNearestOnLine(strike.points, target.x, target.y);
+      if (hit && hit.distance <= strike.halfWidth + target.coreRadius * 0.4) {
+        overlaps = true;
+        [hitSrcX, hitSrcY] = [hit.x, hit.y];
       }
     } else if (move.shape === "CONE") {
       const arc = move.arcRad ?? Math.PI * 0.55;

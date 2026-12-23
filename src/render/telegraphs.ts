@@ -8,6 +8,7 @@
  * - Unstoppable: pale ash that fills with black, a rim of bone spikes, and cracks that reach the rim on impact
  */
 import { TELEGRAPH_FILL_ALPHA, TELEGRAPH_STYLES, getTelegraphStyle, type TelegraphStyle } from "../sim/telegraphStyle.ts";
+import { offsetLine } from "../sim/ropeLine.ts";
 import type { BossTelegraph, CreatureEntity } from "../sim/types.ts";
 
 function rgba(hex: string, alpha: number): string {
@@ -352,6 +353,69 @@ function drawAreaTelegraph(
   }
 }
 
+function traceLine(ctx: CanvasRenderingContext2D, points: readonly number[]): void {
+  for (let i = 0; i * 2 < points.length; i++) ctx.lineTo(points[i * 2], points[i * 2 + 1]);
+}
+
+/** A band along a body, or everything inside a loop of it. Points are in the world. */
+function drawBodyTelegraph(ctx: CanvasRenderingContext2D, t: BossTelegraph, style: TelegraphStyle, timeSec: number): void {
+  const points = t.points ?? [];
+  const active = t.stage === "ACTIVE";
+  const progress = Math.max(0, Math.min(1, t.progress));
+  ctx.lineJoin = "round";
+  if (t.shape === "LOOP") {
+    ctx.beginPath();
+    traceLine(ctx, points);
+    ctx.closePath();
+    ctx.fillStyle = rgba(style.color, TELEGRAPH_FILL_ALPHA.area + TELEGRAPH_FILL_ALPHA.progress * progress);
+    ctx.fill();
+    // The way out is over the body, in every direction
+    const n = points.length / 2;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    for (let k = 0; k < 8; k++) {
+      const i = Math.floor((k / 8) * n);
+      const [dx, dy] = [points[i * 2] - t.x, points[i * 2 + 1] - t.y];
+      const at = 0.42 + ((timeSec * 0.5) % 0.16);
+      drawChevron(ctx, t.x + dx * at, t.y + dy * at, Math.atan2(dy, dx), 12);
+    }
+    return;
+  }
+  const width = t.width ?? 100;
+  ctx.lineCap = "butt";
+  // The outline first, then the band inside it
+  const outline = new Path2D();
+  for (const side of [-1, 1]) {
+    const edge = offsetLine(points, (side * width) / 2);
+    for (let i = 0; i * 2 < edge.length; i++) outline[i === 0 ? "moveTo" : "lineTo"](edge[i * 2], edge[i * 2 + 1]);
+  }
+  ctx.beginPath();
+  traceLine(ctx, points);
+  ctx.strokeStyle = rgba(style.color, active ? 0.58 : TELEGRAPH_FILL_ALPHA.area + TELEGRAPH_FILL_ALPHA.progress * progress);
+  ctx.lineWidth = width;
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(4, 11, 18, 0.55)";
+  ctx.lineWidth = 7;
+  ctx.stroke(outline);
+  if (style.dashedBorder && !active) ctx.setLineDash([16, 10]);
+  ctx.strokeStyle = active ? "#ffffff" : style.color;
+  ctx.lineWidth = 3.6;
+  ctx.stroke(outline);
+  ctx.setLineDash([]);
+  if (active) return;
+  // Which way the whip runs
+  ctx.strokeStyle = rgba(style.color, 0.9);
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  const shift = (timeSec * 5) % 3;
+  for (let i = shift; i < points.length / 2 - 1; i += 3) {
+    const k = Math.floor(i);
+    const [dx, dy] = [points[k * 2 + 2] - points[k * 2], points[k * 2 + 3] - points[k * 2 + 1]];
+    drawChevron(ctx, points[k * 2] + dx * (i - k), points[k * 2 + 1] + dy * (i - k), Math.atan2(dy, dx), width * 0.17);
+  }
+}
+
 function drawRingTelegraph(
   ctx: CanvasRenderingContext2D,
   t: BossTelegraph,
@@ -570,6 +634,11 @@ export function drawBossTelegraphs(
   for (const t of telegraphs) {
     const style = getTelegraphStyle(t);
     ctx.save();
+    if (t.shape === "STRIP" || t.shape === "LOOP") {
+      drawBodyTelegraph(ctx, t, style, timeSec);
+      ctx.restore();
+      continue;
+    }
     ctx.translate(t.x, t.y);
     if (t.isPulling) drawPull(ctx, t, timeSec);
     if (t.isFiringLane) drawFiringLane(ctx, t, style, timeSec);

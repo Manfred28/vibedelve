@@ -274,7 +274,7 @@ function checkRanksAndApex(): void {
     return { healed: p.hp - hp, partMult: sim.getBossState()!.stagger };
   };
   assert(hit("GRINDER_MAW", true).healed > 0 && hit("GRINDER_MAW", false).healed === 0, "Hunger must heal on a hit");
-  assert(SIM_CONFIG.apexStaggerBonus > 0 && REAL_BOSS_IDS.every((id) => APEX_TRAITS[id]), "Every boss has an Apex trait");
+  assert(SIM_CONFIG.apexStaggerBonus > 0 && ALL_ORGAN_IDS.every((id) => APEX_TRAITS[ORGAN_SPECS[id].sourceBoss]), "Every boss an organ comes from has an Apex trait");
 }
 
 function checkMigration(): void {

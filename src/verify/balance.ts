@@ -75,6 +75,9 @@ const TUNED_TIERS: ReadonlyArray<{
   { bossId: "HOLLOW_CANTOR", difficulty: "NORMAL", gear: "EXPECTED" },
   { bossId: "HOLLOW_CANTOR", difficulty: "HARD", gear: "EXPECTED" },
   { bossId: "HOLLOW_CANTOR", difficulty: "NIGHTMARE", gear: "EXPECTED" },
+  { bossId: "GYRE_WYRM", difficulty: "NORMAL", gear: "EXPECTED", maxStillShare: 0.78 },
+  { bossId: "GYRE_WYRM", difficulty: "HARD", gear: "EXPECTED", maxStillShare: 0.78 },
+  { bossId: "GYRE_WYRM", difficulty: "NIGHTMARE", gear: "EXPECTED", maxStillShare: 0.78 },
 ];
 
 /** The named check must not ask for one build: three full loadouts per class have to pass it. */

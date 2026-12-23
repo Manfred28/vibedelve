@@ -35,6 +35,12 @@ export const MATERIAL_SPECS: Record<MaterialId, MaterialSpec> = {
   CLAPPER_BONE: { name: "Clapper Bone", bossId: "HOLLOW_CANTOR", kind: "PART", partId: "cantor_tail_clapper" },
   SINGING_REED: { name: "Singing Reed", bossId: "HOLLOW_CANTOR", kind: "RARE", partId: "cantor_throat_drum" },
   UNCRACKED_CLAPPER: { name: "Uncracked Clapper", bossId: "HOLLOW_CANTOR", kind: "RARE", partId: "cantor_tail_clapper" },
+
+  WYRM_SCALE: { name: "Wyrm Scale", bossId: "GYRE_WYRM", kind: "SHARD" },
+  CREST_SPINE: { name: "Crest Spine", bossId: "GYRE_WYRM", kind: "PART", partId: "gyre_crest" },
+  RATTLE_PLATE: { name: "Rattle Plate", bossId: "GYRE_WYRM", kind: "PART", partId: "gyre_rattle" },
+  UNBROKEN_SPINE: { name: "Unbroken Spine", bossId: "GYRE_WYRM", kind: "RARE", partId: "gyre_crest" },
+  LIVING_RATTLE: { name: "Living Rattle", bossId: "GYRE_WYRM", kind: "RARE", partId: "gyre_rattle" },
 };
 
 export const ALL_MATERIAL_IDS = Object.keys(MATERIAL_SPECS) as MaterialId[];

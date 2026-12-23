@@ -157,7 +157,7 @@ export interface SnapshotMeta {
 export type PackedOrganTuple = [number, number, number, number, number, number];
 
 // [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks, surge, speedTicks, lastBreathUses, dashBoostTicks, riposteTicks], or 0 when all are zero
-export type PackedStatusTuple = [number, number, number, number, number, number, number, number, number, number];
+export type PackedStatusTuple = [number, number, number, number, number, number, number, number, number, number, number];
 
 // [id, x, y, vx, vy, angle, angularVelocity, hp, flags, hitFlashTicks, wobblePhase, wobbleAmp, dashCharges, dashActiveTicks, iframeTicks, guardTicks, tailAngleOffset, organsCompact, status]
 export type PackedCreatureTuple = [
@@ -297,6 +297,7 @@ export class SnapshotPacker {
         c.skillState.lastBreathUses,
         c.dashBoostTicks,
         c.riposteTicks,
+        c.vaultTicks,
       ];
 
       return [
@@ -500,8 +501,8 @@ export class SnapshotUnpacker {
         };
       });
 
-      const [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks, surge, speedTicks, lastBreathUses, dashBoostTicks, riposteTicks] =
-        packedStatus || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      const [guardLockoutTicks, rallyHp, rallyTicks, cloakTicks, lungeChargeTicks, surge, speedTicks, lastBreathUses, dashBoostTicks, riposteTicks, vaultTicks] =
+        packedStatus || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
       const skills = cm.skills ?? [];
       const rvEntry = packed.rv?.find((r) => r[0] === id);
       creatures.push({
@@ -550,6 +551,7 @@ export class SnapshotUnpacker {
         dashMaxRechargeTicks: plan.dashCooldownTicks,
         dashActiveTicks,
         dashTotalTicks: plan.dashDurationTicks,
+        vaultTicks,
         dashDirX: cos,
         dashDirY: sin,
         dashTargetSpeed: 0,

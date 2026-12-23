@@ -1,4 +1,5 @@
 import type { ApproachKey, ApproachPlan, EliteAffix } from "./levels/types.ts";
+import type { Whirlpool } from "./maps.ts";
 import type { HuntBossId } from "./materials.ts";
 import type { SkillId, SkillNodeId } from "./skills.ts";
 export type CoreBodyPlanId = "LANCER" | "BASTION";
@@ -8,7 +9,8 @@ export type BossId =
   | "CARAPACE_TYRANT"
   | "SIEGE_SIPHON"
   | "ABYSSAL_ANGLER"
-  | "HOLLOW_CANTOR";
+  | "HOLLOW_CANTOR"
+  | "GYRE_WYRM";
 
 export type BossDifficulty = "NORMAL" | "HARD" | "NIGHTMARE";
 
@@ -24,7 +26,8 @@ export type BossMoveAnswer =
 
 export type BossMoveStage = "IDLE" | "TELL" | "ACTIVE" | "RECOVERY" | "STAGGERED";
 
-export type TelegraphShape = "CONE" | "CIRCLE" | "RING" | "LINE" | "TETHER" | "TARGET_ZONE";
+/** STRIP is a band along a line of points, LOOP everything inside one. */
+export type TelegraphShape = "CONE" | "CIRCLE" | "RING" | "LINE" | "TETHER" | "TARGET_ZONE" | "STRIP" | "LOOP";
 
 export type OrganId =
   | "BONE_SPIKE"       // Lancer weapon: one charged thrust
@@ -160,7 +163,8 @@ export type ArenaMapId =
   | "CARAPACE_TRENCH"
   | "SIPHON_CALDERA"
   | "ANGLER_RIFT"
-  | "DROWNED_BELFRY";
+  | "DROWNED_BELFRY"
+  | "GYRE_EYE";
 
 export interface ArenaCurrentLane {
   x: number;
@@ -226,6 +230,10 @@ export interface BossBreakableSpec {
   name: string;
   localX: number;
   localY: number;
+  /** Sits on the rope this far along it, 0 at the head and 1 at the tail, instead of at localX and localY. */
+  ropeFrac?: number;
+  /** The rope is this much shorter while the part is broken. */
+  shortensRopePx?: number;
   radius: number;
   maxHpFrac: number;         // Fraction of boss maxHp
   staggerOnBreak: number;
@@ -474,6 +482,16 @@ export interface BossMoveSpec {
   leavesRinging?: { ticks: number };
   /** Hits everyone but those with a whole bell between them and the boss. */
   safeBehindBells?: boolean;
+  /** A charge that its own body stops, which ties it in a knot. For bosses with a rope for a body. */
+  tiesRope?: boolean;
+  /** Before it plants itself, it slides around the target until none of its own body is in line. */
+  looksAround?: { untilFrac: number; speed: number };
+  /** A perfect parry throws the head this far toward the cursor of whoever parried. */
+  parrySteersPx?: number;
+  /** Hits beside its body: a whip that runs along one side from the tail to the head, or without `wavePx` all of both sides at once. */
+  runsAlongRope?: { reachPx: number; wavePx?: number };
+  /** It circles the target during the wind-up. If its body closes around it, whoever is still inside at the end is crushed. */
+  encircles?: boolean;
   /** Travels under the sand to the shell it cast off, during the wind-up, and comes up beneath it. */
   returnsToShell?: boolean;
 }
@@ -617,6 +635,53 @@ export interface BossHearingState {
   openers: Array<{ x: number; y: number }>;
 }
 
+/** A body that follows its head wherever the head went (src/sim/bossRope.ts). */
+export interface BossRopeSpec {
+  lengthPx: number;
+  halfWidthPx: number;
+  speed: number;
+  turnRadiusPx: number;
+  /** It attacks from at most this far, and once it faces its target this closely. */
+  strikeWithinPx: number;
+  strikeFacingRad: number;
+  /** After hunting this long without a clear line it circles whoever is near. */
+  patienceTicks: number;
+  /** Body closer behind the head than this cannot catch it. */
+  neckPx: number;
+  /** What running into its own body does. */
+  knot: { ticks: number; stagger: number };
+  /** `share`: how often it circles instead of using a string. It never does so twice running. */
+  ring: {
+    moveId: string;
+    share: number;
+    speed: number;
+    radiusPx: number;
+    /** It gives up on a hunter who gets this far away. */
+    giveUpPx: number;
+    /** How far around it has to be before it closes, and how much body it needs. */
+    minSweepRad: number;
+    minLoopPx: number;
+    /** The closed loop keeps this share of its size every tick. */
+    shrinkPerTick: number;
+    looseKnotTicks: number;
+  };
+}
+
+export interface BossRopeState {
+  halfWidth: number;
+  /** x and y in turn: the head, then a point every ROPE_STEP_PX back to the tail. */
+  points: number[];
+  heading: number;
+  /** Where the charge it is aiming will run into its own body. */
+  crossing: { x: number; y: number; alongPx: number } | null;
+  /** Where it is tied, while it lies stunned. */
+  knotAt: { x: number; y: number } | null;
+  /** `closedAt` is the point the loop closed on, 0 while it still circles. */
+  ring: { sweptRad: number; lastAngle: number; side: 1 | -1; closedAt: number; x: number; y: number } | null;
+  /** The side of its body the whip runs along. */
+  whipSide: 1 | -1;
+}
+
 export interface BossSpec {
   id: BossId;
   name: string;
@@ -664,6 +729,8 @@ export interface BossSpec {
   isDarkInPhase2?: boolean;
   /** It is blind: it attacks where it last heard a hunter, and its weak point only opens while it listens or is deaf. */
   hearing?: BossHearingSpec;
+  /** Its body is a rope: solid for hunters, takes shell damage everywhere, and only soft in a knot. */
+  rope?: BossRopeSpec;
   /** Without a guard, hits in front deal this much instead of shell damage. */
   bareFrontMult?: number;
   /** It stays under the sand: no parts to hit, no stagger, and the body takes this share of the damage. */
@@ -790,6 +857,7 @@ export interface BossTelegraph {
   targetX?: number;
   targetY?: number;
   length?: number;           // For LINE / TETHER telegraphs
+  points?: number[];         // For STRIP / LOOP: x and y in turn, in the world
   tensionFrac?: number;      // 0..1 for BREAK_LINE tether visual
   safeRadius?: number;       // Standing this close to the boss is safe
   safeBehind?: Array<{ x: number; y: number; radius: number }>; // Behind these it is safe
@@ -832,6 +900,8 @@ export interface BlisterImplant {
   /** Where it sits, in the target's own frame. */
   localX: number;
   localY: number;
+  /** It sits on a rope body: the index of the point next to it. */
+  ropeIndex?: number;
   worldX: number;
   worldY: number;
   fuseTicks: number;
@@ -892,6 +962,8 @@ export interface BossRuntimeState {
   decoy: InkDecoy | null;
   /** Set for bosses that hear instead of see. */
   hearing: BossHearingState | null;
+  /** Set for bosses whose body is a rope. */
+  rope: BossRopeState | null;
   /** A part that was broken off and lies there for the boss to swallow. */
   bait: BossBait | null;
   /** How dark the arena is, 0–1. */
@@ -958,6 +1030,8 @@ export interface CreatureEntity {
   dashMaxRechargeTicks: number;
   dashActiveTicks: number;
   dashTotalTicks: number;
+  /** Carried over the body of a rope boss: nothing solid stops the hunter meanwhile. */
+  vaultTicks: number;
   dashDirX: number;
   dashDirY: number;
   dashTargetSpeed: number;
@@ -1202,6 +1276,9 @@ export interface PhysicsStepOptions {
   currentLanes?: readonly ArenaCurrentLane[];
   /** Shapes that hold everyone instead of the round arena. */
   approach?: Pick<ApproachPlan, "water" | "carry">;
+  whirlpool?: Whirlpool;
+  /** The body of a rope boss, solid for hunters. */
+  rope?: Pick<BossRopeState, "points" | "halfWidth"> | null;
 }
 
 // ============================================================================
@@ -1224,6 +1301,11 @@ export interface OwnedOrgan {
 }
 
 export type MaterialId =
+  | "WYRM_SCALE"
+  | "CREST_SPINE"
+  | "RATTLE_PLATE"
+  | "UNBROKEN_SPINE"
+  | "LIVING_RATTLE"
   | "CANTOR_BONE"
   | "THROAT_REED"
   | "CLAPPER_BONE"

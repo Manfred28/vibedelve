@@ -553,3 +553,21 @@ A new boss, so "before" is the paper design. Realistic bots, Expected gear. Valu
 - **Bots:** they know silence, the mark, bells and the shadow behind a bell. A noisy Lancer that ignores all of it is a new report-only cell.
 - **After the review**, strings run out before a silent hunter. The quiet Lancer then waited longer, and on Normal the noisy one was as fast. Ears that pay more and close later, with more health and a harder topple, brought the gap back: 69s against 83s on 24 seeds. The check now uses 12 fights instead of 6.
 - **A rung bell** holds the mark for 45 → 120 ticks. The boss could pause for longer than that and never strike the bell.
+
+## V2 phase 15: Gyre Wyrm
+
+A new boss, so "before" is the paper design and its test page. Tuned on tuning seeds and on extra seeds (8000 and up). The holdout cells were printed in the first full run, but no value was changed because of them.
+
+- **Shell** `0.25` → `0.18`. Damage has to fall into knots: now about 80% does.
+- **Knot** 240 ticks, Nightmare 200. **Lunge** wind-up 76 → 80, so that there is time to cross after it plants.
+- **Patience** (new): 210 ticks of hunting without a chance to strike, then a Ring. Before, a hunter behind its body could wait for 100s unharmed.
+- **Ring** share of attacks `0.45` → `0.14`. It was over 35% of all picks, because patience adds more of them.
+- **Breach** shorter and faster: the whirlpool carried hunters who stood still out of its lane before it arrived.
+- **Tail Crack** ends curled around the face. A parked Bastion stood in front of the head and was never hit.
+- **Topple per perfect parry** 8 for Lunge and Breach, 4 for Snap. With more, a Bastion that parried from one spot won 5 of 5.
+- **HP** `2000` → `2200`, Hard ×3.4, Nightmare ×4.6. **Damage** ×1 → `1.6 / 1.3 / 1.2` (`difficultyDamageMult`). At first a parked Bastion won 4 of 10 on Normal, now 1.
+- **Bristle** (new, Hard and up). The higher tiers had no attack of their own.
+- **Dash over the body:** 10 ticks unhurt, landing 14px clear of it (`vaultTicks`, `vaultClearPx` in `config.ts`).
+- **Camera** 0.18 farther out against a boss with a rope.
+- **Bots** know the pose of a Lunge, wait beside a flank and cross it, steer parries at the body, and leave a Ring.
+- **Checks:** a move that `encircles` counts as announced from its first tick, because the body itself is the warning.

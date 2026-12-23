@@ -4,7 +4,7 @@ import { ArenaSimulation } from "../sim/engine.ts";
 import { createStarterBlueprint } from "../sim/loadout.ts";
 import type { HuntBossId } from "../sim/materials.ts";
 import type { BossRuntimeState, CreatureEntity } from "../sim/types.ts";
-import { drawBossBody } from "./canvasRenderer.ts";
+import { drawBossBody, drawBossUnderlay } from "./canvasRenderer.ts";
 
 const SIZE_PX = 480;
 /** How much of the world one picture shows. */
@@ -16,6 +16,7 @@ export const BOSS_TINT: Readonly<Record<HuntBossId, string>> = {
   SIEGE_SIPHON: "#38bdf8",
   ABYSSAL_ANGLER: "#a78bfa",
   HOLLOW_CANTOR: "#e7d3a1",
+  GYRE_WYRM: "#5eead4",
 };
 
 export interface Shade {
@@ -81,6 +82,7 @@ export function getBossPortrait(bossId: HuntBossId, key: string, shade: Shade, t
   ctx.translate(SIZE_PX / 2, SIZE_PX / 2);
   ctx.scale(scale, scale);
   ctx.translate(-boss.x, -boss.y);
+  drawBossUnderlay(ctx, boss, state, timeSec);
   drawBossBody(ctx, boss, state, timeSec);
   ctx.restore();
   ctx.globalCompositeOperation = "source-atop";

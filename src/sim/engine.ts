@@ -1,3 +1,5 @@
+import { createRope, stepRope } from "./bossRope.ts";
+import { getNearestHull, getPointOnLine } from "./ropeLine.ts";
 import { CORE_BODY_PLANS, ESCORT_CONFIG, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { ApproachRuntime } from "./approach.ts";
 import { copyHearingState, createHearingState, isLoudUse, makeNoise, ringBell, ringBellInReach } from "./bossHearing.ts";
@@ -317,6 +319,13 @@ export class ArenaSimulation {
   /** Reach of the lane it is aiming, for attacks that end near their target. */
   bossLaneLength = 0;
   /** @internal */ bossLastStringId: string | null = null;
+  /** @internal The way the head of a rope boss has come: x and y in turn, newest first. */
+  ropeTrail: number[] = [];
+  /** @internal */ bossLastRopeRing = false;
+  /** @internal How long a rope boss has hunted without a clear line. */
+  bossHuntTicks = 0;
+  /** @internal Where each hunter aims, by id. */
+  readonly aimPoints = new Map<number, { x: number; y: number }>();
   /** @internal How many HP thresholds each `atHpFracs` move has used up. */
   bossHpTriggersUsed = new Map<string, number>();
   /** @internal The boss toppled and has not stood up since. */
@@ -707,6 +716,7 @@ export class ArenaSimulation {
       armorWornTicks: 0,
       decoy: null,
       hearing: spec.hearing ? createHearingState(this) : null,
+      rope: null,
       bait: null,
       darkFrac: 0,
       ...(this.modifier ? { modifier: createModifierState(this.modifier) } : {}),
@@ -715,6 +725,7 @@ export class ArenaSimulation {
       rimCreepPx: 0,
     };
 
+    if (spec.rope) this.bossState.rope = createRope(this, spec.rope, boss);
     this.syncBossBreakablesWorldTransforms(boss);
 
     if (!isTraining) {
@@ -728,7 +739,14 @@ export class ArenaSimulation {
     if (!this.bossState) return;
     const cos = Math.cos(boss.angle);
     const sin = Math.sin(boss.angle);
+    const { rope } = this.bossState;
     for (const b of this.bossState.breakables) {
+      const along = rope && this.getActiveBossSpec().breakables.find((s) => s.id === b.id)?.ropeFrac;
+      if (rope && along !== undefined && along !== null) {
+        const at = getPointOnLine(rope.points, along * (rope.points.length / 2 - 1));
+        [b.worldX, b.worldY] = [at.x, at.y];
+        continue;
+      }
       b.worldX = boss.x + b.localX * cos - b.localY * sin;
       b.worldY = boss.y + b.localX * sin + b.localY * cos;
     }
@@ -1679,10 +1697,11 @@ export class ArenaSimulation {
             }
           }
         }
+        const hull = getNearestHull(target, this.bossState?.rope, p.x, p.y);
         if (!hitTarget) {
-          const dx = p.x - target.x;
-          const dy = p.y - target.y;
-          const hitDist = p.radius + target.coreRadius + 6;
+          const dx = p.x - hull.x;
+          const dy = p.y - hull.y;
+          const hitDist = p.radius + hull.radius + 6;
           if (dx * dx + dy * dy <= hitDist * hitDist) {
             hitTarget = true;
           }
@@ -1703,7 +1722,9 @@ export class ArenaSimulation {
         }
 
         if (p.kind === "GRAPPLE_HOOK" && owner && p.sourceNodeId) {
-          this.latchGrappleToCreature(owner, p.sourceNodeId, target);
+          // The head swims off, but the flank it hooked is still there
+          if (hull.ropeIndex !== undefined) this.latchGrappleToTerrain(owner, p.sourceNodeId, hull.x, hull.y);
+          else this.latchGrappleToCreature(owner, p.sourceNodeId, target);
           this.applyDamage(target, p.damage, hitPart, p.x, p.y, owner, false, "GRAPPLE", 4);
           consumed = true;
           break;
@@ -1950,7 +1971,8 @@ export class ArenaSimulation {
       this.lungeHitIds.set(c.id, hitIds);
       for (const enemy of this.creatures) {
         if (enemy.isPlayer || !enemy.alive || hitIds.has(enemy.id)) continue;
-        if (Math.hypot(enemy.x - c.x, enemy.y - c.y) > enemy.coreRadius + c.coreRadius + 10) continue;
+        const hull = getNearestHull(enemy, this.bossState?.rope, c.x, c.y);
+        if (Math.hypot(hull.x - c.x, hull.y - c.y) > hull.radius + c.coreRadius + 10) continue;
         hitIds.add(enemy.id);
         const { damage, stagger } = getLungeHit(c, organ);
         this.applyDamage(
@@ -2080,6 +2102,7 @@ export class ArenaSimulation {
 
       const input = inputsByCreatureId.get(c.id) ?? NEUTRAL_INPUT;
       c.lastThrottle = input.throttle;
+      if (input.hasAimTarget && input.aimWorldX !== undefined && input.aimWorldY !== undefined) this.aimPoints.set(c.id, { x: input.aimWorldX, y: input.aimWorldY });
 
       // Dash and guard. A press that arrives late from the remote guest may rewind a hit, even one
       // that just downed them.
@@ -2138,6 +2161,8 @@ export class ArenaSimulation {
       }
     }
 
+    const boss = this.getBoss();
+
     // 2. Boss AI, Minor Wave AI, Wave Progression, Boss Grab Tethers, and Arena Hazards
     this.telegraphs = [];
     if (!this.testDriveMode && this.runPhase !== "VICTORY" && this.runPhase !== "DEFEAT") {
@@ -2145,20 +2170,20 @@ export class ArenaSimulation {
       this.stepReinforcements();
       stepMinorEnemiesAI(this);
       stepBossAI(this);
+      if (this.bossState?.rope && boss) stepRope(this, boss);
       stepBossGrabTethers(this, inputsByCreatureId);
       stepBossPull(this);
       if (!this.approach && !this.den) stepArenaHazards(this);
       this.stepDownAndRevive(inputsByCreatureId);
     }
 
-    const dummy = this.den && this.getBoss();
+    const dummy = this.den && boss;
     if (this.den && dummy && this.bossState) {
       this.setBossAutoCycle(this.den.step(this.getPlayer(), dummy, this.bossState));
     }
 
     // 3. 240Hz Physics substeps
     const mapSpec = ARENA_MAPS[this.mapId] ?? ARENA_MAPS.TRAINING_BASIN;
-    const boss = this.getBoss();
     const carry = this.approach?.plan.carry;
 
     const stepResult = stepPhysicsSubsteps({
@@ -2232,6 +2257,8 @@ export class ArenaSimulation {
         testDriveContainmentRadius: this.testDriveMode ? SIM_CONFIG.testDriveArenaRadius : undefined,
         currentLanes: this.den?.plan.lanes ?? (this.testDriveMode || this.approach ? undefined : mapSpec.currents),
         approach: this.den?.plan ?? this.approach?.plan,
+        whirlpool: this.den || this.approach || this.testDriveMode ? undefined : mapSpec.whirlpool,
+        rope: boss?.alive ? this.bossState?.rope : null,
       },
     });
 
@@ -2300,6 +2327,13 @@ export class ArenaSimulation {
             seabedHazards: this.bossState.seabedHazards.map((h) => ({ ...h })),
             decoy: this.bossState.decoy && { ...this.bossState.decoy },
             hearing: this.bossState.hearing && copyHearingState(this.bossState.hearing),
+            rope: this.bossState.rope && {
+              ...this.bossState.rope,
+              points: this.bossState.rope.points.map(Math.round),
+              crossing: this.bossState.rope.crossing && { ...this.bossState.rope.crossing },
+              knotAt: this.bossState.rope.knotAt && { ...this.bossState.rope.knotAt },
+              ring: this.bossState.rope.ring && { ...this.bossState.rope.ring },
+            },
             bait: this.bossState.bait && { ...this.bossState.bait },
           }
         : null,

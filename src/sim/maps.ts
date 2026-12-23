@@ -12,6 +12,13 @@ export interface ArenaPalette {
   rockStroke: string;
 }
 
+export interface Whirlpool {
+  fromPx: number;
+  rampPx: number;
+  inwardSpeed: number;
+  aroundSpeed: number;
+}
+
 export interface ArenaMapSpec {
   id: ArenaMapId;
   bossId: BossId;
@@ -27,8 +34,10 @@ export interface ArenaMapSpec {
   bells?: ReadonlyArray<{ x: number; y: number; radius: number }>;
   currents: ReadonlyArray<ArenaCurrentLane>;
   rimHazards?: ReadonlyArray<ArenaRimHazardSpec>;
+  /** Drags hunters inward and around beyond `fromPx`, at full strength `rampPx` further out. */
+  whirlpool?: Whirlpool;
   /** Its own floor, rim and rocks in `src/render/arenaStage.ts`. Without one it is open water. */
-  scenery?: "MOLTING_DEN" | "CALDERA" | "RIFT" | "BELFRY";
+  scenery?: "MOLTING_DEN" | "CALDERA" | "RIFT" | "BELFRY" | "GYRE";
 }
 
 export const ARENA_MAPS: Record<ArenaMapId, ArenaMapSpec> = {
@@ -185,5 +194,31 @@ export const ARENA_MAPS: Record<ArenaMapId, ArenaMapSpec> = {
       { x: 416, y: -240, radius: 50 },
     ],
     currents: [],
+  },
+  GYRE_EYE: {
+    id: "GYRE_EYE",
+    bossId: "GYRE_WYRM",
+    name: "Eye of the Gyre",
+    tagline: "The still middle of a whirlpool that never stops. What turns it is longer than the arena is wide.",
+    scenery: "GYRE",
+    accentColor: "#5eead4",
+    arenaRadius: 920,
+    currentStartRadius: 820,
+    palette: {
+      bgCenter: "#0b2226",
+      bgEdge: "#061316",
+      outerVoid: "#030809",
+      gridColor: "rgba(94, 234, 212, 0.05)",
+      rimStroke: "rgba(94, 234, 212, 0.4)",
+      currentGlow: "rgba(94, 234, 212, 0.16)",
+      rockFill: "#16302f",
+      rockStroke: "#3f6b66",
+    },
+    // The floor is bare: the boss is the terrain
+    rocks: [],
+    pylons: [],
+    currents: [],
+    // Both classes can swim against it. Without it the rim has no room for a loop, and is safe
+    whirlpool: { fromPx: 600, rampPx: 140, inwardSpeed: 190, aroundSpeed: 170 },
   },
 };

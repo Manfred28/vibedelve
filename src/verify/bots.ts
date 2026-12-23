@@ -1,4 +1,6 @@
 /** Headless player bots, their gear profiles, and the single-fight trial runner. */
+import { ROPE_STEP_PX, getRingLoop } from "../sim/bossRope.ts";
+import { findCrossing, findNearestOnLine, getNearestHull, isInsideLoop } from "../sim/ropeLine.ts";
 import { CORE_BODY_PLANS, ORGAN_SPECS } from "../config.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import type { Loadout } from "../sim/loadout.ts";
@@ -58,6 +60,12 @@ export function isInTelegraph(p: { x: number; y: number }, tg: BossTelegraph, ma
         Math.abs(cross) < (tg.width ?? 72) * 0.5 + margin
       );
     }
+    case "STRIP": {
+      const hit = findNearestOnLine(tg.points!, p.x, p.y);
+      return hit !== null && hit.distance < (tg.width ?? 100) * 0.5 + margin;
+    }
+    case "LOOP":
+      return isInsideLoop(tg.points!, p.x, p.y);
     default:
       return dist < tg.radius + margin;
   }
@@ -468,6 +476,86 @@ function mindTheNoise(snap: SimSnapshot, p: CreatureEntity, input: ControlInput)
     slotQ: false,
     slotE: p.lungeChargeTicks > 0,
   };
+}
+
+/** Beyond this distance from a flank there is no getting over it in time. */
+const FLANK_WAIT_PX = 120;
+
+/**
+ * How to fight a boss with a rope for a body. It stays by a flank and hits that. When a charge is planted, a Lancer
+ * goes over the flank to have it in between, and a Bastion parries with the cursor on the body. Out of a closed loop
+ * the way is over its side.
+ */
+function useTheRope(snap: SimSnapshot, p: CreatureEntity, input: ControlInput, delayTicks: number): ControlInput {
+  const bs = snap.boss;
+  const boss = snap.creatures.find((c) => c.isBoss && c.alive);
+  if (!bs?.rope || !boss || p.downed || snap.creatures.some((c) => c.minorEnemyKind && c.alive)) return input;
+  const { rope } = bs;
+  const spec = getCurrentBossSpec(bs);
+  const neck = Math.ceil(spec.rope!.neckPx / ROPE_STEP_PX);
+  const touch = rope.halfWidth + p.coreRadius;
+  const isOpen = isWeakPointOpen(bs);
+  const hull = getNearestHull(boss, rope, p.x, p.y);
+  const flank = findNearestOnLine(rope.points, p.x, p.y, neck)!;
+  const goal = isOpen ? hull : flank;
+  const goalDist = Math.max(1, Math.hypot(goal.x - p.x, goal.y - p.y));
+  const goalRadius = isOpen ? hull.radius : rope.halfWidth;
+  const toGoal = { moveX: (goal.x - p.x) / goalDist, moveY: (goal.y - p.y) / goalDist };
+  const isSafe = isOpen || bs.stage === "RECOVERY";
+  const strike = (over: Partial<ControlInput>): ControlInput => ({
+    ...input,
+    dash: false,
+    ...useSlots(snap, p, goalDist, goalRadius, isSafe, false, delayTicks),
+    aimWorldX: goal.x,
+    aimWorldY: goal.y,
+    ...over,
+  });
+
+  if (rope.ring?.closedAt) {
+    const loop = getRingLoop(rope);
+    if (!isInsideLoop(loop, p.x, p.y)) return strike({ moveX: 0, moveY: 0 });
+    const way = findNearestOnLine(loop, p.x, p.y)!;
+    const d = Math.max(1, way.distance);
+    return { ...input, moveX: (way.x - p.x) / d, moveY: (way.y - p.y) / d, dash: way.distance < touch + 55, firePrimary: false, slotE: false };
+  }
+  if (isOpen) return strike({ ...toGoal, dash: p.coreBodyPlan === "LANCER" && goalDist > 260 });
+
+  const tg = snap.telegraphs.find((c) => c.bossCreatureId === boss.id);
+  // The floor mark comes late, but the pose already says which attack it is
+  const move = spec.moves.find((m) => m.id === bs.activeMoveId);
+  if (tg && move?.runsAlongRope && isInTelegraph(p, tg, 45)) {
+    // Straight away from the body, out of reach of the whip
+    const away = findNearestOnLine(rope.points, p.x, p.y)!;
+    const d = Math.max(1, away.distance);
+    const isLate = (getTellTicksLeft(snap, tg) ?? 0) - delayTicks < 8;
+    return { ...input, moveX: (p.x - away.x) / d, moveY: (p.y - away.y) / d, dash: isLate };
+  }
+  if (move?.tiesRope && (bs.stage === "TELL" || bs.stage === "ACTIVE")) {
+    // Steering takes a perfect parry. Whoever reacts late steps over a flank instead, if one is near
+    const canSteer = CORE_BODY_PLANS[p.coreBodyPlan].guard && (delayTicks === 0 || flank.distance > touch + 70);
+    if (canSteer) {
+      // Where along the front the body is nearest behind the head
+      const front = Math.atan2(boss.y - p.y, boss.x - p.x);
+      let best: { x: number; y: number; alongPx: number } | null = null;
+      for (let turn = -1.2; turn <= 1.2; turn += 0.12) {
+        const hit = findCrossing(rope.points, neck, p.x, p.y, front + turn, (move.parrySteersPx ?? 0) + touch);
+        if (hit && (!best || hit.alongPx < best.alongPx)) best = hit;
+      }
+      return best ? { ...input, aimWorldX: best.x, aimWorldY: best.y } : input;
+    }
+    const isPlanted = bs.stage === "ACTIVE" || 1 - (bs.stageTicksRemaining - delayTicks) / bs.stageTotalTicks > (move.looksAround?.untilFrac ?? 0) + 0.1;
+    const angle = Math.atan2(p.y - boss.y, p.x - boss.x);
+    const isCovered = findCrossing(rope.points, neck, boss.x, boss.y, angle, Math.hypot(p.x - boss.x, p.y - boss.y)) !== null;
+    if (isPlanted && isCovered) return strike({ moveX: 0, moveY: 0 });
+    if (bs.stage === "TELL" && flank.distance < 300) {
+      if (!isPlanted) return strike(flank.distance > FLANK_WAIT_PX ? toGoal : { moveX: 0, moveY: 0 });
+      const left = bs.stageTicksRemaining - delayTicks;
+      if (left > 14) return { ...input, ...toGoal, dash: flank.distance < touch + 55 };
+    }
+    return input;
+  }
+  if (tg && isInTelegraph(p, tg, 50)) return input;
+  return strike(goalDist > touch + 14 ? toGoal : { moveX: 0, moveY: 0 });
 }
 
 export function computeHunterBotInput(
@@ -1293,8 +1381,10 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     } else {
       in1 = computeHunterBotInput(snap, p1, p2, t, 1, params.shellChoice);
     }
-    const in2 = p2 ? mindTheNoise(snap, p2, computeHunterBotInput(snap, p2, p1, t, -1, params.shellChoice)) : undefined;
+    let in2 = p2 ? mindTheNoise(snap, p2, computeHunterBotInput(snap, p2, p1, t, -1, params.shellChoice)) : undefined;
+    if (in2 && p2) in2 = useTheRope(snap, p2, in2, 0);
     if (!params.noisy) in1 = mindTheNoise(delayTicks > 0 ? snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)] : snap, p1, in1);
+    in1 = useTheRope(delayTicks > 0 ? snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)] : snap, p1, in1, delayTicks);
     if (params.parked) in1 = computeParkedBotInput(snap, p1, in1);
     const stageBefore = snap.boss?.stage;
     const bossBefore = snap.creatures.find((c) => c.isBoss);
