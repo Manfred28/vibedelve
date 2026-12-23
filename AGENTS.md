@@ -4,7 +4,9 @@ description: Binding architecture, boss design, organ/loot, physics safety, read
 
 # Abyssal Hunter — Agent & Engineering Rules
 
-**Design source of truth:** the "Abyssal Hunter — Design V2" doc, mirrored in `docs/BOSS_DESIGN.md`, `docs/bosses/*.md` and `docs/ORGANS.md`. Rules marked "not built" there are agreed direction that the code has not reached yet. The roadmap runs in seven phases; reports are in `docs/phase-reports/v2-phase-N.md`.
+**Design source of truth:** the "Abyssal Hunter — Design V2" doc, mirrored in `docs/BOSS_DESIGN.md`, `docs/bosses/*.md` and `docs/ORGANS.md`. Rules marked "not built" there are agreed direction that the code has not reached yet.
+
+**What to work on, and whether it is good:** [`harness/`](harness/README.md), kept apart from the game's rules and code. Read [`harness/DECISIONS.md`](harness/DECISIONS.md) before proposing or designing anything a player will notice: it holds the designer's taste and what we already said no to. "What's next?" is the `whats-next` skill.
 
 Follow these guidelines whenever adding or modifying **bosses**, **minor enemies**, **player bodies**, **organs**, **progression/loot**, **netcode**, **UI**, or **combat visuals** in Abyssal Hunter.
 
@@ -15,6 +17,7 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 - **Pure Co-op PvE Boss Hunter (1–2 Players):** PvP modes (Duel, Chaos Pit, Draft Gauntlet, Live-Graft Pit, Sudden Death, Biomass Blooms, Mutations) are permanently cut, as are the Drifter body, adjacency synergies and the Calcified Spine organ. **Prefer deleting over flagging.** Never re-introduce PvP balance crutches or dead code paths.
 - **Data-Driven Configuration:** Boss stats, move timings, organ specs, Essence curves, drop odds, and movement feel constants live in config blocks (`src/config.ts`, `src/sim/bosses/*.ts`). UI descriptions and tooltips must derive directly from those constants.
 - **Tuning Discipline:** Whenever a default value from the brief is tuned during playtesting or bot runs, record the old value, new value, and measured rationale in `docs/TUNING_LOG.md`. Never silently alter locked decisions.
+- **Bending a design rule** is allowed when the feature is better for it and the exception is written down: in the boss file under Deviations, or in `harness/DECISIONS.md`. Sections 4 and 6 and determinism do not bend.
 
 ---
 
@@ -105,4 +108,6 @@ npm run sim:check
 - `npm run sim:contract` (seconds): timing, determinism, economy, netcode and mechanic rules. Run it after every change.
 - `npm run sim:balance` (under a minute, parallel): bot fights for both bodies across every boss, tier and mode. Cells with a `gate` in `src/verify/balance.ts` can fail the run. **Report-only cells are untuned content, not passing content**; give a cell a gate when you retune it. Never tune against `HOLDOUT_SEEDS`.
 
-At the end of each phase, also write `docs/phase-reports/v2-phase-N.md` documenting what was built, what was cut, measured numbers, verification output, known issues, and tuning changes.
+There are no phase reports. The commit message says what was built, cut and verified; measured numbers go in the boss file, `docs/TUNING_LOG.md` or `docs/bosses/RATINGS.md`.
+
+**Then close the work** ([`harness/core/HARNESS.md`](harness/core/HARNESS.md), section 7): what you left out goes to `harness/BACKLOG.md` and what you finished leaves it, scores that no longer hold are marked stale in `harness/FEATURES.md`, and the cadence map in `harness/VISION.md` shows anything new.

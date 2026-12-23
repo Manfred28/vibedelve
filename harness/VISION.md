@@ -1,0 +1,52 @@
+# Vision
+
+**Status:** draft, December 2026. The promise is Claude's wording of what the designer asked for.
+
+**The promise:** learn a boss, farm it because the fight stays fun and each kill visibly changes your creature, then go deeper because the next tier asks something new.
+
+**It should feel:**
+
+- **Readable.** You lose because you answered wrong, not because you did not see it. Every boss asks one question.
+- **Physical.** Things crash, topple, tear and wedge. A crab that charges into a rock is the model.
+- **Alive.** You are a creature in one sea, never a user of a menu.
+- **Short.** A Normal fight takes about a minute: long enough to show what it has, too short to overstay.
+
+**It is not:** PvP, a loot lottery, a story game, or a game where numbers replace answers.
+
+The ten rules in [`docs/BOSS_DESIGN.md`](../docs/BOSS_DESIGN.md#foundational-rules) are how we keep the promise in fights.
+
+## Dangers
+
+Every scan checks whether these moved. "Signal" is what to look at.
+
+| Danger | Signal | Today | Our answer |
+|---|---|---|---|
+| **Nothing new after Normal** | Empty cells in the cadence map | **Open.** Every organ can be had by the end of Normal | `organ-upgrades` in the backlog |
+| **The tenth kill is the first again** | What differs between two hunts of the same boss | **Open.** Three casts and elites on the way, but only the crab has modifiers | `boss-modifiers` |
+| **No end goal** | What a player who beat everything still wants | **Open.** Endgame was left out on purpose in V2 | `end-goal`. Not urgent |
+| **Upgrades nobody notices** | Can you tell two creatures apart by looks? Does the next fight feel different? | **Open.** In a fight, a rank is a slightly larger organ with a thin ring | `organ-upgrades` |
+| **The way is something to swim past** | Reasons to fight an ordinary escort | **Open.** Only elites and glimmers pay | `escort-reward`, `escort-depth` |
+| **One class is less fun** | The designer's words; time and wins per class | **Open.** Bastion "feels not great to play". Its weapons were redone since, and nobody has said if that helped | `bastion-feel` |
+| **Standing still wins** | Parked Bastion in `sim:balance` | **Held** on most bosses, still weak on Normal Siphon and Cantor | Weak points in the boss files |
+| **A farming wall** | Kills needed for the next upgrade that matters | Not measured | Measure it with `organ-upgrades` |
+| **Bland or samey** | G2 scores; two bosses with the same question | **Held.** Five bosses, five questions | One wild option in every workshop |
+| **Scores drift away from fun** | Features no person has played | **Watch.** Four of five bosses are unplayed in their current form | [`PLAYLIST.md`](PLAYLIST.md) |
+
+## Cadence map
+
+What is new at each stage. **A new boss, organ or system says here where it lands.** An empty cell is a question, not automatically a fault.
+
+| Stage | New to do | New to get | New to see | Pull to the next |
+|---|---|---|---|---|
+| Start | Two classes, a dash or a parry | Bone Spike and Jet Flagella, or Pincer Gauntlet and Chitin Plate | The den | The first gate |
+| **Crab, Normal** | Get past an armored front | Bumper Sac, Crusher Maul · first skill row | Molting den | Two organs |
+| Crab again | Modifiers, elites, three casts | Ranks | Four forms of the crab | Materials |
+| **Siphon, Normal** | Strike while its gun is hot | Recoil Spitter, Piercing Lunge, Volatile Blister, Thorn Buckler · second row | Crater with pylons | Four organs |
+| **Angler, Normal** | Give it something else to bite | Razor Fins, Grapple, Grinder Maw, Voltaic Node · third row · Essence to 50% | Lights out | Hard, and two side hunts |
+| **Side: Cantor** | Be quiet | Ink Cloak | Drowned Belfry | — |
+| **Side: Wyrm** | Tie it in a knot | *Nothing: its materials have no recipe* | Eye of the Gyre | — |
+| **Hard** (three bosses) | Changed moves: molt, pools, live wire | **No new organ.** Item level 2 · first skill modifier · Essence to 75% | Little | A higher number |
+| **Nightmare** (three bosses) | Set pieces: Shell Fortress, Eruption, Abyssal Maw | **No new organ.** Item level 3 · second skill modifier · Essence to 100% | The set pieces | Two side hunts on Nightmare |
+| After | Those two side hunts | — | — | *Nothing* |
+
+**What it says:** Normal brings something every hunt. Hard and Nightmare are six of the nine hunts on the line, and what they give is mostly numbers.
