@@ -57,8 +57,8 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   shellDamageMult: 0.3,
   weakPointDamageMult: 2.1,
   crackedDamageMult: 1, // The open intake stays worth the walk
-  rearShutter: { jamPartId: "siphon_mortar_battery" },
-  recoilCrash: { stunTicks: 120, stagger: 34, sinkTicks: 900 },
+  shutter: { jamPartId: "siphon_mortar_battery" },
+  pylonCrash: { stunTicks: 120, stagger: 34, sinkTicks: 900, label: "RAMMED A PYLON! STUNNED!" },
   staggeredDamageMult: 2,
   maxStagger: 240,
   idlePauseTicks: 34,
@@ -182,7 +182,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       activeTicks: 230,
       recoveryTicks: 84,
       sideRequirement: "FRONT",
-      opensRear: "ACTIVE",
+      opensWeakPoint: "ACTIVE",
       shape: "LINE",
       radius: 760,
       width: 92,
@@ -214,7 +214,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       sideRequirement: "FRONT",
       trackFrac: 0.6,
       recoil: { px: 220, ticks: 18 },
-      opensRear: "RECOVERY",
+      opensWeakPoint: "RECOVERY",
       parryCracksShellTicks: 140, // 2.3s
       crackLabel: "SENT BACK!",
       riposteMult: 0.6, // Full from Hard on

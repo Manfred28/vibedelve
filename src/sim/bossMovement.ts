@@ -14,7 +14,7 @@ function turnTowards(sim: ArenaSimulation, boss: CreatureEntity, targetAngle: nu
 
 /** The rocks a boss cannot pass. Only a charge breaks this rule: it crashes into them. */
 function getRocks(sim: ArenaSimulation): ArenaToyEntity[] {
-  const arePylonsSolid = sim.getActiveBossSpec().recoilCrash !== undefined;
+  const arePylonsSolid = sim.getActiveBossSpec().pylonCrash !== undefined;
   return sim.arenaToys.filter((t) => (t.kind === "REEF_ROCK" || (arePylonsSolid && t.kind === "ANCHOR_PYLON")) && t.disabledTicks <= 0);
 }
 
@@ -235,6 +235,8 @@ export function stepBossPull(sim: ArenaSimulation): void {
     const dy = boss.y - p.y;
     const dist = Math.hypot(dx, dy);
     if (dist < boss.coreRadius + p.coreRadius + 12) continue;
+    // A cone only draws in what is in front of it, and what is about to be
+    if (move.shape === "CONE" && (dist > move.radius * 1.5 || Math.abs(wrapAngleRad(Math.atan2(-dy, -dx) - sim.bossLockedAngle)) > (move.arcRad ?? 1) * 0.5 + 0.15)) continue;
     const force = p.totalMass * move.pullAccel * (0.5 + 0.5 * progress);
     applyTickForce(p, (dx / dist) * force, (dy / dist) * force);
   }

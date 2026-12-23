@@ -69,9 +69,9 @@ const TUNED_TIERS: ReadonlyArray<{
   { bossId: "SIEGE_SIPHON", difficulty: "NORMAL", gear: "EXPECTED" },
   { bossId: "SIEGE_SIPHON", difficulty: "HARD", gear: "EXPECTED" },
   { bossId: "SIEGE_SIPHON", difficulty: "NIGHTMARE", gear: "EXPECTED" },
-  { bossId: "ABYSSAL_ANGLER", difficulty: "NORMAL", gear: "EXPECTED" },
-  { bossId: "ABYSSAL_ANGLER", difficulty: "HARD", gear: "EXPECTED" },
-  { bossId: "ABYSSAL_ANGLER", difficulty: "NIGHTMARE", gear: "EXPECTED" },
+  { bossId: "ABYSSAL_ANGLER", difficulty: "NORMAL", gear: "EXPECTED", maxStillShare: 0.78 },
+  { bossId: "ABYSSAL_ANGLER", difficulty: "HARD", gear: "EXPECTED", maxStillShare: 0.78 },
+  { bossId: "ABYSSAL_ANGLER", difficulty: "NIGHTMARE", gear: "EXPECTED", maxStillShare: 0.78 },
 ];
 
 /** The named check must not ask for one build: three full loadouts per class have to pass it. */

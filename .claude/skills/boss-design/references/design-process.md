@@ -16,7 +16,7 @@ What the player has to get good at. Pick one main challenge and up to two suppor
 |---|---|---|
 | Flank | get around a safe side | Crab |
 | Close the gap | reach it through fire | Siphon |
-| Catch it | hit something that will not stay | Angler |
+| Bait it | give it something else to hit | Angler |
 | Read timing | wait, not react | Crab, Hammer Drop |
 | Hold ground | keep room while the floor fills up | Siphon on Hard |
 | Choose a target | break the right part, or an add, first | Siphon: clamp or battery |
@@ -59,9 +59,9 @@ Ours today, as damage multipliers:
 |---|---|---|---|
 | Crab | 0.18 | 1.65 | 2 |
 | Siphon | 0.36 | 1.35 | 2 |
-| Angler | 0.22 | 1.55 | 2 |
+| Angler | 0.25 | 2, in front | 2 |
 
-All three have an open rear. The next designs should try something else. In code that takes a new field: today only a crash or a perfect parry opens a weak point for a while.
+The crab has an open rear, the Siphon a rear that is shut until it fires, the Angler a mouth in front (`weakPointInFront`, `shutter`, `opensWeakPoint`).
 
 *Test:* what does each class do in the two seconds after it opens?
 
@@ -85,7 +85,7 @@ Our bosses on Normal, scored by hand:
 |---|---|---|---|---|
 | Crab | Sweep 2, Jab 1, Hammer 1, Tail Slam 1, Burrow 3, Shell Quake 2 | Guard 2, circling 1, solid shells 1 | 2 | **16** |
 | Siphon | Barrage 1, Blister Pop 2, Relocate 2, Volley 3, Creeping Barrage 2 | Crowd timer 1 | 0 | **11** |
-| Angler | Harpoon 3, Lure Flash 1, Maw Lunge 2, Arc Wave 2 | Circling 1 | 0 | **9** |
+| Angler | Lunge 2, Snap 1, Harpoon 3, Lure Flash 1, Gulp 2, Tail Lash 1, Ambush 2 | Mouth 1, lamp bait 1, hunger 1, circling 1, lamp posts 1 | 2 | **19** |
 
 - Use it when a boss feels like too much: which points buy the least fun? Cut or merge a move before shortening its warnings. Three involved moves (3 points each) can be a full boss.
 - A low score needs no fixing if the fight is fun. Strings are the cheapest way to add depth.

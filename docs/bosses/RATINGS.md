@@ -2,7 +2,7 @@
 
 Rubric and process: [`BOSS_REVIEW.md`](../BOSS_REVIEW.md). Normal tier. Half measured with bots, half judged by two fresh AI reviewers per version. **Do not show this file to reviewers.**
 
-No person has played the second Siphon yet. A playtest overrules these numbers.
+No person has played the second Siphon or the second Angler yet. A playtest overrules these numbers.
 
 | Boss, version | Measured M1–M5 | Mean | Judged J1–J5 | Mean | **Total** |
 |---|---|---|---|---|---|
@@ -10,11 +10,27 @@ No person has played the second Siphon yet. A playtest overrules these numbers.
 | Siege Siphon, second design (phase 12) | 9.8 / 8.8 / 7.6 / 8.6 / 8.3 | 8.6 | 7.9 / 7.2 / 7.7 / 7.6 / 6.9 | 7.5 | **8.0** |
 | Carapace Tyrant, reviewed next to the first Siphon | 6.9 / 9.4 / 7.0 / 7.3 / 8.1 | 7.8 | 8.1 / 7.8 / 7.4 / 7.8 / 7.3 | 7.7 | **7.7** |
 | Carapace Tyrant, unchanged, reviewed next to the second | same | 7.8 | 7.7 / 7.2 / 6.6 / 7.4 / 6.7 | 7.1 | **7.4** |
-| Abyssal Angler | | 5.4 | not judged | | |
+| Abyssal Angler, first design | 2.0 / 4.9 / 5.0 / 6.8 / 8.0 | 5.3 | not judged | | |
+| Abyssal Angler, second design (phase 13) | 10.0 / 9.6 / 7.7 / 9.4 / 8.4 | 9.0 | 8.4 / 7.9 / 7.5 / 8.3 / 7.9 | 8.0 | **8.5** |
+| Carapace Tyrant, unchanged, reviewed next to the second Angler | 6.9 / 9.4 / 6.9 / 6.5 / 8.4 | 7.6 | 7.7 / 7.0 / 6.9 / 7.2 / 6.5 | 7.0 | **7.3** |
 
 **Since that review** the Siphon was merged with the class weapons and retuned: a cracked hull takes less damage and Blister Pop cannot be parried. Measured again: 8.1 (9.7 / 7.6 / 7.4 / 7.9 / 8.0). The judged half was not repeated; with the old one the total would be about 7.8.
 
 **How far to trust it.** The crab did not change and still moved by 0.3, so smaller differences mean nothing. Scores also shift with the boss that is reviewed alongside. The bots learned to use the new openings in the same round, which helps the Siphon's measured half.
+
+**About the Angler's 8.5.** Target was 7.5, reached in the first round. The two reviewers' means were 7.96 and 7.98. Read it with care:
+- The bots learned the open mouth and cover behind posts in the same round.
+- Hits on a crashed boss now count as opening damage, which lifts M4 of every boss that can crash (the Siphon's measured half went from 8.1 to 8.2).
+- The reviewers worked inside this repository's session, so the branch name may have told them which boss was new. They got no scores and no target.
+- After the review one label was fixed: hits on wedged jaws said "WEAK POINT!" and now say "HALF OPEN!". The measured half did not move.
+
+## What the reviewers would change next on the Angler
+
+Full list under "Weak points" in [`abyssal-angler.md`](abyssal-angler.md). None is built except that label.
+
+1. **Pose before floor** (both reviewers): show the Maw Lunge lane later, and keep one look for "open now".
+2. **A finish.** Nothing escalates after lights out, and a good catch cuts the ambush scene short.
+3. **Bait as a skill.** The Gulp should only follow a harpoon that caught someone, and where the lamp flies should matter.
 
 ## What the reviewers would change next on the Siphon
 

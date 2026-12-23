@@ -184,6 +184,10 @@ function traceShape(ctx: CanvasRenderingContext2D, t: BossTelegraph, frac: numbe
   } else if (t.shape === "LINE") {
     const width = t.width ?? 72;
     ctx.rect(0, -width * 0.5, (t.length ?? t.radius) * frac, width);
+  } else if (t.safeRadius !== undefined) {
+    // From the outside in, onto the one safe place
+    ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+    ctx.arc(0, 0, frac >= 1 ? t.safeRadius : t.radius - (t.radius - t.safeRadius) * frac, 0, Math.PI * 2, true);
   } else {
     ctx.arc(0, 0, t.radius * frac, 0, Math.PI * 2);
   }
@@ -204,6 +208,13 @@ function drawAreaTelegraph(
 
   ctx.save();
   if (isLine || isCone) ctx.rotate(t.angle);
+  if (t.safeRadius !== undefined && !active) {
+    // Calm water, and the way into it
+    ctx.fillStyle = "rgba(186, 230, 253, 0.2)";
+    ctx.beginPath();
+    ctx.arc(0, 0, t.safeRadius, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   traceShape(ctx, t, 1);
   ctx.fillStyle = rgba(style.color, active ? 0.58 : TELEGRAPH_FILL_ALPHA.area);
@@ -271,7 +282,16 @@ function drawAreaTelegraph(
       }
     }
   }
-  if (!isLine && !isCone && !active && style.meaning !== "PARRYABLE") {
+  if (t.safeRadius !== undefined && !active) {
+    // Out at the border, in toward the safe middle
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 4;
+    const drift = (timeSec * 70) % 34;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+      for (const r of [t.safeRadius + 50 - drift, t.safeRadius + 84 - drift]) drawChevron(ctx, Math.cos(a) * r, Math.sin(a) * r, a + Math.PI, 11);
+    }
+  } else if (!isLine && !isCone && !active && style.meaning !== "PARRYABLE") {
     const inward = style.meaning === "STACK";
     const count = style.meaning === "UNPARRYABLE" ? 4 : 6;
     for (let k = 0; k < count; k++) {
@@ -489,7 +509,8 @@ function drawPull(ctx: CanvasRenderingContext2D, t: BossTelegraph, timeSec: numb
   ctx.lineWidth = 2.5;
   ctx.lineCap = "round";
   for (let k = 0; k < 28; k++) {
-    const a = k * 2.399;
+    // A cone only draws in what lies in front of it
+    const a = t.shape === "CONE" ? t.angle + (((k * 0.618) % 1) - 0.5) * (t.arcRad ?? 1) : k * 2.399;
     const along = 1 - ((timeSec * (0.7 + t.progress) + k * 0.31) % 1);
     const r = t.radius * 0.3 + along * t.radius * 1.9;
     const len = 26 + 30 * t.progress;

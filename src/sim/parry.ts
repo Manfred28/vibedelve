@@ -15,7 +15,7 @@ export const PARRY_COLOR = "#F0E442";
 /** What a perfect parry needs to know about the attack. */
 export type ParriedMove = Pick<
   BossMoveSpec,
-  "staggerOnPerfectParry" | "parryOpensGuard" | "parryCracksShellTicks" | "crackLabel" | "parryKnockbackPx" | "tiedBreakableId" | "nextMoveId" | "riposteMult"
+  "staggerOnPerfectParry" | "parryOpensGuard" | "parryCracksShellTicks" | "cracksOnLastBeat" | "isChargeDash" | "crackLabel" | "parryKnockbackPx" | "tiedBreakableId" | "nextMoveId" | "riposteMult"
 >;
 
 /** What a perfect parry earned. Spent by the next weapon strike that lands within the window. */
@@ -79,7 +79,11 @@ export function resolvePerfectParry(
     if (move.parryOpensGuard && !getNextBeat(sim)) {
       sim.openBossGuard(attacker, target, sim.getActiveBossSpec().guard?.parryOpenTicks);
     }
-    if (move.parryCracksShellTicks) sim.crackBossShell(attacker, target, move.parryCracksShellTicks, move.crackLabel);
+    if (move.parryCracksShellTicks && !(move.cracksOnLastBeat && getNextBeat(sim))) {
+      sim.crackBossShell(attacker, target, move.parryCracksShellTicks, move.crackLabel);
+    }
+    // Its jaws are on the shield: the charge goes no further
+    if (move.isChargeDash && move.parryCracksShellTicks && sim.bossState?.stage === "ACTIVE") sim.bossState.stageTicksRemaining = 1;
     if (move.parryKnockbackPx) pushBossBack(sim, attacker, target, move.parryKnockbackPx);
   }
 

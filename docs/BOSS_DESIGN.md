@@ -29,7 +29,8 @@ Each boss asks one main question with two or three valid answers, and teaches it
 
 - **Own data, own art.** Data lives in `src/sim/bosses/<boss>.ts`, rendering in `src/render/bosses/<boss>.ts`. A boss never reuses a player body.
 - **Shell:** most of the hurtbox. Always hittable, takes about 15–25% damage. Chip only.
-- **Weak point:** exposed by position (rear, underside) or timing (after a move, after a break). An open rear is one option, not a requirement: a boss may show its weak point only after a certain move, or have none and rely on parts and topples. A rear can be shut until a move opens it (`rearShutter`, `opensRear`: the Siphon). **(Not built:** every boss still needs a `rearWeakArcRad`.)
+- **Weak point:** exposed by position (rear, underside) or timing (after a move, after a break). An open rear is one option, not a requirement: a boss may show its weak point only after a certain move, or have none and rely on parts and topples. A rear can be shut until a move opens it (`shutter`, `opensWeakPoint`: the Siphon), and the weak point can be the front (`weakPointInFront`: the Angler). **(Not built:** every boss still needs a `rearWeakArcRad`.)
+- **Things to bite:** an attack with `catchesPylons` ends at the first pylon in its lane, which the floor marks, and `pylonCrash` says what that costs the boss. A part with `bait` flies off when it breaks, and the boss goes after it (`src/sim/bossBait.ts`).
 - **Breakable parts:** 1–3 per boss, drawn about 2–3 times player-organ size, each with its own HP bar. A break must:
   - disable or weaken a named move,
   - add a large chunk of stagger,
@@ -228,11 +229,9 @@ These are the minimum. How good a boss is, and how to have it rated, is in [`BOS
 | Rule | Today | Closed in |
 |---|---|---|
 | Recovery about 25% of the fight | 30–37% on Normal, 34–43% on Hard and Nightmare. The Siphon fires and the Angler keeps gliding during most of it, so it is no longer idle time | Tuning after the playtest |
-| Nightmare at Entry gear, 50% wins or more | Met, except Lancer against the Angler (4 of 10) | Tuning after the playtest |
-| Starting gear loses on Nightmare | A realistic Bastion beats the Angler in it, in about 5 minutes. The crab holds. Not measured on the Siphon | Tuning after the playtest |
-| A second phase changes the moves or the answer | The Siphon's strings and recoil change. The crab (before its molt on Hard) and the Angler only add a ring wave and speed | Proposed: drop phase 2 |
-| Every boss file names its arena level | The crab's and the Siphon's (both Active). The Angler only has pylons on a bare floor | With its redesign |
+| Nightmare at Entry gear, 50% wins or more | Met on all three bosses | — |
+| Starting gear loses on Nightmare | The crab holds. A perfect bot does not beat the Angler within the time a geared fight takes | Tuning after the playtest |
+| A second phase changes the moves or the answer | The Siphon's strings and recoil change. The Angler puts the lights out and ambushes. The crab (before its molt on Hard) only adds a ring wave and speed | Proposed: drop phase 2 |
 | Modifiers on every boss | Only the crab has them | After the crab's are playtested |
-| Strings to learn on every boss | The crab and the Siphon have them, the Angler does not | With its redesign |
 
 Tests enforce the [design review](#design-review) limits, the timing minimums, the single answer, break and regrow behavior, determinism, and zero NaN or out-of-bounds (`npm run sim:contract`).

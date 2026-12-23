@@ -1,4 +1,4 @@
-import { isCrashedOpen, isRearOpen } from "../../sim/bossRear.ts";
+import { isCrashedOpen, isWeakPointOpen } from "../../sim/bossWeakPoint.ts";
 import { getCurrentBossSpec } from "../../sim/bosses/tiers.ts";
 import type { BossRuntimeState, CreatureEntity } from "../../sim/types.ts";
 import { drawBossBreakableOrgan } from "./carapaceTyrant.ts";
@@ -451,7 +451,7 @@ export function drawSiegeSiphonBoss(ctx: Ctx, boss: CreatureEntity, bossState: B
   const gun = isCooling && isShot ? -0.12 + progress * 0.5 : isActive && isShot ? 0.35 : mix("gun");
   const heat = isTell ? progress : isActive ? 1 : isCooling ? 1 - progress : 0;
 
-  let open = bossState && isRearOpen(bossState) ? 1 : 0;
+  let open = bossState && isWeakPointOpen(bossState) ? 1 : 0;
   if (open && !isDown && ((isVolley && isActive) || (isShot && isCooling))) open = Math.min(1, elapsed / 8);
   else if (!open && isTell && isVolley) open = Math.max(0, progress - 0.6) * 0.5;
   const battery = bossState?.breakables.find((b) => b.id === "siphon_mortar_battery");

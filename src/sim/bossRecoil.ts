@@ -1,16 +1,15 @@
 /** Bosses that their own guns push around, and what happens when a pylon stands in the way. */
 import { SIM_CONFIG } from "../config.ts";
+import { ramPylon } from "./bossBait.ts";
 import { slideBoss } from "./bossMovement.ts";
 import type { ArenaSimulation } from "./engine.ts";
 import type { CreatureEntity } from "./types.ts";
 
-/** Drives the boss away from its aim by one tick. Returns whether it rammed a pylon. */
+/** Drives the boss one tick along a direction that is not its own choice. Returns whether it rammed a pylon. */
 export function pushByRecoil(sim: ArenaSimulation, boss: CreatureEntity, dirX: number, dirY: number, px: number): boolean {
   const speed = px / SIM_CONFIG.dt;
   slideBoss(sim, boss, dirX * speed, dirY * speed);
-  const crash = sim.getActiveBossSpec().recoilCrash;
-  const bs = sim.bossState;
-  if (!crash || !bs) return false;
+  if (!sim.getActiveBossSpec().pylonCrash || !sim.bossState) return false;
   const pylon = sim.arenaToys.find((toy) => {
     if (toy.kind !== "ANCHOR_PYLON" || toy.disabledTicks > 0) return false;
     const [dx, dy] = [toy.x - boss.x, toy.y - boss.y];
@@ -20,18 +19,7 @@ export function pushByRecoil(sim: ArenaSimulation, boss: CreatureEntity, dirX: n
   });
   if (!pylon) return false;
 
-  pylon.disabledTicks = crash.sinkTicks;
-  pylon.flashTicks = 16;
-  sim.bossSlide = null;
-  sim.bossBeat = null;
-  sim.bossComboFollowUpId = null;
-  bs.stage = "RECOVERY";
-  bs.stageTicksRemaining = crash.stunTicks;
-  bs.stageTotalTicks = crash.stunTicks;
-  bs.burrowCrashRecovery = true;
-  sim.hitStopTicks = Math.max(sim.hitStopTicks, 4);
-  sim.emitCue("REEF_BOUNCE", boss.x, boss.y, 1.45, boss.coreRadius + 64, "#fbbf24", "RAMMED A PYLON! STUNNED!", boss.id, boss.id);
-  sim.applyBossStagger(boss, crash.stagger, boss.x, boss.y);
+  ramPylon(sim, boss, pylon);
   return true;
 }
 

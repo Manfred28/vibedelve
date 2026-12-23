@@ -35,7 +35,11 @@ const MAW_SEC = sec(getMove(ABYSSAL_ANGLER_SPEC, "angler_abyssal_maw").tellTicks
 const BOSSES = [CARAPACE_TYRANT_SPEC, SIEGE_SIPHON_SPEC, ABYSSAL_ANGLER_SPEC];
 const BEST_REAR_MULT = Math.max(...BOSSES.map((b) => b.weakPointDamageMult));
 const BEST_TOPPLE_MULT = Math.max(...BOSSES.map((b) => b.staggeredDamageMult));
-const BEACHED_SEC = sec(getMove(ABYSSAL_ANGLER_SPEC, "angler_maw_lunge").recoveryTicks, 1);
+const GAPE_SEC = sec(ABYSSAL_ANGLER_SPEC.strings![0].beats[0].pauseTicks ?? 0, 1);
+const STUCK_SEC = sec(ABYSSAL_ANGLER_SPEC.pylonCrash!.stunTicks, 1);
+const CHOKE_SEC = sec(ABYSSAL_ANGLER_SPEC.breakables.find((b) => b.bait)!.bait!.choke.ticks, 1);
+const ANGLER_GULP = getMove(ABYSSAL_ANGLER_SPEC, "angler_gulp");
+const HUNGER_SEC = sec(ANGLER_GULP.whenCrowded!.ticks, 1);
 
 interface GuideEntry {
   id: TutorialShotId;
@@ -117,17 +121,17 @@ const GUIDE_ENTRIES: GuideEntry[] = [
   },
   {
     id: "angler",
-    title: "Abyssal Angler: Wait for It to Beach",
-    summary: `It circles you and hardly ever stops. After a Maw Lunge it lies still for ${BEACHED_SEC}s: that is your opening. Its harpoon drags you to its mouth.`,
-    lookFor: "A yellow lane means a lunge or a harpoon. Step aside, then go for the rear.",
-    howToUse: "Dash to snap the harpoon, or let it carry you into reach. Bastion can parry the lunge and the hook.",
-    stats: `Hard: lunges leave a live wire · Nightmare: Abyssal Maw pulls you in for ${MAW_SEC}s. Swim out, parry, or break its Lure`,
+    title: "Abyssal Angler: Give It Something Else to Bite",
+    summary: `Its only soft spot is its mouth, and it only opens it to eat. After a missed Maw Lunge it hangs open for ${GAPE_SEC}s before it snaps, and wide open after the last bite. Its harpoon drags you to it.`,
+    lookFor: `Blue light between its jaws means soft, bared teeth alone do not. Green marks around a lamp post mean it will bite that instead of you. Stay in front of a shut mouth for ${HUNGER_SEC}s and it swallows you, which heals it by ${pct(ANGLER_GULP.feedsBossFrac!)}.`,
+    howToUse: `Stand behind a lamp post when it lunges or throws its harpoon: its teeth stick for ${STUCK_SEC}s, open from every side. Break its lamp and it flies off the way you hit it. The Angler lunges after it and chokes for ${CHOKE_SEC}s. Bastion can wedge its jaws with a perfect parry of the last bite. When the lamp swells, swim in under its chin.`,
+    stats: `Below ${pct(ABYSSAL_ANGLER_SPEC.phase2HpFrac)}: lights out, and it ambushes from the dark · Hard: lunges leave a live wire · Nightmare: Abyssal Maw pulls you in for ${MAW_SEC}s. Swim out, parry, or break its Lure`,
   },
   {
     id: "arena",
     title: "Pylons, Hazards and Allies",
     summary: `Urchins, hot pools and live wires each cost ${pct(SIM_CONFIG.rimHazardDamageFrac)} of your health per touch. Lancer's ${ORGAN_SPECS.GRAPPLE.name} pulls you to whatever the hook hits, or pulls an ally to you.`,
-    lookFor: "Hexagonal pylons and rocks. Both stop you, and both can be hooked. Rocks stop a boss as well: it has to walk around them.",
+    lookFor: "Pylons, lamp posts and rocks. All of them stop you, and can be hooked. Rocks stop a boss as well: it has to walk around them.",
     howToUse: `Hook a pylon to leave a danger zone, or the boss to close in. Stay next to a downed ally for ${sec(SIM_CONFIG.allyReviveTicks, 1)}s to revive them. Alone, you get back up once per fight.`,
     stats: "Grapple goes in a Lancer mobility slot",
   },

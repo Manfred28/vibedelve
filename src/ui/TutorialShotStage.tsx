@@ -301,32 +301,25 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
     draw(ctx, sim, particles, { x: (p.x + boss.x) / 2, y: (p.y + boss.y) / 2, zoom: 0.95 });
   },
 
-  // An Angler beached at the end of its live wire
+  // An Angler with its teeth stuck in a lamp post, open from every side
   angler(ctx) {
     const sim = new ArenaSimulation({
       seed: 7111,
       playerBlueprint: createStarterBlueprint("LANCER"),
       bossId: "ABYSSAL_ANGLER",
-      difficulty: "HARD",
       skipApproach: true,
       autoCycleBossMoves: false,
     });
     const particles = new ParticlePool();
     const boss = sim.getBoss()!;
     const p = sim.getPlayer();
+    const post = sim.arenaToys.find((toy) => toy.kind === "ANCHOR_PYLON")!;
+    [boss.x, boss.y] = [post.x - 270, post.y + 40];
+    [p.x, p.y] = [post.x + 110, post.y - 16];
     sim.triggerBossMove("angler_maw_lunge");
-    play(
-      sim,
-      particles,
-      200,
-      () => ({ moveY: 1, ...aimAt(boss.x, boss.y) }),
-      (snap) => snap.boss!.stage === "RECOVERY"
-    );
-    p.x = boss.x - Math.cos(boss.angle - 0.6) * 130;
-    p.y = boss.y - Math.sin(boss.angle - 0.6) * 130;
-    play(sim, particles, 36, () => aimAt(boss.x, boss.y));
-    const [wire] = sim.getBossState()!.seabedHazards;
-    draw(ctx, sim, new ParticlePool(), { x: (wire.x1 + boss.x) / 2, y: (wire.y1 + boss.y) / 2, zoom: 1.15 });
+    play(sim, particles, 200, () => aimAt(boss.x, boss.y), (snap) => snap.boss!.stage === "RECOVERY");
+    play(sim, particles, 26, () => aimAt(boss.x, boss.y));
+    draw(ctx, sim, new ParticlePool(), { x: (p.x + boss.x) / 2, y: (p.y + boss.y) / 2, zoom: 1.35 });
   },
 
   // A Lancer reeling itself to a pylon

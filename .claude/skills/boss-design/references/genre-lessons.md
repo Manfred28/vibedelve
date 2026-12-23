@@ -20,7 +20,7 @@ Read this when designing a new boss or when a fight feels flat. It is advice. Th
 
 | Lesson | Seen in | What is missing |
 |---|---|---|
-| Phrases you can learn, with uneven rhythm | Sekiro, Elden Ring's Margit (G) | Only the crab has `strings`. Siphon and Angler still pick single moves |
+| Phrases you can learn, with uneven rhythm | Sekiro, Elden Ring's Margit (G) | All three bosses have `strings` |
 | The body shows how the fight is going: limping, tired, scarred | Monster Hunter: tired monsters look tired (D) | The crab sheds plates in phase 2 and broken parts show. Otherwise a boss at 5% looks like one at 50% |
 | A build-up before and a release after | Keren (D) | The meeting with the boss is designed in `docs/LEVEL_DESIGN.md` but not built |
 

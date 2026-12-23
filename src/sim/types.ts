@@ -230,6 +230,8 @@ export interface BossBreakableSpec {
   disablesMoveIds?: readonly string[];
   weakensMoveIds?: readonly string[];
   regrowTicks: number;
+  /** Broken off, it lies on the floor, and the boss goes after it with this move and chokes on it. */
+  bait?: { moveId: string; ticks: number; flingPx: number; choke: { ticks: number; stagger: number; label: string } };
 }
 
 export interface BossBreakableState {
@@ -387,7 +389,6 @@ export interface BossMoveSpec {
   chargeSpeed?: number;
   isPylonRelocate?: boolean;
   isGrabTether?: boolean;
-  isPylonBeam?: boolean;
   isMultiBarrage?: boolean;
   barrageCount?: number;
   hardBarrageCount?: number;
@@ -422,8 +423,10 @@ export interface BossMoveSpec {
   comboRecoveryTicks?: number;
   /** Never picked at random: used once each time boss HP falls below one of these shares. */
   atHpFracs?: readonly number[];
-  /** Used as soon as hunters have spent this long this close, and never picked at random. */
-  whenCrowded?: { radiusPx: number; ticks: number };
+  /** Share of its full health the boss regains from everyone it hits with this. */
+  feedsBossFrac?: number;
+  /** Used as soon as hunters have spent this long this close, and never picked at random. In front, time away counts back down. */
+  whenCrowded?: { radiusPx: number; ticks: number; onlyInFront?: boolean };
   /** Dashes, steps and guards do not avoid it. Only for named checks. */
   isUnavoidable?: boolean;
   fortress?: BossFortressSpec;
@@ -445,8 +448,14 @@ export interface BossMoveSpec {
   trackFrac?: number;
   /** Thrown back, away from its aim, once it has fired. */
   recoil?: { px: number; ticks: number };
-  /** Holds a shuttered rear open: from the first shot, or only once it is over. */
-  opensRear?: "ACTIVE" | "RECOVERY";
+  /** Holds a shuttered weak point open: only while it winds up, from the first shot until it has recovered, or only once it is over. */
+  opensWeakPoint?: "TELL" | "ACTIVE" | "RECOVERY";
+  /** The first pylon in its lane stops it, and the boss runs into it or pulls itself there (`pylonCrash`). */
+  catchesPylons?: boolean;
+  /** A charge that ends this far past its target instead of at the end of its full reach. */
+  reachPastPx?: number;
+  /** The jaws need nothing in them for the next beat: a parry only cracks the shell on the last beat of a string. */
+  cracksOnLastBeat?: boolean;
   /** The shells of a barrage are aimed and land one after another, this far apart, each with the full wind-up as its warning. */
   barrageStepTicks?: number;
   /** Keeps circling while it winds up and fires. For attacks that do not come from its front. */
@@ -455,7 +464,7 @@ export interface BossMoveSpec {
   crackLabel?: string;
   /** A burrowing charge keeps aiming at the target until its floor marker shows, then the lane is fixed. */
   tracksUntilMarker?: boolean;
-  /** Walks toward the target at this speed while it still aims. */
+  /** Walks toward the target at this speed while it still aims, or draws back if negative. */
   stalkSpeed?: number;
   /** Travels under the sand to the shell it cast off, during the wind-up, and comes up beneath it. */
   returnsToShell?: boolean;
@@ -582,10 +591,16 @@ export interface BossSpec {
   isRearArmored?: boolean;
   /** Damage multiplier on a shell cracked by a perfect parry, away from an open rear. Default: the weak point's. */
   crackedDamageMult?: number;
-  /** The rear is shut and takes shell damage, except while a move holds it open (`opensRear`), or this part is broken. */
-  rearShutter?: { jamPartId: string };
-  /** Recoil that drives it into a pylon stuns it and hammers the pylon into the ground for a while. */
-  recoilCrash?: { stunTicks: number; stagger: number; sinkTicks: number };
+  /** The weak point is its mouth, not its rear. `rearWeakArcRad` is measured around it. */
+  weakPointInFront?: boolean;
+  /** The weak point is shut and takes shell damage, except while a move holds it open (`opensWeakPoint`), or this part is broken. */
+  shutter?: { jamPartId?: string };
+  /** Pylons are solid for it. Running into one stuns it, and the pylon is gone for a while. */
+  pylonCrash?: { stunTicks: number; stagger: number; sinkTicks: number; label: string };
+  /** The string phase 2 always starts with, and what is called out as it does. */
+  phase2Opening?: { stringId: string; label: string };
+  /** The arena goes dark in phase 2. Only scenery fades: warnings, hunters and pylons stay bright. */
+  isDarkInPhase2?: boolean;
   /** Without a guard, hits in front deal this much instead of shell damage. */
   bareFrontMult?: number;
   /** It stays under the sand: no parts to hit, no stagger, and the body takes this share of the damage. */
@@ -715,11 +730,23 @@ export interface BossTelegraph {
   tensionFrac?: number;      // 0..1 for BREAK_LINE tether visual
   safeRadius?: number;       // Standing this close to the boss is safe
   isPulling?: boolean;       // Hunters are being dragged in
+  caughtPylonId?: number;    // The lane ends at this pylon, which the boss will hit instead
   landsInTicks?: number;     // For shells that land one by one: when this one does
   isFiringLane?: boolean;    // The lane itself is harmless; bolts fly along it
   isBurrowTrail?: boolean;   // True for Carapace Tyrant submerged dirt trail
   /** Nothing can cancel this attack. */
   unstoppable?: boolean;
+}
+
+/** A broken part the boss goes after. It flies from where it was to where it lies. */
+export interface BossBait {
+  partId: string;
+  fromX: number;
+  fromY: number;
+  x: number;
+  y: number;
+  ticksRemaining: number;
+  totalTicks: number;
 }
 
 /** Ink Cloak's double: the boss attacks it instead of a hunter. */
@@ -799,6 +826,10 @@ export interface BossRuntimeState {
   /** Grinder Maw has worn the shell down: frontal hits get part of the way through it. */
   armorWornTicks: number;
   decoy: InkDecoy | null;
+  /** A part that was broken off and lies there for the boss to swallow. */
+  bait: BossBait | null;
+  /** How dark the arena is, 0–1. */
+  darkFrac: number;
   /** Challenge: this player holds the boss's attention while it runs. */
   challengerId: number | null;
   challengeTicks: number;

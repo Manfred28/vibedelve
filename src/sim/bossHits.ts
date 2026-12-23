@@ -1,6 +1,7 @@
 /** Resolves boss moves against players: hit shapes, parries and dodges, grabs and their escapes. */
 import { CORE_BODY_PLANS, SIM_CONFIG } from "../config.ts";
 import { getBossDamageMult } from "./bosses/tiers.ts";
+import { getLane } from "./bossBait.ts";
 import { ARENA_MAPS } from "./maps.ts";
 import { evaluateGuard, getGuardParams } from "./guard.ts";
 import { findFacingPart } from "./organs.ts";
@@ -145,8 +146,8 @@ export function resolveBossMoveHits(
         hitSrcY = sim.bossLockedTargetY;
       }
     } else if (move.shape === "LINE") {
-      if (move.isBurrowCharge) {
-        // Exact Burrow Charge hitbox matching drawn dirt lane width (±width/2) & swept length!
+      if (move.isChargeDash) {
+        // What the body sweeps, within the lane that is drawn
         const dirX = Math.cos(sim.bossLockedAngle);
         const dirY = Math.sin(sim.bossLockedAngle);
         const relX = target.x - sim.bossChargeOriginX;
@@ -166,12 +167,8 @@ export function resolveBossMoveHits(
         if (
           perpTarget <= halfLaneW &&
           alongTarget >= Math.max(0, Math.min(alongPrev, alongNow) - 24) &&
-          alongTarget <= Math.min(effRadius + hurtRadius, Math.max(alongPrev, alongNow) + frontReach)
+          alongTarget <= Math.min(getLane(sim, boss, move).length + hurtRadius, Math.max(alongPrev, alongNow) + frontReach)
         ) {
-          overlaps = true;
-        }
-      } else if (move.isChargeDash) {
-        if (dist <= boss.coreRadius + target.coreRadius + 24) {
           overlaps = true;
         }
       } else {
@@ -183,7 +180,7 @@ export function resolveBossMoveHits(
           boss.x,
           boss.y,
           sim.bossLockedAngle,
-          effRadius,
+          move.catchesPylons ? getLane(sim, boss, move).length : effRadius,
           move.width ?? 68
         );
       }
@@ -244,6 +241,10 @@ export function resolveBossMoveHits(
       move.shape === "TARGET_ZONE"
     );
     if (guardResult === "GOOD") sim.grantRally(target, applied);
+    if (move.feedsBossFrac) {
+      boss.hp = Math.min(boss.maxHp, boss.hp + Math.round(boss.maxHp * move.feedsBossFrac));
+      sim.emitCue("CALLOUT", boss.x, boss.y - boss.coreRadius - 26, 1.3, undefined, "#fb7185", `SWALLOWED! IT HEALS ${Math.round(move.feedsBossFrac * 100)}%`, boss.id, target.id);
+    }
 
     const kdx = target.x - hitSrcX;
     const kdy = target.y - hitSrcY;

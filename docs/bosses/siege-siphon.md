@@ -29,7 +29,7 @@ From the ledger in `ORGANS.md`. Normal may only assume the starting organs, Bump
 | Mortar Battery | 32px, 8.8% | **Jams the intake open** until it regrows. A running volley ends, later ones only sputter (every second bolt). Barrages lose a shell and shrink | Mortar Bladder |
 | Anchor Clamp | 30px, 8.8% | No Pylon Relocate | Clamp Tooth |
 
-**When the intake is open** (`rearShutter`, `opensRear`): during and after a volley, after a Siege Shot, while the battery is broken, while it is stunned or toppled. The doors stand off the hull like gills, the turbine behind them lights up, and water streams in.
+**When the intake is open** (`shutter`, `opensWeakPoint`): during and after a volley, after a Siege Shot, while the battery is broken, while it is stunned or toppled. The doors stand off the hull like gills, the turbine behind them lights up, and water streams in.
 
 Which part to break first is the choice of the fight. The battery sits on the side of the gun and makes the rest of the fight softer. The clamp takes away its escape.
 
@@ -139,10 +139,10 @@ Found by the two reviewers of the second version ([`RATINGS.md`](RATINGS.md)), w
 | J5 Arc | **Burst could skip phase 2.** One returned shell took it from 44% to 6% in about 2s. *Softened since:* a cracked hull takes 1× instead of 2.1× (`crackedDamageMult`). Not reviewed again | `parryCracksShellTicks`, `staggeredDamageMult` | Check that crack and topple no longer stack into a skip |
 | J2 Moves, 7.2 | **Barrage and Blister Pop are stock.** Any boss could own them. Neither touches intake, recoil or pylons on Normal | `siphon_siege_barrage`, `siphon_blister_pop` | The Pop vents through the intake, so whoever stays close is paid. Shells that land on a pylon hammer it down |
 | J2 Moves | **Perfectly parried bolts earn nothing** | `staggerOnPerfectParry: 0` on the volley | About six in a row jam the battery and end the volley with the intake open |
-| J4 Place, 7.6 | **The pylon ram looks like luck.** Nothing shows where the recoil goes, and from mid-arena one shot reaches no pylon | `recoilCrash`, pylons in `src/sim/maps.ts` | Draw the recoil path during the wind-up, light the pylon in it, move three pylons in to about 300px |
+| J4 Place, 7.6 | **The pylon ram looks like luck.** Nothing shows where the recoil goes, and from mid-arena one shot reaches no pylon | `pylonCrash`, pylons in `src/sim/maps.ts` | Draw the recoil path during the wind-up, light the pylon in it, move three pylons in to about 300px |
 | J4 Place | **It stands still for about two thirds of the fight**, and its walk is slow | `prowl` | Only worth it after the ram is a plan |
 | J3 Readability, 7.7 | **Phase 2 barely shows**, and the dark red body sinks into the dark floor at play zoom | `drawTornMount` | Hang the gun visibly off its axis, brighten the rim of the hull |
-| J1 Question, 7.9 | **A broken battery switches the question off.** The intake stays open for 20s, a third of a Normal fight | `rearShutter.jamPartId` | Jam it for about 6s, then let it close 1s later after each gun move |
+| J1 Question, 7.9 | **A broken battery switches the question off.** The intake stays open for 20s, a third of a Normal fight | `shutter.jamPartId` | Jam it for about 6s, then let it close 1s later after each gun move |
 | M3 Movement | **Parrying from one spot still wins** about one Normal fight in four, for a bot with perfect timing | `parked` in `sim:balance` | An attack that punishes standing in front, not more damage |
 
 **Order:** the recoil path first (small, helps three lines), then the opening of phase 2, then the battery.

@@ -249,7 +249,9 @@ function checkStringTiers(): void {
     const picked = new Set<string>();
     for (let i = 0; i < 300; i++) picked.add(pickString(sim, 100)?.string.id ?? "");
     for (const string of spec.strings) {
-      const isExpected = isInTier(spec.moves.find((m) => m.id === string.beats[0].moveId)!, difficulty);
+      const opener = spec.moves.find((m) => m.id === string.beats[0].moveId)!;
+      // An opener that answers hunters who stay too close is never picked at random, on any tier
+      const isExpected = isInTier(opener, difficulty) && !opener.whenCrowded;
       assert(picked.has(string.id) === isExpected, `${label}: ${string.id} ${isExpected ? "is never picked" : "belongs to a harder tier"}`);
     }
   });
@@ -299,24 +301,32 @@ function checkStringEndings(): void {
     const moves = string.beats.map((b) => spec.moves.find((m) => m.id === b.moveId)!);
     for (const goesBehind of [false, true]) {
       const sim = createFight(72, bossId, difficulty, form);
+      // Nothing to bite but the hunter
+      for (const toy of sim.arenaToys) toy.y += 3000;
       sim.step(makeInput());
       const boss = sim.getBoss()!;
       const p = sim.getPlayer();
       startBossMove(sim, moves[0], null, { string, index: 0 });
       let beat = 0;
       let flank = 0;
+      let isWindowOpen = false;
       const riposteBeats = new Set<number>();
       for (let t = 0; t < 700 && sim.getBossState()!.stage !== "IDLE"; t++) {
         const bs = sim.getBossState()!;
         beat = sim.bossBeat?.index ?? beat;
         if (goesBehind && bs.stage !== "TELL") flank = Math.PI;
-        p.x = boss.x + Math.cos(boss.angle + flank) * 150;
-        p.y = boss.y + Math.sin(boss.angle + flank) * 150;
+        // A charge has to be able to arrive, so the hunter is not carried along ahead of it
+        const isCharged = moves[beat].isChargeDash && bs.stage === "ACTIVE" && !goesBehind;
+        if (!isCharged) {
+          p.x = boss.x + Math.cos(boss.angle + flank) * 150;
+          p.y = boss.y + Math.sin(boss.angle + flank) * 150;
+        }
         p.vx = p.vy = 0;
         p.hp = p.maxHp;
         if (!moves[beat].parryable) p.iframeTicks = 5;
-        const guards = moves[beat].parryable && bs.stage === "TELL" && bs.stageTicksRemaining <= 5;
-        sim.step(makeInput({ aimWorldX: boss.x, aimWorldY: boss.y, hasAimTarget: true, altFire: guards }));
+        const guards = moves[beat].isChargeDash ? isWindowOpen : moves[beat].parryable && bs.stage === "TELL" && bs.stageTicksRemaining <= 5;
+        const snap = sim.step(makeInput({ aimWorldX: boss.x, aimWorldY: boss.y, hasAimTarget: true, altFire: guards }));
+        isWindowOpen = snap.telegraphs.some((tg) => tg.parryWindowOpen);
         if (p.riposteTicks > 0) riposteBeats.add(beat);
       }
       if (goesBehind) assert(beat === 0, `${string.id}: getting behind the boss must end the string, it went on to beat ${beat + 1}`);

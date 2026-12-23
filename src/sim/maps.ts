@@ -26,7 +26,7 @@ export interface ArenaMapSpec {
   currents: ReadonlyArray<ArenaCurrentLane>;
   rimHazards?: ReadonlyArray<ArenaRimHazardSpec>;
   /** Its own floor, rim and rocks in `src/render/arenaStage.ts`. Without one it is open water. */
-  scenery?: "MOLTING_DEN" | "CALDERA";
+  scenery?: "MOLTING_DEN" | "CALDERA" | "RIFT";
 }
 
 export const ARENA_MAPS: Record<ArenaMapId, ArenaMapSpec> = {
@@ -128,13 +128,14 @@ export const ARENA_MAPS: Record<ArenaMapId, ArenaMapSpec> = {
     id: "ANGLER_RIFT",
     bossId: "ABYSSAL_ANGLER",
     name: "Voltaic Rift",
-    tagline: "Hadal indigo fissure lined with conducting pylons that arc electricity across the basin.",
+    tagline: "The bottom of the trench, lit by six lamp posts from the wreck above. The Angler bites whatever is in its way first.",
+    scenery: "RIFT",
     accentColor: "#818cf8",
     arenaRadius: 940,
     currentStartRadius: 840,
     palette: {
-      bgCenter: "#111630",
-      bgEdge: "#070916",
+      bgCenter: "#1b2147",
+      bgEdge: "#0f1330",
       outerVoid: "#04050c",
       gridColor: "rgba(129, 140, 248, 0.08)",
       rimStroke: "rgba(129, 140, 248, 0.44)",
@@ -144,10 +145,13 @@ export const ARENA_MAPS: Record<ArenaMapId, ArenaMapSpec> = {
     },
     rocks: [],
     pylons: [
-      { x: 0, y: -360, radius: SIM_CONFIG.anchorPylonRadius },
-      { x: 360, y: 0, radius: SIM_CONFIG.anchorPylonRadius },
-      { x: 0, y: 360, radius: SIM_CONFIG.anchorPylonRadius },
-      { x: -360, y: 0, radius: SIM_CONFIG.anchorPylonRadius },
+      // Three lamp posts close to the middle and three further out, so that one is always worth reaching
+      { x: 0, y: -300, radius: SIM_CONFIG.anchorPylonRadius },
+      { x: 260, y: 150, radius: SIM_CONFIG.anchorPylonRadius },
+      { x: -260, y: 150, radius: SIM_CONFIG.anchorPylonRadius },
+      { x: 0, y: 580, radius: SIM_CONFIG.anchorPylonRadius },
+      { x: 502, y: -290, radius: SIM_CONFIG.anchorPylonRadius },
+      { x: -502, y: -290, radius: SIM_CONFIG.anchorPylonRadius },
     ],
     currents: [],
   },
