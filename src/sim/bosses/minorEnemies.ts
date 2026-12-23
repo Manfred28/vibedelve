@@ -10,7 +10,7 @@ function anglerMove(id: string, changes: Partial<BossMoveSpec>): BossMoveSpec {
 
 /**
  * Escorts run on the same telegraphed moves as bosses, one move each. Roles and numbers: docs/ENEMIES.md.
- * Normal winds up 1.1x as long as `tellTicks`.
+ * Normal winds up 1.25x as long as `tellTicks`.
  */
 export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
   REEF_SCUTTLER: {

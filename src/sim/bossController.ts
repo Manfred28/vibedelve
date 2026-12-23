@@ -23,7 +23,7 @@ import { aimLaneLength, fellPylons, getLane, reelToHookedPylon, stepBait, stepCh
 import { closeFortressVents, startFortress } from "./bossFortress.ts";
 import { getGuardBrokenFrac } from "./bossGuard.ts";
 import { getCastShell, noteBossMoveLanded, stepBossModifier } from "./bossModifiers.ts";
-import { getNearestHunter, getWholeBells, leaveRinging, stepHearing, stepListening, strikeBells, answerStaleSpot } from "./bossHearing.ts";
+import { getNearestHunter, getWholeBells, leaveRinging, stepHearing, noteEchoStrike, stepListening, strikeBells, answerStaleSpot } from "./bossHearing.ts";
 import {
   aimRopeCharge,
   aimWhip,
@@ -1392,6 +1392,7 @@ function stepBossTick(sim: ArenaSimulation): void {
       if (activeMove.encircles && endRing(sim, boss)) return;
       if (stepRopeCatch(sim, boss, activeMove)) return;
       strikeBells(sim, boss, activeMove);
+      if (bs.stageTicksRemaining === 1 && sim.bossMoveHitPlayerIds.size === 0) noteEchoStrike(sim, boss, activeMove);
       if (activeMove.catchesPylons && activeMove.isChargeDash && stepChargeCatch(sim, boss, activeMove)) {
         leaveTrench(sim, boss, activeMove);
         return;

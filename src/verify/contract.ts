@@ -1457,7 +1457,8 @@ runCheck("Invariant 19: Carapace Tyrant skitter, side-aware Tail Slam, Burrow hi
     let sawCrush = false;
     let sawThrow = false;
     let sawBreak = false;
-    for (let t = 0; t < 190; t++) {
+    const grabTicks = getTellTicks(BOSS_SPECS.CARAPACE_TYRANT.moves.find((m) => m.id === "carapace_crusher_grab")!, "NORMAL");
+    for (let t = 0; t < grabTicks + 130; t++) {
       const b = gSim.getBoss()!;
       const p = gSim.getPlayer();
       const awayX = p.x - b.x;

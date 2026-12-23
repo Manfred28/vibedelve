@@ -65,7 +65,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   phase2HpFrac: 0.55,
   targetDurationSec: { NORMAL: 75, HARD: 135, NIGHTMARE: 135 },
   // Its short Normal fight could otherwise be won by parrying from one spot
-  difficultyDamageMult: { NORMAL: 1.4 },
+  difficultyDamageMult: { NORMAL: 1.15 },
   coopHpMultByDifficulty: {
     NORMAL: 2.3,
     HARD: 2.1,
@@ -128,7 +128,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
       parryable: false,
       rangeBand: "CLOSE",
       weight: 0.8,
-      cooldownTicks: 420,
+      cooldownTicks: 540,
       tellTicks: 44,          // 733ms
       hardTellTicks: 44,      // 733ms
       nightmareTellTicks: 40, // 667ms
@@ -272,7 +272,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
     { id: "shot_shot", name: "Shot, Shot", withinPx: 900, beats: [{ ...SHOT, pauseTicks: 34 }, SHOT] },
   ],
   stringShare: 0.8,
-  markerTicks: { NORMAL: 40, HARD: 36, NIGHTMARE: 32 },
+  markerTicks: { NORMAL: 48, HARD: 36, NIGHTMARE: 32 },
   intendedCounters: {
     HARD: ["RECOIL_SPITTER", "CRUSHER_MAUL", "PIERCING_LUNGE", "GRAPPLE", "THORN_BUCKLER"],
     NIGHTMARE: ["RECOIL_SPITTER", "CRUSHER_MAUL", "PIERCING_LUNGE", "GRAPPLE", "THORN_BUCKLER"],
@@ -292,6 +292,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
     // "The caldera wakes"
     HARD: {
       moveChanges: {
+        siphon_blister_pop: { cooldownTicks: 420 },
         siphon_pylon_relocate: { whenCrowded: { radiusPx: 260, ticks: 780 } },
         siphon_suppressing_volley: { volley: HARD_VOLLEY },
         siphon_siege_barrage: { pools: { kind: "THERMAL", ticks: 360, armTicks: 40, radiusFrac: 0.6 } },

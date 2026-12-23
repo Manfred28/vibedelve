@@ -6,7 +6,7 @@ const DEG = Math.PI / 180;
 const SNAP: BossBeatSpec = { moveId: "cantor_snap", pauseTicks: 20 };
 const QUICK_SNAP: BossBeatSpec = {
   moveId: "cantor_snap",
-  tellTicks: { NORMAL: 30, HARD: 27, NIGHTMARE: 24 },
+  tellTicks: { NORMAL: 36, HARD: 27, NIGHTMARE: 24 },
   pauseTicks: 26,
 };
 /** Bone in front, whatever is parried. What a parry earns here is deafness: the riposte belongs behind it. */
@@ -67,7 +67,7 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
   idlePauseTicks: 40,
   phase2HpFrac: 0.5,
   // Whoever misreads the mark pays for it, even in a short fight
-  difficultyDamageMult: { NORMAL: 1.45, HARD: 1.5, NIGHTMARE: 1.5 },
+  difficultyDamageMult: { NORMAL: 1.25, HARD: 1.5, NIGHTMARE: 1.5 },
   targetDurationSec: { NORMAL: 75, HARD: 135, NIGHTMARE: 140 },
   coopHpMultByDifficulty: { NORMAL: 2.2, HARD: 2.1, NIGHTMARE: 2.2 },
   hearing: HEARING,
@@ -106,7 +106,7 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
       sideRequirement: "FRONT",
       weight: 1.2,
       cooldownTicks: 260,
-      tellTicks: 40,          // 733ms on Normal
+      tellTicks: 40,          // 833ms on Normal
       hardTellTicks: 40,      // 667ms
       nightmareTellTicks: 34, // 567ms
       activeTicks: 8,
@@ -129,7 +129,7 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
       sideRequirement: "FRONT",
       weight: 1,
       cooldownTicks: 260,
-      tellTicks: 84,          // 1533ms on Normal
+      tellTicks: 84,          // 1750ms on Normal
       hardTellTicks: 80,      // 1333ms
       nightmareTellTicks: 75, // 1250ms
       activeTicks: 10,
@@ -152,7 +152,7 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
       sideRequirement: "FRONT",
       weight: 1.4,
       cooldownTicks: 200,
-      tellTicks: 54,          // 983ms on Normal
+      tellTicks: 54,          // 1133ms on Normal
       hardTellTicks: 50,      // 833ms
       nightmareTellTicks: 44, // 733ms
       activeTicks: 10,
@@ -174,7 +174,7 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
       weight: 0,
       stringOnly: true, // It is how it looks for someone, so it always leads into a strike
       cooldownTicks: 300,
-      tellTicks: 62,          // 1133ms on Normal
+      tellTicks: 62,          // 1300ms on Normal
       hardTellTicks: 58,      // 967ms
       nightmareTellTicks: 50, // 833ms
       activeTicks: 88,        // Crosses the whole arena at about 17px a tick
@@ -197,7 +197,7 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
       rangeBand: "FAR",
       weight: 1,
       cooldownTicks: 480,
-      tellTicks: 76,          // 1400ms on Normal
+      tellTicks: 76,          // 1583ms on Normal
       hardTellTicks: 75,      // 1250ms
       nightmareTellTicks: 75, // 1250ms
       activeTicks: 10,
@@ -238,7 +238,7 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
   ],
   strings: STRINGS,
   stringShare: 0.85,
-  markerTicks: { NORMAL: 40, HARD: 36, NIGHTMARE: 32 },
+  markerTicks: { NORMAL: 48, HARD: 36, NIGHTMARE: 32 },
   intendedCounters: {
     HARD: ["VOLATILE_BLISTER", "PIERCING_LUNGE", "INK_CLOAK", "CRUSHER_MAUL"],
     NIGHTMARE: ["VOLATILE_BLISTER", "PIERCING_LUNGE", "INK_CLOAK", "CRUSHER_MAUL"],

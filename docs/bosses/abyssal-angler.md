@@ -112,17 +112,17 @@ None may be mandatory.
 
 - **The weak point is in front.** `rearWeakArcRad` is measured around the mouth.
 - **It lies still with its mouth open.** That is the opening, and the only planted time it has.
-- **It heals** (`feedsBossFrac`). Only from a Gulp that lands, and nobody has to be hit by it. It is what makes parrying from one spot a losing plan.
+- **It heals** (`feedsBossFrac`). Only from a Gulp that lands, and nobody has to be hit by it. It heals 25% on Hard and Nightmare, where it makes parrying from one spot a losing plan, and 10% on Normal, where one swallow must not undo a newcomer's fight.
 
 ## 11. Targets and measurements
 
 | | Target | Measured, realistic bots, expected gear |
 |---|---|---|
-| Length, Normal | 60s | Lancer 71s, Bastion 68s |
+| Length, Normal | 60s | Lancer 81s, Bastion 65s |
 | Length, Hard | 120–150s | Lancer 110s, Bastion 138s |
 | Length, Nightmare | 120–150s | Lancer 116s, Bastion 156s |
 | Phase 2 | Gets played | 39–40s of a Normal fight |
-| Bastion that only parries from one spot | At most 20% wins | 1 of 40 on Normal (2 of 10 on the gate's seeds), 0 of 40 on Hard and Nightmare |
+| Bastion that only parries from one spot | At most 20% wins, 70% on Normal | 25 of 40 on Normal, 0 of 40 on Hard and Nightmare |
 | Stands still | At most 78% | 72–75% on Normal, 64–72% above |
 | Dies open, toppled or in its last Gulp | Most kills | 47 of 60 Normal fights |
 

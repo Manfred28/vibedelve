@@ -23,6 +23,9 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-23 | Classes | "Switching class is switching character". Nothing is shared, and stats "can differ wildly" |
 | 2026-12-23 | Farming | Skill may get you through undergeared, but slower, "to the points that farming more is likely desirable" |
 | 2026-12-23 | Harder tiers | "can last SOMEWHAT longer, but maybe 2 mins is too long" |
+| 2026-12-23 | Normal bosses, played from Crab to Angler | "slightly too punishing. This is the first time players see these bosses, so charge time can be more generous". The parked-Bastion limit "can be eased on normal, most players won't do perfect parries anyway" |
+| 2026-12-23 | Gyre Wyrm, played on Lancer | "I dont hate the wyrm, but killing it feels incredibly tedious". Topples should pay more, because it "only has 2 small parts that can be attacked that are constantly moving" |
+| 2026-12-23 | Hollow Cantor | It "doesn't really get it across" that it attacks where you were. "Players tend to move anyway". "The bells are cool tho" |
 | 2026-12-23 | Co-op | It should not "feel limiting": two players who start together progress together |
 | 2026-12-23 | Organ upgrades | Three forms (A) "is fine, but there should be an upgrade available on normal", and the first boss kill should pay for upgrading the starting weapon: "a smaller but visible boost" |
 | 2026-12-23 | Difficulty | "we can ease the game difficulty a bit, particularly if its a result of upgrades". So an upgrade that shortens a fight is not taken back by a stronger boss |
@@ -71,7 +74,8 @@ Exceptions of a single boss are under "Deviations" in its file. Here are those t
 
 | Rule | Where | What we gain | Go back if |
 |---|---|---|---|
-| Harder tiers hit at least as hard (expected, not written down) | Crab, Siphon, Angler and Wyrm hit harder on Normal than on Hard | Short fights that still punish standing still | New players find the crab unfair |
+| Harder tiers hit at least as hard (expected, not written down) | Crab, Siphon, Angler and Wyrm still hit a little harder on Normal than on Hard (×1.15 to ×1.35, was ×1.4 to ×1.75) | Short fights in which mistakes still count | Normal still feels too punishing |
+| Parrying from one spot must not win | Every boss on Normal: a perfect-parry bot may win up to 70% there | Slower wind-ups and softer hits for a first meeting | People, not bots, win Normal by standing still |
 | Save migrations | Saves older than version 11 start over, agreed by the designer | Separate hunters without converting ten old formats | Never again: from version 11 on, saves are migrated |
 | Materials need a kill | Elites and glimmers pay at once | A reason to stop on the way | — |
 

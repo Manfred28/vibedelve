@@ -5,7 +5,7 @@ At most five. Look for these when you play anyway; nothing waits for it. Answer 
 | Where | Look out for | If yes | If no |
 |---|---|---|---|
 | **Bastion, any boss** | Is it fun now, with the Pincer Gauntlet? What do you do between two parries? | `bastion-feel` leaves the backlog | It becomes the next fix |
-| **Crab, Normal, starting gear** | Does a hit feel fair? Hammer Drop costs more here than on Hard | Leave it | Less damage, another answer to standing still |
+| **Any boss on Normal** | Is there time to read a wind-up now, and does a hit feel fair? Or does it drag? | Leave it | Too hard: less damage on that boss. Dragging: shorter wind-ups, keep the damage |
 | **Crab, second kill or later** | Do Rage, Boulder, Submerged and Cast Off make you want another hunt? | Modifiers for the other bosses | Rethink how repeats differ first |
 | **Lancer with Razor Fins, Siphon** | Does cutting it by swimming past feel fair and good? | Leave it | Rework how a cut lands |
-| **Gyre Wyrm, Normal** | Can you see where its body is, and is there time to cross it? | Rate it | More warning before the loop closes |
+| **Cantor and Wyrm, Normal** | Cantor: is it clear now that it strikes where it last heard you? Wyrm: do knots and topples pay enough, and how is it with Bastion? | Rate both. The Wyrm's higher multiplier also goes to Hard and Nightmare | Cantor: change the rule itself. Wyrm: larger or slower parts |

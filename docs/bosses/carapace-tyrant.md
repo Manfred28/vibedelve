@@ -100,7 +100,7 @@ Not built: shells that break in a crash and open the guard. Decide after a playt
   - The riposte and the guard opening come after the last beat only.
   - Getting behind the crab ends the string. A broken claw drops its beats.
   - The same string never comes twice in a row. When only one fits, single moves come more often.
-- **Pose first, floor second.** The floor marker shows for the last 36 / 33 / 30 ticks. Claw poses are complete by 45% of the wind-up. Shell Quake and Shell Fortress mark the floor from the start.
+- **Pose first, floor second.** The floor marker shows for the last 44 / 33 / 30 ticks. Claw poses are complete by 45% of the wind-up. Shell Quake and Shell Fortress mark the floor from the start.
 - **Hammer Drop** is the slow end of the tempo. The claw goes up, is held, and drops. It follows its target for the first 60% of the wind-up. It is the hardest hit of the base kit, and then the claw is stuck for 84 ticks.
 - **Shell Quake** travels at about 500 px/s in a narrow band. It must let a Bastion that swims straight away step through it, because that is what players do first. A faster, wider wave ran along with them for longer than the step protects.
 - **Crusher Grab** is the attack in front that a parry does not answer. It keeps a Bastion's feet moving.
@@ -111,9 +111,9 @@ Not built: shells that break in a crash and open the guard. Decide after a playt
 
 ### Timings
 
-Ticks are 1/60s. Normal runs 10% longer than written, except for quick beats. Between two beats of a string a pause of 14–24 ticks replaces the recovery.
+Ticks are 1/60s. Normal runs 25% longer than written, except for quick beats. Between two beats of a string a pause of 14–24 ticks replaces the recovery.
 
-Damage is a share of the class's health before Essence, so Vitality always buys extra hits. The table shows Hard and Nightmare; Normal costs 1.5 times as much.
+Damage is a share of the class's health before Essence, so Vitality always buys extra hits. The table shows Hard and Nightmare; Normal costs 1.3 times as much.
 
 | Move | Tell N / H / NM | Active | Recovery | Damage |
 |---|---|---|---|---|
@@ -125,7 +125,7 @@ Damage is a share of the class's health before Essence, so Vitality always buys 
 | Shell Quake | 62 / 54 / 44 | 44 | 54 | 28% |
 | Shell-Snap (Hard) | 36 / 32 (H / NM) | 12 | 50 | 20% |
 | Rubble Spit (Hard) | 44 / 36 (H / NM) | 10 | 54 | 17% |
-| Pincer Jab | 36 / 36 / 27, or 27 as a quick beat | 8 | 48 | 10% |
+| Pincer Jab | 36 / 36 / 27, or 33 / 27 / 27 as a quick beat | 8 | 48 | 10% |
 | Shell Fortress (Nightmare) | 360 | 12 | 60 | 60% |
 
 ## 7. Tier remix
@@ -185,7 +185,7 @@ Realistic bot, solo, wins and average boss phase on tuning / holdout seeds:
 - **Other gear.** Entry gear wins 10 of 10 with both classes on Hard. On Nightmare, over 45 seeds, it wins 27 (Lancer) and 31 (Bastion). Overgeared fights last 80–86s.
 - **Shell Fortress.** All six gated loadouts win Nightmare 9 or 10 of 10.
 - **Standing still.** The crab is motionless for 70–79% of the fight, mostly wind-ups and recoveries. The aim was 60%.
-- **Parked Bastion.** Perfect parries from one spot win at most 8 of 40. On Normal that needs 10% more health and its damage at ×1.5 (`difficultyDamageMult`), so Hammer Drop costs 63% there.
+- **Parked Bastion.** Perfect parries from one spot win at most 8 of 40 on Hard and Nightmare. On Normal they win 14 of 40, and up to 18 with a modifier. That is allowed there: the damage it took to stop them (×1.5) was too hard on new players. Now ×1.3, so Hammer Drop costs 55%.
 - **Class gap.** On Hard, Lancer takes 1.4 to 1.5 times as long as Bastion, near the edge of the limit.
 
 ## 11. Modifiers

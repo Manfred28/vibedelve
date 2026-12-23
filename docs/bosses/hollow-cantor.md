@@ -24,6 +24,13 @@ From the ledger in `ORGANS.md`. The Normal Cantor opens after the Normal Angler,
 
 A pale figure on the floor shows where it last heard something. Every attack goes to the mark, not to you.
 
+What shows the rule, because whoever keeps hitting always stands on the mark and never sees it:
+
+- **"HEARD"** where a sound moves the mark by 100px or more after a short silence.
+- **A thread of ripples** runs from the figure to its ears, if there is room between them.
+- **The ring around the figure** runs out with the trail. Any sound fills it, and empty means it stops to listen.
+- **"ONLY AN ECHO"** where an attack lands and no hunter is within 110px (`noteEchoStrike`).
+
 | Loud | Where it is heard |
 |---|---|
 | A hit on it, a parry, an ability, being hit | Where you are |
@@ -90,7 +97,7 @@ The fans at the back of its head cover its ear pits. They have three looks and t
 | Boom | 76 / 75 / 75 | 10 | 90 | 45% |
 | Requiem | 240 (NM) | 14 | 60 | 55% |
 
-Ticks as written; Normal wind-ups run 1.1× longer. Damage is multiplied by 1.45 on Normal and 1.5 above.
+Ticks as written; Normal wind-ups run 1.25× longer. Damage is multiplied by 1.25 on Normal and 1.5 above.
 
 - **Sounding** crosses the whole arena. Whoever it touches carries the mark for 4s, however quiet they are.
 - **An old spot is swept.** If the mark is within 130px of where one of its last three strings began, it answers with a Boom, or with a Sounding while the Boom is on cooldown. Neither can be parried. So two favorite spots are no better than one.
@@ -151,7 +158,7 @@ Expected gear, realistic bots, 10 fights per cell. All of these are gated.
 
 **Silence has to pay.** A Lancer bot that ignores hearing needs 82s, 145s and 128s, against 71s, 109s and 115s for the quiet one. `hearingChecks.ts` holds the boss to that on other seeds. The gap is smallest on Nightmare.
 
-**Parked Bastion with perfect parries** (report only): wins 24 of 40 on Normal, 1 of 40 on Hard, none on Nightmare.
+**Parked Bastion with perfect parries** (report only): wins 34 of 40 on Normal, 1 of 40 on Hard, none on Nightmare.
 
 ## 13. Weak points
 
@@ -162,6 +169,7 @@ From bots and from two blind reviewers. Judged lines are in [`RATINGS.md`](RATIN
 - **Snap and Sounding look alike halfway through the wind-up** (J3): both tuck the neck. Boom changes the drum more than the throat.
 - **An expert Lancer beats Normal in 21 to 23s.** The ears pay 3.6× there.
 - **Bastion takes up to 60% longer than Lancer** on Hard and Nightmare, and in entry gear it needs 247s on Hard, and wins 8 of 10.
+- **The rule was not clear** to the designer: "doesn't really get it across". The signs in section 4 came after that and are untested. If they are not enough, change the rule and not the signs: whoever hits and moves on all the time still never has to be quiet.
 - **Bells are optional** (J4). Bots seldom use them.
 - **Repeat hunts are the same.** No modifiers yet.
 

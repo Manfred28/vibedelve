@@ -27,10 +27,10 @@ Every scan checks whether these moved. "Signal" is what to look at.
 | **Upgrades nobody notices** | Can you tell two creatures apart by looks? Does the next fight feel different? | **Half open.** Four organs change their outline with every step, the other eleven only their size | `organ-art` |
 | **The way is something to swim past** | Reasons to fight an ordinary escort | **Open.** Only elites and glimmers pay | `escort-reward`, `escort-depth` |
 | **One class is less fun** | The designer's words; time and wins per class | **Open.** Bastion "feels not great to play". Its weapons were redone since, and nobody has said if that helped | `bastion-feel` |
-| **Standing still wins** | Parked Bastion in `sim:balance` | **Held** on most bosses, still weak on Normal Siphon and Cantor | Weak points in the boss files |
+| **Standing still wins** | Parked Bastion in `sim:balance` | **Held** on Hard and Nightmare. Allowed on Normal on purpose, for a bot with perfect parries | Weak points in the boss files |
 | **A farming wall** | Kills needed for the next upgrade that matters | A step is one or two kills away: Grown one, a form about two (calculated from drops, not played) | Prices in `ECONOMY_CONFIG.stepCosts` |
 | **Bland or samey** | G2 scores; two bosses with the same question | **Held.** Five bosses, five questions | One wild option in every workshop |
-| **Scores drift away from fun** | Features no person has played | **Watch.** Four of five bosses are unplayed in their current form | [`PLAYLIST.md`](PLAYLIST.md) |
+| **Scores drift away from fun** | Features no person has played | **Watch.** All five were played on Normal, but not since they changed after it | [`PLAYLIST.md`](PLAYLIST.md) |
 
 ## Cadence map
 

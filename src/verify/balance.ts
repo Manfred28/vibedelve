@@ -15,11 +15,15 @@ import { isPoolWorker, runJobs, serveJobs } from "./pool.ts";
 const TUNING_SEEDS = [9501, 9517, 9533, 9551, 9577, 9593, 9611, 9629, 9647, 9661];
 /** Never tune against these. If you do, replace them with fresh seeds. */
 const HOLDOUT_SEEDS = [81013, 81197, 81373, 81551, 81727, 81919, 82103, 82279, 82469, 82657];
-/** A parked Bastion wins some fights by luck, so ten seeds cannot tell 10% from 30%. */
-const PARKED_SEEDS = [...TUNING_SEEDS, ...Array.from({ length: 30 }, (_, i) => 9679 + i * 18)];
+/** Where ten seeds decide by luck: they cannot tell 10% from 30% wins of a parked Bastion. */
+const MANY_SEEDS = [...TUNING_SEEDS, ...Array.from({ length: 30 }, (_, i) => 9679 + i * 18)];
 /** For limits that ten seeds cannot judge: 80% of wins from 60%, or a move's share of the picks to 10 points. */
 const TWENTY_SEEDS = [...TUNING_SEEDS, ...Array.from({ length: 10 }, (_, i) => 9679 + i * 18)];
-const MAX_PARKED_WIN_SHARE = 0.2;
+/**
+ * Largest share of fights a parked Bastion with perfect parries may win. Loose on Normal: this is where players
+ * meet a boss for the first time, and hardly anyone parries like that. Harder damage to stop it hurts everyone else.
+ */
+const MAX_PARKED_WIN_SHARE: Record<BossDifficulty, number> = { NORMAL: 0.7, HARD: 0.2, NIGHTMARE: 0.2 };
 const REALISTIC_DELAY_TICKS = 15; // 250ms
 
 const CLASSES = ["LANCER", "BASTION"] as const;
@@ -62,8 +66,10 @@ const TUNED_TIERS: ReadonlyArray<{
   gear: GearLevel;
   /** Set when a boss has been rebuilt to keep moving. The others are measured only. */
   maxStillShare?: number;
+  /** It attacks so rarely that ten fights hold too few picks to measure a share. */
+  picksRarely?: boolean;
 }> = [
-  { bossId: "CARAPACE_TYRANT", difficulty: "NORMAL", gear: "STARTER", maxStillShare: 0.78 },
+  { bossId: "CARAPACE_TYRANT", difficulty: "NORMAL", gear: "STARTER", maxStillShare: 0.8 }, // Its long wind-ups stand still
   { bossId: "CARAPACE_TYRANT", difficulty: "HARD", gear: "EXPECTED", maxStillShare: 0.78 },
   { bossId: "CARAPACE_TYRANT", difficulty: "NIGHTMARE", gear: "EXPECTED", maxStillShare: 0.8 },
   { bossId: "SIEGE_SIPHON", difficulty: "NORMAL", gear: "EXPECTED" },
@@ -72,7 +78,7 @@ const TUNED_TIERS: ReadonlyArray<{
   { bossId: "ABYSSAL_ANGLER", difficulty: "NORMAL", gear: "EXPECTED", maxStillShare: 0.78 },
   { bossId: "ABYSSAL_ANGLER", difficulty: "HARD", gear: "EXPECTED", maxStillShare: 0.78 },
   { bossId: "ABYSSAL_ANGLER", difficulty: "NIGHTMARE", gear: "EXPECTED", maxStillShare: 0.78 },
-  { bossId: "HOLLOW_CANTOR", difficulty: "NORMAL", gear: "EXPECTED" },
+  { bossId: "HOLLOW_CANTOR", difficulty: "NORMAL", gear: "EXPECTED", picksRarely: true },
   { bossId: "HOLLOW_CANTOR", difficulty: "HARD", gear: "EXPECTED" },
   { bossId: "HOLLOW_CANTOR", difficulty: "NIGHTMARE", gear: "EXPECTED" },
   { bossId: "GYRE_WYRM", difficulty: "NORMAL", gear: "EXPECTED", maxStillShare: 0.78 },
@@ -96,18 +102,18 @@ const FORTRESS_LOADOUTS: Record<(typeof CLASSES)[number], readonly Loadout[]> = 
 
 function buildCells(): Cell[] {
   const cells: Cell[] = [];
-  for (const { bossId, difficulty, gear, maxStillShare } of TUNED_TIERS) {
+  for (const { bossId, difficulty, gear, maxStillShare, picksRarely } of TUNED_TIERS) {
     const base = { bossId, difficulty, gear, maxSec: MAX_FIGHT_SEC[difficulty] };
     for (const [set, seeds] of [["tuning", TUNING_SEEDS], ["holdout", HOLDOUT_SEEDS]] as const) {
       for (const [bot, delay] of [["realistic", REALISTIC_DELAY_TICKS], ["expert", 0]] as const) {
-        const isLong = set === "tuning" && delay > 0;
+        const cellSeeds = set === "holdout" ? seeds : picksRarely ? MANY_SEEDS : delay > 0 ? TWENTY_SEEDS : seeds;
         for (const body of CLASSES) {
           cells.push({
             label: `${bossId} ${difficulty} ${body} ${bot} (${set})`,
             params: { ...base, mode: "SOLO", body, realisticDelayTicks: delay },
-            seeds: isLong ? TWENTY_SEEDS : seeds,
+            seeds: cellSeeds,
             // Holdout gets one win and 5 points of pick share as slack for ten-seed noise. Experts may finish early.
-            gate: { minWins: set === "holdout" ? 6 : isLong ? 14 : 7, bossSec: delay > 0 ? BOSS_SEC[difficulty] : undefined, maxPickShare: delay > 0 ? MAX_PICK_SHARE + (set === "holdout" ? 0.05 : 0) : undefined, maxStillShare: delay > 0 ? maxStillShare : undefined },
+            gate: { minWins: set === "holdout" ? 6 : cellSeeds.length * 0.7, bossSec: delay > 0 ? BOSS_SEC[difficulty] : undefined, maxPickShare: delay > 0 ? MAX_PICK_SHARE + (set === "holdout" ? 0.05 : 0) : undefined, maxStillShare: delay > 0 ? maxStillShare : undefined },
           });
         }
       }
@@ -126,8 +132,8 @@ function buildCells(): Cell[] {
     cells.push({
       label: `${bossId} ${difficulty} BASTION parked`,
       params: { bossId, difficulty, gear, mode: "SOLO", body: "BASTION", parked: true, maxSec: MAX_FIGHT_SEC[difficulty], realisticDelayTicks: REALISTIC_DELAY_TICKS },
-      seeds: PARKED_SEEDS,
-      gate: maxStillShare !== undefined ? { maxWins: PARKED_SEEDS.length * MAX_PARKED_WIN_SHARE, minBossHpLeft: 0.12 } : undefined,
+      seeds: MANY_SEEDS,
+      gate: maxStillShare !== undefined ? { maxWins: MANY_SEEDS.length * MAX_PARKED_WIN_SHARE[difficulty], minBossHpLeft: difficulty === "NORMAL" ? undefined : 0.12 } : undefined,
     });
   }
   // A boss that hears has to reward silence: whoever ignores its ears is compared with the realistic cells above
@@ -167,8 +173,8 @@ function buildCells(): Cell[] {
       cells.push({
         label: `${difficulty} +${mod.id} BASTION parked`,
         params: { ...base, body: "BASTION", parked: true, modifierId: mod.id },
-        seeds: PARKED_SEEDS,
-        gate: { maxWins: PARKED_SEEDS.length * MAX_PARKED_WIN_SHARE },
+        seeds: MANY_SEEDS,
+        gate: { maxWins: MANY_SEEDS.length * MAX_PARKED_WIN_SHARE[difficulty] },
       });
     }
   }

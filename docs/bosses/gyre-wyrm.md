@@ -1,6 +1,6 @@
 # Gyre Wyrm
 
-**Status:** built on every tier. Nobody has played it yet: numbers come from bots (section 14). Structure follows [`carapace-tyrant.md`](carapace-tyrant.md). The fifth and last boss of each tier: the next tier waits for it. It teaches the third skill row and Grapple.
+**Status:** built on every tier. Played once by the designer, on Lancer: not disliked, but "killing it feels incredibly tedious". Numbers come from bots (section 14). Structure follows [`carapace-tyrant.md`](carapace-tyrant.md). The fifth and last boss of each tier: the next tier waits for it. It teaches the third skill row and Grapple.
 
 > **It is a rope with teeth. Make it lunge into its own body and it ties itself in a knot. But the same body closes around you.**
 
@@ -35,8 +35,8 @@ The head swims, the body follows exactly the way the head went. 2000px long, 90p
 
 | What happened | Result |
 |---|---|
-| A Lunge or a thrown head hits its body, at least 400px behind the head | **Knot:** helpless for 4s (3.3s on Nightmare), all scales open, 2.2× |
-| The Ring closed and you got out | **Loose knot:** 1.5s, 2.2× |
+| A Lunge or a thrown head hits its body, at least 400px behind the head | **Knot:** helpless for 4s (3.3s on Nightmare), all scales open, 3× (2.2× on Hard and Nightmare) |
+| The Ring closed and you got out | **Loose knot:** 1.5s, the same |
 | The Ring closed and you are inside | Crushed, 38% |
 | Anything else | The body takes 0.18× everywhere |
 
@@ -52,7 +52,7 @@ There is no weak rear. The weak point is the knot.
 
 The Rattle is a real choice: it takes away an attack and part of your own tool.
 
-**Topple:** at 420, 2.2×.
+**Topple:** at 420, 3× on Normal and 2.2× above, like a knot.
 
 ## 6. Locomotion and arena
 
@@ -84,7 +84,7 @@ The Rattle is a real choice: it takes away an attack and part of your own tool.
 | Bristle | — / 66 / 60 | 12 | 48 | 22% |
 | Ouroboros, Nightmare | 600 | 12 | 60 | 55% |
 
-Ticks as written, Normal wind-ups run 1.1× longer. Damage is before the tier's factor: Normal 1.7×, Hard 1.3×, Nightmare 1.2×.
+Ticks as written, Normal wind-ups run 1.25× longer. Damage is before the tier's factor: Normal 1.35×, Hard 1.3×, Nightmare 1.2×.
 
 - **Ring:** it circles you at 640 px/s, which is a warning of about two seconds. If you leave the circle, it gives up. It goes on until it has been all the way around you, even if it touches itself earlier. The crush comes from every side, so Bastion's rear shell does not soften it. Once it has closed, the body turns dark red and draws in for 110 ticks. Bastion's step takes 90 to come back, so a step spent on the Lunge before is never the end.
 - **Tail Crack:** a whip that runs along one side of the body, from the Rattle to the head. It keeps hunters from living beside a flank.
@@ -174,15 +174,15 @@ Bots at Expected gear, 10 fights per cell on tuning and 10 on holdout seeds:
 
 | Tier | Lancer | Bastion | Wins of 10 |
 |---|---|---|---|
-| Normal | 68 / 87s | 65 / 73s | 8 to 10 |
+| Normal | 75 / 63s | 47 / 67s | 9 to 10 |
 | Hard | 119 / 137s | 160 / 154s | 9 to 10 |
 | Nightmare | 121 / 129s | 149 / 168s | 9 to 10 |
 
-Bots that react like a person tie about 2 knots a minute and do 70 to 80% of their damage in openings. They break the joint of Ouroboros in 13 of 16 tries. A Bastion that parries from one spot wins 4 of 40 on Normal and none above.
+Bots that react like a person tie about 2 knots a minute and do 70 to 80% of their damage in openings. They break the joint of Ouroboros in 13 of 16 tries. A Bastion that parries from one spot wins 10 of 40 on Normal and none above.
 
 **Weak points, worst first:**
 
-- **Nobody has played it.** Is half a second to cross a flank enough for a person? Can you see where the rest of the body is? The camera stands farther back than in other hunts for that reason.
+- **Bastion is unplayed,** and Hard and Nightmare still pay 2.2× in a knot. Is half a second to cross a flank enough for a person? Can you see where the rest of the body is? The camera stands farther back than in other hunts for that reason.
 - **Little danger for a Lancer who knows it.** The bot loses 28 to 88 of its health in a fight, Bastion ten times that on Normal.
 - **Can you follow two halves at once?** The back half drifts evenly so that you can, but only a person can say.
 - **Entry gear is hard on Bastion:** 5 of 10 wins on Hard, and 205s on Nightmare.
