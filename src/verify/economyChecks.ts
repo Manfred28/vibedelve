@@ -152,7 +152,7 @@ function checkRecipes(): void {
     assert(!getCraftRecipe(id, owned, "RANK") && !getCraftRecipe(id, owned, "LEVEL") && !getCraftRecipe(id, owned, "APEX"), `${id}: a finished organ has no upgrades`);
     assert(!getCraftRecipe(id, { rank: 2, ilvl: 1, isApex: false }, "APEX"), `${id}: Apex needs rank 3`);
   }
-  assert(pool.CARAPACE_TYRANT === 5 && pool.SIEGE_SIPHON === 5 && pool.ABYSSAL_ANGLER === 4 && pool.HOLLOW_CANTOR === 1, `Organs per boss: ${JSON.stringify(pool)}`);
+  assert(pool.CARAPACE_TYRANT === 5 && pool.SIEGE_SIPHON === 5 && pool.ABYSSAL_ANGLER === 3 && pool.HOLLOW_CANTOR === 1 && pool.GYRE_WYRM === 1, `Organs per boss: ${JSON.stringify(pool)}`);
 
   // Counters a boss file relies on must be craftable from earlier hunts
   const hunts = [
@@ -352,12 +352,23 @@ function checkMigration(): void {
     assert(unspent === 70 && invested.coreHp === 120 && invested.thrust === 30 && invested.damage === 0, `${body} must keep the shared v6 Essence`);
   }
 
+  // v8: the Siphon's skill row is now the Wyrm's
+  const v8Row = { SIEGE_SIPHON: { nodeId: "hunters_line", mods: ["A"] }, ABYSSAL_ANGLER: { nodeId: "last_breath", mods: [] } };
+  const loadV8 = (...clears: string[]) =>
+    migratePlayerProfile({ ...createDefaultProfile(), schemaVersion: 8, clearsByBody: { LANCER: clears, BASTION: [] }, skills: { LANCER: v8Row, BASTION: {} } });
+  const v8Clears = ["SIEGE_SIPHON:NORMAL", "SIEGE_SIPHON:HARD", "ABYSSAL_ANGLER:NORMAL"];
+  assert(getActiveSkills(loadV8(...v8Clears), "LANCER").join() === "last_breath", "The moved row stays shut until the Wyrm is beaten");
+  assert(getActiveSkills(loadV8(...v8Clears, "GYRE_WYRM:NORMAL"), "LANCER").join() === "last_breath,hunters_line", "Whoever has beaten the Wyrm keeps the pick");
+
+  const today: PlayerProfile = JSON.parse(JSON.stringify(getGearProfile("LANCER", "ABYSSAL_ANGLER", "HARD", "EXPECTED")));
+  const { GYRE_WYRM: movedRow, ...otherRows } = today.skills.LANCER;
   const fromV4 = migratePlayerProfile({
-    ...JSON.parse(JSON.stringify(getGearProfile("LANCER", "ABYSSAL_ANGLER", "HARD", "EXPECTED"))),
+    ...today,
+    skills: { ...today.skills, LANCER: { ...otherRows, SIEGE_SIPHON: movedRow } },
     schemaVersion: 4,
     clearsByBody: undefined,
   });
-  assert(fromV4.clearsByBody.BASTION.length === 5 && fromV4.clearsByBody.LANCER.length === 5, "Shared v4 clears must count for both classes");
+  assert(fromV4.clearsByBody.BASTION.length === 6 && fromV4.clearsByBody.LANCER.length === 6, "Shared v4 clears must count for both classes");
   assert(Object.keys(fromV4.skills.LANCER).length === 3, "v4 skill picks must survive");
 
   // v7: weapons were shared. The Gauntlet copies the Spike, and each class keeps only its own weapons

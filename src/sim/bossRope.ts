@@ -5,16 +5,20 @@
 import { SIM_CONFIG } from "../config.ts";
 import { stunBoss } from "./bossBait.ts";
 import type { ArenaSimulation } from "./engine.ts";
+import { getCurrentBossSpec } from "./bosses/tiers.ts";
+import type { Whirlpool } from "./maps.ts";
 import { stepBossKinematicTranslate, wrapAngleRad } from "./physics.ts";
-import { findCrossing, findNearestOnLine, getPointOnLine, isInsideLoop, offsetLine } from "./ropeLine.ts";
-import type { BossMoveSpec, BossRopeSpec, BossRopeState, BossTelegraph, CreatureEntity } from "./types.ts";
+import { findCrossing, findNearestOnLine, getPointOnLine, isGap, isInsideLoop, offsetLine, splitAtGaps } from "./ropeLine.ts";
+import type { BossCoilSpec, BossMoveSpec, BossRopeSpec, BossRopeState, BossSpec, BossRuntimeState, BossTelegraph, CreatureEntity } from "./types.ts";
 
 /** One point of the body every so many px. */
 export const ROPE_STEP_PX = 40;
 /** The body behind a shrinking loop gives way over this many points. */
-const LOOP_GIVE_POINTS = 8;
+const LOOP_GIVE_POINTS = 14;
 /** The head turns toward its own flank once it has circled this far, to close the loop. */
 const CLOSE_IN_SWEEP_RAD = 4.4;
+/** Once it has circled this far without a loop around its target, there will be none. */
+const MAX_SWEEP_RAD = 7;
 
 type Point = { x: number; y: number };
 type RopeRun = NonNullable<BossMoveSpec["runsAlongRope"]>;
@@ -39,8 +43,11 @@ export function createRope(sim: ArenaSimulation, spec: BossRopeSpec, head: Creat
     crossing: null,
     knotAt: null,
     ring: null,
+    seamAt: 0,
     whipSide: 1,
   };
+  sim.ropeStump = null;
+  sim.hasRopeMended = false;
   layBody(sim, rope, head, spec.lengthPx);
   return rope;
 }
@@ -50,22 +57,37 @@ function getRopeLength(sim: ArenaSimulation, spec: BossRopeSpec): number {
   return spec.lengthPx - lost.reduce((a, b) => a + b, 0);
 }
 
-/** Leaves a point behind the head every step, and cuts the body to its length, with a tail that slides rather than jumps. */
-function layBody(sim: ArenaSimulation, rope: BossRopeState, head: Point, lengthPx: number): void {
-  const trail = sim.ropeTrail;
+/** Leaves a point behind whatever swims in front, every step. Returns how far it has come since the last one. */
+function leaveTrail(trail: number[], head: Point): number {
   let gap = Math.hypot(head.x - trail[0], head.y - trail[1]);
   while (gap >= ROPE_STEP_PX) {
     const k = ROPE_STEP_PX / gap;
     trail.unshift(trail[0] + (head.x - trail[0]) * k, trail[1] + (head.y - trail[1]) * k);
     gap -= ROPE_STEP_PX;
   }
+  return gap;
+}
+
+/** `count` points along a trail, with an end that slides rather than jumps. */
+function layAlong(trail: number[], head: Point, count: number): number[] {
+  const gap = leaveTrail(trail, head);
+  const points = [head.x, head.y, ...trail.slice(0, count * 2)];
+  const end = getPointOnLine(trail, count - gap / ROPE_STEP_PX);
+  points[points.length - 2] = end.x;
+  points[points.length - 1] = end.y;
+  return points;
+}
+
+/** The body behind the head, and once it has torn, the back half behind its own front end. */
+function layBody(sim: ArenaSimulation, rope: BossRopeState, head: Point, lengthPx: number): void {
   const count = Math.round(lengthPx / ROPE_STEP_PX);
-  const full = Math.round(sim.getActiveBossSpec().rope!.lengthPx / ROPE_STEP_PX);
-  trail.length = Math.min(trail.length, (full + 3) * 2);
-  rope.points = [head.x, head.y, ...trail.slice(0, count * 2)];
-  const tail = getPointOnLine(trail, count - gap / ROPE_STEP_PX);
-  rope.points[rope.points.length - 2] = tail.x;
-  rope.points[rope.points.length - 1] = tail.y;
+  const full = Math.round(sim.getActiveBossSpec().rope!.lengthPx / ROPE_STEP_PX) + 3;
+  const stump = sim.ropeStump;
+  rope.points = layAlong(sim.ropeTrail, head, stump ? rope.seamAt - 1 : count);
+  sim.ropeTrail.length = Math.min(sim.ropeTrail.length, full * 2);
+  if (!stump) return;
+  rope.points.push(...layAlong(stump.trail, stump, count - rope.seamAt));
+  stump.trail.length = Math.min(stump.trail.length, (full - rope.seamAt) * 2);
 }
 
 /** The body follows wherever the head has gone this tick, and forgets whatever the head no longer does. */
@@ -74,14 +96,121 @@ export function stepRope(sim: ArenaSimulation, boss: CreatureEntity): void {
   const spec = sim.getActiveBossSpec().rope;
   if (!bs?.rope || !spec) return;
   const { rope } = bs;
-  layBody(sim, rope, boss, getRopeLength(sim, spec));
-  if (!bs.burrowCrashRecovery) rope.knotAt = null;
   const move = sim.getActiveBossSpec().moves.find((m) => m.id === bs.activeMoveId);
   const isAttacking = bs.stage === "TELL" || bs.stage === "ACTIVE";
+  if (rope.seamAt) stepHalves(sim, boss, spec, isAttacking && Boolean(move?.encircles || move?.coils));
+  layBody(sim, rope, boss, getRopeLength(sim, spec));
+  if (!bs.burrowCrashRecovery) {
+    if (isTimeToTear(sim, boss, spec, rope.knotAt !== null)) tearRope(sim, boss, spec);
+    rope.knotAt = null;
+  }
   if (!isAttacking || !move?.encircles) rope.ring = null;
   if (!isAttacking || !move?.tiesRope) rope.crossing = null;
-  if (bs.stage !== "IDLE" && !rope.ring) rope.heading = sim.bossLockedAngle;
+  if (bs.stage !== "IDLE" && !rope.ring && !move?.coils) rope.heading = sim.bossLockedAngle;
 }
+
+// ============================================================================
+// Torn in two
+// ============================================================================
+
+function isTimeToTear(sim: ArenaSimulation, boss: CreatureEntity, spec: BossRopeSpec, isKnotOver: boolean): boolean {
+  const { rope, stage, phase } = sim.bossState!;
+  if (!spec.tear || rope!.seamAt || boss.hp <= 0) return false;
+  if (isKnotOver) return phase === 2 && stage !== "STAGGERED";
+  // Once it has grown together again, only a knot tears it
+  return !sim.hasRopeMended && stage === "IDLE" && boss.hp <= boss.maxHp * spec.tear.atHpFrac;
+}
+
+function tearRope(sim: ArenaSimulation, boss: CreatureEntity, spec: BossRopeSpec): void {
+  const rope = sim.bossState!.rope!;
+  rope.seamAt = Math.round(spec.tear!.frontPx / ROPE_STEP_PX);
+  const at = getPointOnLine(rope.points, rope.seamAt);
+  sim.emitCue("BOSS_PART_BREAK", at.x, at.y, 1.6, 150, "#5eead4", "TORN IN TWO!", undefined, boss.id);
+  partHalves(sim, rope);
+}
+
+/** From here on the back half goes its own way. */
+function partHalves(sim: ArenaSimulation, rope: BossRopeState): void {
+  const trail = sim.ropeTrail;
+  const from = rope.seamAt * 2;
+  if (trail.length < from + 4) return;
+  const [x, y] = [trail[from - 2], trail[from - 1]];
+  sim.ropeStump = { x, y, heading: Math.atan2(y - trail[from + 1], x - trail[from]), trail: trail.slice(from) };
+}
+
+/** The back half drifts with the water. For a Ring it catches up with the tail and the body is whole for as long as that lasts. */
+function stepHalves(sim: ArenaSimulation, boss: CreatureEntity, spec: BossRopeSpec, isJoining: boolean): void {
+  const bs = sim.bossState!;
+  const rope = bs.rope!;
+  const { driftPx, driftSpeed, joinSpeed } = spec.tear!;
+  const stump = sim.ropeStump;
+  if (!stump) {
+    if (!isJoining && !bs.burrowCrashRecovery && bs.stage !== "STAGGERED") partHalves(sim, rope);
+    return;
+  }
+  if (bs.burrowCrashRecovery || bs.stage === "STAGGERED") return;
+  if (isJoining) {
+    const tail = { x: rope.points[rope.seamAt * 2 - 2], y: rope.points[rope.seamAt * 2 - 1] };
+    const dist = Math.hypot(tail.x - stump.x, tail.y - stump.y);
+    if (dist <= ROPE_STEP_PX * 1.5) {
+      // One body again, until the attack is over
+      leaveTrail(sim.ropeTrail, boss);
+      sim.ropeTrail = [...sim.ropeTrail.slice(0, (rope.seamAt - 1) * 2), stump.x, stump.y, ...stump.trail];
+      sim.ropeStump = null;
+      return;
+    }
+    stump.heading = Math.atan2(tail.y - stump.y, tail.x - stump.x);
+    const px = Math.min(dist - ROPE_STEP_PX, joinSpeed * SIM_CONFIG.dt);
+    stump.x += Math.cos(stump.heading) * px;
+    stump.y += Math.sin(stump.heading) * px;
+    return;
+  }
+  // Around the middle the way the whirlpool turns, at an even distance from it
+  const turn = getWhirlpoolTurn(sim.getActiveBossSpec());
+  const r = Math.hypot(stump.x, stump.y);
+  const goal = Math.atan2(stump.y, stump.x) + turn * (Math.PI / 2 + Math.max(-0.9, Math.min(0.9, (r - driftPx) / 160)));
+  const most = (driftSpeed / spec.turnRadiusPx) * 1.6 * SIM_CONFIG.dt;
+  stump.heading = wrapAngleRad(stump.heading + Math.max(-most, Math.min(most, wrapAngleRad(goal - stump.heading))));
+  stump.x += Math.cos(stump.heading) * driftSpeed * SIM_CONFIG.dt;
+  stump.y += Math.sin(stump.heading) * driftSpeed * SIM_CONFIG.dt;
+}
+
+/** Which way the water turns: 1 as the map has it, -1 once the boss has turned it around. */
+export function getWhirlpoolTurn(spec: Pick<BossSpec, "turnsWhirlpool">): 1 | -1 {
+  return spec.turnsWhirlpool ? -1 : 1;
+}
+
+/** The whirlpool as it runs right now. */
+export function getWhirlpool(
+  pool: Whirlpool | undefined,
+  bs: Pick<BossRuntimeState, "bossId" | "difficulty" | "phase" | "modifier"> | null | undefined
+): Whirlpool | undefined {
+  if (!pool || !bs) return pool;
+  return { ...pool, aroundSpeed: pool.aroundSpeed * getWhirlpoolTurn(getCurrentBossSpec(bs)) };
+}
+
+/** One tick of the wind-up: around the arena, closer to the middle every time. */
+export function stepCoil(sim: ArenaSimulation, boss: CreatureEntity, coils: BossCoilSpec, progress: number): void {
+  const spec = sim.getActiveBossSpec();
+  const rope = sim.bossState!.rope!;
+  rope.seamAt ||= Math.round((spec.rope!.tear?.frontPx ?? spec.rope!.lengthPx / 2) / ROPE_STEP_PX);
+  const r = coils.fromPx + (coils.toPx - coils.fromPx) * Math.min(1, progress * 1.05);
+  const ahead = Math.atan2(boss.y, boss.x) + getWhirlpoolTurn(spec) * Math.min(0.7, 180 / r);
+  swimTo(sim, boss, spec.rope!, { x: Math.cos(ahead) * r, y: Math.sin(ahead) * r }, coils.speed, false);
+}
+
+/** The joint held: it is whole again, and better for it. */
+export function endCoil(sim: ArenaSimulation, boss: CreatureEntity, coils: BossCoilSpec): void {
+  const healed = Math.min(boss.maxHp - boss.hp, boss.maxHp * coils.healFrac);
+  boss.hp += healed;
+  sim.bossState!.rope!.seamAt = 0;
+  sim.hasRopeMended = true;
+  sim.emitCue("CALLOUT", boss.x, boss.y - boss.coreRadius - 24, 1.3, undefined, "#5eead4", "WHOLE AGAIN!", boss.id);
+}
+
+// ============================================================================
+// Swimming and striking
+// ============================================================================
 
 function getNeckIndex(spec: BossRopeSpec): number {
   return Math.ceil(spec.neckPx / ROPE_STEP_PX);
@@ -135,7 +264,8 @@ export function canRopeStrike(sim: ArenaSimulation, boss: CreatureEntity, spec: 
   return (
     dist < spec.strikeWithinPx &&
     Math.abs(wrapAngleRad(angle - rope.heading)) < spec.strikeFacingRad &&
-    !findCrossing(rope.points, getNeckIndex(spec), boss.x, boss.y, angle, dist)
+    // The back half in between does not hold it up: it looks for a way around before it lunges
+    !findCrossing(sim.ropeStump ? rope.points.slice(0, rope.seamAt * 2) : rope.points, getNeckIndex(spec), boss.x, boss.y, angle, dist)
   );
 }
 
@@ -257,7 +387,7 @@ export function stepRingCircling(sim: ArenaSimulation, boss: CreatureEntity, tar
   const at = Math.atan2(boss.y - target.y, boss.x - target.x);
   if (!rope.ring) {
     const side = wrapAngleRad(at + Math.PI - rope.heading) > 0 ? 1 : -1;
-    rope.ring = { sweptRad: 0, lastAngle: at, side, closedAt: 0, x: target.x, y: target.y };
+    rope.ring = { sweptRad: 0, lastAngle: at, side, closedAt: 0, x: target.x, y: target.y, struck: 0 };
   }
   const { ring } = rope;
   ring.sweptRad += wrapAngleRad(at - ring.lastAngle);
@@ -273,14 +403,19 @@ export function stepRingCircling(sim: ArenaSimulation, boss: CreatureEntity, tar
   swimTo(sim, boss, spec, goal, r.speed, false);
 
   const joint = findNearestOnLine(rope.points, boss.x, boss.y, loopFrom);
-  if (swept > r.minSweepRad && joint && joint.distance < rope.halfWidth + boss.coreRadius * 0.6) {
+  const isWhole = joint && !splitAtGaps(rope.points.slice(0, Math.ceil(joint.at) * 2 + 2))[1];
+  if (swept > r.minSweepRad && joint && isWhole && joint.distance < rope.halfWidth + boss.coreRadius * 0.6) {
     ring.closedAt = Math.ceil(joint.at);
     if (isInRing(rope, target)) {
       closeRing(sim, boss, rope);
       return;
     }
-    dropRing(sim);
-    return;
+    // It touched some other part of itself. It goes on until it has been all the way around
+    ring.closedAt = 0;
+    if (swept > MAX_SWEEP_RAD) {
+      dropRing(sim);
+      return;
+    }
   }
   bs.stageTicksRemaining--;
   if (bs.stageTicksRemaining <= 0 || Math.hypot(target.x - boss.x, target.y - boss.y) > r.giveUpPx) dropRing(sim);
@@ -315,6 +450,16 @@ export function stepRingShrink(sim: ArenaSimulation, boss: CreatureEntity): void
   }
   const pace = (1 - keep) / SIM_CONFIG.dt;
   stepBossKinematicTranslate(boss, (ring.x - boss.x) * pace, (ring.y - boss.y) * pace, SIM_CONFIG.dt, sim.arenaRadius);
+}
+
+/** A hit on the closed loop from outside. Enough of them, and it lets go of whoever is in it. */
+export function strikeRing(sim: ArenaSimulation, boss: CreatureEntity, attacker: CreatureEntity, damage: number): void {
+  const rope = sim.bossState?.rope;
+  if (!rope?.ring?.closedAt || sim.bossState!.stage !== "ACTIVE" || isInRing(rope, attacker)) return;
+  if (!sim.creatures.some((c) => c.isPlayer && c.alive && !c.downed && isInRing(rope, c))) return;
+  const { freeHpFrac, looseKnotTicks } = sim.getActiveBossSpec().rope!.ring;
+  rope.ring.struck += damage;
+  if (rope.ring.struck >= sim.getSoloBossMaxHp() * freeHpFrac) tieKnot(sim, boss, boss, looseKnotTicks, 0, "LET GO!");
 }
 
 /** The loop has drawn shut. With nobody left inside it has tied itself in a loose knot. */
@@ -352,7 +497,10 @@ function getWhipWave(rope: BossRopeState, reachPx: number, wavePx: number, progr
   const last = line.length / 2 - 1;
   const half = wavePx / ROPE_STEP_PX / 2;
   const middle = progress * last;
-  const [from, to] = [Math.max(0, middle - half), Math.min(last, middle + half)];
+  let [from, to] = [Math.max(0, middle - half), Math.min(last, middle + half)];
+  // It jumps the gap of a torn body
+  if (from < last && isGap(line, Math.floor(from))) from = Math.floor(from) + 1;
+  if (to > from && isGap(line, Math.ceil(to) - 1)) to = Math.ceil(to) - 1;
   const start = getPointOnLine(line, from);
   const end = getPointOnLine(line, to);
   return [start.x, start.y, ...line.slice((Math.floor(from) + 1) * 2, Math.ceil(to) * 2), end.x, end.y];

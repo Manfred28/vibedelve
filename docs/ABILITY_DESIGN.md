@@ -219,6 +219,20 @@ Damage is before gear and weak-point multipliers.
 
 Bastion's six pairs should each suggest a plan. Bumper and Blister: make an opening, then fill it. Cloak and Blister: plant it while the boss fights a ghost. Voltaic and Blister: soften the parts, then finish one. A pair with no plan is a sign that one of the two is too narrow.
 
+### Grapple in a flank: pull yourself over it
+
+Grapple sits in a mobility slot, but follows the same sheet. Only what is new for the Gyre Wyrm.
+
+1. **Verb:** hook its body and be on the other side.
+2. **Moment:** when a Lunge has planted itself and the flank is too far for a dash.
+3. **Effect:** in time, the flank is between you and the head, and the Lunge ties a knot. Too early, it looks for another line.
+4. **Cooldown:** 4s, as everywhere else. It costs no dash charge.
+5. **Class:** Lancer only, like every mobility organ.
+6. **Ranks:** longer range, faster pull. **Apex, Coil:** 60% off the wait for the next dash, so that you can hook in and dash out.
+7. **Feedback:** the line shows, the pull is as quick as a dash, and nothing hits you while you are over the body.
+8. **Overlap:** Piercing Lunge also crosses a body, but has to charge first and does damage.
+9. **Source:** the Gyre Wyrm, so it is there from Hard on.
+
 ## Still open
 
 - **Bastion's feel** beyond its abilities is a separate workshop.

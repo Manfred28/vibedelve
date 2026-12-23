@@ -14,6 +14,7 @@ import {
 } from "../sim/physics.ts";
 import { stepCreatureGuard } from "../sim/guard.ts";
 import { getDashDistanceMult, isSurgeReady, stepSkillTimers } from "../sim/skillEffects.ts";
+import { getWhirlpool } from "../sim/bossRope.ts";
 import { isSlotHeld } from "../sim/loadout.ts";
 import { ORGAN_PLUGINS, stepPiercingLunge } from "../sim/organs.ts";
 import { ARENA_MAPS, type Whirlpool } from "../sim/maps.ts";
@@ -299,7 +300,7 @@ export class GuestSelfPredictor {
    */
   reconcileFromHost(hostSnapshot: SimSnapshot, hostApproxReceiptTimeMs: number, estimatedRttMs = 120): void {
     this.setApproach(hostSnapshot);
-    this.whirlpool = ARENA_MAPS[hostSnapshot.mapId]?.whirlpool;
+    this.whirlpool = getWhirlpool(ARENA_MAPS[hostSnapshot.mapId]?.whirlpool, hostSnapshot.boss);
     this.rope = hostSnapshot.boss?.rope ?? null;
     const auth = hostSnapshot.creatures.find((c) => c.id === this.creatureId);
     if (!auth) return;

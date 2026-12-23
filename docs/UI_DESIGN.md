@@ -25,7 +25,7 @@ The easy mistake is to take a menu, put it on an object and make the player swim
 |---|---|
 | An anvil in the den opens the crafting list | In the body view, a missing organ is a ghost beside its socket. Hold on it and your materials flow in and build it |
 | A mission board lists the bosses | Each boss has a gate. You hear it, see its shadow move, and dash through |
-| A statue opens the skill tree | Each beaten boss leaves a scar on your body. It can heal in one of two ways, and you see both |
+| A statue opens the skill tree | The Crab, the Angler and the Wyrm each leave a scar on your body. It can heal in one of two ways, and you see both |
 | A chest opens the reward window | You tear materials out of the carcass, from the parts you broke |
 | A shopkeeper sells stat upgrades | Hold to feed a gland. It swells, and slows down as it fills |
 
@@ -200,11 +200,11 @@ Light stirs in your body when something inside is waiting for you: Essence you c
 - How full a gland looks is how far it is toward today's ceiling. At the ceiling its wall turns thick, and near text says which bosses raise it.
 - Each class has its own light. Becoming the other class shows the other one.
 
-**Skills are scars.** Every boss leaves one on the class that beat it.
+**Skills are scars.** The first, third and fifth boss of a tier (Crab, Angler, Gyre Wyrm) leave one on the class that beat them.
 
 - An open scar has two ends, the two ways it can heal. Strike one and it closes on that side. Strike the other to change your mind, at any time and for free.
 - Two knots beside the chosen end are its modifiers. Beating that boss on Hard and on Nightmare each lets you tie one.
-- A boss you have not beaten is a faint dotted line in smooth skin.
+- One of these three you have not beaten is a faint dotted line in smooth skin.
 
 **Melting spare materials** happens at the heaps in the close view, not inside.
 

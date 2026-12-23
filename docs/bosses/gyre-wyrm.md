@@ -1,6 +1,6 @@
 # Gyre Wyrm
 
-**Status:** built on every tier. Nobody has played it yet: numbers come from bots. Not built: phase 2 as a torn body, Ouroboros, and anything to craft from its materials (section 14). Structure follows [`carapace-tyrant.md`](carapace-tyrant.md). A side hunt: it is optional and opens nothing else.
+**Status:** built on every tier. Nobody has played it yet: numbers come from bots (section 14). Structure follows [`carapace-tyrant.md`](carapace-tyrant.md). A side hunt: no other hunt waits for it. It teaches the third skill row and Grapple.
 
 > **It is a rope with teeth. Make it lunge into its own body and it ties itself in a knot. But the same body closes around you.**
 
@@ -82,10 +82,11 @@ The Rattle is a real choice: it takes away an attack and part of your own tool.
 | Tail Crack | 60 / 58 / 52 | 30 | 48 | 20% |
 | Breach | 88 / 86 / 80 | as long as its lane | 70 | 42% |
 | Bristle | — / 66 / 60 | 12 | 48 | 22% |
+| Ouroboros, Nightmare | 600 | 12 | 60 | 55% |
 
-Ticks as written, Normal wind-ups run 1.1× longer. Damage is before the tier's factor: Normal 1.6×, Hard 1.3×, Nightmare 1.2×.
+Ticks as written, Normal wind-ups run 1.1× longer. Damage is before the tier's factor: Normal 1.7×, Hard 1.3×, Nightmare 1.2×.
 
-- **Ring:** it circles you at 640 px/s, which is a warning of about two seconds. If you leave the circle, it gives up. Once it has closed, the body turns dark red and draws in for 110 ticks. Bastion's step takes 90 to come back, so a step spent on the Lunge before is never the end.
+- **Ring:** it circles you at 640 px/s, which is a warning of about two seconds. If you leave the circle, it gives up. It goes on until it has been all the way around you, even if it touches itself earlier. The crush comes from every side, so Bastion's rear shell does not soften it. Once it has closed, the body turns dark red and draws in for 110 ticks. Bastion's step takes 90 to come back, so a step spent on the Lunge before is never the end.
 - **Tail Crack:** a whip that runs along one side of the body, from the Rattle to the head. It keeps hunters from living beside a flank.
 - **Breach:** a long leap past the hunter, over its own body, so it ties no knot. Its body streams after it and becomes a long wall for the next one.
 - **Bristle:** spines stand up along both sides of the whole body, 80px out. Whoever lives beside a flank has to leave it, and be back for the Lunge that follows.
@@ -99,28 +100,37 @@ Ticks as written, Normal wind-ups run 1.1× longer. Damage is before the tier's 
 
 Tail Crack, Bristle and Ring are the attacks without a parry. Ring is never part of a string, because Bastion needs the step for it.
 
-**Poses.** Snap: neck folded into a kink. Lunge: the head rears, crest spread like a hood. Ring: head low, the inner scales stand up. Tail Crack: the tail end lifts and shakes. Breach: the front of the body rises out of the water. Bristle: spines along the whole body.
+**Poses.** Snap: neck folded into a kink. Lunge: the head rears, crest spread like a hood. Ring: head low, the inner scales stand up. Tail Crack: the tail end lifts and shakes. Breach: the front of the body rises out of the water. Bristle: spines along the whole body. Ouroboros: stretched flat with open jaws, all of it black with a rim of bone.
 
 **Reading 2000px of rope.** The head always lies on top. While a Ring closes, only its own part of the body changes color, and the inside is filled. In a knot all of it turns blue.
 
 ## 8. Phases and tiers
 
 - **Phase 2** starts at half health and brings longer strings (section 7).
-- **Hard: "it learns".** It looks for a clear line until 48% of the wind-up instead of 38%, so there is less time to cross. It has Bristle, and may lunge twice.
+- **It tears.** The first knot under half health ends with the Wyrm ripping itself in two. Without a knot it does so at 40%.
+  - **The front half** keeps the head and every attack: 1100px.
+  - **The back half** is blind. It drifts around the middle the way the whirlpool turns, so you can tell where it will be. It is solid, and hits on it count.
+  - **A Lunge into either half ties both.** The front half alone is short, so the back half is now what you lead it into.
+  - **For a Ring the back half swims up and joins** the tail. Tail Crack runs up the back half and jumps to the front one.
+- **In a duo, hits free a partner.** Whoever is outside a closed Ring can beat it open. It takes about a second and a half of hitting, and leaves the Wyrm in a loose knot.
+- **Hard: "it learns".** It looks for a clear line until 48% of the wind-up instead of 38%, so there is less time to cross. It has Bristle, and may lunge twice. **At half health the whirlpool turns around,** and the back half drifts the other way.
 - **Nightmare:** it is out of a knot after 3.3s, and its loop shuts in 1.5s.
+- **Nightmare "Ouroboros",** once, at 30%. A named check, black like every one of them. The halves bite into each other and swim around the arena, closing in for 10 seconds on a circle in the middle.
+  - **Break the joint** where they hold each other: the Wyrm topples. It swims at 280 px/s, so you can keep up with the joint on the inside of the circle.
+  - **Or get over the body and out of the circle.** You are safe, but it heals 6% and is whole again until the next knot.
+  - **Stay in the circle** and you are crushed for 55%.
 
-## 9. Agreed, but not built
+## 9. Organ and skills
 
-- **It tears.** The first knot under half health makes it rip itself in two: a front half with the head and a blind back half that swims on its own. A Lunge into either half is a knot for both, and they close the Ring together.
-- **Nightmare "Ouroboros".** A named check: it bites its own tail around the whole arena and closes in. Break the joint as it races past.
-- **The whirlpool turns around** at half health on Hard.
-- **Hits on a closing Ring free a partner.**
+- **Grapple** is made from its Crest Spine and Rattle Plate. In the flank of a rope boss the hook pulls its owner over the body, like a dash that costs no charge.
+- **Apex trait "Coil":** latching on takes 60% off the wait for the next dash.
+- **Skill row:** Slipstream or Hunter's Line for Lancer, Advancing Guard or Anchor for Bastion. They came from the Siphon. A pull that drags you and a boss you have to dash at are what they are about.
 
 ## 10. Intended counter-organs
 
 - **Volatile Blister** on the body before a knot. **Crusher Maul** and **Grinder Maw** get four seconds of a boss that lies still.
 
-None is mandatory. **Piercing Lunge** goes through the body and ends on the far side, like any dash.
+None is mandatory. **Grapple** crosses a flank on Hard and above. **Piercing Lunge** goes through the body and ends on the far side, like any dash.
 
 ## 11. Deviations from the framework
 
@@ -164,19 +174,20 @@ Bots at Expected gear, 10 fights per cell on tuning and 10 on holdout seeds:
 
 | Tier | Lancer | Bastion | Wins of 10 |
 |---|---|---|---|
-| Normal | 70 / 74s | 59 / 63s | 10 everywhere |
-| Hard | 107 / 119s | 119 / 118s | 9 to 10 |
-| Nightmare | 115 / 119s | 138 / 151s | 10 everywhere |
+| Normal | 81 / 82s | 62 / 64s | 8 to 10 |
+| Hard | 126 / 134s | 144 / 147s | 9 to 10 |
+| Nightmare | 114 / 122s | 152 / 144s | 10 everywhere |
 
-On 8 other seeds per tier, bots that react like a person tie 2.6 to 3.4 knots a minute and do 78 to 84% of their damage in openings. A Bastion that parries from one spot wins 1 of 10 on Normal and none above.
+Bots that react like a person tie about 2 knots a minute and do 70 to 80% of their damage in openings. They break the joint of Ouroboros in 13 of 16 tries. A Bastion that parries from one spot wins 1 of 10 on Normal and none above.
 
 **Weak points, worst first:**
 
 - **Nobody has played it.** Is half a second to cross a flank enough for a person? Can you see where the rest of the body is? The camera stands farther back than in other hunts for that reason.
 - **Little danger for a Lancer who knows it.** The bot loses 28 to 88 of its health in a fight, Bastion ten times that on Normal.
-- **An expert Bastion needs 42s on Normal,** a little under the target of 45s.
-- **Entry gear on Nightmare** takes Bastion 253s.
-- **Ring is the attack it picks most,** up to 34% of all picks. The limit is 35%.
+- **Can you follow two halves at once?** The back half drifts evenly so that you can, but only a person can say.
+- **An expert Bastion needs 43s on Normal,** a little under the target of 45s.
+- **Entry gear is hard on Bastion:** 5 of 10 wins on Hard, and 242s on Nightmare.
+- **Ring is the attack it picks most,** up to 33% of all picks. The limit is 35%.
 - **The review of `BOSS_REVIEW.md` has not been done for the build.** The scores in section 15 are for the idea.
 
 ## 15. Design history

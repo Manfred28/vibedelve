@@ -42,6 +42,11 @@ export function pointOverlapsLine(
   return perp <= width * 0.5 + pRadius;
 }
 
+/** A crush comes from every side at once, so no rear shell covers it. */
+function inFrontOf(target: CreatureEntity): [number, number] {
+  return [target.x + Math.cos(target.angle), target.y + Math.sin(target.angle)];
+}
+
 export function resolveBossMoveHits(
   sim: ArenaSimulation,
   boss: CreatureEntity,
@@ -119,10 +124,13 @@ export function resolveBossMoveHits(
           break;
         }
       }
+    } else if (move.coils) {
+      overlaps = Math.hypot(target.x, target.y) <= move.coils.toPx;
+      [hitSrcX, hitSrcY] = inFrontOf(target);
     } else if (move.encircles) {
       if (isInRing(sim.bossState?.rope, target)) {
         overlaps = true;
-        [hitSrcX, hitSrcY] = [sim.bossState!.rope!.ring!.x, sim.bossState!.rope!.ring!.y];
+        [hitSrcX, hitSrcY] = inFrontOf(target);
       }
     } else if (move.runsAlongRope && sim.bossState?.rope) {
       const { stageTicksRemaining, stageTotalTicks } = sim.bossState;

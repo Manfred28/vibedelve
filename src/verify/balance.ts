@@ -19,6 +19,8 @@ const TUNING_SEEDS = [9501, 9517, 9533, 9551, 9577, 9593, 9611, 9629, 9647, 9661
 const HOLDOUT_SEEDS = [81013, 81197, 81373, 81551, 81727, 81919, 82103, 82279, 82469, 82657];
 /** A parked Bastion wins some fights by luck, so ten seeds cannot tell 10% from 30%. */
 const PARKED_SEEDS = [...TUNING_SEEDS, ...Array.from({ length: 30 }, (_, i) => 9679 + i * 18)];
+/** Close to its limit by nature, and ten seeds cannot tell 80% from 60%. */
+const FORTRESS_SEEDS = [...TUNING_SEEDS, ...Array.from({ length: 10 }, (_, i) => 9679 + i * 18)];
 const MAX_PARKED_WIN_SHARE = 0.2;
 const REALISTIC_DELAY_TICKS = 15; // 250ms
 
@@ -185,8 +187,8 @@ function buildCells(): Cell[] {
           maxSec: MAX_FIGHT_SEC.NIGHTMARE,
           realisticDelayTicks: REALISTIC_DELAY_TICKS,
         },
-        seeds: TUNING_SEEDS,
-        gate: { minWins: 7 },
+        seeds: FORTRESS_SEEDS,
+        gate: { minWins: FORTRESS_SEEDS.length * 0.7 },
       });
     });
   }

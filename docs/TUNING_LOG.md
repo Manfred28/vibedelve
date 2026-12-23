@@ -587,3 +587,20 @@ A new boss, so "before" is the paper design and its test page. Tuned on tuning s
 - **Camera** 0.18 farther out against a boss with a rope.
 - **Bots** know the pose of a Lunge, wait beside a flank and cross it, steer parries at the body, and leave a Ring.
 - **Checks:** a move that `encircles` counts as announced from its first tick, because the body itself is the warning.
+
+## V2 phase 17: Gyre Wyrm torn in two, Grapple, skill rows
+
+Tuned on seeds 900 to 1800, not on tuning or holdout seeds.
+
+- **Skill rows** Crab, Siphon, Angler → Crab, Angler, Gyre Wyrm. The Siphon's four nodes moved to the Wyrm unchanged. Bots now meet the Angler and the Normal Wyrm without Anchor or Hunter's Line.
+- **Grapple** recipe Tendril Barb (Angler) → Crest Spine and Rattle Plate (Wyrm). **Pull over a flank** (new): 1000 px/s. **Coil** (new): 60% of a dash recharge.
+- **Ring keeps circling** until 7 rad. Before, it gave up the first time it touched its own body without a hunter in the loop: 24 of 54 Rings around a hunter who stood still never closed. Now 1 of 32.
+- **A crush comes from every side.** Bastion's rear shell took it from 40% of full health to 24%.
+- **Tear** (new): at the end of a knot under 50%, or at 40%. Front 1100px. The back half drifts 430px out at 170 px/s. It joins a Ring at 1500 px/s; at 950 it often came too late.
+- **Past the back half** it may strike. When the back half also blocked it, it ran out of patience and used Ring for 35% of its attacks.
+- **Damage** Normal `1.6` → `1.7`. Without Anchor a parked Bastion won 6 of 16.
+- **HP** Nightmare ×`4.6` → ×`4`. The tear and Ouroboros made that fight 193 to 204s for Bastion.
+- **Freeing a partner** (new): 0.4% of its solo health in hits from outside.
+- **Ouroboros** (new, Nightmare, at 30%). Speed `560` → `280` px/s, start `780` → `640`px out, joint `1.4%` → `1%` of health. At first bots broke it in 0 of 16 tries, now in 13.
+- **Loop gives way** over 14 points of body instead of 8, so that nothing stretches behind it.
+- **Fortress cells** run on 20 seeds instead of 10, with the same 70% limit. One of them wins about 80% before and after this phase, and with ten seeds it fell to 6 by chance.

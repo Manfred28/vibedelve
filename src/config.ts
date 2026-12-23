@@ -80,7 +80,7 @@ export interface OrganSpec {
   name: string;
   shortLabel: string;
   /** The boss this organ is themed on: recipe shards come from it, and so does the Apex trait. */
-  sourceBoss: Exclude<BossId, "TRAINING_DUMMY" | "GYRE_WYRM">;
+  sourceBoss: Exclude<BossId, "TRAINING_DUMMY">;
   /** Part materials in the recipe. They may come from several bosses. */
   recipeParts: readonly MaterialId[];
   slot: SlotType;
@@ -589,11 +589,13 @@ export const SIM_CONFIG = {
   apexHungerHealFrac: 0.025,     // Angler trait: heal on hit
   apexHungerCooldownTicks: 180,
   apexHushRefundFrac: 0.5,       // Cantor trait: share of the cooldown back when the organ negates a hit
+  apexCoilDashFrac: 0.6,         // Wyrm trait: share of the dash recharge back when the hook latches on
   hostDodgeRewindCapMs: 150,   // Guest dashes and parries
   guestReconcileBlendMs: 100,
   guestReconcileSnapPx: 160,
 
   grappleTerrainReelImpulse: 2800,
+  grappleFlankSpeed: 1000,       // px/s toward the body of a rope boss, and then over it
   grappleReleaseSlingshotImpulse: 3800,
   grappleAllyPullImpulse: 5200,
 } as const;
@@ -997,13 +999,13 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     id: "GRAPPLE",
     name: "Grapple",
     shortLabel: "Grapple",
-    sourceBoss: "ABYSSAL_ANGLER",
-    recipeParts: ["TENDRIL_BARB"],
+    sourceBoss: "GYRE_WYRM",
+    recipeParts: ["CREST_SPINE", "RATTLE_PLATE"],
     slot: "MOBILITY",
     role: "Gap-Closer & Rescue",
     keybindHint: "Q / E, aims at cursor",
     description:
-      "Cursor-aimed hook. On a boss it reels you in, on rocks and the rim it zips you across the arena, on an ally it pulls them out of danger. Press again or dash to let go.",
+      "Cursor-aimed hook. On a boss it reels you in, or over its body if that is in the way. On rocks and the rim it zips you across the arena. On an ally it pulls them out of danger. Press again or dash to let go.",
     rankPhysicalDesc: [
       "R2: +20% range & +15% reel strength",
       "R3: +40% range & +30% reel strength",
@@ -1086,6 +1088,10 @@ export const APEX_TRAITS: Record<OrganSpec["sourceBoss"], { name: string; descri
   HOLLOW_CANTOR: {
     name: "Hush",
     description: `Negating a hit gives back ${SIM_CONFIG.apexHushRefundFrac * 100}% of its cooldown.`,
+  },
+  GYRE_WYRM: {
+    name: "Coil",
+    description: `Latching on takes ${SIM_CONFIG.apexCoilDashFrac * 100}% off the wait for your next dash.`,
   },
 };
 

@@ -39,7 +39,9 @@ const ROPE: BossRopeSpec = {
     minLoopPx: 750,
     shrinkPerTick: 0.9955,
     looseKnotTicks: 90,
+    freeHpFrac: 0.004,
   },
+  tear: { atHpFrac: 0.4, frontPx: 1100, driftPx: 430, driftSpeed: 170, joinSpeed: 1500 },
 };
 
 /**
@@ -47,6 +49,7 @@ const ROPE: BossRopeSpec = {
  * - Its body is a rope that follows the head and is solid for hunters. A dash carries them over it.
  * - Led into its own body, a Lunge ties it in a knot. Only then is it soft.
  * - It circles hunters and closes its body around them.
+ * - Under half health it tears in two. The blind back half drifts around the middle and catches a Lunge as well.
  */
 export const GYRE_WYRM_SPEC: BossSpec = {
   id: "GYRE_WYRM",
@@ -55,8 +58,8 @@ export const GYRE_WYRM_SPEC: BossSpec = {
   color: "#5eead4",
   mapId: "GYRE_EYE",
   maxHp: 2200,
-  difficultyHpMultOverride: { HARD: 3.4, NIGHTMARE: 4.6 },
-  difficultyDamageMult: { NORMAL: 1.6, HARD: 1.3, NIGHTMARE: 1.2 },
+  difficultyHpMultOverride: { HARD: 3.4, NIGHTMARE: 4 },
+  difficultyDamageMult: { NORMAL: 1.7, HARD: 1.3, NIGHTMARE: 1.2 },
   coreRadius: 52,
   moveSpeed: 0, // It swims along its rope instead
   turnSpeed: 11,
@@ -240,6 +243,36 @@ export const GYRE_WYRM_SPEC: BossSpec = {
       knockbackSpeed: 260,
       staggerOnPerfectParry: 0,
     },
+    {
+      id: "gyre_ouroboros",
+      name: "Ouroboros",
+      answer: "BREAK_ORGAN",
+      parryable: false,
+      minDifficulty: "NIGHTMARE",
+      rangeBand: "ANY",
+      weight: 0,
+      cooldownTicks: 0,
+      tellTicks: 600,         // 10s to break the joint, or to get out
+      hardTellTicks: 600,
+      nightmareTellTicks: 600,
+      activeTicks: 12,
+      recoveryTicks: 60,
+      shape: "CIRCLE",
+      radius: 320,
+      damageFrac: 0.55,
+      knockbackSpeed: 0,
+      staggerOnPerfectParry: 0,
+      noPivot: true,
+      minPhase: 2,
+      atHpFracs: [0.3],
+      coils: { fromPx: 640, toPx: 320, speed: 280, healFrac: 0.06 },
+      fortress: {
+        vent: { id: "gyre_joint", name: "Joint", localX: 0, localY: 0, radius: 60, maxHpFrac: 0.01, staggerOnBreak: 0, regrowTicks: 0 },
+        coopVentHpMult: 1.7,
+        bodyDamageMult: 0.5,
+        parryVentFrac: 0,
+      },
+    },
   ],
   strings: [SNAP_LUNGE, { id: "crack_lunge", name: "Tail Crack, Lunge", withinPx: 700, beats: [TAIL_CRACK, LUNGE] }, BREACH_SNAP],
   stringShare: 0.9,
@@ -265,6 +298,7 @@ export const GYRE_WYRM_SPEC: BossSpec = {
         BREACH_SNAP,
       ],
       phase2: {
+        turnsWhirlpool: true,
         strings: [
           { id: "snap_crack_lunge", name: "Snap, Tail Crack, Lunge", withinPx: 700, beats: [SNAP, TAIL_CRACK, LUNGE] },
           BRISTLE_LUNGE,

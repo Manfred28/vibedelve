@@ -20,7 +20,7 @@ import {
   createDefaultProfile,
   rebindProfile,
 } from "../sim/progression.ts";
-import { SKILL_MOD_IDS, selectSkillNode, toggleSkillMod, type SkillNodeId } from "../sim/skills.ts";
+import { SKILL_MOD_IDS, SKILL_ROWS, selectSkillNode, toggleSkillMod, type SkillNodeId } from "../sim/skills.ts";
 import type {
   BossDifficulty,
   BossId,
@@ -61,8 +61,8 @@ const WISHES: Record<CoreBodyPlanId, ReadonlyArray<readonly [slotId: string, org
 };
 
 const SKILL_WISHES: Record<CoreBodyPlanId, readonly SkillNodeId[]> = {
-  LANCER: ["flankers_edge", "hunters_line", "last_breath"],
-  BASTION: ["perfect_recovery", "anchor", "unbreakable"],
+  LANCER: ["flankers_edge", "last_breath", "hunters_line"],
+  BASTION: ["perfect_recovery", "unbreakable", "anchor"],
 };
 
 const ESSENCE_WEIGHTS: Record<EssenceStatId, number> = {
@@ -122,7 +122,7 @@ function spendEssence(start: PlayerProfile, body: CoreBodyPlanId): PlayerProfile
 
 function pickSkills(start: PlayerProfile, body: CoreBodyPlanId): PlayerProfile {
   let profile = start;
-  (["CARAPACE_TYRANT", "SIEGE_SIPHON", "ABYSSAL_ANGLER"] as const).forEach((bossId, i) => {
+  SKILL_ROWS.forEach((bossId, i) => {
     profile = selectSkillNode(profile, body, bossId, SKILL_WISHES[body][i]);
     for (const mod of SKILL_MOD_IDS) {
       if (!profile.skills[body][bossId]?.mods.includes(mod)) {
@@ -157,10 +157,12 @@ export function getGearProfile(
     // Farming more of the hunt itself is part of being overgeared
     const isFarmed = level === "OVERGEARED";
     const line = LINEAR_HUNT_STEPS.slice(0, isFarmed && !side ? target + 1 : target).map((s) => ({ ...s, at: s.stepIndex }));
-    // A side hunt is only worth the trip for what its boss gives
+    // A side hunt is only worth the trip for what its boss gives: a wished organ or a skill row
     const sides = SIDE_HUNTS.filter(
       (s) =>
-        (s.opensAtStep <= target && s !== side && finalWishes.some(([, id]) => ORGAN_SPECS[id].sourceBoss === s.bossId)) ||
+        (s.opensAtStep <= target &&
+          s !== side &&
+          (SKILL_ROWS.includes(s.bossId) || finalWishes.some(([, id]) => ORGAN_SPECS[id].sourceBoss === s.bossId))) ||
         (isFarmed && s === side)
     ).map((s) => ({ ...s, stepIndex: 20 + s.opensAtStep, at: s.opensAtStep - 0.5 }));
     const steps = [...line, ...sides].sort((a, b) => a.at - b.at);

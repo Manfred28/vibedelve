@@ -1,5 +1,6 @@
 import { drawGyreWyrmBody, drawGyreWyrmBoss } from "./bosses/gyreWyrm.ts";
 import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
+import { getWhirlpool } from "../sim/bossRope.ts";
 import { getGuardParams } from "../sim/guard.ts";
 import { getRimHazards } from "../sim/arenaHazards.ts";
 import { ARENA_MAPS, type ArenaMapSpec } from "../sim/maps.ts";
@@ -304,7 +305,7 @@ export function renderArenaSnapshot(
       ctx.clip();
       if (mapSpec.scenery === "MOLTING_DEN") drawDenFloor(ctx, snapshot.arenaRadius, timeSec);
       else if (mapSpec.scenery === "RIFT") drawRiftFloor(ctx, snapshot.arenaRadius);
-      else if (mapSpec.whirlpool) drawGyreFloor(ctx, snapshot.arenaRadius, mapSpec.whirlpool, timeSec);
+      else if (mapSpec.whirlpool) drawGyreFloor(ctx, snapshot.arenaRadius, getWhirlpool(mapSpec.whirlpool, snapshot.boss)!, timeSec);
       else drawCalderaFloor(ctx, snapshot.arenaRadius, timeSec);
       ctx.restore();
     }
@@ -606,7 +607,7 @@ function drawAbyssalStage(
   else if (isCaldera) drawCalderaFloor(ctx, arenaR, timeSec);
   else if (isBelfry) drawBelfryFloor(ctx, arenaR, timeSec);
   else if (isRift) drawRiftFloor(ctx, arenaR);
-  else if (isGyre) drawGyreFloor(ctx, arenaR, mapSpec.whirlpool!, timeSec);
+  else if (isGyre) drawGyreFloor(ctx, arenaR, getWhirlpool(mapSpec.whirlpool, snapshot.boss)!, timeSec);
   else drawOpenFloor(ctx, arenaR, currentR, mapSpec, timeSec, isTestDrive);
   ctx.restore();
 

@@ -1,7 +1,7 @@
 /** Headless player bots, their gear profiles, and the single-fight trial runner. */
-import { ROPE_STEP_PX, getRingLoop } from "../sim/bossRope.ts";
+import { ROPE_STEP_PX, getRingLoop, getWhirlpoolTurn } from "../sim/bossRope.ts";
 import { findCrossing, findNearestOnLine, getNearestHull, isInsideLoop } from "../sim/ropeLine.ts";
-import { CORE_BODY_PLANS, ORGAN_SPECS } from "../config.ts";
+import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import type { Loadout } from "../sim/loadout.ts";
 import { wrapAngleRad } from "../sim/physics.ts";
@@ -512,6 +512,27 @@ function useTheRope(snap: SimSnapshot, p: CreatureEntity, input: ControlInput, d
     aimWorldY: goal.y,
     ...over,
   });
+
+  const { coils, fortress } = spec.moves.find((m) => m.id === bs.activeMoveId) ?? {};
+  const joint = bs.breakables.find((b) => b.id === fortress?.vent.id);
+  if (coils && joint) {
+    // Beside the circle it swims on, until the joint comes past. Out over the body before it closes
+    const out = Math.max(1, Math.hypot(p.x, p.y));
+    const [ox, oy] = [p.x / out, p.y / out];
+    const lane = Math.max(coils.toPx, Math.hypot(boss.x, boss.y));
+    if (bs.stageTicksRemaining - delayTicks < 150 && out < coils.toPx + touch) return { ...input, moveX: ox, moveY: oy, dash: hull.x === boss.x || lane - out < touch + 55, firePrimary: false, slotE: false };
+    const [jx, jy] = [joint.worldX - p.x, joint.worldY - p.y];
+    const dist = Math.max(1, Math.hypot(jx, jy));
+    // Straight through the empty middle to where the joint will be, then along beside it
+    const lead = (getWhirlpoolTurn(spec) * coils.speed * (delayTicks + 8)) / SIM_CONFIG.tickRate / lane;
+    const at = Math.atan2(joint.worldY, joint.worldX) + lead;
+    const beside = lane + (out < lane ? -1 : 1) * (touch + 6);
+    const [gx, gy] = [Math.cos(at) * beside - p.x, Math.sin(at) * beside - p.y];
+    const far = Math.max(1, Math.hypot(gx, gy));
+    const slots = dist < 240 ? useSlots(snap, p, dist, joint.radius, true, false, delayTicks) : { firePrimary: false, altFire: false, slotQ: false, slotE: false };
+    const pace = Math.min(1, far / 20);
+    return { ...input, moveX: (gx / far) * pace, moveY: (gy / far) * pace, dash: far > 220, ...slots, aimWorldX: joint.worldX, aimWorldY: joint.worldY };
+  }
 
   if (rope.ring?.closedAt) {
     const loop = getRingLoop(rope);

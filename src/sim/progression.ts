@@ -44,7 +44,7 @@ import type {
 } from "./types.ts";
 
 export const PROFILE_STORAGE_KEY = "abyssal_hunter_profile_v1";
-export const CURRENT_PROFILE_SCHEMA_VERSION = 8;
+export const CURRENT_PROFILE_SCHEMA_VERSION = 9;
 
 export interface HuntStepDef {
   stepIndex: number;
@@ -64,6 +64,9 @@ export const LINEAR_HUNT_STEPS: readonly HuntStepDef[] = [
   { stepIndex: 7, bossId: "SIEGE_SIPHON", difficulty: "NIGHTMARE", label: "Siege Siphon · Nightmare" },
   { stepIndex: 8, bossId: "ABYSSAL_ANGLER", difficulty: "NIGHTMARE", label: "Abyssal Angler · Nightmare" },
 ];
+
+/** The bosses of the line. Every one of them has to fall for a tier to count as cleared. */
+export const LADDER_BOSSES: ReadonlyArray<HuntStepDef["bossId"]> = [...new Set(LINEAR_HUNT_STEPS.map((s) => s.bossId))];
 
 /** Hunts beside the line: they open with it, but nothing waits for them. */
 export interface SideHuntDef {
@@ -394,7 +397,8 @@ function convertFreeformBlueprint(raw: CreatureBlueprint, body: CoreBodyPlanId):
  * v5 -> v6 counts kills per hunt (a cleared hunt starts at one) and remembers paid-out prizes,
  * v6 -> v7 gives each class its own Essence (both keep the shared Essence saved and spent so far),
  * v7 -> v8 makes weapons belong to a class: Bastion gets a Pincer Gauntlet as good as its Bone Spike was,
- * and a build with the other class's weapon goes back to its starting one.
+ * and a build with the other class's weapon goes back to its starting one,
+ * v8 -> v9 moves the Siphon's skill row to the Gyre Wyrm. The pick moves along, for whoever has beaten it.
  */
 export function migratePlayerProfile(raw: unknown): PlayerProfile {
   const defaults = createDefaultProfile();
@@ -435,9 +439,9 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
   }
 
   const readClears = (saved: unknown): string[] =>
-    ALL_HUNTS.map((s) => `${s.bossId}:${s.difficulty}`).filter(
-      (key) => Array.isArray(saved) && saved.includes(key)
-    );
+    ALL_HUNTS.map((s) => `${s.bossId}:${s.difficulty}`)
+      .filter((key) => Array.isArray(saved) && saved.includes(key))
+      .sort((a, b) => (saved as string[]).indexOf(a) - (saved as string[]).indexOf(b));
   const firstClears = readClears(obj.firstClears);
   const clearsByBody = {
     LANCER: version >= 5 ? readClears(obj.clearsByBody?.LANCER) : firstClears,
@@ -446,7 +450,8 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
   const readSkills = (body: CoreBodyPlanId): SkillRows => {
     const rows: SkillRows = {};
     for (const bossId of SKILL_ROWS) {
-      const pick = normalizeSkillPick(obj.skills?.[body]?.[bossId], body, bossId, clearsByBody[body]);
+      const savedAt = version < 9 && bossId === "GYRE_WYRM" ? "SIEGE_SIPHON" : bossId;
+      const pick = normalizeSkillPick(obj.skills?.[body]?.[savedAt], body, bossId, clearsByBody[body]);
       if (pick) rows[bossId] = pick;
     }
     return rows;
