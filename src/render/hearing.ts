@@ -1,6 +1,6 @@
 /** What a boss that hears leaves on the floor: the mark it attacks, ringing water, and the bells. */
 import { TOLL_WARNING_TICKS } from "../sim/bossHearing.ts";
-import type { ArenaToyEntity, BossHearingState } from "../sim/types.ts";
+import type { ArenaToyEntity, BossHearingState, CreatureEntity } from "../sim/types.ts";
 
 const TAU = Math.PI * 2;
 const PALE = "231, 238, 240";
@@ -9,7 +9,7 @@ const PALE = "231, 238, 240";
  * The pale figure where it last heard someone. The brighter it is, the fresher the sound; it thins out as the
  * trail goes cold. It is a memory, not a warning, so it never fills an area and never has a warning color.
  */
-export function drawHeardFigure(ctx: CanvasRenderingContext2D, h: BossHearingState, timeSec: number): void {
+export function drawHeardFigure(ctx: CanvasRenderingContext2D, h: BossHearingState, fadeTicks: number, timeSec: number): void {
   if (h.deafTicks > 0) return;
   const age = h.isListening && h.closingTicks === 0 ? 1 : Math.min(1, h.ticksSinceNoise / 150);
   const strength = 1 - age * 0.45;
@@ -24,14 +24,14 @@ export function drawHeardFigure(ctx: CanvasRenderingContext2D, h: BossHearingSta
   ctx.arc(0, 0, 74, 0, TAU);
   ctx.fill();
   ctx.strokeStyle = `rgba(${PALE}, ${strength.toFixed(2)})`;
-  ctx.fillStyle = `rgba(${PALE}, ${(strength * 0.5 - 0.1).toFixed(2)})`;
+  ctx.fillStyle = `rgba(${PALE}, ${(strength * 0.6 - 0.1).toFixed(2)})`;
   ctx.lineWidth = 3.5;
   ctx.lineCap = "round";
   // A hunter's outline, with a wavering edge
   ctx.beginPath();
   for (let i = 0; i <= 28; i++) {
     const a = (i / 28) * TAU;
-    const d = 23 + Math.sin(a * 3 + timeSec * 2.4) * (2 + age * 4) + Math.max(0, Math.cos(a - Math.PI / 2)) ** 6 * 20;
+    const d = 28 + Math.sin(a * 3 + timeSec * 2.4) * (2 + age * 4) + Math.max(0, Math.cos(a - Math.PI / 2)) ** 6 * 24;
     ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
   }
   ctx.closePath();
@@ -51,14 +51,49 @@ export function drawHeardFigure(ctx: CanvasRenderingContext2D, h: BossHearingSta
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * TAU + TAU / 8;
     ctx.beginPath();
-    ctx.moveTo(Math.cos(a) * 44, Math.sin(a) * 44);
-    ctx.lineTo(Math.cos(a) * 55, Math.sin(a) * 55);
+    ctx.moveTo(Math.cos(a) * 54, Math.sin(a) * 54);
+    ctx.lineTo(Math.cos(a) * 66, Math.sin(a) * 66);
     ctx.stroke();
   }
-  if (h.stuckTicks > 0) {
+  // How long the trail still lasts. Any sound fills it up again, and once it is empty the boss stops to listen
+  const left = h.stuckTicks > 0 ? Math.min(1, h.stuckTicks / 240) : h.isListening ? 0 : Math.max(0, 1 - h.ticksSinceNoise / fadeTicks);
+  if (left > 0) {
     ctx.beginPath();
-    ctx.arc(0, 0, 50, -TAU / 4, -TAU / 4 + TAU * Math.min(1, h.stuckTicks / 240));
+    ctx.arc(0, 0, 60, -TAU / 4, -TAU / 4 + TAU * left);
     ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * What it listens to: a thread of sound from the mark to its ears. Beads run along it toward the boss, so that the
+ * figure reads as a thing it hears and not as a thing it sees. It thins out with the trail and is gone while deaf.
+ */
+export function drawSoundThread(ctx: CanvasRenderingContext2D, h: BossHearingState, boss: CreatureEntity, fadeTicks: number, timeSec: number): void {
+  if (h.deafTicks > 0 || (h.isListening && h.closingTicks === 0)) return;
+  const dx = boss.x - h.x;
+  const dy = boss.y - h.y;
+  const dist = Math.hypot(dx, dy);
+  const from = 70;
+  const to = dist - boss.coreRadius - 20;
+  if (to - from < 30) return;
+  const strength = Math.max(0.3, 1 - h.ticksSinceNoise / fadeTicks);
+  ctx.save();
+  ctx.translate(h.x, h.y);
+  ctx.rotate(Math.atan2(dy, dx));
+  ctx.lineCap = "round";
+  const spacing = 46;
+  for (let d = from + ((timeSec * 210) % spacing); d < to; d += spacing) {
+    // Short arcs that bend like a ripple, not dashes: those belong to warnings
+    const edge = Math.min(1, (d - from) / 40, (to - d) / 40);
+    const alpha = 0.8 * strength * Math.max(0, edge);
+    for (const [width, color] of [[7, `rgba(2, 5, 8, ${(alpha * 0.7).toFixed(2)})`], [3, `rgba(${PALE}, ${alpha.toFixed(2)})`]] as const) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.arc(d - 14, 0, 14, -0.75, 0.75);
+      ctx.stroke();
+    }
   }
   ctx.restore();
 }

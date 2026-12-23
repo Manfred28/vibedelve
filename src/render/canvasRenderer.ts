@@ -1,3 +1,4 @@
+import { getCurrentBossSpec } from "../sim/bosses/tiers.ts";
 import { drawGyreWyrmBody, drawGyreWyrmBoss } from "./bosses/gyreWyrm.ts";
 import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { getWhirlpool } from "../sim/bossRope.ts";
@@ -30,7 +31,7 @@ import {
   getNextGoal,
 } from "./approachStage.ts";
 import { drawHollowCantorBoss } from "./bosses/hollowCantor.ts";
-import { drawBell, drawHeardFigure, drawRingingWater } from "./hearing.ts";
+import { drawBell, drawHeardFigure, drawRingingWater, drawSoundThread } from "./hearing.ts";
 import {
   drawBelfryFloor,
   drawGyreFloor,
@@ -937,7 +938,11 @@ function drawBossTargetReticle(
   const boss = snapshot.boss;
   if (!boss) return;
   if (boss.hearing) {
-    if (snapshot.runPhase !== "VICTORY") drawHeardFigure(ctx, boss.hearing, timeSec);
+    if (snapshot.runPhase === "VICTORY") return;
+    const { fadeTicks } = getCurrentBossSpec(boss).hearing!;
+    const body = snapshot.creatures.find((c) => c.isBoss && c.alive);
+    if (body) drawSoundThread(ctx, boss.hearing, body, fadeTicks, timeSec);
+    drawHeardFigure(ctx, boss.hearing, fadeTicks, timeSec);
     return;
   }
 

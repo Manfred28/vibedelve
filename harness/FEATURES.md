@@ -24,13 +24,15 @@ Every family of features, how it is judged, and whether that judgement still hol
 
 Full history in [`RATINGS.md`](../docs/bosses/RATINGS.md). Normal tier only: **Hard and Nightmare have never been rated.**
 
+**All five are stale on tempo and damage:** Normal wind-ups are 14% longer since, and hits cost 13 to 29% less.
+
 | Boss | Total | Still valid? | Played in its current form |
 |---|---|---|---|
-| Carapace Tyrant | 7.3 to 7.7 | Mostly: 10% more health on Normal since. It is the example that is always scored alongside | Not recorded since Normal fights got shorter |
-| Siege Siphon | 8.0, about 7.8 after the merge | **Half stale:** measured again, not judged again | No |
-| Abyssal Angler | 8.6 | Yes | No |
-| Hollow Cantor | 7.6 | **Half stale:** changed after its review, and less health since | No |
-| Gyre Wyrm | Idea 7.6 and 7.7 | **Build never rated.** It also tears in two now, which the idea did not have | No |
+| Carapace Tyrant | 7.3 to 7.7 | Mostly: 10% more health on Normal since. It is the example that is always scored alongside | Yes, on Normal, before the change above |
+| Siege Siphon | 8.0, about 7.8 after the merge | **Half stale:** measured again, not judged again | Yes, on Normal, before the change above |
+| Abyssal Angler | 8.6 | Yes | Yes, on Normal, before the change above |
+| Hollow Cantor | 7.6 | **Half stale:** changed after its review, and less health since | Yes, on Normal, before the change above |
+| Gyre Wyrm | Idea 7.6 and 7.7 | **Build never rated.** It also tears in two now, which the idea did not have | Yes, on Normal with Lancer, before the change above |
 
 ## Draft scorecard: upgrades
 

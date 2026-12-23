@@ -435,7 +435,7 @@ export const SIM_CONFIG = {
 
   // Boss Design Rules Constants (enforced by sim:check)
   bossMinTellNormalTicks: 36,     // 600ms
-  normalTellMult: 1.1,            // Normal winds up slower than the written tellTicks
+  normalTellMult: 1.25,           // Normal winds up slower than the written tellTicks
   bossMinTellNightmareTicks: 27,  // 450ms
   bossMinRecoveryTicks: 48,       // 800ms
   bossMinComboRecoveryTicks: 54,  // 900ms: a breath, and time for a second step

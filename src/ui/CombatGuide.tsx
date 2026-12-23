@@ -47,6 +47,7 @@ const GAPE_SEC = sec(ABYSSAL_ANGLER_SPEC.strings![0].beats[0].pauseTicks ?? 0, 1
 const STUCK_SEC = sec(ABYSSAL_ANGLER_SPEC.pylonCrash!.stunTicks, 1);
 const CHOKE_SEC = sec(ABYSSAL_ANGLER_SPEC.breakables.find((b) => b.bait)!.bait!.choke.ticks, 1);
 const ANGLER_GULP = getMove(ABYSSAL_ANGLER_SPEC, "angler_gulp");
+const GULP_HEAL_HARD = pct(getBossSpec("ABYSSAL_ANGLER", "HARD").moves.find((m) => m.id === ANGLER_GULP.id)!.feedsBossFrac!);
 const HUNGER_SEC = sec(ANGLER_GULP.whenCrowded!.ticks, 1);
 
 interface GuideEntry {
@@ -131,15 +132,15 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     id: "angler",
     title: "Abyssal Angler: Give It Something Else to Bite",
     summary: `Its only soft spot is its mouth, and it only opens it to eat. After a missed Maw Lunge it hangs open for ${GAPE_SEC}s before it snaps, and wide open after the last bite. Its harpoon drags you to it.`,
-    lookFor: `Glowing gills and pale blue light between its jaws mean soft. Bared teeth alone do not. Green marks around a lamp post mean it will bite that instead of you. Stay in front of a shut mouth for ${HUNGER_SEC}s and it swallows you, which heals it by ${pct(ANGLER_GULP.feedsBossFrac!)}.`,
+    lookFor: `Glowing gills and pale blue light between its jaws mean soft. Bared teeth alone do not. Green marks around a lamp post mean it will bite that instead of you. Stay in front of a shut mouth for ${HUNGER_SEC}s and it swallows you, which heals it by ${pct(ANGLER_GULP.feedsBossFrac!)}, or ${GULP_HEAL_HARD} above Normal.`,
     howToUse: `Stand behind a lamp post when it lunges or throws its harpoon: its teeth stick for ${STUCK_SEC}s, open from every side. Break its lamp and it flies off the way you hit it. The Angler lunges after it and chokes for ${CHOKE_SEC}s, and with a post on the way its teeth stick there first. With a perfect parry of the last bite Bastion turns its open jaws aside: step round to them. When the lamp swells, swim in under its chin.`,
     stats: `Below ${pct(ABYSSAL_ANGLER_SPEC.phase2HpFrac)}: lights out, and it ambushes from the dark · Below ${pct(ABYSSAL_ANGLER_SPEC.finale!.atHpFrac)}: its last hunt, and the final swallow leaves it wide open · Hard: lunges leave a live wire · Nightmare: Abyssal Maw pulls you in for ${MAW_SEC}s. Swim out, parry, or break its Lure`,
   },
   {
     id: "cantor",
     title: "Hollow Cantor: Be Quiet",
-    summary: `The fourth boss of each tier. It is blind and attacks the last place it heard you, marked by a pale figure. Hits, dashes, parries and abilities are loud, and so is swimming right next to it. Swimming farther off, guarding and charging a weapon are silent. A dash is heard where it starts.`,
-    lookFor: `Its two fans. Folded, they cover its ears and hits do almost nothing. After ${sec(HEARING.fadeTicks, 1)}s of silence they spread and its ears glow blue: strike from behind. They close ${sec(HEARING.closeTicks, 1)}s after your first hit.`,
+    summary: `The fourth boss of each tier. It is blind and attacks the pale figure: the last place it heard you, not where you are. Every hit, dash, parry and ability moves the figure to you, and so does swimming right next to it. Swimming farther off, guarding and charging a weapon are silent. So hit it, then swim away and let it strike the figure. A dash is heard where it starts.`,
+    lookFor: `Its two fans. Folded, they cover its ears and hits do almost nothing. The ring around the figure runs out in ${sec(HEARING.fadeTicks, 1)}s of silence. Then they spread and its ears glow blue: strike from behind. They close ${sec(HEARING.closeTicks, 1)}s after your first hit.`,
     howToUse: `Strike a bell to send it there. When it hits the bell, the bell cracks and it is deaf for ${sec(HEARING.deafTicks)}s, with its ears open. Bastion deafens it by parrying the last attack of a series, then walks behind it. Do not stay on one spot, or it uses attacks you cannot parry. The big bell of phase 2 swings before it tolls: while it does, open ears stay open.`,
     stats: `Hard: Toll leaves water that rings for ${RINGING_SEC}s and gives you away · Nightmare: get behind a bell within ${REQUIEM_SEC}s when it sings`,
   },

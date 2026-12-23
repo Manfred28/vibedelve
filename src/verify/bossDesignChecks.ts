@@ -26,7 +26,8 @@ const MIN_STEP_WINDOW_TICKS = 8;
 /** A wave is crossed inside the 12 dodge ticks of the step, so its window is always shorter. */
 const MIN_WAVE_STEP_WINDOW_TICKS = 6;
 const REACTION_TICKS = 15;
-/** A wind-up this long is a heavy attack, and has to cost this much of a hunter's health. */
+/** A wind-up this long is a heavy attack, and has to cost this much of a hunter's health. On Normal the
+ *  written wind-up counts: everything is slower there, which makes no attack heavier. */
 const HEAVY_TELL_TICKS = 75;
 const MIN_HEAVY_DAMAGE = 0.35;
 /** Beats of a string may be quicker than any other attack, but then they are light and can be parried. */
@@ -205,7 +206,7 @@ function checkStrings(): void {
     const markers = [spec.markerTicks, ...moves.map((m) => m.markerTicks)];
     assert(markers.every((m) => !m || m[difficulty] >= MIN_MARKER_TICKS), `${label}: a floor marker shows for too short`);
     for (const move of moves) {
-      const isHeavy = !move.atHpFracs && move.damageFrac > 0 && getTellTicks(move, difficulty) >= HEAVY_TELL_TICKS;
+      const isHeavy = !move.atHpFracs && move.damageFrac > 0 && (difficulty === "NORMAL" ? move.tellTicks : getTellTicks(move, difficulty)) >= HEAVY_TELL_TICKS;
       assert(!isHeavy || move.damageFrac >= MIN_HEAVY_DAMAGE, `${label}: ${move.id} winds up like a heavy attack but deals only ${move.damageFrac}`);
     }
     const strings = spec.strings ?? [];

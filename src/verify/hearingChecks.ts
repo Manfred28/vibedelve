@@ -60,6 +60,34 @@ function checkMark(): void {
   }
 }
 
+/** It says when a sound moves the mark, and when a blow lands where nobody is any more. */
+function checkEchoes(): void {
+  for (const bossId of HEARING_BOSSES) {
+    const labels = (isGone: boolean): string[] => {
+      const sim = fight(bossId, "NORMAL", false);
+      const boss = sim.getBoss()!;
+      const p = sim.getPlayer();
+      wait(sim, 30, { x: boss.x + 700, y: boss.y });
+      const seen: string[] = [];
+      const stay = { x: boss.x + 150, y: boss.y };
+      [p.x, p.y] = [stay.x, stay.y];
+      for (const c of sim.step(makeInput({ moveX: 1, dash: true })).cues) if (c.kind === "BOSS_LISTEN" && c.label) seen.push(c.label);
+      sim.triggerBossMove(sim.getActiveBossSpec().moves.find((m) => m.shape === "TARGET_ZONE" && !m.atHpFracs)!.id);
+      for (let t = 0; t < 200; t++) {
+        [p.x, p.y] = isGone && t > 10 ? [stay.x, stay.y + 400] : [stay.x, stay.y];
+        p.vx = p.vy = 0;
+        p.hp = p.maxHp;
+        for (const c of sim.step(makeInput()).cues) if (c.kind === "BOSS_LISTEN" && c.label) seen.push(c.label);
+      }
+      return seen;
+    };
+    const gone = labels(true);
+    assert(gone.includes("HEARD"), `${bossId}: a sound from a new place must be shown as heard`);
+    assert(gone.includes("ONLY AN ECHO"), `${bossId}: a blow on the spot a silent hunter left must say so`);
+    assert(!labels(false).includes("ONLY AN ECHO"), `${bossId}: a blow that hits someone is no echo`);
+  }
+}
+
 /** A silent hunter makes it listen, a listening boss has soft ears, and silence never lasts for free. */
 function checkListening(): void {
   for (const bossId of HEARING_BOSSES) {
@@ -268,6 +296,7 @@ function checkSilencePays(): void {
 
 export function runHearingChecks(): void {
   runCheck("Hearing: only noise moves the mark, and a dash is heard where it starts", checkMark);
+  runCheck("Hearing: it shows what it heard, and when it strikes an echo", checkEchoes);
   runCheck("Hearing: silence opens the ears, a hit closes them on time, and waiting brings a search", checkListening);
   runCheck("Hearing: a string runs out before a silent hunter behind it, a loud one ends it", checkStringsRunOut);
   runCheck("Hearing: without its voice it cannot search", checkLostVoice);

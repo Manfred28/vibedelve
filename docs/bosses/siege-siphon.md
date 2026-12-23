@@ -61,7 +61,7 @@ Which part to break first is the choice of the fight. The battery sits on the si
 | Thermal Vent | Hard | `STACK`, alone `MOVE_OUT` | Leave it when alone, share it in co-op | Same | No |
 | Caldera Eruption | Nightmare | `GET_CLOSE` | Reach the Siphon | Reach the Siphon | No |
 
-Damage is a share of the class's health before Essence. Normal tells run 10% longer than listed, and Normal damage is 1.4 times the listed value (`difficultyDamageMult`), so that its short fight cannot be won from one spot.
+Damage is a share of the class's health before Essence. Normal tells run 25% longer than listed, and Normal damage is 1.15 times the listed value (`difficultyDamageMult`).
 
 | Move | Tell N / H / NM | Active | Recovery | Damage |
 |---|---|---|---|---|
@@ -143,7 +143,7 @@ Found by the two reviewers of the second version ([`RATINGS.md`](RATINGS.md)), w
 | J4 Place | **It stands still for about two thirds of the fight**, and its walk is slow | `prowl` | Only worth it after the ram is a plan |
 | J3 Readability, 7.7 | **Phase 2 barely shows**, and the dark red body sinks into the dark floor at play zoom | `drawTornMount` | Hang the gun visibly off its axis, brighten the rim of the hull |
 | J1 Question, 7.9 | **A broken battery switches the question off.** The intake stays open for 20s, a third of a Normal fight | `shutter.jamPartId` | Jam it for about 6s, then let it close 1s later after each gun move |
-| M3 Movement | **Parrying from one spot still wins** about one Normal fight in four, for a bot with perfect timing | `parked` in `sim:balance` | An attack that punishes standing in front, not more damage |
+| M3 Movement | **Parrying from one spot still wins** about every second Normal fight, for a bot with perfect timing | `parked` in `sim:balance` | An attack that punishes standing in front, not more damage |
 
 **Order:** the recoil path first (small, helps three lines), then the opening of phase 2, then the battery.
 

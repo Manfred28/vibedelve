@@ -59,14 +59,14 @@ export const GYRE_WYRM_SPEC: BossSpec = {
   mapId: "GYRE_EYE",
   maxHp: 2200,
   difficultyHpMultOverride: { HARD: 3.4, NIGHTMARE: 4 },
-  difficultyDamageMult: { NORMAL: 1.7, HARD: 1.3, NIGHTMARE: 1.2 },
+  difficultyDamageMult: { NORMAL: 1.35, HARD: 1.3, NIGHTMARE: 1.2 },
   coreRadius: 52,
   moveSpeed: 0, // It swims along its rope instead
   turnSpeed: 11,
   rearWeakArcRad: 1.3, // Never soft. It only says when a hunter counts as behind the head, which ends a string
   shellDamageMult: 0.18,
   weakPointDamageMult: 2.2,
-  staggeredDamageMult: 2.2,
+  staggeredDamageMult: 3, // Everything else on it is hard, or small and moving: a knot has to be worth the wait
   maxStagger: 420,
   idlePauseTicks: 44,
   phase2HpFrac: 0.5,
@@ -110,7 +110,7 @@ export const GYRE_WYRM_SPEC: BossSpec = {
       sideRequirement: "FRONT",
       weight: 1,
       cooldownTicks: 200,
-      tellTicks: 44,          // 800ms on Normal
+      tellTicks: 44,          // 917ms on Normal
       hardTellTicks: 42,      // 700ms
       nightmareTellTicks: 36, // 600ms
       activeTicks: 8,
@@ -133,7 +133,7 @@ export const GYRE_WYRM_SPEC: BossSpec = {
       sideRequirement: "FRONT",
       weight: 1,
       cooldownTicks: 240,
-      tellTicks: 80,          // 1467ms on Normal
+      tellTicks: 80,          // 1667ms on Normal
       hardTellTicks: 78,      // 1300ms
       nightmareTellTicks: 75, // 1250ms
       activeTicks: 26,
@@ -160,7 +160,7 @@ export const GYRE_WYRM_SPEC: BossSpec = {
       rangeBand: "MID",
       weight: 0, // The rope decides when it circles
       cooldownTicks: 0,
-      tellTicks: 236,         // It circles for up to 4.3s on Normal, and gives up on whoever leaves
+      tellTicks: 236,         // It circles for up to 4.9s on Normal, and gives up on whoever leaves
       hardTellTicks: 260,
       nightmareTellTicks: 260,
       activeTicks: 110,       // Then the loop draws in for 1.8s
@@ -180,7 +180,7 @@ export const GYRE_WYRM_SPEC: BossSpec = {
       rangeBand: "MID",
       weight: 0.8,
       cooldownTicks: 260,
-      tellTicks: 60,          // 1100ms on Normal
+      tellTicks: 60,          // 1250ms on Normal
       hardTellTicks: 58,      // 967ms
       nightmareTellTicks: 52, // 867ms
       activeTicks: 30,
@@ -203,7 +203,7 @@ export const GYRE_WYRM_SPEC: BossSpec = {
       sideRequirement: "FRONT",
       weight: 0.8,
       cooldownTicks: 420,
-      tellTicks: 88,          // 1617ms on Normal
+      tellTicks: 88,          // 1833ms on Normal
       hardTellTicks: 86,      // 1433ms
       nightmareTellTicks: 80, // 1333ms
       activeTicks: 52,
@@ -276,7 +276,7 @@ export const GYRE_WYRM_SPEC: BossSpec = {
   ],
   strings: [SNAP_LUNGE, { id: "crack_lunge", name: "Tail Crack, Lunge", withinPx: 700, beats: [TAIL_CRACK, LUNGE] }, BREACH_SNAP],
   stringShare: 0.9,
-  markerTicks: { NORMAL: 40, HARD: 36, NIGHTMARE: 32 },
+  markerTicks: { NORMAL: 48, HARD: 36, NIGHTMARE: 32 },
   intendedCounters: {
     HARD: ["VOLATILE_BLISTER", "CRUSHER_MAUL"],
     NIGHTMARE: ["VOLATILE_BLISTER", "CRUSHER_MAUL"],
@@ -290,6 +290,7 @@ export const GYRE_WYRM_SPEC: BossSpec = {
     },
     // It has learned: it looks for a clear line for longer, drives hunters off its flanks, and may lunge twice
     HARD: {
+      staggeredDamageMult: 2.2,
       moveChanges: { gyre_lunge: { looksAround: { untilFrac: 0.48, speed: 640 } } },
       strings: [
         SNAP_LUNGE,

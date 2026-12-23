@@ -37,6 +37,12 @@ const CLOSED_PAUSE_TICKS = 24;
 export const TOLL_WARNING_TICKS = 90;
 
 const BELL_COLOR = "#e7d3a1";
+const HEARD_COLOR = "#e7eef0";
+/** The mark says "HEARD" when a sound moves it this far after this long without one. More often would be noise itself. */
+const HEARD_JUMP_PX = 100;
+const HEARD_QUIET_TICKS = 25;
+/** A blow lands on an echo when every hunter is at least this far from where it hit. */
+const ECHO_GAP_PX = 110;
 
 export function createHearingState(sim: ArenaSimulation): BossHearingState {
   const hunter = sim.getPlayer();
@@ -84,6 +90,9 @@ export function areEarsOpen(bs: BossRuntimeState): boolean {
 export function makeNoise(sim: ArenaSimulation, at: { x: number; y: number }): void {
   const h = sim.bossState?.hearing;
   if (!h || h.deafTicks > 0 || h.holdTicks > 0 || h.stuckTicks > 0 || sim.bossState!.decoy) return;
+  const isNews = h.ticksSinceNoise >= HEARD_QUIET_TICKS && Math.hypot(at.x - h.x, at.y - h.y) >= HEARD_JUMP_PX;
+  // A listening boss says so itself
+  if (isNews && !h.isListening && !isTolling(h)) sim.emitCue("BOSS_LISTEN", at.x, at.y, 0.7, 90, HEARD_COLOR, "HEARD");
   setMark(sim, h, at);
 }
 
@@ -211,6 +220,20 @@ export function strikeBells(sim: ArenaSimulation, boss: CreatureEntity, move: Bo
     sim.emitCue("BELL_RING", toy.x, toy.y, 1.6, toy.radius + 150, BELL_COLOR, "CRACKED!");
     deafen(sim, boss, "DEAFENED BY THE BELL!");
   }
+}
+
+/** Says why a blow missed: it went where a hunter was last heard, and nobody is there any more. */
+export function noteEchoStrike(sim: ArenaSimulation, boss: CreatureEntity, move: BossMoveSpec): void {
+  const h = sim.bossState?.hearing;
+  if (!h || h.deafTicks > 0 || h.holdTicks > 0 || move.shape === "RING" || move.atHpFracs) return;
+  // On the blow itself, as close to the figure as it came: a later sound may have moved that
+  const [ux, uy] = [Math.cos(sim.bossLockedAngle), Math.sin(sim.bossLockedAngle)];
+  const along = Math.max(boss.coreRadius, Math.min(move.radius, (h.x - boss.x) * ux + (h.y - boss.y) * uy));
+  const at =
+    move.shape === "TARGET_ZONE" ? { x: sim.bossLockedTargetX, y: sim.bossLockedTargetY } : { x: boss.x + ux * along, y: boss.y + uy * along };
+  const hunters = sim.getPlayers().filter((p) => p.alive && !p.downed);
+  const isEmpty = hunters.every((p) => Math.hypot(p.x - at.x, p.y - at.y) >= ECHO_GAP_PX && !isInAttack(sim, boss, move, p, p.coreRadius));
+  if (isEmpty && hunters.length > 0) sim.emitCue("BOSS_LISTEN", at.x, at.y, 0.7, 120, HEARD_COLOR, "ONLY AN ECHO");
 }
 
 /** Whether a whole bell stands between a hunter and the boss. */

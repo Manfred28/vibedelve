@@ -483,3 +483,42 @@ Tuned on seeds 900 to 1800, not on tuning or holdout seeds.
 - **Den gates** `230` → `132`px apart. They take turns on the two walls, so two on one wall are 264px apart. Fifteen gates fit into the same shaft, and both classes still reach the last one within 5s.
 - **Parked Bastion cells** run on 40 seeds instead of 10, with the same limits (20% wins, 12% health left). With ten seeds the Crab on Hard left 11%. On 40 fresh seeds it left 15% and lost 36 of 40.
 - **Crab health on Normal** ×`1` → ×`1.1`. The larger sample showed that a parked Bastion wins 20% there (16 of 80 fresh seeds), right at the limit, and did so before this phase. Now 6 of 80. Damage `1.5` → `1.6` changed nothing. Fights last 67 to 81s, around the target of 75s.
+
+## Normal bosses, more generous on a first meeting
+
+Asked for by the designer after playing Crab to Angler: slightly too punishing. Much of Normal's damage was there to stop a parked Bastion with perfect parries. Measured with the player profiles of `playerSkill.ts`, 40 fresh seeds per cell, gear as in `sim:balance`. Hard and Nightmare unchanged.
+
+- **Wind-ups** `normalTellMult` `1.1` → `1.25`, for bosses and escorts.
+- **Floor markers on Normal:** Crab `36` → `44`, Siphon, Cantor and Wyrm `40` → `48`, Angler `42` → `50`, its Lunge and Ambush `30` → `38` ticks. Players react to the marker, so a longer wind-up alone would have given them nothing.
+- **Quick beats on Normal** have their own wind-up: Pincer Jab `27` → `33`, Angler Snap `28` → `34`, Cantor Snap `30` → `36`, held Ambush `96` → `109`.
+- **Damage on Normal:** Crab `1.5` → `1.3`, Siphon `1.4` → `1.15`, Angler `1.75` → `1.25`, Cantor `1.45` → `1.25`, Wyrm `1.7` → `1.35`. At `1.2` the crab was no danger to an Average player.
+- **Gulp heals** `25%` → `10%` on Normal. With the heal, and damage at `1.35`, a Casual Lancer still won only 6 of 40.
+- **Blister Pop** cooldown `420` → `540` on Normal: it was 36% of the Siphon's picks for Lancer.
+
+| Wins of 40, before → after | Casual Lancer | Casual Bastion | Average Lancer | Average Bastion | Parked Bastion |
+|---|---|---|---|---|---|
+| Crab | 10 → 14 | 16 → 24 | 29 → 40 | 30 → 39 | 7 → 14 |
+| Siphon | 24 → 32 | 25 → 28 | 34 → 39 | 39 → 40 | 11 → 19 |
+| Angler | 6 → 15 | 35 → 36 | 16 → 24 | 39 → 40 | 3 → 25 |
+| Cantor | 40 → 40 | 28 → 27 | 40 → 40 | 40 → 40 | 24 → 34 |
+| Wyrm | 29 → 40 | 24 → 33 | 38 → 39 | 29 → 39 | 4 → 7 |
+
+Parked cells are those of `sim:balance`, on its own seeds.
+
+- **Gates on Normal:** a parked Bastion may win 70% instead of 20%, and how much health it leaves no longer counts. The crab may stand still for 80% instead of 78%, because its longer wind-ups do.
+- **Cantor's Normal cells** run on 40 seeds instead of 10, with the same limits. Ten fights hold 82 picks: Snap came out at 37% there, but at 28% on 40 fresh seeds (31% before).
+- **Heavy attacks** (75 ticks or longer must cost 35%) go by the written wind-up on Normal. Otherwise slowing everything down would have forced harder hits.
+- **Watch:** Casual Lancer is still weakest on Crab and Angler.
+
+### Wyrm and Cantor, from the same playtest
+
+- **Wyrm, knots and topples** on Normal `2.2×` → `3×` (`staggeredDamageMult`). Killing it was "incredibly tedious". 20 fresh seeds per cell, average seconds of won fights:
+
+  | | 2.2× | 2.8× | 3.3× | 3.8× |
+  |---|---|---|---|---|
+  | Lancer, realistic | 105 | 74 | 67 | 63 |
+  | Bastion, realistic | 71 | 65 | 58 | 52 |
+  | Parked Bastion, wins | 3 | 5 | 7 | 7 |
+
+  Hard and Nightmare stay at 2.2×: Lancer needs about 120s there, and the limit is at least 100s.
+- **Cantor** shows its rule: "HEARD", a thread of sound, a ring that runs out, "ONLY AN ECHO". No numbers and no behavior changed, and bots cannot say whether it is clearer.

@@ -14,17 +14,17 @@ const PROWL: BossProwlSpec = {
 const HARD_PROWL: BossProwlSpec = { ...PROWL, speed: 235, reverseTicks: [100, 220] };
 
 /** The body draws back first. The lane only shows for the last half of the wind-up. */
-const LUNGE_MARKER_TICKS = { NORMAL: 30, HARD: 30, NIGHTMARE: 30 };
+const LUNGE_MARKER_TICKS = { NORMAL: 38, HARD: 30, NIGHTMARE: 30 };
 
 /** How long the jaws hang open between a missed lunge and the snap. */
 const GAPE_TICKS = 62;
 const LUNGE: BossBeatSpec = { moveId: "angler_maw_lunge", pauseTicks: GAPE_TICKS };
-const SNAP: BossBeatSpec = { moveId: "angler_snap", pauseTicks: 34, tellTicks: { NORMAL: 28, HARD: 27, NIGHTMARE: 25 } };
+const SNAP: BossBeatSpec = { moveId: "angler_snap", pauseTicks: 34, tellTicks: { NORMAL: 34, HARD: 27, NIGHTMARE: 25 } };
 const GULP: BossBeatSpec = { moveId: "angler_gulp", pauseTicks: 30 };
 const INTO_THE_DARK: BossBeatSpec = { moveId: "angler_into_the_dark", pauseTicks: 12 };
 const AMBUSH: BossBeatSpec = { moveId: "angler_ambush", pauseTicks: 44 };
 /** It hangs there with red eyes and waits for the hunter to move first. Whoever dodges on the old count is caught. */
-const HELD_AMBUSH: BossBeatSpec = { ...AMBUSH, tellTicks: { NORMAL: 96, HARD: 90, NIGHTMARE: 84 } };
+const HELD_AMBUSH: BossBeatSpec = { ...AMBUSH, tellTicks: { NORMAL: 109, HARD: 90, NIGHTMARE: 84 } };
 
 const FLASH_STRING: BossStringSpec = {
   id: "flash_snap_lunge",
@@ -95,7 +95,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   maxHp: 2350,
   difficultyHpMultOverride: { HARD: 2.4, NIGHTMARE: 3.45 },
   // Its short Normal fight could otherwise be won by parrying from one spot
-  difficultyDamageMult: { NORMAL: 1.75 },
+  difficultyDamageMult: { NORMAL: 1.25 },
   coreRadius: 68,
   moveSpeed: 0, // It prowls instead
   prowl: PROWL,
@@ -265,7 +265,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       knockbackSpeed: 420,
       staggerOnPerfectParry: 0,
       pullAccel: 330,
-      feedsBossFrac: 0.25,
+      feedsBossFrac: 0.1, // One swallow must not undo a newcomer's fight. Hard brings the full meal
       // Whoever parks in front of the mouth gets eaten next
       whenCrowded: { radiusPx: 215, ticks: 110, onlyInFront: true },
     },
@@ -402,7 +402,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
     { id: "gulp_lunge", name: "Gulp, Lunge", withinPx: 340, beats: [GULP, LUNGE] },
   ],
   stringShare: 0.9,
-  markerTicks: { NORMAL: 42, HARD: 38, NIGHTMARE: 34 },
+  markerTicks: { NORMAL: 50, HARD: 38, NIGHTMARE: 34 },
   intendedCounters: {
     HARD: ["VOLATILE_BLISTER", "VOLTAIC_NODE", "GRAPPLE", "INK_CLOAK"],
     NIGHTMARE: ["VOLATILE_BLISTER", "VOLTAIC_NODE", "GRAPPLE", "INK_CLOAK"],
@@ -416,7 +416,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       moveChanges: {
         angler_maw_lunge: { trail: WIRE },
         angler_ambush: { trail: WIRE },
-        angler_gulp: { cooldownTicks: 300 }, // Baiting it over and over must not be the whole fight
+        angler_gulp: { cooldownTicks: 300, feedsBossFrac: 0.25 }, // Baiting it over and over must not be the whole fight
       },
     },
     // "Feeding frenzy"

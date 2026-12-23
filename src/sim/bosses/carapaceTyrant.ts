@@ -51,8 +51,8 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     HARD: 2.3637,
     NIGHTMARE: 3.1818,
   },
-  // Its short Normal fight would otherwise be won by parrying from one spot
-  difficultyDamageMult: { NORMAL: 1.5 },
+  // Its short Normal fight would otherwise be won too easily by parrying from one spot
+  difficultyDamageMult: { NORMAL: 1.3 },
   coopHpMultByDifficulty: {
     NORMAL: 1.9,
     HARD: 2.3,
@@ -145,7 +145,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       weight: 0,
       cooldownTicks: 0,
       stringOnly: true,
-      tellTicks: 88,          // 1617ms on Normal: raised, held, dropped
+      tellTicks: 88,          // 1833ms on Normal: raised, held, dropped
       hardTellTicks: 88,      // 1467ms
       nightmareTellTicks: 78, // 1300ms
       trackFrac: 0.6,
@@ -367,7 +367,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       withinPx: 310,
       beats: [
         { moveId: "carapace_pincer_jab", pauseTicks: 14 },
-        { moveId: "carapace_pincer_jab", tellTicks: { NORMAL: 27, HARD: 27, NIGHTMARE: 27 }, pauseTicks: 20 },
+        { moveId: "carapace_pincer_jab", tellTicks: { NORMAL: 33, HARD: 27, NIGHTMARE: 27 }, pauseTicks: 20 },
         { moveId: "carapace_hammer_drop" },
       ],
     },
@@ -377,7 +377,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       withinPx: 310,
       beats: [
         { moveId: "carapace_hammer_drop", pauseTicks: 18 },
-        { moveId: "carapace_pincer_jab", tellTicks: { NORMAL: 27, HARD: 27, NIGHTMARE: 27 } },
+        { moveId: "carapace_pincer_jab", tellTicks: { NORMAL: 33, HARD: 27, NIGHTMARE: 27 } },
       ],
     },
     {
@@ -388,7 +388,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     },
   ],
   stringShare: 0.75,
-  markerTicks: { NORMAL: 36, HARD: 33, NIGHTMARE: 30 },
+  markerTicks: { NORMAL: 44, HARD: 33, NIGHTMARE: 30 },
   intendedCounters: {
     HARD: ["CRUSHER_MAUL", "BUMPER_SAC", "VOLATILE_BLISTER", "RECOIL_SPITTER"],
     NIGHTMARE: ["CRUSHER_MAUL", "BUMPER_SAC", "VOLATILE_BLISTER", "RECOIL_SPITTER", "GRAPPLE"],
@@ -475,7 +475,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
           weight: 0,
           cooldownTicks: 0,
           stringOnly: true,
-          tellTicks: 66,          // 1217ms on Normal: lifted overhead, then thrown
+          tellTicks: 66,          // 1383ms on Normal: lifted overhead, then thrown
           hardTellTicks: 66,
           nightmareTellTicks: 58,
           activeTicks: 10,
@@ -566,7 +566,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
               withinPx: 310,
               beats: [
                 { moveId: "carapace_pincer_jab", pauseTicks: 14 },
-                { moveId: "carapace_pincer_jab", tellTicks: { NORMAL: 27, HARD: 27, NIGHTMARE: 27 }, pauseTicks: 18 },
+                { moveId: "carapace_pincer_jab", tellTicks: { NORMAL: 33, HARD: 27, NIGHTMARE: 27 }, pauseTicks: 18 },
                 { moveId: "carapace_claw_sweep" },
               ],
             },
@@ -576,7 +576,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
               withinPx: 310,
               beats: [
                 { moveId: "carapace_claw_sweep", pauseTicks: 18 },
-                { moveId: "carapace_pincer_jab", tellTicks: { NORMAL: 27, HARD: 27, NIGHTMARE: 27 } },
+                { moveId: "carapace_pincer_jab", tellTicks: { NORMAL: 33, HARD: 27, NIGHTMARE: 27 } },
               ],
             },
           ],
@@ -594,7 +594,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
           weight: 0,
           cooldownTicks: 0,
           stringOnly: true,
-          tellTicks: 66,          // 1217ms on Normal: it races under the sand to its shell
+          tellTicks: 66,          // 1383ms on Normal: it races under the sand to its shell
           hardTellTicks: 66,
           nightmareTellTicks: 58,
           activeTicks: 10,
