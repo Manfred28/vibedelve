@@ -41,12 +41,12 @@ What is new at each stage. **A new boss, organ or system says here where it land
 | Start | Two classes, a dash or a parry | Bone Spike and Jet Flagella, or Pincer Gauntlet and Chitin Plate | The den | The first gate |
 | **Crab, Normal** | Get past an armored front | Bumper Sac, Crusher Maul · first skill row | Molting den | Two organs |
 | Crab again | Modifiers, elites, three casts | Ranks | Four forms of the crab | Materials |
-| **Siphon, Normal** | Strike while its gun is hot | Recoil Spitter, Piercing Lunge, Volatile Blister, Thorn Buckler · second row | Crater with pylons | Four organs |
-| **Angler, Normal** | Give it something else to bite | Razor Fins, Grapple, Grinder Maw, Voltaic Node · third row · Essence to 50% | Lights out | Hard, and two side hunts |
-| **Side: Cantor** | Be quiet | Ink Cloak | Drowned Belfry | — |
-| **Side: Wyrm** | Tie it in a knot | *Nothing: its materials have no recipe* | Eye of the Gyre | — |
-| **Hard** (three bosses) | Changed moves: molt, pools, live wire | **No new organ.** Item level 2 · first skill modifier · Essence to 75% | Little | A higher number |
-| **Nightmare** (three bosses) | Set pieces: Shell Fortress, Eruption, Abyssal Maw | **No new organ.** Item level 3 · second skill modifier · Essence to 100% | The set pieces | Two side hunts on Nightmare |
-| After | Those two side hunts | — | — | *Nothing* |
+| **Siphon, Normal** | Strike while its gun is hot | Recoil Spitter, Piercing Lunge, Volatile Blister, Thorn Buckler | Crater with pylons | Four organs |
+| **Angler, Normal** | Give it something else to bite | Razor Fins, Grinder Maw, Voltaic Node · second skill row | Lights out | A boss that cannot see |
+| **Cantor, Normal** | Be quiet | Ink Cloak | Drowned Belfry | A boss that is a rope |
+| **Wyrm, Normal** | Tie it in a knot, then face two halves | Grapple · third skill row · Essence to 50% | Eye of the Gyre | Hard |
+| **Hard** (five bosses) | Changed moves: molt, pools, live wire | **No new organ.** Item level 2 · first skill modifier · Essence to 75% | Little | A higher number |
+| **Nightmare** (five bosses) | Set pieces: Shell Fortress, Eruption, Abyssal Maw, Ouroboros | **No new organ.** Item level 3 · second skill modifier · Essence to 100% | The set pieces | *Nothing* |
+| After | — | — | — | *Nothing* |
 
-**What it says:** Normal brings something every hunt. Hard and Nightmare are six of the nine hunts on the line, and what they give is mostly numbers.
+**What it says:** Normal brings something every hunt. Hard and Nightmare are ten of the fifteen hunts, and what they give is mostly numbers. The line got longer in December 2026, so that stretch did too.

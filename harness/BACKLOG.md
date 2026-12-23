@@ -16,7 +16,6 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | `escort-depth` | Ordinary escorts are very basic: one move each. Elites help, but not a lot | Extend | Work on any level, or `escort-reward` | 0 |
 | `escort-reward` | Escorts drop a little Essence, no organs or materials. If someone farms them by restarting, let them, as long as it is not the best way | Extend | With `escort-depth`. A reward alone does not make them interesting | 0 |
 | `boss-meetings` | You meet the boss on the way and can wound it. Designed in `LEVEL_DESIGN.md`, never built. It was meant to be the reason the way matters | Extend | `escort-depth` is discussed: they answer the same question | 0 |
-| `wyrm-organ` | The Gyre Wyrm's five materials have no use. Which organ does it teach? | Extend | With `organ-upgrades`, or the next new organ | 0 |
 | `end-goal` | Nothing to want after Nightmare | Wild | `organ-upgrades` is done and Nightmare is played | 0 |
 | `loss-teaches` | A loss teaches nothing. Show how far you got, and the attack that hurt most with its answer | Fix | Someone new plays | 0 |
 | `two-endings` | From Hard on, a known phrase ends in one of two ways, by where the hunter stands. Never by chance | Wild | Known phrases feel like routine | 0 |
@@ -27,7 +26,8 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 |---|---|---|---|---|
 | `crab-phase-two` | On Normal the crab's second phase only adds a wave and speed. Change moves, or drop the phase | Cut | The crab is touched | 0 |
 | `crab-breaking-shells` | Shells that break in a crash and open the guard | Extend | Solid shells were played | 0 |
-| `side-hunt-ways` | Cantor and Wyrm have no way to the boss and no skill row | Extend | They turn out to be worth repeating | 0 |
+| `last-two-ways` | Cantor and Wyrm have no approach level, though they are on the line now | Extend | The next level is made | 0 |
+| `guest-skips-ahead` | A guest who wins a later hunt with a friend moves on to the hunt after it | Fix | With `real-coop` | 0 |
 | `caldera-guns` | The sweeping gun and falling blocks, the Rift's harpoon in the current, and what bosses do to the ground on Hard and Nightmare. Designed, not built | Extend | With `boss-meetings` | 0 |
 | `rate-hard-tiers` | No boss has been rated on Hard or Nightmare | Fix | The next boss review | 0 |
 | `review-stale-bosses` | Rate the Wyrm's build. Judge Siphon and Cantor again | Fix | The next boss review | 0 |
