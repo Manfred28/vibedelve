@@ -377,6 +377,8 @@ export interface BossMoveSpec {
   parryOpensGuard?: boolean;
   /** A perfect parry of this move cracks the shell: for this long, hits from every side count as weak-point hits. */
   parryCracksShellTicks?: number;
+  /** A perfect parry that cracks it also turns it this far aside, in radians, so its mouth faces away from the shield. */
+  parryTurnsRad?: number;
   tiedBreakableId?: string;
   /** Counts toward the boss's guaranteed signature slot (BossSpec.signatureMoveInterval). */
   isSignature?: boolean;
@@ -452,6 +454,10 @@ export interface BossMoveSpec {
   opensWeakPoint?: "TELL" | "ACTIVE" | "RECOVERY";
   /** The first pylon in its lane stops it, and the boss runs into it or pulls itself there (`pylonCrash`). */
   catchesPylons?: boolean;
+  /** Knocks every pylon in its area flat for this long. */
+  fellsPylonsTicks?: number;
+  /** Replaces the boss's `markerTicks` for this move. */
+  markerTicks?: Record<BossDifficulty, number>;
   /** A charge that ends this far past its target instead of at the end of its full reach. */
   reachPastPx?: number;
   /** The jaws need nothing in them for the next beat: a parry only cracks the shell on the last beat of a string. */
@@ -477,6 +483,10 @@ export interface BossBeatSpec {
   tellTicks?: Record<BossDifficulty, number>;
   /** Pause before the next beat. The last beat leaves the move's full recovery instead. */
   pauseTicks?: number;
+  /** `CAUGHT`: only played on a hunter who hangs on its hook or is within the move's reach by then. `MISSED`: only if not. */
+  onlyIf?: "CAUGHT" | "MISSED";
+  /** A parry earns here what it otherwise only earns on the last beat. */
+  paysLikeLast?: boolean;
 }
 
 /** A fixed series of attacks. No two strings of a boss open with the same move, so the first pose names it. */
@@ -486,6 +496,10 @@ export interface BossStringSpec {
   /** Used against a target in front of the boss and at most this far away. */
   withinPx: number;
   beats: readonly BossBeatSpec[];
+  /** Its last attack hit nobody: the boss is spent and lies open for this long. */
+  spent?: { ticks: number; label: string };
+  /** A staged scene: it goes on after a crash or when flanked, and bait has to wait for its end. */
+  isScene?: boolean;
 }
 
 /** What a tier changes. Tiers stack, so Nightmare also gets every Hard change. */
@@ -599,6 +613,14 @@ export interface BossSpec {
   pylonCrash?: { stunTicks: number; stagger: number; sinkTicks: number; label: string };
   /** The string phase 2 always starts with, and what is called out as it does. */
   phase2Opening?: { stringId: string; label: string };
+  /** A last scene, started once at this share of health. Its string only comes back after that. */
+  finale?: {
+    atHpFrac: number;
+    stringId: string;
+    label: string;
+    /** It holds on to this share of health for every attack of that string still to come. */
+    holdsPerAttackFrac: number;
+  };
   /** The arena goes dark in phase 2. Only scenery fades: warnings, hunters and pylons stay bright. */
   isDarkInPhase2?: boolean;
   /** Without a guard, hits in front deal this much instead of shell damage. */
@@ -830,6 +852,12 @@ export interface BossRuntimeState {
   bait: BossBait | null;
   /** How dark the arena is, 0–1. */
   darkFrac: number;
+  /** Its last scene has started (`finale`). */
+  isFinale: boolean;
+  /** The last attack of its last scene has begun, so it can die. */
+  isFinaleOver: boolean;
+  /** It was hit while it held on to its last health (`finale.holdsPerAttackFrac`). */
+  isHoldingOn: boolean;
   /** Challenge: this player holds the boss's attention while it runs. */
   challengerId: number | null;
   challengeTicks: number;

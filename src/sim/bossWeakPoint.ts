@@ -19,8 +19,8 @@ export function isWeakPointOpen(bs: BossRuntimeState): boolean {
   if (spec.isRearArmored) return false;
   if (!spec.shutter) return true;
   if (isCrashedOpen(bs) || bs.stage === "STAGGERED") return true;
-  // Its jaws are wedged on a shield, which is in the way
-  if (spec.weakPointInFront && bs.shellCrackedTicks > 0) return false;
+  // Its jaws are wedged on a shield
+  if (spec.weakPointInFront && bs.shellCrackedTicks > 0) return true;
   if (bs.breakables.some((b) => b.id === spec.shutter!.jamPartId && b.broken)) return true;
   const opens = spec.moves.find((m) => m.id === bs.activeMoveId)?.opensWeakPoint;
   if (opens === "TELL") return bs.stage === "TELL";

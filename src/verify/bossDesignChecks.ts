@@ -196,7 +196,8 @@ function checkComboSpacing(): void {
 function checkStrings(): void {
   forEachFight((bossId, difficulty, moves, label, form) => {
     const spec = getBossSpec(bossId, difficulty, 2, form);
-    if (spec.markerTicks) assert(spec.markerTicks[difficulty] >= MIN_MARKER_TICKS, `${label}: the floor marker shows for too short`);
+    const markers = [spec.markerTicks, ...moves.map((m) => m.markerTicks)];
+    assert(markers.every((m) => !m || m[difficulty] >= MIN_MARKER_TICKS), `${label}: a floor marker shows for too short`);
     for (const move of moves) {
       const isHeavy = !move.atHpFracs && move.damageFrac > 0 && getTellTicks(move, difficulty) >= HEAVY_TELL_TICKS;
       assert(!isHeavy || move.damageFrac >= MIN_HEAVY_DAMAGE, `${label}: ${move.id} winds up like a heavy attack but deals only ${move.damageFrac}`);
@@ -289,7 +290,9 @@ function checkStringsPlay(): void {
       if (snap.telegraphs.some((tg) => tg.stage === "TELL")) markedTicks++;
       assert(markedTicks <= allowedTicks + 1, `${string.id}: the floor marker of ${bs.activeMoveId} shows too early`);
     }
-    assert(played.join() === string.beats.map((b) => b.moveId).join(), `${string.id} must always play the same beats, got ${played.join()}`);
+    // Held close, so this hunter always counts as caught
+    const expected = string.beats.filter((b) => b.onlyIf !== "MISSED").map((b) => b.moveId);
+    assert(played.join() === expected.join(), `${string.id} must always play the same beats, got ${played.join()}`);
   }
 }
 
@@ -298,6 +301,8 @@ function checkStringEndings(): void {
   for (const { bossId, form, string } of getAllStrings()) {
     const difficulty = getStringTier(bossId, string, form);
     const spec = getBossSpec(bossId, difficulty, 1, form);
+    // Held close, so the beats after a miss never come
+    const beats = string.beats.map((b, index) => ({ ...b, index })).filter((b) => b.onlyIf !== "MISSED");
     const moves = string.beats.map((b) => spec.moves.find((m) => m.id === b.moveId)!);
     for (const goesBehind of [false, true]) {
       const sim = createFight(72, bossId, difficulty, form);
@@ -330,7 +335,7 @@ function checkStringEndings(): void {
         if (p.riposteTicks > 0) riposteBeats.add(beat);
       }
       if (goesBehind) assert(beat === 0, `${string.id}: getting behind the boss must end the string, it went on to beat ${beat + 1}`);
-      else assert([...riposteBeats].join() === String(moves.length - 1), `${string.id}: only the last beat may earn a riposte, got beats ${[...riposteBeats].join()}`);
+      else assert([...riposteBeats].join() === String(beats[beats.length - 1].index), `${string.id}: only the last beat may earn a riposte, got beats ${[...riposteBeats].join()}`);
     }
   }
 }

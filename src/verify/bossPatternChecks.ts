@@ -2,6 +2,7 @@
 import { CORE_BODY_PLANS } from "../config.ts";
 import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
+import { startBossMove } from "../sim/bossController.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
 import { createStarterBlueprint } from "../sim/loadout.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
@@ -346,7 +347,7 @@ function checkTeethStuck(): void {
   assert(stuck.isMarked, "The floor must show which pylon will be bitten");
   assert(!stuck.isHit, "Behind a pylon a hunter must be safe");
   assert(stuck.bs.burrowCrashRecovery && stuck.bs.stageTicksRemaining >= spec.pylonCrash!.stunTicks - 2, "Its teeth must stay stuck in the pylon");
-  assert(hitFrom(stuck.sim, Math.PI / 2) >= 1.9, "Stuck, it must be open from every side");
+  assert(hitFrom(stuck.sim, Math.PI / 2) >= spec.staggeredDamageMult * 0.95, "Stuck, it must be open from every side");
   assert(stuck.sim.arenaToys[0].disabledTicks > 0, "The bitten pylon must be gone for a while");
 
   const hooked = anglerDuel(420, 260);
@@ -401,8 +402,12 @@ function checkWedge(): void {
   assert(sim.getBossState()!.shellCrackedTicks > 60, "A perfect parry must wedge the jaws");
   sim.step(makeInput());
   assert(sim.getBossState()!.stage === "RECOVERY", "A bite on a shield must stop the charge");
-  const through = hitFrom(sim, 0);
-  assert(through > spec.shellDamageMult * 2 && through < spec.weakPointDamageMult * 0.6, `Wedged jaws must pay less than an open mouth, got ${through.toFixed(2)}`);
+  run(sim, 24, null);
+  const [boss, hunter] = [sim.getBoss()!, sim.getPlayer()];
+  const toHunter = Math.atan2(hunter.y - boss.y, hunter.x - boss.x) - boss.angle;
+  const stays = hitFrom(sim, toHunter);
+  assert(stays > spec.shellDamageMult * 1.5 && stays < spec.weakPointDamageMult * 0.6, `Behind the shield, wedged jaws must pay less than an open mouth, got ${stays.toFixed(2)}`);
+  assert(hitFrom(sim, 0) >= spec.weakPointDamageMult * 0.95, "A step round to the jaws it turned aside must reach the open throat");
 }
 
 function checkFeeding(): void {
@@ -410,7 +415,7 @@ function checkFeeding(): void {
   const boss = sim.getBoss()!;
   const p = sim.getPlayer();
   for (const toy of sim.arenaToys) toy.y += 5000;
-  boss.hp = Math.round(boss.maxHp * 0.8);
+  boss.hp = Math.round(boss.maxHp * 0.7); // Room for the whole meal
   let swallowed = 0;
   let lastString = "";
   let lastHp = boss.hp;
@@ -451,6 +456,168 @@ function checkLightsOut(): void {
   const start = played.indexOf(beats[0]);
   assert(start >= 0 && start <= 1 && played.slice(start, start + beats.length).join() === beats.slice(0, played.length - start).join(), `Phase 2 must open with ${beats.join()}, got ${played.join()}`);
   assert(sim.getBossState()!.darkFrac === 1, "Phase 2 must be dark");
+}
+
+/** Plays a scene to its end, or to `max` ticks, and returns the moves it started. */
+function playScene(sim: ArenaSimulation, max: number, place: (t: number) => void): string[] {
+  const played: string[] = [];
+  let wasTell = false;
+  for (let t = 0; t < max; t++) {
+    const p = sim.getPlayer();
+    p.hp = p.maxHp;
+    p.iframeTicks = 5;
+    place(t);
+    sim.step(makeInput());
+    const bs = sim.getBossState()!;
+    if (bs.stage === "TELL" && !wasTell) played.push(bs.activeMoveId!);
+    wasTell = bs.stage === "TELL";
+    if (played.length > 0 && !sim.bossBeat && !sim.bossSceneDue) break;
+  }
+  return played;
+}
+
+/** Good play must not delete the scenes: neither stuck teeth nor a loose lamp ends one. */
+function checkScenes(): void {
+  const spec = getBossSpec("ABYSSAL_ANGLER", "NORMAL", 2);
+  const getBeats = (id: string): string => spec.strings!.find((s) => s.id === id)!.beats.map((b) => b.moveId).join();
+  for (const [hpFrac, id] of [[spec.phase2HpFrac - 0.01, spec.phase2Opening!.stringId], [spec.finale!.atHpFrac - 0.01, spec.finale!.stringId]] as const) {
+    const sim = fight("ABYSSAL_ANGLER", "NORMAL", true);
+    const boss = sim.getBoss()!;
+    const bs = sim.getBossState()!;
+    if (id === spec.finale!.stringId) {
+      boss.hp = Math.round(boss.maxHp * (spec.phase2HpFrac - 0.01));
+      playScene(sim, 1200, () => {});
+    }
+    boss.hp = Math.round(boss.maxHp * hpFrac);
+    let crashes = 0;
+    let wasCrashed = false;
+    let isLampLoose = false;
+    const played = playScene(sim, 2000, () => {
+      const p = sim.getPlayer();
+      boss.hp = Math.round(boss.maxHp * hpFrac);
+      bs.stagger = 0;
+      if (bs.burrowCrashRecovery && !wasCrashed) crashes++;
+      wasCrashed = Boolean(bs.burrowCrashRecovery);
+      if (!sim.bossBeat?.string.isScene) return;
+      const lure = bs.breakables.find((b) => b.id === "angler_voltaic_lure")!;
+      if (!isLampLoose) {
+        isLampLoose = true;
+        sim.applyDamage(boss, lure.maxHp * 1.2, CORE, lure.worldX, lure.worldY, p);
+      }
+      // Behind the nearest pylon that still stands
+      const post = sim.arenaToys.filter((t) => t.kind === "ANCHOR_PYLON" && t.disabledTicks <= 0).sort((a, b) => Math.hypot(a.x - boss.x, a.y - boss.y) - Math.hypot(b.x - boss.x, b.y - boss.y))[0];
+      if (!post || bs.stage !== "TELL") return;
+      const away = Math.atan2(post.y - boss.y, post.x - boss.x);
+      p.x = post.x + Math.cos(away) * 100;
+      p.y = post.y + Math.sin(away) * 100;
+    });
+    assert(played.slice(-getBeats(id).split(",").length).join() === getBeats(id), `${id} must play to its end, got ${played.join()}`);
+    assert(crashes >= 2, `${id}: every pass can be baited into a post, got ${crashes} crashes`);
+    assert(bs.isFinale === (id === spec.finale!.stringId), `${id}: the last hunt belongs to the end`);
+  }
+}
+
+/** Knocked down in the middle of its last hunt it takes it up again, and only its last bite lets it die. */
+function checkLastHunt(): void {
+  const spec = getBossSpec("ABYSSAL_ANGLER", "NORMAL", 2);
+  const { finale } = spec;
+  const last = spec.strings!.find((s) => s.id === finale!.stringId)!.beats.at(-1)!.moveId;
+  const sim = fight("ABYSSAL_ANGLER", "NORMAL", true);
+  const boss = sim.getBoss()!;
+  const bs = sim.getBossState()!;
+  const p = sim.getPlayer();
+  const hit = (): void => void sim.applyDamage(boss, boss.maxHp, CORE, p.x, p.y, p);
+  let topples = 0;
+  const floors = new Set<number>();
+  for (let i = 0; i < 6000 && !bs.isFinaleOver; i++) {
+    p.hp = p.maxHp;
+    hit();
+    floors.add(Math.round((boss.hp / boss.maxHp) * 100));
+    assert(boss.hp >= boss.maxHp * finale!.holdsPerAttackFrac - 1, `it died before its last hunt was over (${Math.round(boss.hp)})`);
+    const isInHunt = sim.bossBeat?.string.id === finale!.stringId;
+    if (isInHunt && topples === 0 && bs.stage === "TELL") {
+      topples++;
+      sim.applyBossStagger(boss, 9999, p.x, p.y);
+    }
+    sim.step(makeInput());
+  }
+  assert(topples === 1 && bs.isFinaleOver && bs.activeMoveId === last, `the hunt must end in ${last}, got ${bs.activeMoveId}`);
+  assert([3, 2, 1].every((n) => floors.has(Math.round(finale!.holdsPerAttackFrac * n * 100))), `every attack of the hunt must let it lose more health, got ${[...floors].join()}`);
+  // Nobody in its reach: it is spent, and everything pays
+  for (let i = 0; i < 400 && bs.activeMoveId === last && !bs.burrowCrashRecovery; i++) {
+    p.x = boss.x - Math.cos(boss.angle) * 400;
+    p.y = boss.y - Math.sin(boss.angle) * 400;
+    sim.step(makeInput());
+  }
+  assert(bs.burrowCrashRecovery && bs.stageTicksRemaining > 200, "a last hunt that caught nobody must leave it spent and open");
+  hit();
+  assert(boss.hp <= 0, "the last bite must let it die");
+}
+
+function checkHook(): void {
+  const next = (isCaught: boolean): string => {
+    const sim = anglerDuel(430, null);
+    const string = getBossSpec("ABYSSAL_ANGLER", "NORMAL").strings!.find((s) => s.beats[0].moveId === "angler_harpoon_snare")!;
+    startBossMove(sim, getBossSpec("ABYSSAL_ANGLER", "NORMAL").moves.find((m) => m.id === "angler_harpoon_snare")!, null, { string, index: 0 });
+    const played: string[] = [];
+    for (let t = 0; t < 500 && sim.bossBeat; t++) {
+      const p = sim.getPlayer();
+      p.hp = p.maxHp;
+      if (!isCaught) {
+        const [boss, from] = [sim.getBoss()!, Math.atan2(p.y - sim.getBoss()!.y, p.x - sim.getBoss()!.x)];
+        p.iframeTicks = 5;
+        if (sim.bossBeat!.index === 0) [p.x, p.y] = [boss.x + Math.cos(from) * 430, boss.y + Math.sin(from) * 430];
+      }
+      sim.step(makeInput());
+      const id = sim.getBossState()!.activeMoveId;
+      if (id && played[played.length - 1] !== id) played.push(id);
+      if (id === "angler_gulp" && sim.getBossState()!.stage === "ACTIVE") {
+        const dist = Math.hypot(p.x - sim.getBoss()!.x, p.y - sim.getBoss()!.y);
+        assert(dist < 280, `The hook must bring its catch into the Gulp's reach, left them at ${dist.toFixed(0)}px`);
+      }
+    }
+    return played.join();
+  };
+  assert(next(true) === "angler_harpoon_snare,angler_gulp,angler_snap", `A caught hunter must be swallowed, got ${next(true)}`);
+  assert(next(false) === "angler_harpoon_snare,angler_maw_lunge,angler_snap", `After a miss it must lunge, got ${next(false)}`);
+}
+
+function checkTailFells(): void {
+  const sim = anglerDuel(900, null);
+  const boss = sim.getBoss()!;
+  const [behind, ahead] = sim.arenaToys;
+  [behind.x, behind.y, ahead.x, ahead.y] = [boss.x - 180, boss.y, boss.x + 180, boss.y];
+  sim.triggerBossMove("angler_tail_lash");
+  runUntil(sim, "RECOVERY");
+  assert(behind.disabledTicks > 0 && ahead.disabledTicks <= 0, "The tail must knock flat the pylon it hits, and no other");
+}
+
+/** Lamp and pylon together: teeth stuck first, then it still wants its lamp. */
+function checkChainedBait(): void {
+  const sim = fight("ABYSSAL_ANGLER", "NORMAL", true);
+  const boss = sim.getBoss()!;
+  const p = sim.getPlayer();
+  for (const toy of sim.arenaToys) toy.y += 5000;
+  boss.x = boss.y = 0;
+  p.x = -300;
+  p.y = 0;
+  sim.step(makeInput());
+  const lure = sim.getBossState()!.breakables.find((b) => b.id === "angler_voltaic_lure")!;
+  sim.applyDamage(boss, lure.maxHp * 10, CORE, lure.worldX, lure.worldY, p);
+  const bait = sim.getBossState()!.bait!;
+  const post = sim.arenaToys[0];
+  [post.x, post.y] = [(boss.x + bait.x) / 2, (boss.y + bait.y) / 2];
+  const crashes: boolean[] = [];
+  let wasCrashed = false;
+  for (let t = 0; t < 900 && crashes.length < 2; t++) {
+    [p.x, p.y] = [-500, 0];
+    p.hp = p.maxHp;
+    sim.step(makeInput());
+    const isCrashed = Boolean(sim.getBossState()!.burrowCrashRecovery);
+    if (isCrashed && !wasCrashed) crashes.push(Boolean(sim.getBossState()!.bait));
+    wasCrashed = isCrashed;
+  }
+  assert(crashes.join() === "true,false", "With a pylon before the lamp it must get stuck first and choke next");
 }
 
 function checkGrabsPull(): void {
@@ -662,6 +829,11 @@ export function runBossPatternChecks(): void {
   runCheck("Angler: a perfect parry wedges its jaws, for less than an open mouth pays", checkWedge);
   runCheck("Angler: whoever parks in front of its mouth feeds it", checkFeeding);
   runCheck("Angler: phase 2 opens in the dark, with its own scene", checkLightsOut);
+  runCheck("Angler: stuck teeth or a loose lamp do not cut a scene short", checkScenes);
+  runCheck("Angler: its last hunt survives a topple, and it does not die before the last bite", checkLastHunt);
+  runCheck("Angler: only a hooked hunter is swallowed, and within reach", checkHook);
+  runCheck("Angler: its tail knocks pylons flat", checkTailFells);
+  runCheck("Angler: a pylon before the lamp pays twice", checkChainedBait);
   runCheck("Prowl: the Angler keeps circling and beaches after a lunge", checkProwl);
   runCheck("Grabs: the harpoon and the claw really pull", checkGrabsPull);
   runCheck("Live wire: only from Hard", checkLiveWire);

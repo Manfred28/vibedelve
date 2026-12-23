@@ -123,9 +123,9 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     id: "angler",
     title: "Abyssal Angler: Give It Something Else to Bite",
     summary: `Its only soft spot is its mouth, and it only opens it to eat. After a missed Maw Lunge it hangs open for ${GAPE_SEC}s before it snaps, and wide open after the last bite. Its harpoon drags you to it.`,
-    lookFor: `Blue light between its jaws means soft, bared teeth alone do not. Green marks around a lamp post mean it will bite that instead of you. Stay in front of a shut mouth for ${HUNGER_SEC}s and it swallows you, which heals it by ${pct(ANGLER_GULP.feedsBossFrac!)}.`,
-    howToUse: `Stand behind a lamp post when it lunges or throws its harpoon: its teeth stick for ${STUCK_SEC}s, open from every side. Break its lamp and it flies off the way you hit it. The Angler lunges after it and chokes for ${CHOKE_SEC}s. Bastion can wedge its jaws with a perfect parry of the last bite. When the lamp swells, swim in under its chin.`,
-    stats: `Below ${pct(ABYSSAL_ANGLER_SPEC.phase2HpFrac)}: lights out, and it ambushes from the dark · Hard: lunges leave a live wire · Nightmare: Abyssal Maw pulls you in for ${MAW_SEC}s. Swim out, parry, or break its Lure`,
+    lookFor: `Glowing gills and pale blue light between its jaws mean soft. Bared teeth alone do not. Green marks around a lamp post mean it will bite that instead of you. Stay in front of a shut mouth for ${HUNGER_SEC}s and it swallows you, which heals it by ${pct(ANGLER_GULP.feedsBossFrac!)}.`,
+    howToUse: `Stand behind a lamp post when it lunges or throws its harpoon: its teeth stick for ${STUCK_SEC}s, open from every side. Break its lamp and it flies off the way you hit it. The Angler lunges after it and chokes for ${CHOKE_SEC}s, and with a post on the way its teeth stick there first. With a perfect parry of the last bite Bastion turns its open jaws aside: step round to them. When the lamp swells, swim in under its chin.`,
+    stats: `Below ${pct(ABYSSAL_ANGLER_SPEC.phase2HpFrac)}: lights out, and it ambushes from the dark · Below ${pct(ABYSSAL_ANGLER_SPEC.finale!.atHpFrac)}: its last hunt, and the final swallow leaves it wide open · Hard: lunges leave a live wire · Nightmare: Abyssal Maw pulls you in for ${MAW_SEC}s. Swim out, parry, or break its Lure`,
   },
   {
     id: "arena",

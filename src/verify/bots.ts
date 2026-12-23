@@ -169,6 +169,8 @@ function planBossFight(
     const angle = Math.atan2(vent.worldY - boss.y, vent.worldX - boss.x);
     return { x: vent.worldX, y: vent.worldY, radius: vent.radius, style: "FLANK", angle };
   }
+  // Its jaws were turned aside on a shield: step round to them
+  if (spec.weakPointInFront && bs.shellCrackedTicks > 0) return { ...body, style: "FLANK" };
   if (bs.stage === "STAGGERED" || bs.shellCrackedTicks > 0 || isCrashedOpen(bs)) return { ...body, style: "RUSH" };
   // The shutter is open: everyone goes round
   if (spec.shutter && isWeakPointOpen(bs)) return { ...body, style: "FLANK" };

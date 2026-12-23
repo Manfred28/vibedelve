@@ -532,3 +532,19 @@ Asked for by the designer: redesign the third boss, target 7.5. Scores are in `d
 - **Cut:** Arc Wave (`angler_pylon_tether`) as a move of the boss. The one in the approach keeps its old numbers.
 - **Bots** learned the open mouth and cover behind posts in the same round, which helps the measured half.
 - **Checks:** hits on a crashed boss now count as weak-point hits. That raises M4 for every boss with a crash: the Siphon went from 8.1 to 8.2. The Angler's parked and standing-still cells are gated now.
+
+### V2 Phase 14 — Abyssal Angler, what the reviewers asked for
+Three rounds, each reviewed by two new reviewers (`docs/bosses/RATINGS.md`). Same bots and seeds as phase 13.
+
+- **HP** `2280` → `2350`, multipliers `2.68 / 3.3876` → `2.4 / 3.45`. The last hunt adds openings; on Hard and Nightmare Bastion had drifted to 167s and 179s, now 138s and 156s.
+- **Maw Lunge and Ambush markers:** only for the last 30 ticks of the wind-up (`markerTicks` per move, new).
+- **Harpoon string:** Gulp only on a caught or close hunter (`onlyIf`, new), a Lunge after a miss. The free Gulp after a miss was an opening for nothing.
+- **Wedged jaws** pay as an open mouth from their own side and `0.7×` → `0.4×` from behind the shield. Wedge `64 / 50 / 68` ticks for Lunge, Snap and Ambush, ripostes `0.5`, on Nightmare `0.25`: a perfect Bastion in starter gear won Nightmare 3 of 3 through ripostes, now 0.
+- **Gulp heals** `10%` → `20%` → `25%`. Parked Bastion on Normal: 7 of 40 → 1 of 40.
+- **Lamp** `0.088` → `0.066` of boss health, so that it comes off before the last third.
+- **Tail Lash** fells posts for 600 ticks.
+- **Second Ambush** held for `96 / 90 / 84` ticks instead of 60.
+- **Last hunt (new)** at 30% health. First at 25% with three Ambushes: it rarely played to its end. It holds 7% health per attack still to come; a flat 8% left hits without effect for eight seconds.
+- **Too weak to shut its jaws (new):** 240 ticks open when the last Gulp catches nobody or is interrupted. 47 of 60 Normal kills now fall while it is open, toppled or in that Gulp.
+- **Bots** step round to wedged jaws. That helps Bastion's measured half.
+- **Checks:** the swallow check starts at 70% health instead of 80%, because a 25% meal did not fit. Its assertion is unchanged.

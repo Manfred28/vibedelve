@@ -241,6 +241,7 @@ export function resolveBossMoveHits(
       move.shape === "TARGET_ZONE"
     );
     if (guardResult === "GOOD") sim.grantRally(target, applied);
+    sim.hasBossMoveHurt = true;
     if (move.feedsBossFrac) {
       boss.hp = Math.min(boss.maxHp, boss.hp + Math.round(boss.maxHp * move.feedsBossFrac));
       sim.emitCue("CALLOUT", boss.x, boss.y - boss.coreRadius - 26, 1.3, undefined, "#fb7185", `SWALLOWED! IT HEALS ${Math.round(move.feedsBossFrac * 100)}%`, boss.id, target.id);

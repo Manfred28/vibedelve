@@ -3,6 +3,7 @@
  * broken part. All of them leave it stunned and open.
  */
 import { SIM_CONFIG } from "../config.ts";
+import { wrapAngleRad } from "./angles.ts";
 import type { ArenaSimulation } from "./engine.ts";
 import type { ArenaToyEntity, BossBreakableSpec, BossBreakableState, BossMoveSpec, CreatureEntity } from "./types.ts";
 
@@ -53,7 +54,7 @@ function stunBoss(sim: ArenaSimulation, boss: CreatureEntity, ticks: number, sta
   const move = sim.getActiveBossSpec().moves.find((m) => m.id === bs.activeMoveId);
   if (move) sim.bossMoveCooldowns.set(move.id, move.cooldownTicks);
   sim.bossSlide = null;
-  sim.bossBeat = null;
+  if (!sim.bossBeat?.string.isScene) sim.bossBeat = null;
   sim.bossComboFollowUpId = null;
   sim.isBossAfterBait = false;
   bs.stage = "RECOVERY";
@@ -63,6 +64,12 @@ function stunBoss(sim: ArenaSimulation, boss: CreatureEntity, ticks: number, sta
   sim.hitStopTicks = Math.max(sim.hitStopTicks, 4);
   sim.emitCue("REEF_BOUNCE", boss.x, boss.y, 1.45, boss.coreRadius + 64, "#fbbf24", label, boss.id, boss.id);
   sim.applyBossStagger(boss, stagger, boss.x, boss.y);
+}
+
+/** The boss gave its all in a string and caught nobody. */
+export function spendBoss(sim: ArenaSimulation, boss: CreatureEntity, spent: { ticks: number; label: string }): void {
+  stunBoss(sim, boss, spent.ticks, 0, spent.label);
+  sim.bossBeat = null;
 }
 
 export function ramPylon(sim: ArenaSimulation, boss: CreatureEntity, pylon: ArenaToyEntity): void {
@@ -85,6 +92,21 @@ export function stepChargeCatch(sim: ArenaSimulation, boss: CreatureEntity, move
   sim.bossState!.bait = null;
   stunBoss(sim, boss, choke.ticks, choke.stagger, choke.label);
   return true;
+}
+
+/** An attack that sweeps the floor knocks the pylons in it flat, and with them the cover they gave. */
+export function fellPylons(sim: ArenaSimulation, boss: CreatureEntity, move: BossMoveSpec): void {
+  if (!move.fellsPylonsTicks) return;
+  const facing = boss.angle + (move.isRearAttack ? Math.PI : 0);
+  for (const pylon of sim.arenaToys) {
+    if (pylon.kind !== "ANCHOR_PYLON" || pylon.disabledTicks > 0) continue;
+    const [dx, dy] = [pylon.x - boss.x, pylon.y - boss.y];
+    const isInside = Math.hypot(dx, dy) - pylon.radius <= move.radius && Math.abs(wrapAngleRad(Math.atan2(dy, dx) - facing)) <= (move.arcRad ?? Math.PI * 2) / 2;
+    if (!isInside) continue;
+    pylon.disabledTicks = move.fellsPylonsTicks;
+    pylon.flashTicks = 16;
+    sim.emitCue("REEF_BOUNCE", pylon.x, pylon.y, 1.1, pylon.radius + 30, "#fbbf24", "KNOCKED FLAT!", boss.id);
+  }
 }
 
 /** Pulls the boss into the pylon its hook caught. Returns whether it caught one and no hunter. */
@@ -115,8 +137,8 @@ export function dropBait(
   const angle = Math.atan2(part.worldY - from.y, part.worldX - from.x);
   const at = sim.clampArenaPoint(part.worldX + Math.cos(angle) * spec.bait.flingPx, part.worldY + Math.sin(angle) * spec.bait.flingPx, 90);
   bs.bait = { partId: part.id, fromX: part.worldX, fromY: part.worldY, x: at.x, y: at.y, ticksRemaining: spec.bait.ticks, totalTicks: spec.bait.ticks };
-  // What it was about to do can wait
-  sim.bossBeat = null;
+  // What it was about to do can wait, unless it is in the middle of a scene
+  if (!sim.bossBeat?.string.isScene) sim.bossBeat = null;
   const move = sim.getActiveBossSpec().moves.find((m) => m.id === bs.activeMoveId);
   if (bs.stage !== "TELL" || !spec.disablesMoveIds?.includes(move?.id ?? "")) return;
   sim.dropBossAttack(boss);
@@ -126,7 +148,7 @@ export function dropBait(
 
 export function stepBait(sim: ArenaSimulation): void {
   const bs = sim.bossState;
-  if (bs?.bait && !sim.isBossAfterBait && --bs.bait.ticksRemaining <= 0) bs.bait = null;
+  if (bs?.bait && !sim.isBossAfterBait && !sim.bossBeat?.string.isScene && --bs.bait.ticksRemaining <= 0) bs.bait = null;
 }
 
 /** The attack the boss goes after its bait with, if there is any bait. */

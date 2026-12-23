@@ -13,12 +13,18 @@ const PROWL: BossProwlSpec = {
 };
 const HARD_PROWL: BossProwlSpec = { ...PROWL, speed: 235, reverseTicks: [100, 220] };
 
+/** The body draws back first. The lane only shows for the last half of the wind-up. */
+const LUNGE_MARKER_TICKS = { NORMAL: 30, HARD: 30, NIGHTMARE: 30 };
+
 /** How long the jaws hang open between a missed lunge and the snap. */
 const GAPE_TICKS = 62;
 const LUNGE: BossBeatSpec = { moveId: "angler_maw_lunge", pauseTicks: GAPE_TICKS };
 const SNAP: BossBeatSpec = { moveId: "angler_snap", pauseTicks: 34, tellTicks: { NORMAL: 28, HARD: 27, NIGHTMARE: 25 } };
 const GULP: BossBeatSpec = { moveId: "angler_gulp", pauseTicks: 30 };
+const INTO_THE_DARK: BossBeatSpec = { moveId: "angler_into_the_dark", pauseTicks: 12 };
 const AMBUSH: BossBeatSpec = { moveId: "angler_ambush", pauseTicks: 44 };
+/** It hangs there with red eyes and waits for the hunter to move first. Whoever dodges on the old count is caught. */
+const HELD_AMBUSH: BossBeatSpec = { ...AMBUSH, tellTicks: { NORMAL: 96, HARD: 90, NIGHTMARE: 84 } };
 
 const FLASH_STRING: BossStringSpec = {
   id: "flash_snap_lunge",
@@ -28,9 +34,9 @@ const FLASH_STRING: BossStringSpec = {
 };
 const HARPOON_STRING: BossStringSpec = {
   id: "harpoon_gulp_snap",
-  name: "Harpoon, Gulp, Snap",
+  name: "Harpoon, Gulp or Lunge, Snap",
   withinPx: 900,
-  beats: [{ moveId: "angler_harpoon_snare", pauseTicks: 24 }, GULP, SNAP],
+  beats: [{ moveId: "angler_harpoon_snare", pauseTicks: 24 }, { ...GULP, onlyIf: "CAUGHT" }, { ...LUNGE, onlyIf: "MISSED" }, SNAP],
 };
 const DOUBLE_LUNGE_STRING: BossStringSpec = {
   id: "lunge_snap",
@@ -42,7 +48,17 @@ const DARK_STRING: BossStringSpec = {
   id: "dark_ambush",
   name: "Into the Dark, Ambush, Ambush",
   withinPx: 900,
-  beats: [{ moveId: "angler_into_the_dark", pauseTicks: 12 }, AMBUSH, AMBUSH],
+  beats: [INTO_THE_DARK, AMBUSH, HELD_AMBUSH],
+  isScene: true,
+};
+/** The end: everything the hunter has learned, once more. Red eyes at once, out of the dark again, then it swallows. */
+const LAST_HUNT_STRING: BossStringSpec = {
+  id: "last_hunt",
+  name: "Ambush, Into the Dark, Ambush, Gulp",
+  withinPx: 900,
+  beats: [{ ...AMBUSH, pauseTicks: 60, paysLikeLast: true }, INTO_THE_DARK, { ...HELD_AMBUSH, pauseTicks: 60, paysLikeLast: true }, GULP],
+  isScene: true,
+  spent: { ticks: 240, label: "TOO WEAK TO SHUT ITS JAWS" },
 };
 const PHASE_2_STRINGS: readonly BossStringSpec[] = [
   DOUBLE_LUNGE_STRING,
@@ -50,6 +66,7 @@ const PHASE_2_STRINGS: readonly BossStringSpec[] = [
   HARPOON_STRING,
   { id: "gulp_lunge", name: "Gulp, Lunge, Snap", withinPx: 340, beats: [GULP, LUNGE, SNAP] },
   DARK_STRING,
+  LAST_HUNT_STRING,
 ];
 
 const WIRE = { kind: "LIVE_WIRE", ticks: 360, armTicks: 30, width: 56 } as const;
@@ -60,6 +77,7 @@ const BITE = {
   sideRequirement: "FRONT",
   opensWeakPoint: "RECOVERY",
   crackLabel: "JAW WEDGED!",
+  parryTurnsRad: 80 * DEG, // Its throat is open, but past the shield: take a step round
   cracksOnLastBeat: true,
 } as const satisfies Partial<BossMoveSpec>;
 
@@ -74,10 +92,10 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   subtitle: "Hadal Voltaic Predator",
   color: "#6366f1",
   mapId: "ANGLER_RIFT",
-  maxHp: 2280,
-  difficultyHpMultOverride: { HARD: 2.68, NIGHTMARE: 3.3876 },
+  maxHp: 2350,
+  difficultyHpMultOverride: { HARD: 2.4, NIGHTMARE: 3.45 },
   // Its short Normal fight could otherwise be won by parrying from one spot
-  difficultyDamageMult: { NORMAL: 1.5 },
+  difficultyDamageMult: { NORMAL: 1.75 },
   coreRadius: 68,
   moveSpeed: 0, // It prowls instead
   prowl: PROWL,
@@ -87,13 +105,14 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   rearWeakArcRad: 110 * DEG,
   shellDamageMult: 0.25,
   weakPointDamageMult: 2,
-  crackedDamageMult: 0.7, // The shield it bit is in the way of its mouth
-  pylonCrash: { stunTicks: 130, stagger: 34, sinkTicks: 960, label: "TEETH STUCK!" },
-  staggeredDamageMult: 2,
+  crackedDamageMult: 0.4, // Wedged jaws soften the hide a little. The throat they turned aside pays in full
+  pylonCrash: { stunTicks: 118, stagger: 34, sinkTicks: 960, label: "TEETH STUCK!" },
+  staggeredDamageMult: 1.85, // It lies open often enough without a topple
   maxStagger: 280,
   idlePauseTicks: 32,
   phase2HpFrac: 0.55,
   phase2Opening: { stringId: DARK_STRING.id, label: "LIGHTS OUT" },
+  finale: { atHpFrac: 0.3, stringId: LAST_HUNT_STRING.id, label: "IT IS STARVING", holdsPerAttackFrac: 0.07 },
   isDarkInPhase2: true,
   targetDurationSec: { NORMAL: 75, HARD: 135, NIGHTMARE: 135 },
   coopHpMultByDifficulty: {
@@ -108,7 +127,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       localX: 18,
       localY: -80,
       radius: 30,
-      maxHpFrac: 0.088,
+      maxHpFrac: 0.066,
       staggerOnBreak: 40,
       disablesMoveIds: ["angler_lure_flash"],
       regrowTicks: SIM_CONFIG.bossBreakableRegrowTicks,
@@ -141,12 +160,14 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       activeTicks: 26,
       recoveryTicks: 100,
       shape: "LINE",
+      markerTicks: LUNGE_MARKER_TICKS,
       radius: 470,
       width: 124,
       damageFrac: 0.22,
       knockbackSpeed: 390,
-      staggerOnPerfectParry: 26,
-      parryCracksShellTicks: 100,
+      staggerOnPerfectParry: 16,
+      parryCracksShellTicks: 64,
+      riposteMult: 0.5,
       isChargeDash: true,
       chargeSpeed: 1040,
       catchesPylons: true,
@@ -172,9 +193,9 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       arcRad: 105 * DEG,
       damageFrac: 0.09,
       knockbackSpeed: 260,
-      staggerOnPerfectParry: 18,
-      parryCracksShellTicks: 78,
-      riposteMult: 0.8,
+      staggerOnPerfectParry: 10,
+      parryCracksShellTicks: 50,
+      riposteMult: 0.5,
     },
     {
       id: "angler_lure_flash",
@@ -215,7 +236,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       width: 64,
       damageFrac: 0.12,
       knockbackSpeed: 0,
-      staggerOnPerfectParry: 36,
+      staggerOnPerfectParry: 18,
       tiedBreakableId: "angler_harpoon_tendril",
       targetFarthest: true,
       isGrabTether: true,
@@ -244,7 +265,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       knockbackSpeed: 420,
       staggerOnPerfectParry: 0,
       pullAccel: 330,
-      feedsBossFrac: 0.1,
+      feedsBossFrac: 0.25,
       // Whoever parks in front of the mouth gets eaten next
       whenCrowded: { radiusPx: 215, ticks: 110, onlyInFront: true },
     },
@@ -265,6 +286,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       minBehindTicks: 40,
       noPivot: true,
       isRearAttack: true,
+      fellsPylonsTicks: 600, // Hiding behind it costs bait
       shape: "CONE",
       radius: 225,
       arcRad: 130 * DEG,
@@ -310,13 +332,15 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       activeTicks: 50,
       recoveryTicks: 110,
       shape: "LINE",
+      markerTicks: LUNGE_MARKER_TICKS,
       radius: 1000,
       reachPastPx: 230,
       width: 124,
       damageFrac: 0.28,
       knockbackSpeed: 460,
-      staggerOnPerfectParry: 30,
-      parryCracksShellTicks: 110,
+      staggerOnPerfectParry: 18,
+      parryCracksShellTicks: 68,
+      riposteMult: 0.5,
       isChargeDash: true,
       chargeSpeed: 1150,
       catchesPylons: true,
@@ -397,6 +421,12 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
     },
     // "Feeding frenzy"
     NIGHTMARE: {
+      // Ripostes alone must not win it in starter gear
+      moveChanges: {
+        angler_maw_lunge: { riposteMult: 0.25 },
+        angler_snap: { riposteMult: 0.25 },
+        angler_ambush: { riposteMult: 0.25 },
+      },
       prowl: { ...HARD_PROWL, phase2Mult: 1.3 },
       strings: [
         DOUBLE_LUNGE_STRING,

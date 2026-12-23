@@ -73,6 +73,7 @@ import {
 } from "./skillEffects.ts";
 import { startBossMove, stepBossAI } from "./bossController.ts";
 import type { BossSlide } from "./bossMovement.ts";
+import { getDamageRoom } from "./bossStrings.ts";
 import type { BossBeat } from "./bossStrings.ts";
 import { stepBossGrabTethers } from "./bossHits.ts";
 import { stepBossPull } from "./bossMovement.ts";
@@ -309,10 +310,12 @@ export class ArenaSimulation {
   /** @internal */ bossComboSteps = 0;
   /** @internal The string being used and how far it is. */
   bossBeat: BossBeat | null = null;
+  /** Its attack got through to a hunter, rather than being dodged or evaded. */
+  hasBossMoveHurt = false;
   /** The attack under way is aimed at the boss's bait, not at a hunter. */
   isBossAfterBait = false;
-  /** Phase 2 has begun, and its opening scene comes next. */
-  isPhaseOpeningDue = false;
+  /** The string of the scene that comes next, whatever else is waiting. */
+  bossSceneDue: string | null = null;
   /** Reach of the lane it is aiming, for attacks that end near their target. */
   bossLaneLength = 0;
   /** @internal */ bossLastStringId: string | null = null;
@@ -653,7 +656,7 @@ export class ArenaSimulation {
     this.bossComboFollowUpId = null;
     this.bossBeat = null;
     this.isBossAfterBait = false;
-    this.isPhaseOpeningDue = false;
+    this.bossSceneDue = null;
     this.bossComboCooldownTicks = 0;
     this.bossState = {
       creatureId: boss.id,
@@ -703,6 +706,9 @@ export class ArenaSimulation {
       decoy: null,
       bait: null,
       darkFrac: 0,
+      isFinale: false,
+      isFinaleOver: false,
+      isHoldingOn: false,
       ...(this.modifier ? { modifier: createModifierState(this.modifier) } : {}),
       seabedHazards: [],
       crowdedFrac: 0,
@@ -849,7 +855,8 @@ export class ArenaSimulation {
     this.bossGrabTethers = [];
     this.bossComboFollowUpId = null;
     this.bossForcedFollowUpId = null;
-    this.bossBeat = null;
+    // A scene is only put off: it goes on with its next attack
+    if (!this.bossBeat?.string.isScene) this.bossBeat = null;
     this.isBossAfterBait = false;
     closeFortressVents(this);
     this.telegraphs = this.telegraphs.filter((t) => t.bossCreatureId !== boss.id);
@@ -1180,6 +1187,7 @@ export class ArenaSimulation {
     if (target.isPlayer && applied >= target.hp && tryLastBreath(this, target, sourceX, sourceY)) {
       applied = Math.max(0, target.hp - 1);
     }
+    if (target.isBoss) applied = Math.min(applied, getDamageRoom(this, target));
     target.hp = Math.max(0, target.hp - applied);
     target.hitFlashTicks = 8;
     this.wasLastHitWeakPoint = isWeakPointHit;
