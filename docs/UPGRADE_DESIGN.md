@@ -37,9 +37,10 @@ Prices and damage are as agreed. What each step does is in [`ORGANS.md`](ORGANS.
 
 | What | Designed | Built | Why |
 |---|---|---|---|
-| Gauntlet, crush without a parry | 45% of a perfect riposte | 30%, not through armor, after holding 1s, no guard for 0.75s after | At 45% a parked Bastion won 43 to 74% on Nightmare |
+| Gauntlet, crush without a parry | 45% of a perfect riposte | 20%, not through armor, after holding 1s, no guard for 0.75s after | At 45% a parked Bastion won 43 to 74% on Nightmare |
 | Gauntlet, third jab | Pulls you 70px, as Rank 2 did | 25px | At 70px a parked Bastion won 45% against the Nightmare crab, at 25px 7% |
 | Spike, chain | Recharges as usual, 0.5s | 1s after a chained thrust | Nightmare fights fell to 53s |
+| Gauntlet, riposte at Form III | As before | Full Pressure adds 40% instead of 90% | A parked Bastion won a third of its Nightmare fights |
 | Blister, two bombs | Two whole sacs | 62% each | Two whole ones are twice the damage |
 | Jet, bending | Any dash | Only while the button is held | A dash away from the boss turned back into it |
 | Jet, joining | Not said | Two dashes at most | Third Wind would make it three |

@@ -407,7 +407,8 @@ export const SIM_CONFIG = {
 
   // Weapon ripostes
   counterGauntletDamage: 84,
-  counterGauntletPressureMult: 0.9,       // Extra riposte damage at full Pressure
+  /** Extra riposte damage at full Pressure. Less for Form III, whose Pressure never fades and which hits harder anyway. */
+  counterGauntletPressureMult: [0.9, 0.9, 0.9, 0.4] as PerStep<number>,
   counterGauntletArmorPierceFrac: 0.65,
   counterGrinderDamage: 100,
   counterGrinderGuardFill: 80,            // Added straight to a guard meter
@@ -462,7 +463,7 @@ export const SIM_CONFIG = {
   spikeContactCooldownTicks: 16,
   /** Past the organ's own radius: what is drawn of the horn, and a full thrust. */
   spikeJabReachPx: [30, 42, 60, 96] as PerStep<number>,
-  spikeFullReachPx: [90, 105, 149, 174] as PerStep<number>,
+  spikeFullReachPx: [90, 105, 149, 155] as PerStep<number>,
   // A thrust makes its own speed, so its damage does not depend on the class
   spikeThrustMinSpeed: 120,       // Tapped
   spikeThrustMaxSpeed: 700,       // Fully charged: about as fast as a dash
@@ -505,7 +506,7 @@ export const SIM_CONFIG = {
   jabPullReachPx: 25,             // Form II: how much further the third jab reaches, pulling you along
   crushHoldTicks: 60,             // Form III: how long the arms take to open for a crush without a parry
   crushGuardLockTicks: 45,        // Both arms were in it: no guard for this long
-  crushNoParryMult: 0.3,         // ...and its strength against the crush of a perfect parry
+  crushNoParryMult: 0.2,         // ...and its strength against the crush of a perfect parry
 
   // Crusher Maul
   maulEchoDamageMult: 0.45,       // Form III: the second shockwave of a full slam on a toppled boss
@@ -913,7 +914,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     mass: 2.6,
     radius: 12,
     restitution: 0.3,
-    cooldownTicks: 420,
+    cooldownTicks: 600,
     lungeMinDistancePx: 180,
     lungeMaxDistancePx: 400,
     lungeChargeTicks: 42,
@@ -980,7 +981,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     restitution: 0.4,
     cooldownTicks: 18 * 60,
     blisterReachPx: 95,
-    blisterDamage: [38, 76, 122, 190],
+    blisterDamage: [38, 76, 122, 175],
     blisterSplashRadius: BLISTER_SPLASH,
     blisterStagger: 22,
   },

@@ -539,7 +539,7 @@ function crushWithGauntlet(ctx: OrganHookContext, self: CreatureEntity, organ: M
   const pressure = (organ.charge ?? 0) / 100;
   organ.windUpTicks = 0;
   counterHit(ctx, self, organ, target, {
-    damage: SIM_CONFIG.counterGauntletDamage * (1 + SIM_CONFIG.counterGauntletPressureMult * pressure) * powerMult,
+    damage: SIM_CONFIG.counterGauntletDamage * (1 + SIM_CONFIG.counterGauntletPressureMult[getStepIndex(organ.node.step)] * pressure) * powerMult,
     stagger: 14 * pressure,
     armorPierceFrac: isRiposte ? SIM_CONFIG.counterGauntletArmorPierceFrac : 0,
     label: pressure >= 1 ? "FULL CRUSH!" : "CRUSH!",

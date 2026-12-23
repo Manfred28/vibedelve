@@ -27,8 +27,9 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 |---|---|---|---|---|
 | `bastion-wyrm-organ` | No Bastion organ comes from the Wyrm, so its Normal kill gives a Bastion nothing to build | Extend | Work on any organ | 0 |
 | `dash-loaded-spike` | Loading every thrust with a dash is by far the strongest way to play the Spike: a bot that does it beats the Nightmare Siphon in 42 to 50s. Older than the steps, but the chain adds to it | Fix | Short Nightmare fights bother someone | 0 |
-| `lunge-on-cantor` | Lancer beats the Normal Cantor in about 20s at any step: Piercing Lunge into its weak point | Fix | The Cantor is touched | 0 |
-| `parked-bastion-nightmare` | A Bastion that only stands and parries wins about a third of Nightmare Siphon and Angler fights, and 41% against the Normal Angler | Fix | Those bosses are touched | 0 |
+| `lunge-on-cantor` | Lancer beats the Normal Cantor in about 26s: thrusts from behind now always count, and Piercing Lunge comes earlier. `sim:balance` fails on it, and on the Normal Wyrm (42 to 48s) | Fix | The designer decides how short Normal may be | 0 |
+| `parked-bastion-angler` | A Bastion that only stands and parries wins 35 of 40 against the Normal Angler, limit 28. `sim:balance` fails on it. Mostly Bumper Sac: 44% without it | Fix | The designer decides what the parked bot may win on Normal | 0 |
+| `weak-crush` | The Gauntlet's crush without a parry is worth about one heavy jab at Form III. Stronger, it lets a parked Bastion win Nightmare | Fix | The Gauntlet is touched | 0 |
 | `crab-phase-two` | On Normal the crab's second phase only adds a wave and speed. Change moves, or drop the phase | Cut | The crab is touched | 0 |
 | `crab-breaking-shells` | Shells that break in a crash and open the guard | Extend | Solid shells were played | 0 |
 | `last-two-ways` | Cantor and Wyrm have no approach level, though they are on the line now | Extend | The next level is made | 0 |

@@ -37,6 +37,7 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 | When | Feature | Chosen | Instead of | Why |
 |---|---|---|---|---|
 | 2026-12-23 | Separate hunters, body view | You can look at the other hunter's organs, but not build them from there | Building for both, as before | Your materials are not theirs. One strike makes you the other hunter |
+| 2026-12-23 | Organ steps, balance | Organs weakened: Lunge recharges in 10s instead of 7, Form III of Spike, Gauntlet and Blister hits less | Tougher bosses, or looser limits | You did not want upgrades answered with harder bosses |
 | 2026-12-23 | Essence stats, Vitality | Two levels of 7.5% a tier | Three of 5%, as agreed | Same total and price, but a level you can feel |
 | 2026-12-23 | Essence stats, Agility | Costs a quarter less than Cadence | The same price, as agreed | It is worth about half as much to the bots, who may undervalue speed |
 | 2026-12-23 | Essence stats, Bulwark | 5 points a level | 4, as agreed | Closer to what a level of Cadence is worth |

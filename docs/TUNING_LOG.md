@@ -484,6 +484,19 @@ Tuned on seeds 900 to 1800, not on tuning or holdout seeds.
 - **Parked Bastion cells** run on 40 seeds instead of 10, with the same limits (20% wins, 12% health left). With ten seeds the Crab on Hard left 11%. On 40 fresh seeds it left 15% and lost 36 of 40.
 - **Crab health on Normal** ×`1` → ×`1.1`. The larger sample showed that a parked Bastion wins 20% there (16 of 80 fresh seeds), right at the limit, and did so before this phase. Now 6 of 80. Damage `1.5` → `1.6` changed nothing. Fights last 67 to 81s, around the target of 75s.
 
+### Organ steps, after main's kinder Normal
+
+Measured on 80 to 160 fresh seeds. Only organs were weakened. The one boss change makes a boss easier.
+
+- **Why Normal got short:** steps cost no parts below Form II, so a Lancer now owns Piercing Lunge by the Angler; before, never. And a thrust from behind now always counts as a weak-point hit (the weapon reach bug above). Lancer against the Normal Cantor: 74s before the steps, 44s with them but without the Lunge, 26s with it.
+- **Piercing Lunge cooldown** `420` → `600`: Lancer on the Normal Wyrm 48 → 56s. It hardly changes the Cantor.
+- **Tried and dropped:** no weak-point bonus for the Lunge. On Nightmare a noisy Lancer then beat the Cantor sooner than a quiet one (108 against 133s).
+- **Tried and dropped:** weaker Gauntlet at every step. A Casual Bastion fell from 53 to 39% wins against the Normal crab.
+- **Spike, full thrust at Form III** `174` → `155`px: Lancer on the Nightmare Siphon 64 → about 72s. The chain keeps its 60 ticks, because a longer pause costs the quiet Lancer his lead on the Cantor.
+- **Gauntlet, Form III:** extra riposte damage at full Pressure `0.9` → `0.4`, crush without a parry `0.3` → `0.2`. **Blister, fourth size** `190` → `175`. A parked Bastion on Nightmare: Angler 34 → 22%, Siphon 17%. The crush is now worth about one heavy jab.
+- **Wyrm health on Nightmare** `4` → `3.6`: Bastion took 186 to 193s, now 163s.
+- **Open, `sim:balance` fails on it:** Lancer beats the Normal Cantor in 26s and the Normal Wyrm in 42 to 48s (limit 45), and a parked Bastion wins 35 of 40 against the Normal Angler (limit 28). The limits wait for the designer.
+
 ## Normal bosses, more generous on a first meeting
 
 Asked for by the designer after playing Crab to Angler: slightly too punishing. Much of Normal's damage was there to stop a parked Bastion with perfect parries. Measured with the player profiles of `playerSkill.ts`, 40 fresh seeds per cell, gear as in `sim:balance`. Hard and Nightmare unchanged.
