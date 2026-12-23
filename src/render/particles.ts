@@ -28,6 +28,7 @@ interface FloatingCallout {
   offsetX: number;
   offsetY: number;
   anchorCreatureId: number | null;
+  isNews: boolean;
   borderColor: string | null;
   damageAccum: number; // >0 for damage number callouts so rapid multi-hits merge cleanly
   text: string;
@@ -44,7 +45,11 @@ interface TrackedCreatureMeta {
   name: string;
   isLocal: boolean;
   coreRadius: number;
+  isBoss: boolean;
 }
+
+/** Labels about a hunter's hit on a boss. They give way to what happens to the boss itself. */
+const HIT_REMARKS = new Set(["WEAK POINT!", "HALF OPEN!", "DASH STRIKE!", "PLANTED"]);
 
 interface WhipPoint {
   x: number;
@@ -111,6 +116,7 @@ export class ParticlePool {
       offsetX: 0,
       offsetY: -24,
       anchorCreatureId: null,
+      isNews: false,
       borderColor: null,
       damageAccum: 0,
       text: "",
@@ -181,6 +187,8 @@ export class ParticlePool {
       borderColor?: string;
       maxLife?: number;
       damageNumber?: number;
+      /** Stays for a moment even when the boss does something else. */
+      isNews?: boolean;
     }
   ): void {
     const anchorId = opts?.anchorCreatureId ?? null;
@@ -211,8 +219,16 @@ export class ParticlePool {
     }
 
     const tracked = anchorId !== null ? this.trackedCreatures.get(anchorId) : undefined;
+    // One word at a time over a boss, clear of its head, so that the pose under it stays visible
+    const isBossWord = Boolean(tracked?.isBoss) && dmgNum === 0;
+    if (isBossWord) {
+      const shown = this.callouts.find((c) => c.active && c.anchorCreatureId === anchorId && c.damageAccum === 0);
+      if (shown && HIT_REMARKS.has(text) && !HIT_REMARKS.has(shown.text)) return;
+      if (shown?.isNews && !opts?.isNews && shown.maxLife - shown.life < 0.9) return;
+      if (shown) shown.active = false;
+    }
     const baseX = tracked ? tracked.x : x;
-    const baseY = tracked ? tracked.y - tracked.coreRadius - 14 : y;
+    const baseY = tracked ? tracked.y - tracked.coreRadius - (tracked.isBoss ? 52 : 14) : y;
     const jitterX = (this.rand() - 0.5) * 18;
     let cx = baseX + jitterX;
     let cy = baseY;
@@ -243,6 +259,7 @@ export class ParticlePool {
     c.offsetY = tracked ? cy - tracked.y : 0;
     c.borderColor = opts?.borderColor ?? tracked?.color ?? null;
     c.damageAccum = dmgNum;
+    c.isNews = Boolean(opts?.isNews);
     c.text = text;
     c.color = color;
     c.life = life;
@@ -264,6 +281,7 @@ export class ParticlePool {
         name: c.name,
         isLocal,
         coreRadius: c.coreRadius,
+        isBoss: Boolean(c.isBoss),
       });
       if (!c.alive) continue;
 
@@ -482,6 +500,7 @@ export class ParticlePool {
             anchorCreatureId: isParry ? undefined : anchorId,
             borderColor: subjectMeta?.color,
             damageNumber: dmgVal,
+            isNews: cue.intensity >= 1.4,
             maxLife: dmgVal > 0 ? 1.15 : isBig ? 1.55 : 1.32,
           }
         );

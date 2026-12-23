@@ -31,5 +31,5 @@ export function getMarkerTicks(
   tellTicks: number
 ): number {
   if (!spec.markerTicks || move.atHpFracs || move.shape === "RING" || move.shape === "TARGET_ZONE") return tellTicks;
-  return Math.min(tellTicks, spec.markerTicks[difficulty]);
+  return Math.min(tellTicks, (move.markerTicks ?? spec.markerTicks)[difficulty]);
 }

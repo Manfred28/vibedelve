@@ -19,7 +19,7 @@ import { isUnstoppable, noteAttackOver, stepDecoy } from "./abilityEffects.ts";
 import { getMarkerTicks, getTellTicks } from "./moveTiming.ts";
 import { getBeatSpec, getNextBeat, isInTier, isMoveDisabledByBreakable, pickString, type BossBeat } from "./bossStrings.ts";
 import { CLOSE_IN_GAP_PX, prowlAroundTarget, skitterToTarget, slideBoss, startBossCarry, startBossRecoil, stepBossSlide, walkBoss } from "./bossMovement.ts";
-import { aimLaneLength, getLane, reelToHookedPylon, stepBait, stepChargeCatch, takeBaitMove } from "./bossBait.ts";
+import { aimLaneLength, fellPylons, getLane, reelToHookedPylon, stepBait, stepChargeCatch, takeBaitMove, spendBoss } from "./bossBait.ts";
 import { closeFortressVents, startFortress } from "./bossFortress.ts";
 import { getGuardBrokenFrac } from "./bossGuard.ts";
 import { getCastShell, noteBossMoveLanded, stepBossModifier } from "./bossModifiers.ts";
@@ -279,7 +279,8 @@ function stepCrowding(sim: ArenaSimulation, boss: CreatureEntity): void {
   const { radiusPx, ticks, onlyInFront } = move.whenCrowded;
   const isCrowded = sim.getPlayers().some((p) => {
     if (!p.alive || p.downed || Math.hypot(p.x - boss.x, p.y - boss.y) > radiusPx) return false;
-    return !onlyInFront || Math.abs(wrapAngleRad(Math.atan2(p.y - boss.y, p.x - boss.x) - boss.angle)) < bs.rearWeakArcRad * 0.5;
+    // Jaws turned aside on a shield still know who holds it
+    return !onlyInFront || bs.shellCrackedTicks > 0 || Math.abs(wrapAngleRad(Math.atan2(p.y - boss.y, p.x - boss.x) - boss.angle)) < bs.rearWeakArcRad * 0.5;
   });
   if (isCrowded) bs.crowdedFrac = Math.min(1, bs.crowdedFrac + 1 / ticks);
   else if (onlyInFront) bs.crowdedFrac = Math.max(0, bs.crowdedFrac - 0.5 / ticks);
@@ -319,6 +320,9 @@ export function startBossMove(
   sim.bossCirclePace = 0;
   const target = selectBossTarget(sim, boss, Boolean(move.targetFarthest));
   sim.bossBeat = beat;
+  if (beat && beat.string.id === sim.getActiveBossSpec().finale?.stringId && beat.index === beat.string.beats.length - 1) {
+    sim.bossState.isFinaleOver = true;
+  }
   const tellTicks = (beat && getBeatSpec(beat).tellTicks?.[sim.difficulty]) ?? getTellTicks(move, sim.difficulty);
   sim.moveParryStaggerAwarded = 0;
 
@@ -482,6 +486,7 @@ export function startBossMove(
     }
   }
 
+  sim.hasBossMoveHurt = false;
   sim.bossMoveHitPlayerIds.clear();
 
   sim.emitCue(
@@ -894,7 +899,7 @@ function stepBossTick(sim: ArenaSimulation): void {
     }
     if (spec.phase2Opening) {
       // The scene comes next, whatever it was in the middle of
-      sim.isPhaseOpeningDue = true;
+      sim.bossSceneDue = spec.phase2Opening.stringId;
       sim.bossBeat = null;
     }
     sim.emitCue(
@@ -913,6 +918,15 @@ function stepBossTick(sim: ArenaSimulation): void {
         : "PHASE 2!",
       boss.id
     );
+  }
+
+  // The last scene waits for the first one to be over
+  const { finale } = spec;
+  if (finale && bs.phase === 2 && !bs.isFinale && !sim.bossSceneDue && !sim.bossBeat?.string.isScene && boss.hp / boss.maxHp <= finale.atHpFrac) {
+    bs.isFinale = true;
+    sim.bossSceneDue = finale.stringId;
+    sim.bossBeat = null;
+    sim.emitCue("CALLOUT", boss.x, boss.y - boss.coreRadius - 26, 1.45, boss.coreRadius + 84, "#fb7185", finale.label, boss.id);
   }
 
   // Soft enrage at 2x target duration, unless the arena itself closes in
@@ -1080,10 +1094,18 @@ function stepBossTick(sim: ArenaSimulation): void {
     }
 
     if (bs.autoCycleMoves) {
-      const openingString = sim.isPhaseOpeningDue ? spec.strings?.find((s) => s.id === spec.phase2Opening?.stringId) : undefined;
-      if (openingString) {
-        sim.isPhaseOpeningDue = false;
-        startBossMove(sim, spec.moves.find((m) => m.id === openingString.beats[0].moveId)!, null, { string: openingString, index: 0 });
+      // Knocked out of a scene, it takes it up again
+      const paused = getNextBeat(sim);
+      const pausedMove = paused && spec.moves.find((m) => m.id === getBeatSpec(paused).moveId);
+      if (pausedMove) {
+        startBossMove(sim, pausedMove, null, paused);
+        return;
+      }
+      sim.bossBeat = null;
+      const scene = sim.bossSceneDue && spec.strings?.find((s) => s.id === sim.bossSceneDue);
+      if (scene) {
+        sim.bossSceneDue = null;
+        startBossMove(sim, spec.moves.find((m) => m.id === scene.beats[0].moveId)!, null, { string: scene, index: 0 });
         return;
       }
       const baitMove = takeBaitMove(sim);
@@ -1237,6 +1259,7 @@ function stepBossTick(sim: ArenaSimulation): void {
       if (activeMove.fortress) closeFortressVents(sim);
       // Whoever only interrupts it will see it try again
       if (activeMove.whenCrowded) bs.crowdedFrac = 0;
+      fellPylons(sim, boss, activeMove);
       if (activeMove.isRearCounterPivot) {
         // Snap 180° directly toward the flanker as the shock-jolt fires!
         sim.bossLockedAngle = toTargetAng;
@@ -1403,6 +1426,12 @@ function stepBossTick(sim: ArenaSimulation): void {
       leaveRinging(sim, activeMove);
       noteBossMoveLanded(sim, boss, activeMove.id);
       const nextBeat = getNextBeat(sim);
+      const spent = sim.bossBeat?.string.spent;
+      if (spent && !nextBeat && !sim.hasBossMoveHurt) {
+        spendBoss(sim, boss, spent);
+        noteAttackOver(sim);
+        return;
+      }
       if (activeMove.carry && !nextBeat && target.creatureId !== null) startBossCarry(sim, boss, activeMove.carry, target);
       if (activeMove.recoil) startBossRecoil(sim, activeMove.recoil);
       const reelTicks = reelToHookedPylon(sim, boss, activeMove);
@@ -1464,7 +1493,7 @@ function stepBossTick(sim: ArenaSimulation): void {
 
   if (bs.stage === "RECOVERY") {
     stepBossSlide(sim, boss);
-    if (spec.prowl && !activeMove.isChargeDash && !activeMove.pullAccel && !sim.bossSlide && !bs.burrowCrashRecovery && target.creatureId !== null) {
+    if (spec.prowl && !activeMove.isChargeDash && !activeMove.pullAccel && !sim.bossSlide && !bs.burrowCrashRecovery && target.creatureId !== null && !(spec.weakPointInFront && bs.shellCrackedTicks > 0)) {
       prowlAroundTarget(sim, boss, spec.prowl, target, spec.prowl.recoveryMult);
     }
     bs.burrowSubmerged = false;
@@ -1474,7 +1503,9 @@ function stepBossTick(sim: ArenaSimulation): void {
       const beat = getNextBeat(sim);
       const beatMove = beat && spec.moves.find((m) => m.id === getBeatSpec(beat).moveId);
       // One that hears only stops for a hunter it heard there: it goes on striking empty water before a silent one
-      if (beatMove && !(isTargetBehind && beatMove.sideRequirement === "FRONT") && sim.bossGrabTethers.length === 0) {
+      const isScene = Boolean(beat?.string.isScene);
+      const isHeld = sim.bossGrabTethers.length > 0 && !(beat && getBeatSpec(beat).onlyIf === "CAUGHT");
+      if (beatMove && (isScene || !(isTargetBehind && beatMove.sideRequirement === "FRONT")) && !isHeld) {
         startBossMove(sim, beatMove, null, beat);
         return;
       }

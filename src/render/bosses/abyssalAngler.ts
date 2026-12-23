@@ -71,10 +71,10 @@ function spark(ctx: Ctx, x1: number, y1: number, x2: number, y2: number, seed: n
 }
 
 const POSES: Record<string, AnglerPose> = {
-  // Draws back, thin as an arrow, fins folded, jaws bared
-  angler_maw_lunge: { ...REST, lean: -34, stretch: 1.32, widen: 0.74, gape: 0.42, jut: 0.24, fins: 0.75, sweep: 1.05, tail: 1.25 },
-  // Cocks its head to one side, jaws wide, one bite
-  angler_snap: { ...REST, lean: -6, stretch: 0.86, widen: 1.08, twist: -0.55, gape: 0.8, jut: 0.18, fins: 1.35, sweep: -0.35, tail: 0.8, curl: 0.7 },
+  // Draws back, thin as an arrow, fins folded, teeth locked
+  angler_maw_lunge: { ...REST, lean: -34, stretch: 1.32, widen: 0.74, gape: 0.02, jut: 0.3, fins: 0.75, sweep: 1.05, tail: 1.25 },
+  // Pulls its head into its shoulders like a coiled spring, teeth locked, fins pinned
+  angler_snap: { ...REST, lean: -30, stretch: 0.66, widen: 1.3, twist: -0.4, jut: -0.12, fins: 0.5, sweep: 1.2, tail: 0.75, curl: 0.5 },
   // Rolls up behind a lamp that swells with light
   angler_lure_flash: {
     ...REST, lean: -14, stretch: 0.78, widen: 0.84, fins: 0.55, sweep: 1.3, tail: 0.7, curl: 1.5,
@@ -93,11 +93,11 @@ const POSES: Record<string, AnglerPose> = {
       ctx.stroke();
     },
   },
-  // Turns its shoulder in while a long barb slides out
+  // Turns side-on, tail swung round, while a barb as long as its body slides out
   angler_harpoon_snare: {
-    ...REST, lean: -10, twist: -0.32, fins: 1.15, sweep: 0.3, curl: -0.6,
+    ...REST, lean: -26, stretch: 1.1, twist: -0.8, fins: 1.45, sweep: 0.3, tail: 1.2, curl: -1.2,
     draw: (ctx, _r, k, _timeSec, { tendril }) => {
-      const tip = tendril.x + 40 + k * 62;
+      const tip = tendril.x + 50 + Math.min(1, k * 2.2) * 85 + k * 15;
       ctx.fillStyle = "#ccfbf1";
       ctx.strokeStyle = "#042f2e";
       ctx.lineWidth = 2.5;
@@ -134,12 +134,12 @@ const POSES: Record<string, AnglerPose> = {
     },
   },
   // Bends double: the tail swings up beside the body, twice as large
-  angler_tail_lash: { ...REST, lean: 16, stretch: 0.88, widen: 1.04, twist: 0.28, fins: 1.3, sweep: 0.5, tail: 1.75, curl: 1.15 },
+  angler_tail_lash: { ...REST, lean: 16, stretch: 0.88, widen: 1.04, twist: 0.5, fins: 1.3, sweep: 0.5, tail: 2.15, curl: 1.6 },
   // Flattens itself, fins along the body, and its lamp goes out
   angler_into_the_dark: { ...REST, lean: 6, stretch: 1.24, widen: 0.62, fins: 0.4, sweep: 1.5, tail: 1.4, curl: -0.25 },
-  // Out of the dark: fins spread like wings behind wide-open teeth
+  // Out of the dark: fins spread like wings behind red eyes
   angler_ambush: {
-    ...REST, lean: -30, stretch: 1.18, widen: 0.88, gape: 0.62, jut: 0.34, fins: 1.75, sweep: 0.75, tail: 1.3,
+    ...REST, lean: -30, stretch: 1.18, widen: 0.88, gape: 0.02, jut: 0.38, fins: 1.75, sweep: 0.75, tail: 1.3,
     draw: (ctx, r, k, timeSec) => {
       for (const side of [-1, 1]) glow(ctx, r * 0.2, side * r * 0.5, 34 + 16 * k + Math.sin(timeSec * 20) * 3, "251, 113, 133", 0.9 * k);
     },
@@ -341,6 +341,26 @@ function drawJaws(ctx: Ctx, r: number, jaws: Jaws, timeSec: number): void {
   }
 }
 
+/** The one sign for "hit it now" that the whole body shows: its gills stand open and glow like its throat. */
+function drawOpenGills(ctx: Ctx, r: number, timeSec: number): void {
+  const pulse = 0.8 + Math.sin(timeSec * 9) * 0.2;
+  ctx.lineCap = "round";
+  for (const side of [-1, 1]) {
+    glow(ctx, -r * 0.05, side * r * 0.62, r * 0.6, "56, 189, 248", 0.55 * pulse);
+    for (const [color, width] of [[SOFT, 10], ["#e0f2fe", 4.5]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const x = r * (0.22 - i * 0.24);
+        ctx.moveTo(x, side * r * 0.42);
+        ctx.quadraticCurveTo(x - r * 0.16, side * r * 0.62, x - r * 0.04, side * r * 0.84);
+      }
+      ctx.stroke();
+    }
+  }
+}
+
 /** Boss 3: a deep-sea angler. All mouth in front, a soft throat behind the teeth, and a tail that keeps its back clear. */
 export function drawAbyssalAnglerBoss(ctx: Ctx, boss: CreatureEntity, bossState: BossRuntimeState | null, timeSec: number): void {
   const r = boss.coreRadius;
@@ -385,10 +405,54 @@ export function drawAbyssalAnglerBoss(ctx: Ctx, boss: CreatureEntity, bossState:
   const k = isTell ? Math.min(1, tellProgress * 2.4) : isActive ? 0.55 : 0;
   const mix = (key: "stretch" | "widen" | "fins" | "tail" | "twist" | "sweep" | "curl" | "gape" | "jut"): number => REST[key] + (pose[key] - REST[key]) * k;
   const hunger = bossState?.crowdedFrac ?? 0;
-  // Hungry, it licks its teeth: the jaws start to tremble before it opens them
-  const tremble = hunger > 0.35 && stage === "IDLE" ? Math.sin(timeSec * 38) * 0.06 * hunger : 0;
-  const gape = isStaggered || isStuck ? 0.95 : isWedged ? 0.7 : isSoft && !isTell ? 0.8 : Math.max(0, mix("gape") + 0.18 * hunger * (stage === "IDLE" ? 1 : 0) + tremble);
+  // Hungry, its jaws chatter, its fins rise and its lamp throbs red before it swallows
+  const isHungry = hunger > 0.3 && (stage === "IDLE" || stage === "RECOVERY") && !isSoft;
+  const tremble = isHungry ? Math.abs(Math.sin(timeSec * 22)) * 0.2 * hunger : 0;
+  const gape = isStaggered || isStuck ? 0.95 : isWedged ? 0.7 : isSoft && !isTell ? 0.8 : Math.max(0, mix("gape") + tremble);
   const thrash = isStuck || isWedged ? Math.sin(timeSec * 26) * 0.09 : 0;
+
+  const drawParts = (): void => {
+    if (!bossState) return;
+    // Out in the dark and at the end, and turned down whenever the throat is what matters
+    const isLampOut = moveId !== "angler_lure_flash" && (bossState.isFinale || (moveId === "angler_into_the_dark" && (isTell || isActive)));
+    for (const b of bossState.breakables) {
+      const isLure = b.id === "angler_voltaic_lure";
+      // Both hang from the body on a stalk
+      ctx.lineCap = "round";
+      for (const [color, width] of [["#0d0c26", 13], [isLure ? "#4a48a0" : "#115e59", 7]] as const) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.25, b.localY * 0.35);
+        ctx.quadraticCurveTo(-r * 0.05, b.localY * 1.25, b.localX, b.localY);
+        ctx.stroke();
+      }
+      drawBossBreakableOrgan(ctx, b, isLure ? HIDE_EDGE : TENDRIL, timeSec, (c, br) => {
+        if (isLure && isHungry) glow(c, 0, 0, br * (2 + 1.4 * hunger), "251, 113, 133", hunger * (0.6 + 0.4 * Math.sin(timeSec * 14)));
+        if (isLure) drawLamp(c, br, isLampOut ? 0.1 : isSoft ? 0.32 : 0.85 + Math.sin(timeSec * 5) * 0.15, b.flashTicks > 0);
+        else {
+          dot(c, 0, 0, br * 0.82, "#042f2e");
+          dot(c, 0, 0, br * 0.72, b.flashTicks > 0 ? "#ffffff" : "#0f766e");
+          c.strokeStyle = "#5eead4";
+          c.lineWidth = 3;
+          for (const f of [0.28, 0.5]) {
+            c.beginPath();
+            c.arc(0, 0, br * f, 0.4, TAU - 0.4);
+            c.stroke();
+          }
+          c.fillStyle = "#ccfbf1";
+          c.beginPath();
+          c.moveTo(br * 0.4, -8);
+          c.lineTo(br * 1.35, 0);
+          c.lineTo(br * 0.4, 8);
+          c.closePath();
+          c.fill();
+        }
+      });
+    }
+  };
+  // An open throat lies over everything else on the body
+  if (isSoft) drawParts();
 
   ctx.save();
   ctx.translate(isActive ? 12 : pose.lean * k, isTell ? Math.sin(timeSec * 45) * 2.2 * tellProgress : 0);
@@ -398,7 +462,7 @@ export function drawAbyssalAnglerBoss(ctx: Ctx, boss: CreatureEntity, bossState:
   const wag = Math.sin(timeSec * (isStuck ? 16 : 4.2)) * (isStuck ? 2.4 : 1.2);
   const curl = isActive && moveId === "angler_tail_lash" ? -pose.curl * 1.3 : mix("curl");
   drawTail(ctx, r, mix("tail"), curl, wag);
-  drawFins(ctx, r, mix("fins"), mix("sweep"), timeSec);
+  drawFins(ctx, r, mix("fins") + (isHungry ? 0.7 * hunger : 0), mix("sweep"), timeSec);
 
   // The body: round, heavy, widest behind the jaws
   const hull = ctx.createRadialGradient(-r * 0.15, -r * 0.3, 6, 0, 0, r * 1.1);
@@ -436,6 +500,7 @@ export function drawAbyssalAnglerBoss(ctx: Ctx, boss: CreatureEntity, bossState:
     ctx.fill();
     ctx.stroke();
   }
+  if (isSoft) drawOpenGills(ctx, r, timeSec);
   for (const side of [-1, 1]) {
     // Light organs along the flanks
     for (let i = 0; i < 5; i++) dot(ctx, r * (0.25 - i * 0.24), side * r * (0.66 - i * i * 0.022), 3.4, `rgba(165, 180, 252, ${(0.45 + 0.4 * Math.sin(timeSec * 3 - i)).toFixed(2)})`);
@@ -445,7 +510,7 @@ export function drawAbyssalAnglerBoss(ctx: Ctx, boss: CreatureEntity, bossState:
   drawJaws(ctx, r, { gape, jut: mix("jut"), isSoft, isWedged, swallowedLamp: isStuck && Boolean(bossState?.breakables.some((b) => b.id === "angler_voltaic_lure" && b.regrowTicksRemaining > b.regrowTotalTicks - 420 && b.broken)) }, timeSec);
 
   for (const side of [-1, 1]) {
-    const isAngry = moveId === "angler_ambush" && (isTell || isActive);
+    const isAngry = bossState?.isFinale || (moveId === "angler_ambush" && (isTell || isActive));
     if (dark > 0 || isAngry) glow(ctx, r * 0.2, side * r * 0.5, 34, isAngry ? "251, 113, 133" : "224, 231, 255", 0.8 * Math.max(dark, isAngry ? 1 : 0));
     dot(ctx, r * 0.2, side * r * 0.5, 9, "#0d0c26");
     dot(ctx, r * 0.22, side * r * 0.5, 6.5, isStaggered ? "#f59e0b" : isAngry ? "#fecdd3" : "#e0e7ff");
@@ -453,43 +518,7 @@ export function drawAbyssalAnglerBoss(ctx: Ctx, boss: CreatureEntity, bossState:
   }
   ctx.restore();
 
-  if (bossState) {
-    const isLampOut = moveId === "angler_into_the_dark" && (isTell || isActive);
-    for (const b of bossState.breakables) {
-      const isLure = b.id === "angler_voltaic_lure";
-      // Both hang from the body on a stalk
-      ctx.lineCap = "round";
-      for (const [color, width] of [["#0d0c26", 13], [isLure ? "#4a48a0" : "#115e59", 7]] as const) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width;
-        ctx.beginPath();
-        ctx.moveTo(-r * 0.25, b.localY * 0.35);
-        ctx.quadraticCurveTo(-r * 0.05, b.localY * 1.25, b.localX, b.localY);
-        ctx.stroke();
-      }
-      drawBossBreakableOrgan(ctx, b, isLure ? HIDE_EDGE : TENDRIL, timeSec, (c, br) => {
-        if (isLure) drawLamp(c, br, isLampOut ? 0.1 : 0.85 + Math.sin(timeSec * 5) * 0.15, b.flashTicks > 0);
-        else {
-          dot(c, 0, 0, br * 0.82, "#042f2e");
-          dot(c, 0, 0, br * 0.72, b.flashTicks > 0 ? "#ffffff" : "#0f766e");
-          c.strokeStyle = "#5eead4";
-          c.lineWidth = 3;
-          for (const f of [0.28, 0.5]) {
-            c.beginPath();
-            c.arc(0, 0, br * f, 0.4, TAU - 0.4);
-            c.stroke();
-          }
-          c.fillStyle = "#ccfbf1";
-          c.beginPath();
-          c.moveTo(br * 0.4, -8);
-          c.lineTo(br * 1.35, 0);
-          c.lineTo(br * 0.4, 8);
-          c.closePath();
-          c.fill();
-        }
-      });
-    }
-  }
+  if (!isSoft) drawParts();
 
   // Over the parts, because most of these come out of one
   if (isTell && bossState && pose.draw) {
@@ -510,14 +539,13 @@ export function drawAbyssalAnglerBoss(ctx: Ctx, boss: CreatureEntity, bossState:
   ctx.restore();
 }
 
-/** The lamp, on its stalk or torn off. */
+/** The lamp, on its stalk or torn off. Violet: pale blue belongs to the open throat. */
 function drawLamp(ctx: Ctx, radius: number, light: number, isFlashing = false): void {
-  glow(ctx, 0, 0, radius * 2.6, "199, 210, 254", 0.6 * light);
+  glow(ctx, 0, 0, radius * 2.6, "216, 180, 254", 0.6 * light);
   dot(ctx, 0, 0, radius * 0.8, "#1e1b4b");
-  dot(ctx, 0, 0, radius * 0.7, isFlashing ? "#ffffff" : light > 0.3 ? "#a5b4fc" : "#312e81");
+  dot(ctx, 0, 0, radius * 0.7, isFlashing ? "#ffffff" : light > 0.3 ? "#a855f7" : "#312e81");
   if (light > 0.3) {
-    dot(ctx, 0, 0, radius * 0.44, "#ffffff");
-    return;
+    dot(ctx, 0, 0, radius * 0.44, light > 0.5 ? "#f3e8ff" : "#d8b4fe");
   }
 }
 
@@ -531,7 +559,7 @@ export function drawLooseLamp(ctx: Ctx, bait: BossBait, timeSec: number): void {
   ctx.save();
   ctx.translate(x, y);
   dot(ctx, 6, 10 + lift * 26, 22, "rgba(2, 4, 14, 0.5)");
-  glow(ctx, 0, 0, 150, "199, 210, 254", 0.42 + Math.sin(timeSec * 7) * 0.08);
+  glow(ctx, 0, 0, 150, "216, 180, 254", 0.42 + Math.sin(timeSec * 7) * 0.08);
   ctx.rotate(flown * 9);
   ctx.strokeStyle = "#4a48a0";
   ctx.lineCap = "round";

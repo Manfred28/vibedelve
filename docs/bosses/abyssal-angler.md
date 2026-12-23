@@ -15,11 +15,11 @@ Third and last boss of every tier. The crab taught hunters to get behind, the Si
 | Bait | How | Pays |
 |---|---|---|
 | **Nothing** | Step aside as the jaws come. They hang open for about a second, then snap | A few hits, and the snap punishes one too many |
-| **A pylon** (best for Lancer) | Put it between you and the Angler while it aims. The lane on the floor ends at the pylon it will hit | Teeth stuck for 2.2s, open from every side |
-| **Your shield** (Bastion) | Perfect parry on the last bite of a phrase | Jaws wedged for 1.3 to 1.8s. The shield is in the way of the throat, so this pays less than an open mouth, and it stops the bite dead |
-| **Its own lamp** (either) | Break the lamp off. It flies away from you, and the Angler cannot resist its own light | It swallows the lamp and chokes for 2.5s |
+| **A pylon** (best for Lancer) | Put it between you and the Angler while it aims. The lane on the floor ends at the pylon it will hit | Teeth stuck for 2s, open from every side |
+| **Your shield** (Bastion) | Perfect parry on the last bite of a phrase | The bite stops dead and the jaws are turned aside, wedged open for about a second. Past the shield the throat pays in full: take a step round. From behind the shield it pays little |
+| **Its own lamp** (either) | Break the lamp off. It flies away from you, and the Angler cannot resist its own light | It swallows the lamp and chokes for 2.5s. **Knock it behind a pylon and it pays twice:** teeth stuck first, then the choke |
 
-**The greedy answer is a trap.** Whoever stays in front of the shut mouth for 1.8s makes it hungry: its jaws start to tremble, and it answers with a Gulp. The mouth then stands wide open for a second and a half and every hit counts double. Whoever is still there when it shuts loses most of their health, and the Angler heals 10%.
+**The greedy answer is a trap.** Whoever stays in front of the shut mouth for 1.8s makes it hungry: its jaws chatter, its fins rise and its lamp throbs red, and it answers with a Gulp. The mouth then stands wide open for a second and a half and every hit counts double. Whoever is still there when it shuts loses most of their health, and the Angler heals 25%.
 
 ## 3. Availability
 
@@ -34,7 +34,7 @@ From the ledger in `ORGANS.md`. Normal may assume Recoil Spitter, Volatile Blist
 | Voltaic Lure (the lamp) | 30px | No Lure Flash. **The lamp becomes bait** | Lure Filament |
 | Harpoon Tendril | 30px | No Abyssal Harpoon | Tendril Barb |
 
-**When the mouth is open** (`shutter`, `opensWeakPoint`, `weakPointInFront`): after a lunge, an ambush and a snap, during the wind-up of a Gulp, while stuck, choking or toppled. Wedged on a shield it counts as cracked (`crackedDamageMult`), not as open. Shut, it is a line of interlocked teeth. Open, it is a pale, glowing throat.
+**When the mouth is open** (`shutter`, `opensWeakPoint`, `weakPointInFront`): after a lunge, an ambush and a snap, during the wind-up of a Gulp, while wedged, stuck, choking or toppled. Shut, it is a line of interlocked teeth. Open, it is a pale, glowing throat, and the gills glow with it. No wind-up but the Gulp's opens the jaws, and pale blue light belongs to the throat alone: the lamp is violet, dims while the mouth is open, and the parts then lie under the jaws.
 
 ## 5. Locomotion and arena
 
@@ -46,7 +46,7 @@ From the ledger in `ORGANS.md`. Normal may assume Recoil Spitter, Volatile Blist
 - **Whatever it tries to catch, it catches the first solid thing in the way.** A lunge or an ambush ends with its teeth in the post. A harpoon that hooks a post pulls the Angler into it.
 - The lane is cut off at the post and the post is marked, so bait is a plan and not luck.
 - A bitten post goes dark and lies flat for 16s. A ring shows when it rises again. Nobody can hide behind the same one twice.
-- Gulp, Flash and Tail Lash ignore posts, so no post is a safe spot.
+- Gulp and Flash ignore posts, so no post is a safe spot. Tail Lash knocks posts behind it flat for 10s: hiding there costs bait.
 - From phase 2 on the posts are the only lights left.
 
 ## 6. Moves
@@ -57,8 +57,8 @@ From the ledger in `ORGANS.md`. Normal may assume Recoil Spitter, Volatile Blist
 | Snap | Normal, only in strings | `MOVE_OUT` | Two hits, then out to the side | Parry, quick | Yes |
 | Lure Flash | Normal | `GET_CLOSE` | Under the lamp it is dark: go in to the jaws, or far out | Same | No |
 | Abyssal Harpoon | Normal | `BREAK_LINE` | Post in between, or sidestep; caught, dash | Parry the hook | Yes |
-| Gulp | Normal, never at random: it answers whoever stays in front (`whenCrowded`), or follows a harpoon | `GET_BEHIND` | Hit the open mouth, leave round the side before it shuts | Same, with the step timed for the bite | No |
-| Tail Lash | Normal | `MOVE_OUT` | Do not stay behind it | Step | No |
+| Gulp | Normal, never at random: it answers whoever stays in front (`whenCrowded`), or follows a harpoon that caught someone | `GET_BEHIND` | Hit the open mouth, leave round the side before it shuts | Same, with the step timed for the bite | No |
+| Tail Lash | Normal | `MOVE_OUT` | Do not stay behind it, nor leave it a post there | Step | No |
 | Into the Dark, Ambush | Normal, phase 2 | `GET_BEHIND` | Look for its eyes, take a post between you | Same, or parry | Ambush: yes |
 | Rift Discharge | Hard | `SPREAD`, alone `MOVE_OUT` | Leave it alone, split up in co-op | Same | No |
 | Abyssal Maw | Nightmare | `BREAK_LINE` | Swim out of the pull | Parry the bite | Yes |
@@ -69,9 +69,10 @@ From the ledger in `ORGANS.md`. Normal may assume Recoil Spitter, Volatile Blist
 |---|---|---|---|
 | Draws back, thin, jaws ajar | Lunge, Snap | Lunge, **Lunge**, Snap | Hit the open mouth, but count to the snap |
 | Curls round a swelling lamp | Flash, Snap, Lunge | Same | Going in is right, staying is not |
-| Barb slides out of the shoulder | Harpoon, Gulp, Snap | Same | It hauls you to an open mouth. Use it, then get out |
+| Barb slides out of the shoulder | Harpoon, then **Gulp** if you hang on the hook or are within its reach, **Lunge** if not; Snap | Same | Caught, it hauls you to an open mouth: use it, then get out. After a miss, it comes itself |
 | Throat wide, gills flared | Gulp, Lunge | Gulp, Lunge, **Snap** | Leaving in a straight line puts you in the lunge |
 | Lamp out, only eyes | — | **Into the Dark, Ambush, Ambush** | Two passes across the whole arena. Pick your post |
+| Red eyes, wings spread, and it stays that way | — | Below 30%: **Ambush, Into the Dark, Ambush, Gulp** | The last hunt: posts, parry and leaving on time, all in one phrase |
 
 ## 7. Phase 2: lights out
 
@@ -80,6 +81,10 @@ At 55% health, on every tier, it always opens with the same scene. The lamp goes
 - The question gets sharper: the lane is three times as long, so whichever post you stand behind is what decides it.
 - The dark hides scenery only. Warnings, hunters, eyes, teeth and posts stay bright.
 - The scene comes back as a string, and two other strings grow a beat.
+- **The second Ambush is held.** It hangs there half a second longer than the first, so whoever dodges or parries on the old count is caught.
+- **Nothing cuts a scene short.** After stuck teeth, a topple or an interrupt it goes on with its next attack, and a loose lamp waits until the scene is over.
+
+**The last hunt.** At 30% health its lamp dies for good and its eyes stay red: "IT IS STARVING". Then comes the longest string of the fight. It holds on to 7% health for each attack still to come (`holdsPerAttackFrac`), so hits always count. A perfect parry on either Ambush wedges the jaws here too. When the last Gulp catches nobody, or is interrupted, it is **too weak to shut its jaws** for 4s (`spent`): that is where it should die. After that the string comes back at random.
 
 ## 8. Tier remix
 
@@ -107,40 +112,36 @@ None may be mandatory.
 
 - **The weak point is in front.** `rearWeakArcRad` is measured around the mouth.
 - **It lies still with its mouth open.** That is the opening, and the only planted time it has.
-- **It heals** (`feedsBossFrac`). Only from a Gulp that lands, which nobody has to be hit by. It is what makes parrying from one spot a losing plan.
+- **It heals** (`feedsBossFrac`). Only from a Gulp that lands, and nobody has to be hit by it. It is what makes parrying from one spot a losing plan.
 
 ## 11. Targets and measurements
 
 | | Target | Measured, realistic bots, expected gear |
 |---|---|---|
-| Length, Normal | 60s | Lancer 74s, Bastion 61s |
-| Length, Hard | 120–150s | Lancer 105s, Bastion 140s |
-| Length, Nightmare | 120–150s | Lancer 117s, Bastion 135s |
-| Phase 2 | Gets played | 34–45s of a Normal fight |
-| Bastion that only parries from one spot | At most 20% wins | 7 of 40 on Normal, 0 of 10 on Hard, 1 of 10 on Nightmare |
-| Stands still | At most 78% | 59–70% |
+| Length, Normal | 60s | Lancer 71s, Bastion 68s |
+| Length, Hard | 120–150s | Lancer 110s, Bastion 138s |
+| Length, Nightmare | 120–150s | Lancer 116s, Bastion 156s |
+| Phase 2 | Gets played | 39–40s of a Normal fight |
+| Bastion that only parries from one spot | At most 20% wins | 1 of 40 on Normal (2 of 10 on the gate's seeds), 0 of 40 on Hard and Nightmare |
+| Stands still | At most 78% | 72–75% on Normal, 64–72% above |
+| Dies open, toppled or in its last Gulp | Most kills | 47 of 60 Normal fights |
 
 ## 12. Weak points
 
-Found by the two reviewers of the second version ([`RATINGS.md`](RATINGS.md)), weakest line first. None is fixed unless it says so. How often things happen was read from one logged fight per class.
+From the four reviewers of the last two rounds ([`RATINGS.md`](RATINGS.md)), most useful first. None is fixed.
 
 | Line, score | Weak point | Where | Suggested change |
 |---|---|---|---|
-| J3 Readability, 7.5 | **The floor speaks almost as early as the body.** The lane shows after about 18% of the Lunge's wind-up, the Snap's cone from the start | `markerTicks` | About 30 ticks for the Lunge |
-| J3 Readability | **"Open" has several looks.** Wind-ups also show a gaping mouth, and the lamp outshines the throat | `src/render/bosses/abyssalAngler.ts` | One look for open and one for wedged, neither in a wind-up. Dim the lamp while the throat is open |
-| J3 Readability | Wedged jaws said "WEAK POINT!" but pay `0.7×`. *Fixed:* they say "HALF OPEN!" | `applyDamage` in `engine.ts` | — |
-| J2 Moves, 7.9 | **The Gulp follows a harpoon that missed**, up to 430px away, out of its reach: a free opening | `HARPOON_STRING`, `getNextBeat` | Only when a hunter was caught. After a miss, a Lunge along the line |
-| J2 Moves | **Tail Lash is the crab's Tail Slam**, and Ambush a longer Lunge | `angler_tail_lash`, `angler_ambush` | The tail knocks posts flat, so hiding behind it costs bait |
-| J5 Arc, 7.9 | **The ambush scene gets cut short.** A catch or the loose lamp ended every logged one after the first pass | `DARK_STRING`, `bossBait.ts` | It tears loose and makes the second pass. The lamp waits until the scene is over |
-| J5 Arc | **Nothing escalates after lights out** | `PHASE_2_STRINGS` | One last scene at about 20% health: three passes, then a Gulp |
-| J1 Question, 8.4 | **Bastion's own bait pays least**: `0.7×` against `2×` for the open mouth | `crackedDamageMult` | A perfect parry turns the jaws aside, so the throat is open from one side. Check the parked Bastion again |
-| J2, J5 | **The lamp asks little once it is off.** Every logged break ended in a choke | `dropBait` | Knocked behind a post, it leads to stuck teeth first and then the choke |
-| M3 Movement, 7.7 | Parrying from one spot still wins 7 of 40 Normal fights, for a bot with perfect timing | `parked` in `sim:balance` | — |
-
-**Order:** the Lunge marker first (one number, named by both), then the harpoon that missed, then the finish.
+| J5 Arc, 7.9 | **The health floor swallows openings.** After a burst the Bastion reached 21% early, and its lamp then choked the boss for nothing. Both last reviewers put this first | `getFinaleFloor` in `bossStrings.ts` | Start the last hunt as soon as the floor is reached, or let a choke, stuck teeth or a wedge skip one attack of it |
+| J3 Readability, 7.3 | **In the dark the hide sinks into the floor**, and felled posts nearly vanish | `isDim` in `src/render/bosses/abyssalAngler.ts` | A steady pale rim light, a brighter outline on felled posts |
+| J3 Readability | **Snap at 45% is a small curl** that looks like Lure Flash without the lamp | `POSES.angler_snap` | Head cocked to one side, jaw past the outline of the hull |
+| J3 Readability | Parry results still land on the mouth | `spawnCallout` in `particles.ts` | Move them beside the hull |
+| J2 Moves, 7.9 | **Lunge and Ambush are nearly one problem**, up to 14 of 24 attacks in a log. The held second pass only changes the timing | `angler_ambush` | It circles in the dark, then comes from another side, so the first post no longer covers |
+| J2 Moves | Tail Lash is rare: none or one per logged fight | `angler_tail_lash` | It lashes a post flat that a hunter hides behind, then lunges through |
+| J1 Question, 8.5 | A caught harpoon leads into the Gulp. One mistake cost 94% health and healed the boss 25% | `HARPOON_STRING` | Less damage or no healing on that branch |
 
 ## 13. Risks and tuning history
 
-- Values and reasons: phase 13 in [`TUNING_LOG.md`](../TUNING_LOG.md).
-- **Not played by a person.** Bots learned the open mouth and cover behind posts in the same round, so they cannot say whether people find these answers.
+- Values and reasons: phases 13 and 15 in [`TUNING_LOG.md`](../TUNING_LOG.md).
+- **Not played by a person.** Bots learned the open mouth, cover behind posts and the step round to wedged jaws in the same rounds, so they cannot say whether people find these answers.
 - First design: circled, lay still after a lunge, soft at the rear. Measured 5.3, no strings, one parry rhythm.

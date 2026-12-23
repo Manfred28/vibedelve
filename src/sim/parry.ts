@@ -1,5 +1,6 @@
 /** What a parry does to the attacker, and when a parryable attack will land. */
 import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
+import { wrapAngleRad } from "./angles.ts";
 import { consumeGuard, evaluateGuard, getGuardParams, getParryCounterMult } from "./guard.ts";
 import { getBreakerMult } from "./organPower.ts";
 import { SKILL_CONFIG } from "./skills.ts";
@@ -7,7 +8,7 @@ import { hasSkill, notePerfectParry, reflectProjectile } from "./skillEffects.ts
 import { findWeaponTarget, ORGAN_PLUGINS, pullToward } from "./organs.ts";
 import { pushBossBack } from "./bossMovement.ts";
 import { echoParryIntoVent } from "./bossFortress.ts";
-import { getNextBeat } from "./bossStrings.ts";
+import { isPayingBeat } from "./bossStrings.ts";
 import { throwHead } from "./bossRope.ts";
 import { deafen, makeNoise } from "./bossHearing.ts";
 import type { ArenaSimulation } from "./engine.ts";
@@ -17,7 +18,7 @@ export const PARRY_COLOR = "#F0E442";
 /** What a perfect parry needs to know about the attack. */
 export type ParriedMove = Pick<
   BossMoveSpec,
-  "staggerOnPerfectParry" | "parryOpensGuard" | "parryCracksShellTicks" | "cracksOnLastBeat" | "isChargeDash" | "crackLabel" | "parryKnockbackPx" | "parrySteersPx" | "tiedBreakableId" | "nextMoveId" | "riposteMult"
+  "staggerOnPerfectParry" | "parryOpensGuard" | "parryCracksShellTicks" | "parryTurnsRad" | "cracksOnLastBeat" | "isChargeDash" | "crackLabel" | "parryKnockbackPx" | "parrySteersPx" | "tiedBreakableId" | "nextMoveId" | "riposteMult"
 >;
 
 /** What a perfect parry earned. Spent by the next weapon strike that lands within the window. */
@@ -78,13 +79,17 @@ export function resolvePerfectParry(
     const stats = sim.matchStats.get(target.id);
     if (stats) stats.staggerDealt += stagger;
     // Like the riposte, the opening is earned by the last beat of a string
-    if (move.parryOpensGuard && !getNextBeat(sim)) {
+    if (move.parryOpensGuard && isPayingBeat(sim)) {
       sim.openBossGuard(attacker, target, sim.getActiveBossSpec().guard?.parryOpenTicks);
     }
-    if (!getNextBeat(sim)) deafen(sim, attacker, "DEAFENED!");
+    if (isPayingBeat(sim)) deafen(sim, attacker, "DEAFENED!");
     makeNoise(sim, target);
-    if (move.parryCracksShellTicks && !(move.cracksOnLastBeat && getNextBeat(sim))) {
+    if (move.parryCracksShellTicks && !(move.cracksOnLastBeat && !isPayingBeat(sim))) {
       sim.crackBossShell(attacker, target, move.parryCracksShellTicks, move.crackLabel);
+      if (move.parryTurnsRad) {
+        const offset = wrapAngleRad(Math.atan2(target.y - attacker.y, target.x - attacker.x) - attacker.angle);
+        sim.bossLockedAngle = wrapAngleRad(attacker.angle - (Math.sign(offset) || 1) * move.parryTurnsRad);
+      }
     }
     // Its jaws are on the shield: the charge goes no further
     if (move.isChargeDash && move.parryCracksShellTicks && sim.bossState?.stage === "ACTIVE") sim.bossState.stageTicksRemaining = 1;
@@ -121,7 +126,7 @@ function earnRiposte(
   qualityMult: number
 ): void {
   // The attack is a phrase with another beat to come: the riposte is earned by its last one
-  if (move.nextMoveId || (attacker.isBoss && getNextBeat(sim))) return;
+  if (move.nextMoveId || (attacker.isBoss && !isPayingBeat(sim))) return;
 
   const weapon = target.organs.find((o) => ORGAN_SPECS[o.node.organId].slot === "WEAPON");
   let powerMult = getParryCounterMult(target) * qualityMult * (move.riposteMult ?? 1);
@@ -187,7 +192,7 @@ export function announceGoodParry(
   if (stats) stats.goodParries++;
   if (attacker.isBoss) {
     sim.applyBossStagger(attacker, stagger, target.x, target.y);
-    if (move && !getNextBeat(sim)) deafen(sim, attacker, "DEAFENED!", "GOOD_PARRY");
+    if (move && isPayingBeat(sim)) deafen(sim, attacker, "DEAFENED!", "GOOD_PARRY");
     makeNoise(sim, target);
   }
   const at = popupPoint(target, attacker);

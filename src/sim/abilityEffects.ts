@@ -1,4 +1,5 @@
 /** What abilities do to a boss: interrupts, a planted bomb, an arc through every part, and an ink double. */
+import { spendBoss } from "./bossBait.ts";
 import { ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { endCombo } from "./bossController.ts";
 import { pushBossBack } from "./bossMovement.ts";
@@ -74,6 +75,12 @@ export function interruptBoss(sim: ArenaSimulation, boss: CreatureEntity, by: Cr
     boss.id,
     "BUMPER_SAC"
   );
+  // Knocked out of the last attack of its last string, it has nothing left either
+  const beat = sim.bossBeat;
+  if (beat?.string.spent && beat.index === beat.string.beats.length - 1) {
+    bs.reelTicks = 0;
+    spendBoss(sim, boss, beat.string.spent);
+  }
   sim.applyBossStagger(boss, bs.maxStagger * (isClutch ? C.interruptClutchStaggerFrac : C.interruptStaggerFrac), by.x, by.y);
   return isClutch ? "CLUTCH" : "INTERRUPT";
 }

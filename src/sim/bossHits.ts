@@ -259,6 +259,7 @@ export function resolveBossMoveHits(
       move.shape === "TARGET_ZONE"
     );
     if (guardResult === "GOOD") sim.grantRally(target, applied);
+    sim.hasBossMoveHurt = true;
     if (move.marksHunterTicks) stickMark(sim, target, move.marksHunterTicks);
     if (move.feedsBossFrac) {
       boss.hp = Math.min(boss.maxHp, boss.hp + Math.round(boss.maxHp * move.feedsBossFrac));
