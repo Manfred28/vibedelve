@@ -1,18 +1,19 @@
 /** The words of the body view. A name, what changes in at most 8 words, and the exact rules in at most 40. */
-import { APEX_TRAITS, CORE_BODY_PLANS, ECONOMY_CONFIG, ESSENCE_CURVE_CONFIG, ORGAN_SPECS, SIM_CONFIG } from "../../config.ts";
+import { APEX_TRAITS, CORE_BODY_PLANS, ECONOMY_CONFIG, ESSENCE_STATS, ORGAN_SPECS, SIM_CONFIG } from "../../config.ts";
 import { BOSS_SPECS } from "../../sim/bosses/registry.ts";
 import {
   canAfford,
   countMaterial,
-  countTiersCleared,
-  getEssenceBonus,
-  getEssenceCeilingFrac,
   getMaterialEssence,
+  getMaxLevels,
+  getNextLevelPrice,
+  getOpenLevels,
+  getStatLevel,
   type CraftRecipe,
 } from "../../sim/economy.ts";
 import { MATERIAL_SPECS, materialKey } from "../../sim/materials.ts";
 import { countUnspentSkills, getSkillModSlots, type SkillNodeId } from "../../sim/skills.ts";
-import type { CoreBodyPlanId, EssenceStatId, MaterialId, OrganIlvl, HunterProfile } from "../../sim/types.ts";
+import type { CoreBodyPlanId, EssenceStatId, HunterProfile, MaterialId, OrganIlvl, StatEffects } from "../../sim/types.ts";
 import { TIER_LABELS } from "../slotLabels.ts";
 import { getRecipe, type Thing } from "./bodyLayout.ts";
 
@@ -44,16 +45,6 @@ export function joinWords(items: readonly string[]): string {
   return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
-function getEssenceLimit(hunter: HunterProfile, stat: EssenceStatId): number {
-  return ESSENCE_CURVE_CONFIG[stat].cap * getEssenceCeilingFrac(hunter.clears);
-}
-
-/** How full a gland is, toward the ceiling of today. */
-export function getGlandFill(hunter: HunterProfile, stat: EssenceStatId): number {
-  const fill = getEssenceBonus(hunter, stat) / getEssenceLimit(hunter, stat);
-  return fill > 1 - 1e-4 ? 1 : Math.max(0, fill);
-}
-
 interface Known {
   /** The hunter you are. */
   hunter: HunterProfile;
@@ -73,7 +64,7 @@ export function describeThing(thing: Thing, { hunter, hunters, melted }: Known):
     case "light":
       return {
         name: `${hunter.essence.unspent} Essence`,
-        near: "Hold on a gland to feed it",
+        near: "Hold on a gland to grow it",
         details: `Only your ${bodyName} can use it. Every hunt gives some, even a lost one, and spare materials can be melted into it.`,
       };
     case "gland":
@@ -115,18 +106,44 @@ export function describeThing(thing: Thing, { hunter, hunters, melted }: Known):
   }
 }
 
+const EFFECT_NAMES: Readonly<Record<keyof StatEffects, string>> = {
+  hpMult: "health",
+  damageMult: "damage",
+  staggerMult: "topple",
+  thrustMult: "swim speed",
+  dashCooldownMult: "dash recharge",
+  organCooldownMult: "recharge and charge time",
+  guardReduction: "of damage blocked",
+};
+
+/** What a number of levels adds, such as "+5% damage and topple". Effects of the same size share one number. */
+export function describeLevels(stat: EssenceStatId, levels: number): string {
+  const bySize = new Map<number, string[]>();
+  for (const [key, gain] of Object.entries(ESSENCE_STATS[stat].perLevel) as Array<[keyof StatEffects, number]>) {
+    bySize.set(gain, [...(bySize.get(gain) ?? []), EFFECT_NAMES[key]]);
+  }
+  return [...bySize]
+    .map(([gain, names]) => {
+      const size = Number((Math.abs(gain) * levels * 100).toFixed(1));
+      // Bulwark adds to a share that is a percentage already
+      const unit = names[0] === EFFECT_NAMES.guardReduction ? " points" : "%";
+      return `${gain < 0 ? "-" : "+"}${size}${unit} ${names.join(" and ")}`;
+    })
+    .join(", ");
+}
+
 function describeGland(stat: EssenceStatId, hunter: HunterProfile): Words {
-  const spec = ESSENCE_CURVE_CONFIG[stat];
-  const percent = (v: number): string => `${spec.isReduction ? "-" : "+"}${(v * 100).toFixed(1).replace(".0", "")}%`;
-  const now = percent(getEssenceBonus(hunter, stat));
-  const limit = percent(getEssenceLimit(hunter, stat));
-  const nextTier = TIER_LABELS[(countTiersCleared(hunter.clears) + 1) as OrganIlvl] as string | undefined;
-  const isFull = getGlandFill(hunter, stat) >= 1;
-  const more = nextTier ? `, and more once every boss is beaten on ${nextTier}` : "";
+  const { label, description } = ESSENCE_STATS[stat];
+  const level = getStatLevel(hunter, stat);
+  const price = getNextLevelPrice(hunter, stat);
+  const isGrown = level >= getMaxLevels(stat);
+  const tier = TIER_LABELS[(hunter.tiersCleared + 1) as OrganIlvl];
+  const now = level > 0 ? `${describeLevels(stat, level)} now. ` : "";
+  const inside = hunter.essence.bought[stat]?.paid ?? 0;
   return {
-    name: spec.label,
-    near: isFull ? (nextTier ? `Full, until every ${nextTier} boss is beaten` : "Fully grown") : `${now} now, ${limit} when full`,
-    details: `${spec.description} ${now} now. It can hold ${limit}${more}. ${hunter.essence.invested[stat]} Essence inside.`,
+    name: label,
+    near: price !== null ? `${describeLevels(stat, 1)}: ${price} Essence` : isGrown ? "Fully grown" : `Closed until every ${tier} boss is beaten`,
+    details: `${description} ${now}${level} of ${getOpenLevels(hunter, stat)} open levels grown.${inside > 0 ? ` Strike to take all ${inside} Essence back.` : ""}`,
   };
 }
 

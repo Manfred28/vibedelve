@@ -214,6 +214,11 @@ export function scaleOrganCooldown(
   return Math.max(minTicks, Math.round(baseTicks * (creature.organCooldownMult ?? 1) * apexMult));
 }
 
+/** Cadence shortens the wind-up of a charged weapon like any cooldown. */
+function getWeaponChargeTicks(creature: CreatureEntity, baseTicks: number): number {
+  return baseTicks * (creature.organCooldownMult ?? 1);
+}
+
 function startCooldown(creature: CreatureEntity, organ: MountedOrganState, baseTicks: number): void {
   organ.cooldownTicks = scaleOrganCooldown(creature, organ, baseTicks);
   organ.maxCooldownTicks = organ.cooldownTicks;
@@ -679,7 +684,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
         // A dash loads the thrust at once, so that the two are one motion
         if (creature.dashStrikeTicks > 0) organ.charge = 100;
         if (organ.actionTicks > 0) return;
-        organ.charge = Math.min(100, (organ.charge ?? 0) + 100 / SIM_CONFIG.spikeChargeTicks);
+        organ.charge = Math.min(100, (organ.charge ?? 0) + 100 / getWeaponChargeTicks(creature, SIM_CONFIG.spikeChargeTicks));
         return;
       }
       if (!organ.charge) return;
@@ -912,7 +917,7 @@ export const ORGAN_PLUGINS: Partial<Record<OrganId, OrganPlugin>> = {
       }
       const spec = ORGAN_SPECS.CRUSHER_MAUL;
       if (trigger.held) {
-        organ.charge = Math.min(100, (organ.charge ?? 0) + 100 / spec.maulChargeTicks!);
+        organ.charge = Math.min(100, (organ.charge ?? 0) + 100 / getWeaponChargeTicks(creature, spec.maulChargeTicks!));
         return;
       }
       if (!organ.charge) return;

@@ -24,6 +24,7 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-23 | Farming | Skill may get you through undergeared, but slower, "to the points that farming more is likely desirable" |
 | 2026-12-23 | Harder tiers | "can last SOMEWHAT longer, but maybe 2 mins is too long" |
 | 2026-12-23 | Co-op | It should not "feel limiting": two players who start together progress together |
+| 2026-12-23 | Organ upgrades | Three forms (A) "is fine, but there should be an upgrade available on normal", and the first boss kill should pay for upgrading the starting weapon: "a smaller but visible boost" |
 
 ## Decided while you were away
 
@@ -32,6 +33,11 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 | When | Feature | Chosen | Instead of | Why |
 |---|---|---|---|---|
 | 2026-12-23 | Separate hunters, body view | You can look at the other hunter's organs, but not build them from there | Building for both, as before | Your materials are not theirs. One strike makes you the other hunter |
+| 2026-12-23 | Essence stats, Vitality | Two levels of 7.5% a tier | Three of 5%, as agreed | Same total and price, but a level you can feel |
+| 2026-12-23 | Essence stats, Agility | Costs a quarter less than Cadence | The same price, as agreed | It is worth about half as much to the bots, who may undervalue speed |
+| 2026-12-23 | Essence stats, Bulwark | 5 points a level | 4, as agreed | Closer to what a level of Cadence is worth |
+| 2026-12-23 | Glands | One ring per tier, cut into its levels. A strike takes the whole stat back | A ring per level, taken back one by one | Six thin rings are hard to count, and respec is free |
+| 2026-12-23 | Hollow Cantor, Requiem | Waits until a bell is whole | Dropping the Great Bell on whoever stands there | Nobody gets hit by something they cannot see coming |
 
 ## Said no to
 

@@ -3,15 +3,16 @@
  * docs/PROGRESSION_REVIEW.md. Keep the anchors here in step with it.
  *
  *   npx tsx scripts/progression-rating.mts stats     what each class can buy with Essence (about 4 minutes)
+ *   npx tsx scripts/progression-rating.mts stats --fights=42     the same with a smaller error
  *   npx tsx scripts/progression-rating.mts ladder    the way from tier to tier (about 3 minutes)
  */
-import { CORE_BODY_PLANS, ECONOMY_CONFIG, ESSENCE_CURVE_CONFIG } from "../src/config.ts";
+import { CLASS_STATS, CORE_BODY_PLANS, ESSENCE_STATS } from "../src/config.ts";
 import { REAL_BOSS_IDS } from "../src/sim/bosses/registry.ts";
-import { getEssenceInvestLimit } from "../src/sim/economy.ts";
+import { getMaxLevels, getStatEffects, getStatLevel } from "../src/sim/economy.ts";
 import { computePlayerModifiers } from "../src/sim/progression.ts";
-import type { BossDifficulty, CoreBodyPlanId, EssenceStatId, PlayerModifiers, HunterProfile } from "../src/sim/types.ts";
+import type { BossDifficulty, CoreBodyPlanId, EssenceStatId, HunterProfile, PlayerModifiers } from "../src/sim/types.ts";
 import { runBotTrial, type BotTrialParams } from "../src/verify/bots.ts";
-import { farmMore, getGearProfile, spendInOrder } from "../src/verify/gearProfiles.ts";
+import { farmMore, getGearProfile, getSpentEssence, spendEssence, spendInOrder, takeBackAll } from "../src/verify/gearProfiles.ts";
 import type { PlayerSkillId } from "../src/verify/playerSkill.ts";
 import { isPoolWorker, runJobs, serveJobs } from "../src/verify/pool.ts";
 import { mean, scoreOn, type Anchors } from "../src/verify/rubric.ts";
@@ -24,21 +25,12 @@ const EXPECTED_KILLS = 3;
 const KILL_STEPS = [1, 2, 3, 4, 6, 8] as const;
 const FARMER_KILLS = 6;
 /** Fights per boss, tier and class. */
-const STAT_FIGHTS = 14;
+const STAT_FIGHTS = Number(process.argv.find((a) => a.startsWith("--fights="))?.slice(9) ?? 14);
 const LADDER_FIGHTS = 12;
 
-const STATS = Object.keys(ESSENCE_CURVE_CONFIG) as EssenceStatId[];
-const NO_STATS = { hpMult: 1, damageMult: 1, thrustMult: 1, dashCooldownMult: 1, staggerMult: 1, organCooldownMult: 1 };
-const MODIFIER_OF: Record<EssenceStatId, keyof typeof NO_STATS> = {
-  coreHp: "hpMult",
-  damage: "damageMult",
-  thrust: "thrustMult",
-  dashCooldown: "dashCooldownMult",
-  staggerPower: "staggerMult",
-  organCooldown: "organCooldownMult",
-};
-/** Four ways to spend: each fills another stat first, then the rest in the order of the game. */
-const BUILDS = ["coreHp", "damage", "organCooldown", "dashCooldown"] as const satisfies readonly EssenceStatId[];
+/** Essence for every level of a stat, on all three tiers. */
+const getFullPrice = (stat: EssenceStatId): number =>
+  ESSENCE_STATS[stat].prices.reduce((sum, price) => sum + price * ESSENCE_STATS[stat].levelsPerTier, 0);
 
 type Fight = readonly [won: boolean, sec: number, bossLost: number, hunterLost: number];
 
@@ -64,19 +56,18 @@ function statJobs(): Job[] {
         };
         const hunter = getGearProfile(body, bossId, difficulty, EXPECTED_KILLS);
         // Third Wind slows recharging. Only the Essence part is taken away.
-        const skillRecharge = computePlayerModifiers(spendInOrder(hunter, [])).dashCooldownMult;
+        const skillRecharge = computePlayerModifiers(takeBackAll(hunter)).dashCooldownMult;
         const only = (stat?: EssenceStatId): Partial<PlayerModifiers> => {
-          const mods = { ...NO_STATS, dashCooldownMult: skillRecharge };
-          if (stat) {
-            const { cap, isReduction } = ESSENCE_CURVE_CONFIG[stat];
-            mods[MODIFIER_OF[stat]] *= isReduction ? 1 - cap : 1 + cap;
-          }
+          const mods = getStatEffects(stat ? { [stat]: getMaxLevels(stat) } : {});
+          mods.dashCooldownMult *= skillRecharge;
           return mods;
         };
         add("none", { modifiers: only() });
-        for (const stat of STATS) add(stat, { modifiers: only(stat) });
-        for (const first of BUILDS) {
-          add(`first:${first}`, { hunter: spendInOrder(hunter, [first, ...STATS.filter((s) => s !== first)]) });
+        const stats = CLASS_STATS[body];
+        for (const stat of stats) add(stat, { modifiers: only(stat) });
+        // Four ways to spend: each fills another stat first, then the rest in the order of the game
+        for (const first of stats) {
+          add(`first:${first}`, { hunter: spendInOrder(hunter, [first, ...stats.filter((s) => s !== first)]) });
         }
       }
     }
@@ -169,29 +160,41 @@ function rateStats(jobs: readonly Job[], results: readonly Fight[][]): void {
         getStrength(changed.map((c, k) => [c.filter((_, i) => keep(i)), bases[k].filter((_, i) => keep(i))] as const));
       return { value: over(() => true), spread: Math.abs(over((i) => i % 2 === 0) - over((i) => i % 2 === 1)) / 2 };
     };
-    const gains = STATS.map((stat) => ({ stat, ...compare(stat, "none") }));
-    const worth = gains.map((g) => Math.max(0, g.value - 1));
-    const builds = BUILDS.map((first) => compare(`first:${first}`, `first:${BUILDS[0]}`).value);
+    const stats = CLASS_STATS[body];
+    const gains = stats.map((stat) => {
+      const { value, spread } = compare(stat, "none");
+      const gain = Math.max(0, value - 1);
+      return { stat, gain, spread, perLevel: gain / getMaxLevels(stat), perEssence: (gain / getFullPrice(stat)) * 1000 };
+    });
+    const worth = gains.map((g) => g.perEssence);
+    const share = Math.min(...worth) / Math.max(...worth);
+    const least = gains.reduce((a, b) => (b.perLevel < a.perLevel ? b : a));
+    const builds = stats.map((first) => compare(`first:${first}`, `first:${stats[0]}`).value);
     const buildGap = Math.max(...builds) / Math.min(...builds);
     printLines(`Stats, ${body}`, [
-      metric("S1 Worth", "worst stat / best, same price", Math.min(...worth) / Math.max(...worth),
-        `${(Math.min(...worth) / Math.max(...worth)).toFixed(2)} (${gains.map((g) => `${g.stat} +${pct(g.value - 1)} ±${pct(g.spread)}`).join(", ")})`,
+      metric("S1 Worth", "worst stat / best, per Essence", share,
+        `${share.toFixed(2)} (per 1000: ${gains.map((g) => `${g.stat} +${pct(g.perEssence)}`).join(", ")}; every level: ${gains.map((g) => `${g.stat} +${pct(g.gain)} ±${pct(g.spread)}`).join(", ")})`,
         [[0, 2], [0.25, 4], [0.5, 7], [0.75, 9], [1, 10]]),
-      { line: "S2 Felt", name: "one level of the weakest stat", text: "there are no levels yet", score: null },
-      metric("S3 Builds", "best way to spend / worst", buildGap, `${buildGap.toFixed(2)} (${BUILDS.map((b, i) => `${b} first ${builds[i].toFixed(2)}`).join(", ")})`,
+      metric("S2 Felt", "one level of the weakest stat", least.perLevel,
+        gains.map((g) => `${g.stat} +${(g.perLevel * 100).toFixed(1)}%`).join(", "),
+        [[0.01, 2], [0.03, 5], [0.05, 7], [0.08, 9], [0.1, 10]]),
+      metric("S3 Builds", "best way to spend / worst", buildGap, `${buildGap.toFixed(2)} (${stats.map((b, i) => `${b} first ${builds[i].toFixed(2)}`).join(", ")})`,
         [[1, 10], [1.1, 8], [1.25, 5], [1.5, 2]]),
     ]);
   }
 }
 
-/** Share of a tier's stat levels an expected hunter owns when the next tier opens. */
+/** Share of a tier's stat levels an expected hunter owns when it finishes that tier, before it meets the next one's. */
 function getLevelsOwned(body: CoreBodyPlanId): number {
   return mean(
-    TIERS.map((difficulty, tier) => {
-      const { invested, unspent } = getGearProfile(body, REAL_BOSS_IDS[0], difficulty, EXPECTED_KILLS).essence;
-      const spent = Object.values(invested).reduce((a, b) => a + b, 0) + unspent;
-      const all = STATS.reduce((a, stat) => a + getEssenceInvestLimit(stat, ECONOMY_CONFIG.essenceCeilingByTiersCleared[tier]), 0);
-      return Math.min(1, spent / all);
+    TIERS.map((next, tier) => {
+      const atTierEnd = { ...takeBackAll(getGearProfile(body, REAL_BOSS_IDS[0], next, EXPECTED_KILLS)), tiersCleared: tier };
+      const hunter = spendEssence(atTierEnd);
+      const ofTier = CLASS_STATS[body].map((stat) => {
+        const { levelsPerTier } = ESSENCE_STATS[stat];
+        return { owned: Math.max(0, getStatLevel(hunter, stat) - tier * levelsPerTier), all: levelsPerTier };
+      });
+      return ofTier.reduce((a, s) => a + s.owned, 0) / ofTier.reduce((a, s) => a + s.all, 0);
     })
   );
 }
@@ -215,9 +218,9 @@ function rateLadder(jobs: readonly Job[], results: readonly Fight[][]): void {
   const owned = mean(CLASSES.map(getLevelsOwned));
   const used = mean(
     CLASSES.map((body) => {
-      const { invested, unspent } = getGearProfile(body, "ABYSSAL_ANGLER", "NIGHTMARE", EXPECTED_KILLS).essence;
-      const spent = Object.values(invested).reduce((a, b) => a + b, 0);
-      return spent / (spent + unspent);
+      const hunter = getGearProfile(body, REAL_BOSS_IDS[REAL_BOSS_IDS.length - 1], "NIGHTMARE", EXPECTED_KILLS);
+      const spent = getSpentEssence(hunter);
+      return spent / (spent + hunter.essence.unspent);
     })
   );
   const shorter = 1 - winSec(pick("ahead")) / winSec(pick("level"));

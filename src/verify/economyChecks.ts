@@ -1,24 +1,31 @@
 /** Contract checks for materials, crafting, Essence, skill selection and save migration. */
 import { isDeepStrictEqual } from "node:util";
-import { ALL_ORGAN_IDS, APEX_TRAITS, ECONOMY_CONFIG, ESSENCE_CURVE_CONFIG, ORGAN_SPECS, SIM_CONFIG, evaluateEssenceBonus } from "../config.ts";
+import { ALL_ORGAN_IDS, APEX_TRAITS, CLASS_STATS, CORE_BODY_PLANS, ECONOMY_CONFIG, ESSENCE_STATS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { BOSS_SPECS, REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import {
-  canAfford,
   addEssence,
+  buyLevel,
+  canAfford,
+  canBuyLevel,
   convertMaterial,
+  countTiersCleared,
   craftOrgan,
   getCraftRecipe,
-  getEssenceBonus,
-  getEssenceCeilingFrac,
   getMaterialEssence,
-  investEssence,
+  getMaxLevels,
+  getNextLevelPrice,
+  getOpenLevels,
+  getStatLevel,
   rollHuntRewards,
+  takeBackStat,
   type CraftAction,
 } from "../sim/economy.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
+import { getGuardParams } from "../sim/guard.ts";
 import { buildLoadoutBlueprint, createStarterBlueprint, isMadeFor } from "../sim/loadout.ts";
 import { ALL_MATERIAL_IDS, MATERIAL_SPECS, getPartMaterial, getShardOf, materialKey } from "../sim/materials.ts";
 import { getEffectiveOrganPowerMult } from "../sim/organPower.ts";
+import { createCreatureEntity } from "../sim/physics.ts";
 import {
   CURRENT_PROFILE_SCHEMA_VERSION,
   LINEAR_HUNT_STEPS,
@@ -36,7 +43,7 @@ import {
 } from "../sim/progression.ts";
 import { SKILL_NODES, SKILL_ROWS, countUnspentSkills, getActiveSkills, getSkillRow, selectSkillNode, toggleSkillMod } from "../sim/skills.ts";
 import type { CoreBodyPlanId, CreatureBlueprint, EssenceStatId, HuntResult, HunterProfile, MaterialId, OrganId, OwnedOrgan, PlayerProfile } from "../sim/types.ts";
-import { getGearProfile } from "./gearProfiles.ts";
+import { getGearProfile, getSpentEssence, takeBackAll } from "./gearProfiles.ts";
 import { assert, createRangedTestCreature, makeInput, runCheck } from "./harness.ts";
 
 const ALL_CLEARS = LINEAR_HUNT_STEPS.map((s) => `${s.bossId}:${s.difficulty}`);
@@ -118,10 +125,11 @@ function checkSeparateHunters(): void {
   const start = createDefaultProfile();
   const kill = rollCrab({ breaksByPart: { carapace_pincer: 3 } });
   const progress = (h: HunterProfile): HunterProfile => {
-    const fed = applyPrize(applyHuntResult(applyHuntResult(h, kill), kill), {
+    const tier = REAL_BOSS_IDS.reduce((x, bossId) => applyHuntResult(x, rollCrab({ bossId })), h);
+    const fed = applyPrize(applyHuntResult(applyHuntResult(tier, kill), kill), {
       bossId: "SIEGE_SIPHON", difficulty: "NORMAL", prizeId: "x", gains: kill.materials, isOwnDraw: true,
     });
-    const picked = selectSkillNode(investEssence(fed, "damage", 50), "CARAPACE_TYRANT", getSkillRow(h.body, "CARAPACE_TYRANT")[0].id);
+    const picked = selectSkillNode(buyLevel(fed, "power"), "CARAPACE_TYRANT", getSkillRow(h.body, "CARAPACE_TYRANT")[0].id);
     return craftOrgan(picked, "BUMPER_SAC", "CRAFT");
   };
   for (const [mine, other] of [["LANCER", "BASTION"], ["BASTION", "LANCER"]] as const) {
@@ -201,22 +209,114 @@ function checkCrafting(): void {
   assert(!converted.materials[blade(2)] && converted.essence.unspent === 3 * getMaterialEssence("PINCER_BLADE", 2), "Surplus converts to Essence");
 }
 
-function checkEssence(): void {
-  const stat = ESSENCE_CURVE_CONFIG.damage;
-  const d1 = evaluateEssenceBonus(stat, 100);
-  const d2 = evaluateEssenceBonus(stat, 200) - d1;
-  assert(d1 > d2 && d2 > 0, "Essence must have diminishing returns");
-  const ceiling = (clears: number): number => Math.round(getEssenceCeilingFrac(ALL_CLEARS.slice(0, clears)) * 100);
-  const [start, ...rest] = ECONOMY_CONFIG.essenceCeilingByTiersCleared.map((frac) => Math.round(frac * 100));
+const ALL_STATS = Object.keys(ESSENCE_STATS) as EssenceStatId[];
+const CLASSES = ["LANCER", "BASTION"] as const;
+const EFFECT_KEYS = ["hpMult", "damageMult", "thrustMult", "dashCooldownMult", "staggerMult", "organCooldownMult", "guardReduction"] as const;
+const isClose = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
+
+function buyLevels(hunter: HunterProfile, stat: EssenceStatId, count = Infinity): HunterProfile {
+  let next = hunter;
+  for (let i = 0; i < count && canBuyLevel(next, stat); i++) next = buyLevel(next, stat);
+  return next;
+}
+
+/** Same gain and the right price for every level, and only the levels of finished tiers and the current one. */
+function checkStatLevels(): void {
   for (let clears = 0; clears <= ALL_CLEARS.length; clears++) {
-    const want = clears < REAL_BOSS_IDS.length ? start : rest[Math.floor(clears / REAL_BOSS_IDS.length) - 1];
-    assert(ceiling(clears) === want, `Ceiling after ${clears} clears is ${ceiling(clears)}%, not ${want}%`);
+    const want = Math.floor(clears / REAL_BOSS_IDS.length);
+    assert(countTiersCleared(ALL_CLEARS.slice(0, clears)) === want, `${clears} clears must finish ${want} tiers`);
   }
-  for (const id of Object.keys(ESSENCE_CURVE_CONFIG) as EssenceStatId[]) {
-    const rich = investEssence(addEssence(hunterWith({ clears: ALL_CLEARS.slice(0, REAL_BOSS_IDS.length) }), 1e6), id, 1e6);
-    const cap = ESSENCE_CURVE_CONFIG[id].cap * ECONOMY_CONFIG.essenceCeilingByTiersCleared[1];
-    assert(Math.abs(getEssenceBonus(rich, id) - cap) < 0.002, `${id} must reach its ceiling after Normal`);
-    assert(rich.essence.unspent > 0 && investEssence(rich, id, 1000) === rich, `${id}: no Essence can go in past the ceiling`);
+  const allHard = ALL_CLEARS.filter((key) => key.endsWith(":HARD"));
+  assert(countTiersCleared(allHard) === 0, "A harder tier counts only once the easier one is finished");
+
+  for (const body of CLASSES) {
+    assert(CLASS_STATS[body].length === 4, `${body} needs four stats`);
+    for (const stat of CLASS_STATS[body]) {
+      const { perLevel, prices, levelsPerTier } = ESSENCE_STATS[stat];
+      const start = computePlayerModifiers(createDefaultHunter(body));
+      for (let tiersCleared = 0; tiersCleared <= 3; tiersCleared++) {
+        const open = levelsPerTier * Math.min(3, tiersCleared + 1);
+        let hunter = addEssence(hunterWith({ tiersCleared }, body), 1e6);
+        assert(getOpenLevels(hunter, stat) === open, `${stat}: ${open} levels must be open after ${tiersCleared} tiers`);
+        for (let level = 0; level < open; level++) {
+          const price = prices[Math.floor(level / levelsPerTier)];
+          assert(getNextLevelPrice(hunter, stat) === price, `${stat} level ${level + 1} must cost ${price}`);
+          const poor = { ...hunter, essence: { ...hunter.essence, unspent: price - 1 } };
+          assert(!canBuyLevel(poor, stat) && buyLevel(poor, stat) === poor, `${stat}: one Essence short buys nothing`);
+          const exact = buyLevel({ ...poor, essence: { ...poor.essence, unspent: price } }, stat);
+          assert(exact.essence.unspent === 0 && getStatLevel(exact, stat) === level + 1, `${stat}: the exact price must do`);
+          const before = computePlayerModifiers(hunter);
+          hunter = buyLevel(hunter, stat);
+          const after = computePlayerModifiers(hunter);
+          for (const key of EFFECT_KEYS) {
+            assert(isClose(after[key] - before[key], perLevel[key] ?? 0), `${stat} level ${level + 1} must add ${perLevel[key] ?? 0} to ${key}`);
+            assert(isClose(after[key] - start[key], (perLevel[key] ?? 0) * (level + 1)), `${stat}: levels must add up`);
+          }
+        }
+        assert(getNextLevelPrice(hunter, stat) === null && buyLevel(hunter, stat) === hunter, `${stat}: no level past the open ones`);
+      }
+    }
+    for (const foreign of ALL_STATS.filter((stat) => !CLASS_STATS[body].includes(stat))) {
+      const rich = addEssence(hunterWith({ tiersCleared: 3 }, body), 1e6);
+      assert(getOpenLevels(rich, foreign) === 0 && buyLevel(rich, foreign) === rich, `${body} must not buy ${foreign}`);
+    }
+  }
+}
+
+/** Taking a stat back returns what was paid, also when prices changed since. */
+function checkRespec(): void {
+  for (const body of CLASSES) {
+    const rich = addEssence(hunterWith({ tiersCleared: 3 }, body), 54321);
+    const full = CLASS_STATS[body].reduce((h, stat) => buyLevels(h, stat), rich);
+    assert(getSpentEssence(full) + full.essence.unspent === 54321, `${body}: Essence must not appear or vanish`);
+    assert(isDeepStrictEqual(takeBackAll(full), rich), `${body}: a full respec must return everything`);
+    for (const stat of CLASS_STATS[body]) {
+      const some = buyLevels(rich, stat, 2);
+      assert(isDeepStrictEqual(takeBackStat(some, stat), rich), `${stat}: taking it back must return exactly what it cost`);
+      assert(takeBackStat(rich, stat) === rich, `${stat}: nothing in it, nothing back`);
+      const others = takeBackStat(full, stat);
+      assert(CLASS_STATS[body].every((s) => getStatLevel(others, s) === (s === stat ? 0 : getMaxLevels(s))), `${stat}: the other stats must stay`);
+    }
+    const oldPrice = { ...rich, essence: { unspent: 5, bought: { power: { levels: 2, paid: 777 } } } };
+    assert(takeBackStat(oldPrice, "power").essence.unspent === 782, "What was paid counts, not today's price");
+  }
+}
+
+/** Levels have to reach the fight: health, guard and the time a weapon takes to charge. */
+function checkStatsInFight(): void {
+  const fullHunter = (body: CoreBodyPlanId): HunterProfile =>
+    CLASS_STATS[body].reduce((h, stat) => buyLevels(h, stat), addEssence(hunterWith({ tiersCleared: 3 }, body), 1e6));
+  const best = { rank: 3, ilvl: 3, isApex: true } as const;
+  const guardOf = (hunter: HunterProfile, item: Partial<OwnedOrgan> = {}) => {
+    const { blueprint } = hunter;
+    const worn = { ...blueprint, organs: blueprint.organs.map((o) => ({ ...o, ...item })) };
+    return getGuardParams(createCreatureEntity({ id: 1, blueprint: worn, isPlayer: true, x: 0, y: 0, angle: 0, modifiers: computePlayerModifiers(hunter) }))!;
+  };
+  const rich = addEssence(hunterWith({ tiersCleared: 3 }, "BASTION"), 1e6);
+  const step = ESSENCE_STATS.bulwark.perLevel.guardReduction!;
+  for (const item of [{}, best]) {
+    for (let level = 1; level <= getMaxLevels("bulwark"); level++) {
+      const [before, after] = [guardOf(buyLevels(rich, "bulwark", level - 1), item), guardOf(buyLevels(rich, "bulwark", level), item)];
+      assert(isClose(after.goodDamageReduction - before.goodDamageReduction, step), `Bulwark ${level}: a cap eats part of its good parry`);
+      assert(isClose(after.heldDamageReduction - before.heldDamageReduction, step), `Bulwark ${level}: a cap eats part of its held block`);
+      assert(after.perfectTicks === before.perfectTicks && after.goodTicks === before.goodTicks, "Bulwark must not widen the parry window");
+    }
+  }
+  assert(guardOf(fullHunter("BASTION"), best).goodDamageReduction < 1, "Only a perfect parry may stop a hit completely");
+  assert(CORE_BODY_PLANS.LANCER.guard === null || CORE_BODY_PLANS.LANCER.guard === undefined, "Setup: Lancer has no guard");
+
+  const chargeTicks = (body: CoreBodyPlanId, weapon: OrganId, hunter: HunterProfile): number => {
+    const sim = new ArenaSimulation({ seed: 7801, playerBlueprint: buildLoadoutBlueprint(body, { weapon }), playerModifiers: computePlayerModifiers(hunter), bossId: "TRAINING_DUMMY", autoCycleBossMoves: false });
+    for (let t = 1; t < 200; t++) {
+      sim.step(makeInput({ firePrimary: true }));
+      if ((sim.getPlayer().organs[0].charge ?? 0) >= 99.99) return t;
+    }
+    return Infinity;
+  };
+  for (const [body, weapon] of [["LANCER", "BONE_SPIKE"], ["BASTION", "CRUSHER_MAUL"]] as const) {
+    const [plain, quick] = [createDefaultHunter(body), fullHunter(body)].map((h) => chargeTicks(body, weapon, h));
+    const want = plain * computePlayerModifiers(fullHunter(body)).organCooldownMult;
+    assert(Math.abs(quick - want) <= 1, `${weapon}: full Cadence charges in ${quick} ticks, expected about ${want.toFixed(0)}`);
   }
 }
 
@@ -245,9 +345,16 @@ function checkSkillSelection(): void {
   assert(countUnspentSkills(prof) === 0, "Nothing is left to pick");
 
   const evil = sanitizePeerModifiers({ damageMult: 99, hpMult: NaN, extraDashCharges: 50, skills: ["shatter", "hack", 4] });
-  assert(evil.damageMult === 1.4 && evil.hpMult === 1 && evil.extraDashCharges === 0 && evil.skills.join() === "shatter", "Partner modifiers must be held to what a profile can reach");
-  const full = computePlayerModifiers({ ...getGearProfile("LANCER", "ABYSSAL_ANGLER", "NIGHTMARE", "OVERGEARED"), clears: ALL_CLEARS });
-  assert(JSON.stringify(sanitizePeerModifiers(full)) === JSON.stringify(full), "Real modifiers must pass unchanged");
+  const mostDamage = 1 + ESSENCE_STATS.power.perLevel.damageMult! * getMaxLevels("power");
+  assert(isClose(evil.damageMult, mostDamage) && evil.hpMult === 1 && evil.guardReduction === 0 && evil.extraDashCharges === 0 && evil.skills.join() === "shatter", "Partner modifiers must be held to what a profile can reach");
+  for (const body of CLASSES) {
+    for (const tiersCleared of [0, 3]) {
+      const hunter = addEssence(hunterWith({ tiersCleared, clears: ALL_CLEARS }, body), 1e6);
+      const full = CLASS_STATS[body].reduce((h, stat) => buyLevels(h, stat), selectSkillNode(hunter, row, getSkillRow(body, row)[1].id));
+      const sent = computePlayerModifiers(full);
+      assert(isDeepStrictEqual(sanitizePeerModifiers(JSON.parse(JSON.stringify(sent))), sent), `${body}: real modifiers must pass unchanged`);
+    }
+  }
 }
 
 function checkRanksAndApex(): void {
@@ -284,6 +391,24 @@ function checkRanksAndApex(): void {
   assert(SIM_CONFIG.apexStaggerBonus > 0 && ALL_ORGAN_IDS.every((id) => APEX_TRAITS[ORGAN_SPECS[id].sourceBoss]), "Every boss an organ comes from has an Apex trait");
 }
 
+/** v11 had six stats that both classes shared. Nothing but the way Essence is spent may change. */
+function checkV11Saves(played: PlayerProfile): void {
+  const invested = { coreHp: 431, damage: 430, thrust: 101, dashCooldown: 0, staggerPower: 77, organCooldown: 5 };
+  const toV11 = (h: HunterProfile, unspent: number, spent: object): object => {
+    const { tiersCleared: _new, ...rest } = h;
+    return { ...rest, essence: { unspent, invested: spent } };
+  };
+  const { LANCER, BASTION } = played.hunters;
+  const old = { ...played, schemaVersion: 11, hunters: { LANCER: toV11(LANCER, 39, invested), BASTION: toV11(BASTION, 7, {}) } };
+  const text = JSON.stringify(old);
+  const now = migratePlayerProfile(old);
+  assert(JSON.stringify(old) === text, "Migrating must not change its input");
+  assert(now.schemaVersion === CURRENT_PROFILE_SCHEMA_VERSION && now.activeBody === played.activeBody, "A v11 save must arrive at the current version");
+  assert(isDeepStrictEqual(now.hunters.LANCER, { ...LANCER, essence: { unspent: 39 + 1044, bought: {} } }), "A v11 save gets all invested Essence back and keeps the rest");
+  assert(isDeepStrictEqual(now.hunters.BASTION, { ...BASTION, essence: { unspent: 7, bought: {} } }), "Each hunter gets back only its own Essence");
+  assert(isDeepStrictEqual(migratePlayerProfile(JSON.parse(JSON.stringify(now))), now), "A migrated save must load unchanged");
+}
+
 function checkSaves(): void {
   const starter = createDefaultProfile();
   assert(Object.keys(starter.hunters.LANCER.organs).sort().join() === "BONE_SPIKE,JET_FLAGELLA", "A new Lancer owns its two starter organs");
@@ -298,7 +423,7 @@ function checkSaves(): void {
   for (const nothing of [null, undefined, 7, "x", [], {}, { ...played, schemaVersion: undefined }]) {
     assert(JSON.stringify(migratePlayerProfile(nothing)) === fresh, `${JSON.stringify(nothing)?.slice(0, 20)} must give a new profile`);
   }
-  for (let version = 1; version < CURRENT_PROFILE_SCHEMA_VERSION; version++) {
+  for (let version = 1; version < 11; version++) {
     const old = { ...played, schemaVersion: version, essence: 500, firstClears: ["CARAPACE_TYRANT:NORMAL"], organs: { BONE_SPIKE: { rank: 3, ilvl: 3 } } };
     assert(JSON.stringify(migratePlayerProfile(old)) === fresh, `A v${version} save must start over`);
   }
@@ -306,13 +431,24 @@ function checkSaves(): void {
     assert(isDeepStrictEqual(migratePlayerProfile(JSON.parse(JSON.stringify(profile))), profile), "Loading a current save must not change it");
   }
 
+  checkV11Saves(played);
+
+  // A new boss must not close levels that were open, and levels a hunter cannot own come back as Essence
+  const [reached, foreign] = [
+    { ...bastion, clears: ALL_CLEARS.slice(1), tiersCleared: 2 },
+    { ...lancer, tiersCleared: 0, clears: [], essence: { unspent: 1, bought: { bulwark: { levels: 1, paid: 400 }, power: { levels: 99, paid: 50 }, vitality: { levels: 1, paid: 300 } } } },
+  ];
+  const kept = migratePlayerProfile(JSON.parse(JSON.stringify({ ...played, hunters: { LANCER: foreign, BASTION: reached } }))).hunters;
+  assert(kept.BASTION.tiersCleared === 2 && isDeepStrictEqual(kept.BASTION.essence, bastion.essence), "A tier that was finished stays finished");
+  assert(isDeepStrictEqual(kept.LANCER.essence, { unspent: 451, bought: { vitality: { levels: 1, paid: 300 } } }), "Impossible levels must be refunded");
+
   const broken = migratePlayerProfile({
     schemaVersion: CURRENT_PROFILE_SCHEMA_VERSION,
     activeBody: "UNKNOWN_OLD_BODY",
     hunters: {
       LANCER: {
         body: "BASTION",
-        essence: { unspent: -50, invested: "?" },
+        essence: { unspent: -50, bought: "?" },
         organs: { NONEXISTENT: { rank: 3 }, CRUSHER_MAUL: { rank: 2 }, BONE_SPIKE: { rank: 9, ilvl: 2 } },
         materials: { GOLD: 5, [materialKey("PINCER_BLADE", 1)]: "3" },
         clears: ["CARAPACE_TYRANT:NORMAL", "MOON:HARD"],
@@ -337,8 +473,10 @@ export function runEconomyChecks(): void {
   runCheck("Economy: the two hunters share nothing, and build only what they can wear", checkSeparateHunters);
   runCheck("Economy: recipes, rank costs, and counters craftable before they are needed", checkRecipes);
   runCheck("Economy: crafting spends the right materials and surplus becomes Essence", checkCrafting);
-  runCheck("Economy: Essence curves and the ceiling per tier", checkEssence);
+  runCheck("Economy: every stat level gives the same, costs its price, and opens with its tier", checkStatLevels);
+  runCheck("Economy: a respec returns exactly what was paid", checkRespec);
+  runCheck("Economy: stat levels reach the fight: guard and weapon charge", checkStatsInFight);
   runCheck("Economy: skill rows, free respec, modifier slots and partner modifiers", checkSkillSelection);
   runCheck("Economy: rank upgrades and Apex traits work", checkRanksAndApex);
-  runCheck("Economy: saves from before the split start over, current ones load unchanged, broken ones load safely", checkSaves);
+  runCheck("Economy: saves from before the split start over, v11 is refunded, current ones load unchanged, broken ones load safely", checkSaves);
 }

@@ -2,14 +2,18 @@
  * Gear a player would really have when they first meet a hunt. Each profile replays the hunts before
  * it through the real rewards, crafting and Essence rules, so it can never own the impossible.
  */
-import { ESSENCE_CURVE_CONFIG } from "../config.ts";
+import { CLASS_STATS } from "../config.ts";
 import { BOSS_SPECS } from "../sim/bosses/registry.ts";
 import {
+  buyLevel,
   canAfford,
+  canBuyLevel,
   craftOrgan,
   getCraftRecipe,
-  investEssence,
+  getOpenLevels,
+  getStatLevel,
   rollHuntRewards,
+  takeBackStat,
   type CraftAction,
 } from "../sim/economy.ts";
 import { STARTER_LOADOUTS, equipOrgan, type Loadout } from "../sim/loadout.ts";
@@ -65,15 +69,6 @@ const SKILL_WISHES: Record<CoreBodyPlanId, readonly SkillNodeId[]> = {
   BASTION: ["perfect_recovery", "unbreakable", "anchor"],
 };
 
-const ESSENCE_WEIGHTS: Record<EssenceStatId, number> = {
-  coreHp: 2,
-  damage: 2,
-  thrust: 1,
-  dashCooldown: 1,
-  staggerPower: 1,
-  organCooldown: 1,
-};
-
 /** Equips the last wish per slot that is owned. */
 function equipWishes(
   hunter: HunterProfile,
@@ -105,14 +100,14 @@ function craftWishes(
   return hunter;
 }
 
-function spendEssence(start: HunterProfile): HunterProfile {
+/** Buys the affordable level of whichever stat lags furthest behind, so that all of them grow together. */
+export function spendEssence(start: HunterProfile): HunterProfile {
   let hunter = start;
+  const getShare = (stat: EssenceStatId): number => getStatLevel(hunter, stat) / getOpenLevels(hunter, stat);
   for (;;) {
-    const before = hunter.essence.unspent;
-    for (const id of Object.keys(ESSENCE_CURVE_CONFIG) as EssenceStatId[]) {
-      hunter = investEssence(hunter, id, 10 * ESSENCE_WEIGHTS[id]);
-    }
-    if (hunter.essence.unspent === before) return hunter;
+    const [next] = CLASS_STATS[hunter.body].filter((stat) => canBuyLevel(hunter, stat)).sort((a, b) => getShare(a) - getShare(b));
+    if (!next) return hunter;
+    hunter = buyLevel(hunter, next);
   }
 }
 
@@ -155,13 +150,23 @@ export function farmMore(start: HunterProfile, hunt: HuntStepDef, kills: number)
   return pickSkills(spendEssence(equipWishes(crafted, wishes)));
 }
 
+/** The same player with every stat taken back. */
+export function takeBackAll(start: HunterProfile): HunterProfile {
+  return CLASS_STATS[start.body].reduce(takeBackStat, start);
+}
+
 /** The same player with all Essence spent again, filling the stats in the given order. */
 export function spendInOrder(start: HunterProfile, order: readonly EssenceStatId[]): HunterProfile {
-  const { unspent, invested } = start.essence;
-  const total = unspent + Object.values(invested).reduce((a, b) => a + b, 0);
-  const none = Object.fromEntries(Object.keys(invested).map((id) => [id, 0])) as Record<EssenceStatId, number>;
-  const refunded = { ...start, essence: { unspent: total, invested: none } };
-  return order.reduce((p, id) => investEssence(p, id, total), refunded);
+  return order.reduce((hunter, stat) => {
+    let next = hunter;
+    while (canBuyLevel(next, stat)) next = buyLevel(next, stat);
+    return next;
+  }, takeBackAll(start));
+}
+
+/** Essence that is in stats. */
+export function getSpentEssence(hunter: HunterProfile): number {
+  return Object.values(hunter.essence.bought).reduce((sum, { paid }) => sum + paid, 0);
 }
 
 /**
@@ -203,7 +208,6 @@ export function describeGear(hunter: HunterProfile): string {
   const organs = hunter.blueprint.organs
     .map((o) => `${o.organId} R${o.rank}/L${o.ilvl}${o.isApex ? "*" : ""}`)
     .join(", ");
-  const { unspent, invested } = hunter.essence;
-  const spent = Object.values(invested).reduce((a, b) => a + b, 0);
-  return `${organs} | essence ${spent} spent, ${Math.round(unspent)} left`;
+  const stats = CLASS_STATS[hunter.body].map((stat) => `${stat} ${getStatLevel(hunter, stat)}`).join(", ");
+  return `${organs} | ${stats}, ${hunter.essence.unspent} Essence left`;
 }

@@ -10,16 +10,16 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 
 | Name | What and why | Kind | Wakes when | Passed over |
 |---|---|---|---|---|
-| `organ-upgrades` | Replace ranks and item levels with fewer, "increasingly awesome", visibly different upgrades. Some materials only from harder tiers, which also fills the empty cells on Hard and Nightmare. Rethink "ranks change use" with it: an organ must keep its identity. Touches recipes, saves, bot gear, the body view and organ art | Extend | Now: the largest gap in the cadence map | 0 |
-| `class-stats` | Four Essence stats per class in countable levels, instead of six on a flattening curve. Bastion gets its own, Bulwark. Agreed: [`PROGRESSION_DESIGN`](../docs/PROGRESSION_DESIGN.md), section 4 | Extend | Now: next step there. Measure today's scores again first | 0 |
-| `feeding` | Feed a boss Essence to open its next tier, and bosses that grow with it. Agreed: `PROGRESSION_DESIGN`, sections 2 and 3 | Extend | `class-stats` is done | 0 |
+| `organ-upgrades` | Agreed: one visible upgrade per tier instead of ranks, levels and Apex. [`UPGRADE_DESIGN`](../docs/UPGRADE_DESIGN.md), "Agreed". Four organs first | Extend | The Essence stats are in: both change the same files | 0 |
+| `stats-balance` | `sim:balance` fails six cells since the Essence stats per class: fights just under 100s or over 180s, one modifier with too few wins, one move picked too often. List in [`TUNING_LOG`](../docs/TUNING_LOG.md), "Essence stats per class" | Fix | Now: the check must pass before a pull request. Either retune those bosses, or do it with `feeding`, which changes the length of every Hard and Nightmare fight | 0 |
+| `feeding` | Feed a boss Essence to open its next tier, and bosses that grow with it. Agreed: `PROGRESSION_DESIGN`, sections 2 and 3 | Extend | Now: the stats are built | 0 |
 | `bastion-feel` | Bastion "feels not great to play". Its weapons were redone since. Its basics (step, guard, speed) never had their own workshop | Fix | The designer has tried the new weapons | 0 |
 | `boss-modifiers` | Modifiers for the other bosses. Without them every repeat hunt is the same | Extend | The crab's modifiers were played and liked | 0 |
 | `escort-depth` | Ordinary escorts are very basic: one move each. Elites help, but not a lot | Extend | Work on any level, or `escort-reward` | 0 |
 | `escort-reward` | Escorts drop a little Essence, no organs or materials. If someone farms them by restarting, let them, as long as it is not the best way | Extend | With `escort-depth`. A reward alone does not make them interesting | 0 |
 | `boss-meetings` | You meet the boss on the way and can wound it. Designed in `LEVEL_DESIGN.md`, never built. It was meant to be the reason the way matters | Extend | `escort-depth` is discussed: they answer the same question | 0 |
 | `end-goal` | Nothing to want after Nightmare | Wild | `organ-upgrades` is done and Nightmare is played | 0 |
-| `loss-teaches` | A loss teaches nothing. Show how far you got, and the attack that hurt most with its answer | Fix | Someone new plays | 0 |
+| `loss-teaches` | A loss teaches nothing: it pays a little Essence and puts you back at the gate. The game does not record what beat you. Idea: the sleeping boss behind the gate performs that attack, and you can answer it there without risk | Fix | Someone new plays | 0 |
 | `two-endings` | From Hard on, a known phrase ends in one of two ways, by where the hunter stands. Never by chance | Wild | Known phrases feel like routine | 0 |
 
 ## Smaller things
@@ -56,3 +56,4 @@ Only the designer wakes these.
 | Date | Gap search used | Proposed | Chosen |
 |---|---|---|---|
 | 2026-12-23 | Empty cells (cadence map) | First fill, no proposals made | — |
+| 2026-12-23 | Walk the loop | `class-stats`, `organ-upgrades`, `loss-teaches` as an attack replayed at the gate | `class-stats` and `organ-upgrades` |

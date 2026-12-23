@@ -24,8 +24,8 @@ Both answers must work on Normal, and both should feel sharp.
 | Tier | What the player can have |
 |---|---|
 | Normal | The starting loadout only. After the first kills: Bumper Sac or Crusher Maul |
-| Hard | Organs from all three bosses, one skill node per row, Essence up to the Normal ceiling |
-| Nightmare | The same organs at item level 2, one sub-modifier per row, Essence up to the Hard ceiling |
+| Hard | Organs from all three bosses, one skill node per row, Normal's Essence levels |
+| Nightmare | The same organs at item level 2, one sub-modifier per row, Essence levels of Normal and Hard |
 
 Nothing may be mandatory on Normal, because the player has only the starting loadout.
 
@@ -113,7 +113,7 @@ Not built: shells that break in a crash and open the guard. Decide after a playt
 
 Ticks are 1/60s. Normal runs 10% longer than written, except for quick beats. Between two beats of a string a pause of 14–24 ticks replaces the recovery.
 
-Damage is a share of the class's health before Essence, so Core Vitality always buys extra hits. The table shows Hard and Nightmare; Normal costs 1.5 times as much.
+Damage is a share of the class's health before Essence, so Vitality always buys extra hits. The table shows Hard and Nightmare; Normal costs 1.5 times as much.
 
 | Move | Tell N / H / NM | Active | Recovery | Damage |
 |---|---|---|---|---|

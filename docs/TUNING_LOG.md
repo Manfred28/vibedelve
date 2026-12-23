@@ -483,3 +483,15 @@ Tuned on seeds 900 to 1800, not on tuning or holdout seeds.
 - **Den gates** `230` → `132`px apart. They take turns on the two walls, so two on one wall are 264px apart. Fifteen gates fit into the same shaft, and both classes still reach the last one within 5s.
 - **Parked Bastion cells** run on 40 seeds instead of 10, with the same limits (20% wins, 12% health left). With ten seeds the Crab on Hard left 11%. On 40 fresh seeds it left 15% and lost 36 of 40.
 - **Crab health on Normal** ×`1` → ×`1.1`. The larger sample showed that a parked Bastion wins 20% there (16 of 80 fresh seeds), right at the limit, and did so before this phase. Now 6 of 80. Damage `1.5` → `1.6` changed nothing. Fights last 67 to 81s, around the target of 75s.
+
+## Essence stats per class
+
+Strength is damage dealt divided by damage taken, against the same hunter without the stat. Average player profile, Hard and Nightmare, not on tuning or holdout seeds.
+
+- **Six stats on a curve** → four per class in levels. Ceilings of 25 / 50 / 75 / 100% → levels opened tier by tier.
+- **Vitality** 3 levels of 5% at 200 / 320 / 480 (design) → 2 of 7.5% at 300 / 480 / 720. Same health and Essence in all. One small level was worth 3.6% to a Lancer, too little to feel.
+- **Agility** price 400 / 640 / 960 (design) → 300 / 480 / 720. All of it is worth +15.5%, about half of Cadence (+32.9%). Swim +10% a level was tried and dropped: the Cantor on Hard fell from 103 to 96s for Lancer.
+- **Bulwark** 4 points (design) → 5. Over 800 fights, one level went from +6.4% to +7.8%, all three from +20.5% to +27.5%. A level of Cadence is worth about +8.5%.
+- **Guard caps** `0.85` → `0.92` for a good parry, `0.6` → `0.67` for a held block, or Bulwark would run into them.
+- **Requiem waits for a whole bell** (bug, older than the stats). With all small bells cracked and no room for the Great Bell, it could start with no safe place at all.
+- **Not in range yet.** Six `sim:balance` cells fail that passed before: Siphon Nightmare Bastion 186s; Cantor Normal Lancer 39% Snap; Cantor Hard Lancer 99s; Crab Nightmare submerged Bastion 5 of 10 wins; Crab Nightmare cast-off Lancer 99s, twice. On 120 fresh seeds, before → now: 160 → 168s, 107 → 99s, 86 → 79% wins, 105 → 102s; the Cantor's most used move stayed at 30%. No boss was changed for it, because Hard and Nightmare get a new length with feeding.

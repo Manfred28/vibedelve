@@ -3,9 +3,19 @@ import {
   ALL_CORE_BODY_PLAN_IDS,
   ALL_ORGAN_IDS,
   APPROACH_CONFIG,
+  CLASS_STATS,
+  ESSENCE_STATS,
 } from "../config.ts";
 import { REAL_BOSS_IDS } from "./bosses/registry.ts";
-import { addEssence, getEssenceBonus } from "./economy.ts";
+import {
+  NO_STAT_EFFECTS,
+  addEssence,
+  countTiersCleared,
+  getMaxLevels,
+  getOpenLevels,
+  getStatEffects,
+  getStatLevel,
+} from "./economy.ts";
 import type { ApproachKey } from "./levels/types.ts";
 import { materialKey, parseMaterialKey } from "./materials.ts";
 import {
@@ -28,6 +38,7 @@ import type {
   CoreBodyPlanId,
   CreatureBlueprint,
   EssencePurse,
+  EssenceStatId,
   HuntResult,
   HunterProfile,
   MaterialGain,
@@ -37,10 +48,11 @@ import type {
   PlayerModifiers,
   PlayerProfile,
   SkillRows,
+  StatEffects,
 } from "./types.ts";
 
 export const PROFILE_STORAGE_KEY = "abyssal_hunter_profile_v1";
-export const CURRENT_PROFILE_SCHEMA_VERSION = 11;
+export const CURRENT_PROFILE_SCHEMA_VERSION = 12;
 
 export interface HuntStepDef {
   stepIndex: number;
@@ -103,9 +115,10 @@ export function createDefaultHunter(body: CoreBodyPlanId): HunterProfile {
     blueprint: createStarterBlueprint(body),
     organs: createStarterOrgans(body),
     materials: {},
-    essence: readPurse(undefined),
+    essence: { unspent: 0, bought: {} },
     progressionStep: 0,
     clears: [],
+    tiersCleared: 0,
     skills: {},
     huntsCompleted: 0,
     bossKills: {},
@@ -180,9 +193,11 @@ export function applyHuntResult(hunter: HunterProfile, result: HuntResult): Hunt
     (s) => s.bossId === result.bossId && s.difficulty === result.difficulty
   );
   const { [clearKey]: _paid, ...claimedPrizes } = hunter.claimedPrizes;
+  const clears = hunter.clears.includes(clearKey) ? hunter.clears : [...hunter.clears, clearKey];
   return {
     ...next,
-    clears: hunter.clears.includes(clearKey) ? hunter.clears : [...hunter.clears, clearKey],
+    clears,
+    tiersCleared: Math.max(hunter.tiersCleared, countTiersCleared(clears)),
     progressionStep: Math.max(hunter.progressionStep, step ? step.stepIndex + 1 : 0),
     huntsCompleted: hunter.huntsCompleted + 1,
     bossKills: { ...hunter.bossKills, [clearKey]: (hunter.bossKills[clearKey] ?? 0) + 1 },
@@ -201,48 +216,35 @@ export function getNextHunt(bossId: BossId, difficulty: BossDifficulty): HuntSte
 export function computePlayerModifiers(hunter: HunterProfile): PlayerModifiers {
   const skills = getActiveSkills(hunter);
   const hasThirdWind = skills.includes("third_wind");
+  const effects = getStatEffects(
+    Object.fromEntries(CLASS_STATS[hunter.body].map((stat) => [stat, getStatLevel(hunter, stat)]))
+  );
   return {
-    hpMult: 1 + getEssenceBonus(hunter, "coreHp"),
-    damageMult: 1 + getEssenceBonus(hunter, "damage"),
-    thrustMult: 1 + getEssenceBonus(hunter, "thrust"),
-    dashCooldownMult:
-      (1 - getEssenceBonus(hunter, "dashCooldown")) *
-      (hasThirdWind ? SKILL_CONFIG.thirdWindRechargeMult : 1),
-    staggerMult: 1 + getEssenceBonus(hunter, "staggerPower"),
-    organCooldownMult: 1 - getEssenceBonus(hunter, "organCooldown"),
+    ...effects,
+    dashCooldownMult: effects.dashCooldownMult * (hasThirdWind ? SKILL_CONFIG.thirdWindRechargeMult : 1),
     extraDashCharges: hasThirdWind ? 1 : 0,
     skills,
   };
 }
 
-const MODIFIER_BOUNDS = {
-  hpMult: [1, 1.6],
-  damageMult: [1, 1.4],
-  thrustMult: [1, 1.2],
-  dashCooldownMult: [0.7, SKILL_CONFIG.thirdWindRechargeMult],
-  staggerMult: [1, 1.4],
-  organCooldownMult: [0.75, 1],
-} as const satisfies Partial<Record<keyof PlayerModifiers, readonly [number, number]>>;
+const EFFECT_KEYS = Object.keys(NO_STAT_EFFECTS) as Array<keyof StatEffects>;
+/** Every stat at its last level. */
+const FULL_EFFECTS = getStatEffects(
+  Object.fromEntries((Object.keys(ESSENCE_STATS) as EssenceStatId[]).map((stat) => [stat, getMaxLevels(stat)]))
+);
 
 /** Rebuilds a co-op partner's modifiers from untrusted data, held to what a profile can reach. */
 export function sanitizePeerModifiers(raw: unknown): PlayerModifiers {
   const src = (raw && typeof raw === "object" ? raw : {}) as Partial<PlayerModifiers>;
-  const num = (key: keyof typeof MODIFIER_BOUNDS): number => {
-    const [min, max] = MODIFIER_BOUNDS[key];
-    const value = Number(src[key]);
-    return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : 1;
-  };
   const skills: SkillId[] = Array.isArray(src.skills) ? src.skills.filter(isSkillId).slice(0, 9) : [];
-  return {
-    hpMult: num("hpMult"),
-    damageMult: num("damageMult"),
-    thrustMult: num("thrustMult"),
-    dashCooldownMult: num("dashCooldownMult"),
-    staggerMult: num("staggerMult"),
-    organCooldownMult: num("organCooldownMult"),
-    extraDashCharges: skills.includes("third_wind") ? 1 : 0,
-    skills,
-  };
+  const effects = { ...NO_STAT_EFFECTS };
+  for (const key of EFFECT_KEYS) {
+    const slowest = key === "dashCooldownMult" ? SKILL_CONFIG.thirdWindRechargeMult : NO_STAT_EFFECTS[key];
+    const value = Number(src[key] ?? NaN);
+    if (!Number.isFinite(value)) continue;
+    effects[key] = Math.max(Math.min(slowest, FULL_EFFECTS[key]), Math.min(Math.max(slowest, FULL_EFFECTS[key]), value));
+  }
+  return { ...effects, extraDashCharges: skills.includes("third_wind") ? 1 : 0, skills };
 }
 
 // ============================================================================
@@ -263,20 +265,29 @@ function toFields(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
 }
 
-function readPurse(raw: unknown): EssencePurse {
-  const { unspent, invested } = toFields(raw);
-  const saved = toFields(invested);
-  return {
-    unspent: toCount(unspent),
-    invested: {
-      coreHp: toCount(saved.coreHp),
-      damage: toCount(saved.damage),
-      thrust: toCount(saved.thrust),
-      dashCooldown: toCount(saved.dashCooldown),
-      staggerPower: toCount(saved.staggerPower),
-      organCooldown: toCount(saved.organCooldown),
-    },
-  };
+/** Levels that this hunter cannot own go, and what was paid for them comes back. */
+function readPurse(raw: unknown, hunter: Pick<HunterProfile, "body" | "tiersCleared">): EssencePurse {
+  const saved = toFields(raw);
+  const purse: EssencePurse = { unspent: toCount(saved.unspent), bought: {} };
+  for (const [stat, entry] of Object.entries(toFields(saved.bought))) {
+    const levels = toCount(toFields(entry).levels);
+    const paid = toCount(toFields(entry).paid);
+    const isOwnStat = (CLASS_STATS[hunter.body] as readonly string[]).includes(stat);
+    if (isOwnStat && levels > 0 && levels <= getOpenLevels(hunter, stat as EssenceStatId)) {
+      purse.bought[stat as EssenceStatId] = { levels, paid };
+    } else {
+      purse.unspent += paid;
+    }
+  }
+  return purse;
+}
+
+/** v11 kept Essence in six stats that every class shared. All of it comes back to be spent again. */
+function refundV11(raw: unknown): unknown {
+  const hunter = toFields(raw);
+  const { unspent, invested } = toFields(hunter.essence);
+  const spent = Object.values(toFields(invested)).reduce<number>((sum, v) => sum + toCount(v), 0);
+  return { ...hunter, essence: { unspent: toCount(unspent) + spent, bought: {} } };
 }
 
 function readOwnedOrgan(raw: unknown): OwnedOrgan {
@@ -302,6 +313,7 @@ function readHunter(raw: unknown, body: CoreBodyPlanId): HunterProfile {
     if (parseMaterialKey(key) && toCount(value) > 0) materials[key] = toCount(value);
   }
   const clears = HUNT_KEYS.filter((key) => Array.isArray(saved.clears) && saved.clears.includes(key));
+  const tiersCleared = Math.min(3, Math.max(toCount(saved.tiersCleared), countTiersCleared(clears)));
   const savedSkills = toFields(saved.skills) as SkillRows;
   const skills: SkillRows = {};
   for (const bossId of SKILL_ROWS) {
@@ -316,9 +328,10 @@ function readHunter(raw: unknown, body: CoreBodyPlanId): HunterProfile {
     blueprint: Array.isArray(blueprint.organs) ? { ...(saved.blueprint as CreatureBlueprint), coreBodyPlan: body } : starter.blueprint,
     organs,
     materials,
-    essence: readPurse(saved.essence),
+    essence: readPurse(saved.essence, { body, tiersCleared }),
     progressionStep: Math.min(LINEAR_HUNT_STEPS.length, toCount(saved.progressionStep)),
     clears,
+    tiersCleared,
     skills,
     huntsCompleted: toCount(saved.huntsCompleted),
     bossKills: Object.fromEntries(clears.map((key) => [key, Math.max(1, toCount(kills[key]))])),
@@ -336,11 +349,14 @@ function readHunter(raw: unknown, body: CoreBodyPlanId): HunterProfile {
  * Brings a saved profile up to date. Safe against partial or corrupted input.
  * v10 -> v11 split every bit of progress per class, and older saves were reset instead of converted.
  * From v11 on, every version is migrated.
+ * v11 -> v12 replaced the shared Essence stats with levels per class, and refunded what was invested.
  */
 export function migratePlayerProfile(raw: unknown): PlayerProfile {
   const saved = toFields(raw);
-  if (toCount(saved.schemaVersion) < OLDEST_READABLE_VERSION) return createDefaultProfile();
-  const hunters = toFields(saved.hunters);
+  const version = toCount(saved.schemaVersion);
+  if (version < OLDEST_READABLE_VERSION) return createDefaultProfile();
+  const hunters = { ...toFields(saved.hunters) };
+  if (version === 11) for (const body of ALL_CORE_BODY_PLAN_IDS) hunters[body] = refundV11(hunters[body]);
   return {
     schemaVersion: CURRENT_PROFILE_SCHEMA_VERSION,
     activeBody: saved.activeBody === "BASTION" ? "BASTION" : "LANCER",

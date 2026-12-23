@@ -1,5 +1,5 @@
 /** Where everything floats in the body view (docs/UI_DESIGN.md, "The body view"). Positions only, no drawing. */
-import { ALL_ORGAN_IDS, CORE_BODY_PLANS, ORGAN_SPECS } from "../../config.ts";
+import { ALL_ORGAN_IDS, CLASS_STATS, CORE_BODY_PLANS, ORGAN_SPECS } from "../../config.ts";
 import { countMaterial, getCraftRecipe, type CraftAction, type CraftRecipe } from "../../sim/economy.ts";
 import { isMadeFor } from "../../sim/loadout.ts";
 import { ALL_MATERIAL_IDS, MATERIAL_SPECS, type HuntBossId } from "../../sim/materials.ts";
@@ -113,12 +113,8 @@ export const SELF_SPOT: Readonly<Record<CoreBodyPlanId, readonly [number, number
 const RING = [228, 268] as const;
 /** From the front of the body to its back. */
 const RING_ORDER = ["WEAPON", "ABILITY", "MOBILITY", "GUARD"] as const satisfies readonly SlotType[];
-/** Body, force and rhythm. */
-const GLAND_PAIRS: ReadonlyArray<readonly [EssenceStatId, EssenceStatId]> = [
-  ["coreHp", "thrust"],
-  ["damage", "staggerPower"],
-  ["dashCooldown", "organCooldown"],
-];
+/** From the light to its glands. The upper and lower ones leave room for text. */
+const GLAND_REACH = [214, 232] as const;
 const SLOT_TYPES = Object.keys(SPOTS) as SlotType[];
 
 export function getUnit(width: number, height: number): number {
@@ -277,19 +273,23 @@ export function layoutOutside(input: LayoutInput, isPulledBack: boolean, pulled:
   });
 }
 
-/** Six glands around the light, and one scar for each boss. */
+/** The glands of the class around its light, and one scar for each boss. */
 export function layoutInside(input: LayoutInput): Thing[] {
   const { width, height, hunter } = input;
   const u = getUnit(width, height);
   const light = { x: width / 2 - 300 * u, y: height / 2 };
   const out: Thing[] = [{ kind: "light", id: "LIGHT", ...light }];
-  GLAND_PAIRS.forEach((pair, k) =>
-    pair.forEach((stat, i) => {
-      const angle = -Math.PI / 2 + (k * TAU) / 3 + (i ? 0.4 : -0.4);
-      const x = light.x + Math.cos(angle) * 222 * u;
-      out.push({ kind: "gland", id: `GLAND@${stat}`, stat, x, y: light.y + Math.sin(angle) * 222 * u });
-    })
-  );
+  const stats = CLASS_STATS[hunter.body];
+  stats.forEach((stat, i) => {
+    const angle = -Math.PI / 2 + (i * TAU) / stats.length;
+    out.push({
+      kind: "gland",
+      id: `GLAND@${stat}`,
+      stat,
+      x: light.x + Math.cos(angle) * GLAND_REACH[0] * u,
+      y: light.y + Math.sin(angle) * GLAND_REACH[1] * u,
+    });
+  });
   SKILL_ROWS.forEach((bossId, row) => {
     const x = width / 2 + 300 * u;
     const y = height / 2 + ((row - 1) * 262 - 20) * u;

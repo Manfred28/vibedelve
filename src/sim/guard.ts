@@ -7,43 +7,34 @@ import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG, type GuardSpec } from "../con
 import { wrapAngleRad } from "./angles.ts";
 import { hasApexTrait } from "./organPower.ts";
 import { SKILL_CONFIG } from "./skills.ts";
-import type { CoreBodyPlanId, CreatureEntity, OrganNode } from "./types.ts";
+import type { CreatureEntity } from "./types.ts";
 
 export type ParryResult = "PERFECT" | "GOOD" | "HELD";
 
-/** The body's innate guard timing, changed by the equipped guard organ. */
+/** The body's innate guard, changed by the equipped guard organ, Bulwark and skills. */
 export function getGuardParams(body: CreatureEntity): GuardSpec | null {
   if (body.isBoss || body.minorEnemyKind) return null;
-  const params = getBuildGuardParams(body.coreBodyPlan, body.organs.map((o) => o.node));
-  return params && body.skills.includes("advancing_guard")
-    ? { ...params, moveSpeedMult: SKILL_CONFIG.advanceMoveMult }
-    : params;
-}
-
-export function getBuildGuardParams(
-  bodyPlan: CoreBodyPlanId,
-  organs: readonly OrganNode[]
-): GuardSpec | null {
-  const base = CORE_BODY_PLANS[bodyPlan].guard;
-  const organ = organs.find((o) => ORGAN_SPECS[o.organId].slot === "GUARD");
-  if (!base || !organ) return base;
-  const spec = ORGAN_SPECS[organ.organId];
-  const rank = organ.rank ?? 1;
-  const reduction = spec.guardReductionBonus
-    ? spec.guardReductionBonus + (rank - 1) * 0.05 + (organ.isApex ? 0.05 : 0)
-    : 0;
-  return {
+  const base = CORE_BODY_PLANS[body.coreBodyPlan].guard;
+  if (!base) return null;
+  const params: GuardSpec = {
     ...base,
-    perfectTicks: base.perfectTicks + (spec.guardPerfectTicksBonus ?? 0),
-    goodTicks:
-      base.goodTicks +
-      (spec.guardGoodTicksBonus ? spec.guardGoodTicksBonus + (rank === 3 ? 3 : 0) : 0),
-    whiffLockoutTicks: hasApexTrait(organ, "SIEGE_SIPHON")
-      ? Math.round(base.whiffLockoutTicks * SIM_CONFIG.apexCooldownMult)
-      : base.whiffLockoutTicks,
-    goodDamageReduction: Math.min(0.85, base.goodDamageReduction + reduction),
-    heldDamageReduction: Math.min(0.6, base.heldDamageReduction + reduction),
+    moveSpeedMult: body.skills.includes("advancing_guard") ? SKILL_CONFIG.advanceMoveMult : base.moveSpeedMult,
   };
+  let reduction = body.guardReduction ?? 0;
+  const organ = body.organs.find((o) => ORGAN_SPECS[o.node.organId].slot === "GUARD")?.node;
+  if (organ) {
+    const spec = ORGAN_SPECS[organ.organId];
+    const rank = organ.rank ?? 1;
+    params.perfectTicks += spec.guardPerfectTicksBonus ?? 0;
+    if (spec.guardGoodTicksBonus) params.goodTicks += spec.guardGoodTicksBonus + (rank === 3 ? 3 : 0);
+    if (spec.guardReductionBonus) reduction += spec.guardReductionBonus + (rank - 1) * 0.05 + (organ.isApex ? 0.05 : 0);
+    if (hasApexTrait(organ, "SIEGE_SIPHON")) {
+      params.whiffLockoutTicks = Math.round(base.whiffLockoutTicks * SIM_CONFIG.apexCooldownMult);
+    }
+  }
+  params.goodDamageReduction = Math.min(SIM_CONFIG.maxGoodDamageReduction, base.goodDamageReduction + reduction);
+  params.heldDamageReduction = Math.min(SIM_CONFIG.maxHeldDamageReduction, base.heldDamageReduction + reduction);
+  return params;
 }
 
 /** Multiplier the guard organ puts on the weapon's counter after a perfect parry. */

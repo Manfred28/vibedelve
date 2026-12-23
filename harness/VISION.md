@@ -44,9 +44,9 @@ What is new at each stage. **A new boss, organ or system says here where it land
 | **Siphon, Normal** | Strike while its gun is hot | Recoil Spitter, Piercing Lunge, Volatile Blister, Thorn Buckler | Crater with pylons | Four organs |
 | **Angler, Normal** | Give it something else to bite | Razor Fins, Grinder Maw, Voltaic Node · second skill row | Lights out | A boss that cannot see |
 | **Cantor, Normal** | Be quiet | Ink Cloak | Drowned Belfry | A boss that is a rope |
-| **Wyrm, Normal** | Tie it in a knot, then face two halves | Grapple · third skill row · Essence to 50% | Eye of the Gyre | Hard |
-| **Hard** (five bosses) | Changed moves: molt, pools, live wire | **No new organ.** Item level 2 · first skill modifier · Essence to 75% | Little | A higher number |
-| **Nightmare** (five bosses) | Set pieces: Shell Fortress, Eruption, Abyssal Maw, Ouroboros | **No new organ.** Item level 3 · second skill modifier · Essence to 100% | The set pieces | *Nothing* |
+| **Wyrm, Normal** | Tie it in a knot, then face two halves | Grapple · third skill row · Hard's Essence levels | Eye of the Gyre | Hard |
+| **Hard** (five bosses) | Changed moves: molt, pools, live wire | **No new organ.** Item level 2 · first skill modifier · Nightmare's Essence levels | Little | A higher number |
+| **Nightmare** (five bosses) | Set pieces: Shell Fortress, Eruption, Abyssal Maw, Ouroboros | **No new organ.** Item level 3 · second skill modifier | The set pieces | *Nothing* |
 | After | — | — | — | *Nothing* |
 
 **What it says:** Normal brings something every hunt. Hard and Nightmare are ten of the fifteen hunts, and what they give is mostly numbers. The line got longer in December 2026, so that stretch did too.

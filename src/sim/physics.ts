@@ -264,6 +264,7 @@ export function createCreatureEntity(params: {
     organCooldownMult: mods?.organCooldownMult ?? 1,
     dashCooldownMult: mods?.dashCooldownMult ?? 1,
     thrustMult: mods?.thrustMult ?? 1,
+    guardReduction: mods?.guardReduction ?? 0,
     skills: mods?.skills ?? [],
     skillState: createSkillState(mods?.skills ?? []),
   };

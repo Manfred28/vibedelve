@@ -1,6 +1,6 @@
 # Progression design: hunters, feeding and Essence
 
-**Status: agreed direction, not built.** The game still works as described in `AGENTS.md` section 3. Numbers are the agreed starting point for tuning. Endgame past Nightmare is out of scope for now.
+**Status: separate hunters and stats (sections 1 and 4) are built. Feeding and the ladder (2 and 3) are agreed, not built.** Numbers are the agreed starting point for tuning. Endgame past Nightmare is out of scope for now.
 
 **Two features, built and scored separately:** the ladder with feeding (parts 2 and 3) and the stats (part 4). What a boss gains by growing belongs to the boss and its own review. When each is done is defined in [`PROGRESSION_REVIEW.md`](PROGRESSION_REVIEW.md).
 
@@ -83,11 +83,13 @@ Every boss counts. *Today the whole ladder is one fixed line, `LINEAR_HUNT_STEPS
 
 | Stat | Class | One level | Levels per tier | Price: Normal / Hard / Nightmare |
 |---|---|---|---|---|
-| **Vitality** | Both | +5% health | 3 | 200 / 320 / 480 |
+| **Vitality** | Both | +7.5% health | 2 | 300 / 480 / 720 |
 | **Power** | Both | +5% damage and stagger | 2 | 300 / 480 / 720 |
 | **Cadence** | Both | -8% organ cooldowns and weapon charge time | 1 | 400 / 640 / 960 |
-| **Agility** | Lancer | -12% dash recharge, +8% swim speed | 1 | 400 / 640 / 960 |
-| **Bulwark** | Bastion | Good parries and held blocks stop 4 points more of the damage | 1 | 400 / 640 / 960 |
+| **Agility** | Lancer | -12% dash recharge, +8% swim speed | 1 | 300 / 480 / 720 |
+| **Bulwark** | Bastion | Good parries and held blocks stop 5 points more of the damage | 1 | 400 / 640 / 960 |
+
+*Built.* Three numbers differ from the first agreement (Vitality 3 × 5%, Agility at Cadence's price, Bulwark 4 points); the measured reasons are in [`TUNING_LOG.md`](TUNING_LOG.md).
 
 - Normal's levels are open from the start. Beating every boss on a tier opens the next tier's levels.
 - Every level of a stat gives the same gain. Prices follow the Essence income of the tier.
@@ -111,19 +113,19 @@ Every boss counts. *Today the whole ladder is one fixed line, `LINEAR_HUNT_STEPS
 Figures combine damage dealt and damage taken. Bastion's are good to about ±7 points for the smaller ones, Lancer's to about ±30 at worst. Bots may undervalue speed, and they almost never miss a parry on purpose the way a player does.
 
 - **Stagger is no longer sold alone,** since even +60% did almost nothing. Power now includes it.
-- **Cadence must shorten charging,** which it does not today for the Bone Spike and Crusher Maul.
-- **Bulwark is a small step of a strong effect.** 4 points a level should be worth about as much as a level of Cadence; this is an estimate to measure first. Perfect parries stay the better answer. The caps in `getGuardParams` must leave room for it.
+- **Cadence shortens charging** of the Bone Spike and Crusher Maul too.
+- **Bulwark is a small step of a strong effect.** Measured over 800 fights: 4 points a level is worth +6.4%, 5 points +7.8%, a level of Cadence about +8.5%. Perfect parries stay the better answer. The caps in `getGuardParams` were raised to leave room for it.
 - **A wider perfect window is not for sale.** It is the strongest of all, but it would sell the skill the class is about.
 
 ## 5. Does it add up?
 
 Five bosses, three kills each, two breaks per part, today's income:
 
-| Tier | Earned | Feeding | Left for stats | All levels of the tier |
+| Tier | Earned | Feeding | Left for stats | All levels of the tier: Lancer / Bastion |
 |---|---|---|---|---|
-| Normal | 2,300 | 750 | 1,550 | 2,000 |
-| Hard | 3,700 | 1,250 | 2,450 | 3,200 |
-| Nightmare | 5,500 | – | 5,500 | 4,800 |
+| Normal | 2,300 | 750 | 1,550 | 1,900 / 2,000 |
+| Hard | 3,700 | 1,250 | 2,450 | 3,040 / 3,200 |
+| Nightmare | 5,500 | – | 5,500 | 4,560 / 4,800 |
 
 - A hunter enters the next tier with about three quarters of its levels. About one more kill per boss closes the gap.
 - With more bosses, each one needs fewer repeat kills. **When a boss is added, check this table again.**
@@ -134,7 +136,7 @@ Each of these needs a feature card and a score in [`UI_DESIGN.md`](UI_DESIGN.md)
 
 - **Feeding happens at the boss's gate.** Hold to pour Essence in, and its shadow swells. Strike to take it all back. Hold and strike already mean this at the material heaps.
 - **After a defeat you wake at that gate,** so taking the food back is right there.
-- **Four glands with countable rings:** filled, affordable, and closed until the tier is beaten. Pointing at one says what the next ring gives.
+- **Four glands with countable rings:** filled, affordable, and closed until the tier is beaten. Pointing at one says what the next ring gives. *Built;* the card is in `UI_DESIGN.md`.
 - **Two bodies, two rings of organs** in the pulled-back body view. *Built;* the card is in `UI_DESIGN.md`.
 
 ## 7. Old saves
@@ -145,7 +147,7 @@ Each of these needs a feature card and a score in [`UI_DESIGN.md`](UI_DESIGN.md)
 
 1. **Player profiles and the scoring script,** and today's game scored with them. *Done.*
 2. **Split the save per hunter** and reset old saves. *Done.*
-3. **Stats,** until both classes reach their target. Measure Bulwark first.
+3. **Stats,** until both classes reach their target. *Built; the measured lines pass, the judged ones are open. `sim:balance` still fails six cells, see `BACKLOG.md`.*
 4. **Ladder and feeding,** until the ladder reaches its target. `gearProfiles.ts` learns to feed and buy levels, and Hard and Nightmare are retuned to 70–100s. That is a rebalance of every boss: with clearly less health they need denser or harder attacks, or a parked Bastion wins. Abilities on 15–25s cooldowns will be used 3–6 times a fight instead of 5–9, so `ABILITY_DESIGN.md` needs another look too.
 5. **Growth of the bosses,** one at a time, each with its own review.
 

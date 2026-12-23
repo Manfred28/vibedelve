@@ -116,31 +116,37 @@ The data is `src/verify/playerSkill.ts`. A press up to 11 ticks early is a perfe
 
 ## Where today's game stands
 
-Measured on four bosses with `scripts/progression-rating.mts`, before any change. **Out of date:** the Gyre Wyrm, the fixed order of hunts and new boss health came after. Measure again before tuning stats.
+Measured on 2026-12-23 with `scripts/progression-rating.mts`: five bosses, the fixed order and today's boss health, before any change to the ladder. The first run, on four bosses, gave 5.6 and 5.1 for stats and 5.2 for the ladder.
+
+**Stats per class,** measured with 100 fights per number after they were built. Judged lines SJ1 to SJ3 are open, so there is no total yet.
 
 | Line | Lancer | Bastion | Score |
 |---|---|---|---|
-| S1 Worth: worst stat ÷ best | 0 (Vitality +55%, Stagger -1%) | 0 (Vitality +48%, Dash -3%) | 2.0 and 2.0 |
-| S2 Felt | No levels, only a slow flow | | – |
-| S3 Builds: best ÷ worst | 1.04 | 1.09 | 9.1 and 8.2 |
-| **Stats, measured** | **5.6** | **5.1** | |
+| S1 Worth: worst stat ÷ best, per Essence | 0.95 | 0.72 (Vitality +11%, Cadence +16% per 1,000) | 9.8 and 8.8 |
+| S2 Felt: one level | +5.8% to +8.2% | +5.7% to +10.5% | 7.6 and 7.5 |
+| S3 Builds: best ÷ worst | 1.05 | 1.03 | 9.1 and 9.4 |
+| **Stats, measured** | **8.8** | **8.6** | |
+
+The six shared stats before them scored 5.9 and 6.2, with S1 at 2.0 and 2.6.
+
+**Ladder: stale.** These numbers are from before the new stats. A rerun with them gave 5.2, but its Essence line now looks at the last hunt (the Wyrm on Nightmare) instead of the Angler, so the two totals cannot be compared. Measure again when feeding is built.
 
 | Line | Today | Score |
 |---|---|---|
-| L1 Rushed, Average wins | 38% | 9.3 |
-| L1 Rushed, Skilled wins | 66% | 6.8 |
-| L1 How much slower that is | 1.22x: 194s against 159s | 5.7 |
-| L1 Farmer, Casual wins | 55% | 7.8 |
+| L1 Rushed, Average wins | 48% | 10.0 |
+| L1 Rushed, Skilled wins | 80% | 9.0 |
+| L1 How much slower that is | 1.20x: 186s against 155s | 5.3 |
+| L1 Farmer, Casual wins | 66% | 9.4 |
 | L2 Kills per boss until Average wins 85% | Lancer more than 8, Bastion 6 | 2.0 |
 | L3 Levels owned when moving on | 100% | 3.0 |
-| L3 Essence that had a use | 89% | 8.9 |
-| L4 Fights shorter after ten kills a tier up | 28% | 5.4 |
-| **Ladder, measured** | | **5.2** |
+| L3 Essence that had a use | 63% | 5.1 |
+| L4 Fights shorter after ten kills a tier up | 21% | 6.8 |
+| **Ladder, measured** | | **5.3** |
 
-- **The gate exists, but farming does not open it.** An Average Lancer wins 26% after one kill per boss, 51% after three and only 72% after eight.
-- **This corrects an earlier reading.** The realistic bot wins about 85% when rushed, which looked like no gate at all. It makes far fewer mistakes than a player.
-- **Length is a large part of it.** With the same gear at three kills per boss, an Average player wins 66% in 159s. If hunters dealt 1.3 times the damage and stagger, that would be 83% in 122s, and at 1.6 times 93% in 94s. So shorter fights alone nearly reach the pace this review asks for, and bosses can then hit harder.
-- **S3 flatters today's game.** All four ways to spend also reach Vitality and Power soon, so they end up alike. It says no way is wrong, not that there is a real choice. That is what SJ2 asks.
+- **The gate exists, but farming does not open it.** An Average Lancer wins 43% after one kill per boss, 61% after three and only 79% after eight.
+- **This corrects an earlier reading** (first run). The realistic bot wins about 85% when rushed, which looked like no gate at all. It makes far fewer mistakes than a player.
+- **Length is a large part of it** (first run). With the same gear at three kills per boss, an Average player wins 66% in 159s. If hunters dealt 1.3 times the damage and stagger, that would be 83% in 122s, and at 1.6 times 93% in 94s. So shorter fights alone nearly reach the pace this review asks for, and bosses can then hit harder.
+- **S3 flatters** (seen with the old stats). All four ways to spend also reach Vitality and Power soon, so they end up alike. It says no way is wrong, not that there is a real choice. That is what SJ2 asks.
 
 ## The process
 
@@ -160,4 +166,5 @@ Measured on four bosses with `scripts/progression-rating.mts`, before any change
 
 | Date | What | Measured | Judged | Total |
 |---|---|---|---|---|
-| | | | | |
+| 2026-12-23 | Six shared stats, before | Lancer 5.9, Bastion 6.2 | – | – |
+| 2026-12-23 | Four stats per class, in levels | Lancer 8.8, Bastion 8.6 | Open | Open |

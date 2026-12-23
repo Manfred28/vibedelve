@@ -94,7 +94,7 @@ Ticks as written; Normal wind-ups run 1.1× longer. Damage is multiplied by 1.45
 
 - **Sounding** crosses the whole arena. Whoever it touches carries the mark for 4s, however quiet they are.
 - **An old spot is swept.** If the mark is within 130px of where one of its last three strings began, it answers with a Boom, or with a Sounding while the Boom is on cooldown. Neither can be parried. So two favorite spots are no better than one.
-- **Requiem:** twice in phase 2 it sings until nothing alive is left in the open. Only the sound shadow of a whole bell is safe. The Great Bell never cracks, so there is always one.
+- **Requiem:** twice in phase 2 it sings until nothing alive is left in the open. Only the sound shadow of a whole bell is safe. The Great Bell never cracks, and Requiem waits until some bell is whole, so there is always one.
 
 **Strings.** About five of six attacks belong to one.
 
@@ -135,7 +135,7 @@ None is mandatory.
 
 - **It never targets a hunter.** The threat table does not apply. A challenge counts as noise like anything else.
 - **Getting behind it does not end a string** unless it hears you there. Every other boss stops.
-- **It is part of the line** since phase 18: the Wyrm waits for it, and it counts for the Essence ceilings. It has no skill row.
+- **It is part of the line** since phase 18: the Wyrm waits for it, and it counts for opening the next Essence levels. It has no skill row.
 - **No approach yet.** The gate leads straight to the den. The Nave is not designed.
 - **No modifiers yet.** Repeat hunts are the same.
 

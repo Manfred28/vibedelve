@@ -301,6 +301,8 @@ function takeHpTriggeredMove(sim: ArenaSimulation, boss: CreatureEntity): BossMo
   return sim.getActiveBossSpec().moves.find((m) => {
     if (!m.atHpFracs || (m.minPhase && bs.phase < m.minPhase)) return false;
     if (!isInTier(m, sim.difficulty)) return false;
+    // It waits for a safe place: all small bells can be cracked before the Great Bell has room to fall
+    if (m.safeBehindBells && getWholeBells(sim).length === 0) return false;
     const passed = m.atHpFracs.filter((frac) => boss.hp <= boss.maxHp * frac).length;
     if (passed <= (sim.bossHpTriggersUsed.get(m.id) ?? 0)) return false;
     sim.bossHpTriggersUsed.set(m.id, passed);

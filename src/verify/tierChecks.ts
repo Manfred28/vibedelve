@@ -27,6 +27,7 @@ const NO_MODS: PlayerModifiers = {
   organCooldownMult: 1,
   dashCooldownMult: 1,
   thrustMult: 1,
+  guardReduction: 0,
   extraDashCharges: 0,
   skills: [],
 };

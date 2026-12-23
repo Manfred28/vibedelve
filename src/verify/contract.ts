@@ -6,10 +6,8 @@ import {
   ALL_CORE_BODY_PLAN_IDS,
   ALL_ORGAN_IDS,
   CORE_BODY_PLANS,
-  ESSENCE_CURVE_CONFIG,
   ORGAN_SPECS,
   SIM_CONFIG,
-  evaluateEssenceBonus,
 } from "../config.ts";
 import { GuestSelfPredictor, HostGuestInputQueue } from "../net/guestPredictor.ts";
 import { LatencySimulator, NET_LATENCY_PRESETS } from "../net/latencySim.ts";

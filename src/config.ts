@@ -1,10 +1,12 @@
 import type {
   BossId,
   CoreBodyPlanId,
+  EssenceStatId,
   MaterialId,
   OrganId,
   SlotBinding,
   SlotType,
+  StatEffects,
 } from "./sim/types.ts";
 
 /** A fixed organ mount on a body's outline. */
@@ -166,74 +168,60 @@ export interface OrganSpec {
   cloakTicks?: number;
 }
 
-export interface EssenceStatConfig {
-  id: "coreHp" | "damage" | "thrust" | "dashCooldown" | "staggerPower" | "organCooldown";
+export interface EssenceStatSpec {
   label: string;
   description: string;
-  cap: number;              // Asymptotic cap (e.g. 0.60 = +60%)
-  expectedEndgame: number;  // Value reached at reference endgame Essence
-  k: number;                // Decay rate in cap * (1 - e^(-k * invested))
-  isReduction?: boolean;
+  levelsPerTier: number;
+  /** Essence for one level of Normal, Hard and Nightmare. */
+  prices: readonly [number, number, number];
+  /** What each level adds, the first as much as the last. */
+  perLevel: Readonly<Partial<StatEffects>>;
 }
 
-// Essence diminishing-returns curve block (tuned for ~1000 endgame Essence)
-export const ESSENCE_CURVE_CONFIG: Record<EssenceStatConfig["id"], EssenceStatConfig> = {
-  coreHp: {
-    id: "coreHp",
-    label: "Core Vitality",
+/** Agreed values: docs/PROGRESSION_DESIGN.md, section 4. */
+export const ESSENCE_STATS: Readonly<Record<EssenceStatId, EssenceStatSpec>> = {
+  vitality: {
+    label: "Vitality",
     description: "More health.",
-    cap: 0.60,
-    expectedEndgame: 0.48,
-    k: 0.00161,
+    levelsPerTier: 2,
+    prices: [300, 480, 720],
+    perLevel: { hpMult: 0.075 },
   },
-  damage: {
-    id: "damage",
-    label: "Organ Power",
-    description: "More damage from every organ, on every hit.",
-    cap: 0.40,
-    expectedEndgame: 0.32,
-    k: 0.00161,
+  power: {
+    label: "Power",
+    description: "Every hit deals more damage and topples the boss sooner.",
+    levelsPerTier: 2,
+    prices: [300, 480, 720],
+    perLevel: { damageMult: 0.05, staggerMult: 0.05 },
   },
-  thrust: {
-    id: "thrust",
-    label: "Hydro Thrust",
-    description: "Swim faster. Dashes are not affected.",
-    cap: 0.20,
-    expectedEndgame: 0.16,
-    k: 0.00161,
+  cadence: {
+    label: "Cadence",
+    description: "Organs recharge sooner, and weapons charge faster.",
+    levelsPerTier: 1,
+    prices: [400, 640, 960],
+    perLevel: { organCooldownMult: -0.08 },
   },
-  dashCooldown: {
-    id: "dashCooldown",
-    label: "Dash Recovery",
-    description: "Dash and step charges come back sooner.",
-    cap: 0.30,
-    expectedEndgame: 0.24,
-    k: 0.00161,
-    isReduction: true,
+  agility: {
+    label: "Agility",
+    description: "Dashes come back sooner, and you swim faster.",
+    levelsPerTier: 1,
+    prices: [300, 480, 720],
+    perLevel: { dashCooldownMult: -0.12, thrustMult: 0.08 },
   },
-  staggerPower: {
-    id: "staggerPower",
-    label: "Stagger Impact",
-    description: "Hits fill the boss's stagger bar faster. A full bar topples it.",
-    cap: 0.40,
-    expectedEndgame: 0.32,
-    k: 0.00161,
-  },
-  organCooldown: {
-    id: "organCooldown",
-    label: "Organ Cadence",
-    description: "Organs recharge sooner, so you can use them more often.",
-    cap: 0.25,
-    expectedEndgame: 0.20,
-    k: 0.00161,
-    isReduction: true,
+  bulwark: {
+    label: "Bulwark",
+    description: "Good parries and held blocks stop more of the damage. Perfect ones already stop all of it.",
+    levelsPerTier: 1,
+    prices: [400, 640, 960],
+    perLevel: { guardReduction: 0.05 },
   },
 };
 
-export function evaluateEssenceBonus(stat: EssenceStatConfig, invested: number): number {
-  const safe = Math.max(0, invested);
-  return stat.cap * (1 - Math.exp(-stat.k * safe));
-}
+/** What each class can buy. The lists need not have anything in common. */
+export const CLASS_STATS: Readonly<Record<CoreBodyPlanId, readonly EssenceStatId[]>> = {
+  LANCER: ["vitality", "power", "cadence", "agility"],
+  BASTION: ["vitality", "power", "cadence", "bulwark"],
+};
 
 export const CORE_BODY_PLANS: Record<CoreBodyPlanId, CoreBodyPlanSpec> = {
   LANCER: {
@@ -394,6 +382,9 @@ export const SIM_CONFIG = {
   riposteWindowTicks: 75,                 // 1.25s to land the strike a parry earned
   riposteReachPx: 110,                    // How far a riposte lunges for its target
   riposteHitStopTicks: 6,
+  // Room for the best guard organ (27 points) and all of Bulwark (15), and never a full stop: that takes a perfect parry
+  maxGoodDamageReduction: 0.92,
+  maxHeldDamageReduction: 0.67,
   rallyWindowTicks: 180,                  // 3s to win back HP lost through a good parry
   rallyHealPerDamage: 0.60,               // HP won back per point of damage dealt
   parryPopupMissTicks: 60,                // Training: presses this early or late are reported as a miss
@@ -1116,6 +1107,4 @@ export const ECONOMY_CONFIG = {
   essencePerBreakOnWipe: 10,
   essenceTierMult: [1, 1.6, 2.4],
   essencePerMaterial: { SHARD: 4, PART: 10, RARE: 40 },
-  /** Share of each stat's cap that can be reached after clearing 0, 1, 2 and 3 whole tiers. */
-  essenceCeilingByTiersCleared: [0.25, 0.5, 0.75, 1],
 } as const;

@@ -1,10 +1,5 @@
-/** What a hunt pays out, what crafting costs, and the Essence ceilings. Pure functions on one hunter. */
-import {
-  ECONOMY_CONFIG,
-  ESSENCE_CURVE_CONFIG,
-  ORGAN_SPECS,
-  evaluateEssenceBonus,
-} from "../config.ts";
+/** What a hunt pays out, what crafting costs, and the Essence stats. Pure functions on one hunter. */
+import { CLASS_STATS, ECONOMY_CONFIG, ESSENCE_STATS, ORGAN_SPECS } from "../config.ts";
 import { BOSS_SPECS, REAL_BOSS_IDS } from "./bosses/registry.ts";
 import { isMadeFor } from "./loadout.ts";
 import {
@@ -30,6 +25,7 @@ import type {
   OrganRank,
   OwnedOrgan,
   PrizeClaim,
+  StatEffects,
 } from "./types.ts";
 
 const DIFFICULTIES: readonly BossDifficulty[] = ["NORMAL", "HARD", "NIGHTMARE"];
@@ -243,39 +239,76 @@ export function convertMaterial(hunter: HunterProfile, key: string, count: numbe
 }
 
 // ============================================================================
-// Essence ceilings
+// Essence stats
 // ============================================================================
 
-/** Tiers with every boss cleared, 0..3. */
+/** Tiers finished in a row from Normal up, 0..3. A tier is finished when every one of its bosses is. */
 export function countTiersCleared(clears: readonly string[]): number {
-  return DIFFICULTIES.filter((d) => REAL_BOSS_IDS.every((bossId) => clears.includes(`${bossId}:${d}`))).length;
+  const open = DIFFICULTIES.findIndex((d) => REAL_BOSS_IDS.some((bossId) => !clears.includes(`${bossId}:${d}`)));
+  return open < 0 ? DIFFICULTIES.length : open;
 }
 
-/** Share of each stat's cap that can be reached. Clearing all bosses of a tier raises it. */
-export function getEssenceCeilingFrac(clears: readonly string[]): number {
-  return ECONOMY_CONFIG.essenceCeilingByTiersCleared[countTiersCleared(clears)];
+export function getStatLevel(hunter: HunterProfile, stat: EssenceStatId): number {
+  return hunter.essence.bought[stat]?.levels ?? 0;
 }
 
-/** Essence at which a stat reaches its current ceiling. */
-export function getEssenceInvestLimit(statId: EssenceStatId, ceilingFrac: number): number {
-  if (ceilingFrac >= 1) return Infinity;
-  return Math.ceil(-Math.log(1 - ceilingFrac) / ESSENCE_CURVE_CONFIG[statId].k);
+/** Levels this hunter may own: those of every finished tier and of the one it is on. */
+export function getOpenLevels(hunter: Pick<HunterProfile, "body" | "tiersCleared">, stat: EssenceStatId): number {
+  if (!CLASS_STATS[hunter.body].includes(stat)) return 0;
+  return ESSENCE_STATS[stat].levelsPerTier * Math.min(DIFFICULTIES.length, hunter.tiersCleared + 1);
 }
 
-export function getEssenceBonus(hunter: HunterProfile, statId: EssenceStatId): number {
-  const stat = ESSENCE_CURVE_CONFIG[statId];
-  const ceiling = stat.cap * getEssenceCeilingFrac(hunter.clears);
-  return Math.min(ceiling, evaluateEssenceBonus(stat, hunter.essence.invested[statId]));
+/** What the next level costs, or null when none is open. */
+export function getNextLevelPrice(hunter: HunterProfile, stat: EssenceStatId): number | null {
+  const level = getStatLevel(hunter, stat);
+  const { prices, levelsPerTier } = ESSENCE_STATS[stat];
+  return level < getOpenLevels(hunter, stat) ? prices[Math.floor(level / levelsPerTier)] : null;
 }
 
-/** Invests up to `amount` of the unspent Essence, stopping at the ceiling. */
-export function investEssence(hunter: HunterProfile, statId: EssenceStatId, amount: number): HunterProfile {
-  const { unspent, invested } = hunter.essence;
-  const room = getEssenceInvestLimit(statId, getEssenceCeilingFrac(hunter.clears)) - invested[statId];
-  const used = Math.min(amount, unspent, Math.max(0, room));
-  if (used <= 0) return hunter;
+export function canBuyLevel(hunter: HunterProfile, stat: EssenceStatId): boolean {
+  const price = getNextLevelPrice(hunter, stat);
+  return price !== null && price <= hunter.essence.unspent;
+}
+
+export function buyLevel(hunter: HunterProfile, stat: EssenceStatId): HunterProfile {
+  const price = getNextLevelPrice(hunter, stat);
+  const { unspent, bought } = hunter.essence;
+  if (price === null || price > unspent) return hunter;
+  const { levels, paid } = bought[stat] ?? { levels: 0, paid: 0 };
   return {
     ...hunter,
-    essence: { unspent: unspent - used, invested: { ...invested, [statId]: invested[statId] + used } },
+    essence: { unspent: unspent - price, bought: { ...bought, [stat]: { levels: levels + 1, paid: paid + price } } },
   };
+}
+
+/** Takes every level of a stat back, for exactly what was paid. */
+export function takeBackStat(hunter: HunterProfile, stat: EssenceStatId): HunterProfile {
+  const { [stat]: returned, ...bought } = hunter.essence.bought;
+  return returned ? { ...hunter, essence: { unspent: hunter.essence.unspent + returned.paid, bought } } : hunter;
+}
+
+export const NO_STAT_EFFECTS: Readonly<StatEffects> = {
+  hpMult: 1,
+  damageMult: 1,
+  thrustMult: 1,
+  dashCooldownMult: 1,
+  staggerMult: 1,
+  organCooldownMult: 1,
+  guardReduction: 0,
+};
+
+/** What a set of levels does. */
+export function getStatEffects(levels: Readonly<Partial<Record<EssenceStatId, number>>>): StatEffects {
+  const effects = { ...NO_STAT_EFFECTS };
+  for (const [stat, level] of Object.entries(levels) as Array<[EssenceStatId, number]>) {
+    for (const [key, gain] of Object.entries(ESSENCE_STATS[stat].perLevel) as Array<[keyof StatEffects, number]>) {
+      effects[key] += gain * level;
+    }
+  }
+  return effects;
+}
+
+/** The levels of every tier. */
+export function getMaxLevels(stat: EssenceStatId): number {
+  return ESSENCE_STATS[stat].levelsPerTier * DIFFICULTIES.length;
 }

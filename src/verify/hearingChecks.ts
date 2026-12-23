@@ -219,6 +219,33 @@ function checkGreatBell(): void {
   }
 }
 
+/** With every small bell cracked and no room for the Great Bell, the move that needs a bell waits. */
+function checkRequiemWaitsForABell(): void {
+  for (const bossId of HEARING_BOSSES) {
+    const sim = fight(bossId, "NIGHTMARE");
+    const boss = sim.getBoss()!;
+    const h = hearingOf(sim);
+    const requiem = getBossSpec(bossId, "NIGHTMARE", 2).moves.find((m) => m.safeBehindBells)!;
+    const isSinging = (): boolean => sim.telegraphs.some((t) => t.moveId === requiem.id);
+    for (const isBlocked of [true, false]) {
+      let hasSung = false;
+      for (let t = 0; t < 1500 && !hasSung; t++) {
+        boss.hp = boss.maxHp * 0.36;
+        sim.getPlayer().hp = sim.getPlayer().maxHp;
+        if (isBlocked) [boss.x, boss.y] = [0, 0];
+        else if (!h.greatBell) [boss.x, boss.y] = [-420, 0];
+        for (const b of h.bells) b.muteTicks = 5000;
+        // It only attacks what it hears
+        if (t % 30 === 0) makeNoise(sim, sim.getPlayer());
+        wait(sim, 1, { x: 500, y: 0 });
+        hasSung = isSinging();
+      }
+      assert(hasSung !== isBlocked, `${bossId}: ${requiem.id} ${isBlocked ? "starts without a safe place" : "never comes once a bell is whole"}`);
+      assert((h.greatBell === null) === isBlocked, `${bossId}: the Great Bell ${isBlocked ? "fell on the boss" : "never falls"}`);
+    }
+  }
+}
+
 /** One spot may not be the answer to everything: back at an old one, it uses something that cannot be parried. */
 function checkStaleSpots(): void {
   for (const bossId of HEARING_BOSSES) {
@@ -272,6 +299,7 @@ export function runHearingChecks(): void {
   runCheck("Hearing: a string runs out before a silent hunter behind it, a loud one ends it", checkStringsRunOut);
   runCheck("Hearing: without its voice it cannot search", checkLostVoice);
   runCheck("Hearing: a struck bell cracks and deafens the boss, once per cooldown", checkBells);
+  runCheck("Hearing: the move only a bell protects from waits until one is whole", checkRequiemWaitsForABell);
   runCheck("Hearing: the Great Bell falls, drowns out everything and always leaves a safe place", checkGreatBell);
   runCheck("Hearing: a hunter who returns to an old spot is swept off it", checkStaleSpots);
   runCheck("Hearing: a quiet Lancer beats a noisy one", checkSilencePays);

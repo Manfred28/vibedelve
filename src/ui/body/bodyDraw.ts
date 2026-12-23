@@ -1,16 +1,16 @@
 /** Draws the body view. Everything here only reads its state. */
-import { ALL_CORE_BODY_PLAN_IDS, CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG, getOrganRankRadiusMult } from "../../config.ts";
+import { ALL_CORE_BODY_PLAN_IDS, CORE_BODY_PLANS, ESSENCE_STATS, ORGAN_SPECS, SIM_CONFIG, getOrganRankRadiusMult } from "../../config.ts";
 import { BOSS_TINT } from "../../render/bossPortrait.ts";
 import { drawCreature } from "../../render/canvasRenderer.ts";
 import { drawPiece } from "../../render/materialArt.ts";
 import { say, sayWrapped } from "../../render/waterText.ts";
-import { countMaterial, type CraftRecipe } from "../../sim/economy.ts";
+import { canBuyLevel, countMaterial, getMaxLevels, getOpenLevels, getStatLevel, type CraftRecipe } from "../../sim/economy.ts";
 import { materialKey } from "../../sim/materials.ts";
 import { getSkillModSlots } from "../../sim/skills.ts";
 import type { CoreBodyPlanId, MaterialId, OrganId, OrganRank } from "../../sim/types.ts";
 import { drawGlow, drawGlyph, drawGrowth, getOrganSprite, strokeRing } from "./bodyArt.ts";
 import { SELF_SPOT, canWear, getRecipe, type Thing } from "./bodyLayout.ts";
-import { describeThing, getGlandFill } from "./bodyText.ts";
+import { describeThing } from "./bodyText.ts";
 import type { BodyOrigin, BodyView, Mark } from "./bodyView.ts";
 
 const TAU = Math.PI * 2;
@@ -469,7 +469,7 @@ function drawInside(ctx: CanvasRenderingContext2D, view: BodyView, isInspecting:
   ctx.restore();
 
   if (focused && alpha > 0.8) {
-    const below = { gland: 76, node: 70, knot: 40, skin: 30, light: 88 }[focused.kind as "gland" | "node" | "knot" | "skin" | "light"];
+    const below = { gland: 98, node: 70, knot: 40, skin: 30, light: 88 }[focused.kind as "gland" | "node" | "knot" | "skin" | "light"];
     const y = Math.min(focused.y + below * u, height - (isInspecting ? 150 : 66));
     sayThing(ctx, describeThing(focused, view), clamp(focused.x, 180, width - 180), y, width, isInspecting, detailsKey);
   } else if (alpha > 0.8) {
@@ -504,6 +504,9 @@ interface Spot {
   y: number;
 }
 
+/** Radius of the rings of Normal, Hard and Nightmare. */
+const GLAND_RINGS = [44, 58, 72] as const;
+
 function drawGland(
   ctx: CanvasRenderingContext2D,
   view: BodyView,
@@ -514,9 +517,14 @@ function drawGland(
   wall: string
 ): void {
   const { unit: u, time } = view;
-  const r = 50 * u * (isFocused ? 1.1 : 1);
-  const fill = getGlandFill(view.hunter, t.stat);
-  const isFull = fill >= 1;
+  const { hunter } = view;
+  const level = getStatLevel(hunter, t.stat);
+  const open = getOpenLevels(hunter, t.stat);
+  const all = getMaxLevels(t.stat);
+  const { levelsPerTier } = ESSENCE_STATS[t.stat];
+  const canGrow = canBuyLevel(hunter, t.stat);
+  const zoom = isFocused ? 1.08 : 1;
+  const r = 30 * u * zoom;
   const angle = Math.atan2(y - light.y, x - light.x);
   ctx.strokeStyle = `rgba(${wall}, 0.55)`;
   ctx.lineWidth = 7 * u;
@@ -529,28 +537,45 @@ function drawGland(
     y - Math.sin(angle) * r
   );
   ctx.stroke();
-  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, GLAND_RINGS[GLAND_RINGS.length - 1] * u * zoom + 7 * u, 0, TAU);
+  ctx.fillStyle = "rgba(4, 16, 26, 0.72)";
+  ctx.fill();
   ctx.beginPath();
   ctx.arc(x, y, r, 0, TAU);
-  ctx.fillStyle = "rgba(4, 16, 26, 0.75)";
+  ctx.fillStyle = `rgba(150, 226, 244, ${0.12 + 0.5 * (level / all)})`;
   ctx.fill();
-  ctx.clip();
-  const top = y + r - 2 * r * fill;
-  ctx.fillStyle = "rgba(150, 226, 244, 0.62)";
-  ctx.beginPath();
-  ctx.moveTo(x - r, y + r);
-  for (let k = 0; k <= 12; k++) ctx.lineTo(x - r + (k / 12) * 2 * r, top + (isFull ? 0 : Math.sin(k * 0.9 + time * 2.6) * 2.6 * u));
-  ctx.lineTo(x + r, y + r);
-  ctx.fill();
-  ctx.restore();
-  ctx.strokeStyle = isFocused || isFull ? "#e9f6fb" : "#7fb0c4";
-  ctx.lineWidth = (isFull ? 6 : 3) * u;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, TAU);
-  ctx.stroke();
-  drawGlyph(ctx, t.stat, x, y, 40 * u, "rgba(3, 14, 22, 0.7)", 5);
-  drawGlyph(ctx, t.stat, x, y, 40 * u, "#f3fbfe", 2);
-  if (isFocused && view.hold > 0) strokeRing(ctx, x, y, r + 9 * u, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, view.hold), 4);
+  drawGlyph(ctx, t.stat, x, y, 38 * u * zoom, "rgba(3, 14, 22, 0.7)", 5);
+  drawGlyph(ctx, t.stat, x, y, 38 * u * zoom, "#f3fbfe", 2);
+
+  // One ring for each tier from the inside out, cut into its levels
+  const alpha = ctx.globalAlpha;
+  for (let i = 0; i < all; i++) {
+    const ring = GLAND_RINGS[Math.floor(i / levelsPerTier)] * u * zoom;
+    const gap = levelsPerTier > 1 ? 0.17 : 0;
+    const span = TAU / levelsPerTier;
+    const from = -Math.PI / 2 + (i % levelsPerTier) * span + gap / 2;
+    const to = from + span - gap;
+    ctx.save();
+    if (i < level) {
+      strokeRing(ctx, x, y, ring, from, to, 8 * u);
+    } else if (i >= open) {
+      ctx.globalAlpha *= 0.32;
+      ctx.setLineDash([0.1, 9 * u]);
+      strokeRing(ctx, x, y, ring, from, to, 3 * u);
+    } else {
+      const isNext = i === level && canGrow;
+      if (isNext) {
+        ctx.globalAlpha = alpha * (0.2 + Math.sin(time * 3.2) * 0.12);
+        strokeRing(ctx, x, y, ring, from, to, 12 * u);
+      }
+      ctx.globalAlpha = alpha * (isNext ? 1 : 0.45);
+      strokeRing(ctx, x, y, ring, from, to, (isNext ? 2.2 : 1.6) * u);
+      ctx.globalAlpha = alpha;
+      if (isFocused && i === level && view.hold > 0) strokeRing(ctx, x, y, ring, from, from + (to - from) * Math.min(1, view.hold), 8 * u);
+    }
+    ctx.restore();
+  }
 }
 
 /** A boss this class has not beaten: a dotted line in smooth skin. */

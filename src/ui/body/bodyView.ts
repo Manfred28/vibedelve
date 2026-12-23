@@ -3,15 +3,18 @@
  * Close: your body and what fits it. Pulled back: both hunters and all their organs. Inside: Essence and skills.
  */
 import { soundEngine } from "../../audio/soundEngine.ts";
-import { ALL_ORGAN_IDS, CORE_BODY_PLANS, ESSENCE_CURVE_CONFIG, ORGAN_SPECS, type HardpointSpec } from "../../config.ts";
+import { ALL_ORGAN_IDS, CLASS_STATS, CORE_BODY_PLANS, ORGAN_SPECS, type HardpointSpec } from "../../config.ts";
 import {
   addEssence,
+  buyLevel,
   canAfford,
+  canBuyLevel,
   convertMaterial,
   craftOrgan,
   getCraftRecipe,
   getMaterialEssence,
-  investEssence,
+  getStatLevel,
+  takeBackStat,
 } from "../../sim/economy.ts";
 import { equipOrgan, unequipSlot } from "../../sim/loadout.ts";
 import { materialKey, parseMaterialKey } from "../../sim/materials.ts";
@@ -21,7 +24,6 @@ import type {
   CoreBodyPlanId,
   CreatureBlueprint,
   CreatureEntity,
-  EssenceStatId,
   HunterProfile,
   MaterialId,
   MaterialStock,
@@ -44,16 +46,17 @@ import {
   type LayoutInput,
   type Thing,
 } from "./bodyLayout.ts";
-import { getGlandFill } from "./bodyText.ts";
 
 /** Building and growing: a visible hold instead of "Are you sure?". */
 const BUILD_HOLD_SEC = 0.8;
-/** Essence and melting start after this, slowly at first. */
+/** The first level of a gland, and each one after it in the same hold. */
+const GROW_HOLD_SEC = 0.6;
+const GROW_NEXT_SEC = 0.4;
+/** Melting starts after this, slowly at first. */
 const FLOW_HOLD_SEC = 0.6;
-/** A shorter press on a heap takes back what was melted from it. */
+/** A shorter press on a gland or a heap takes back what went in or out. */
 const TAP_SEC = 0.27;
 const TIERS = [1, 2, 3] as const;
-const STATS = Object.keys(ESSENCE_CURVE_CONFIG) as EssenceStatId[];
 
 export interface BodyHost {
   getProfile: () => PlayerProfile;
@@ -106,7 +109,7 @@ export class BodyView {
   height = 1;
   focusId: string | null = null;
   openOrgan: OrganId | null = null;
-  /** 0–1 while something is being built. Past 1 while Essence flows. */
+  /** 0–1 while something is being built or grown. Past 1 while a heap melts. */
   hold = 0;
   isHolding = false;
   drag: OrganId | null = null;
@@ -123,6 +126,7 @@ export class BodyView {
   private readonly reach: Partial<Record<OrganId, number>> = {};
   private readonly models = new Map<CoreBodyPlanId, { blueprint: CreatureBlueprint; creature: CreatureEntity }>();
   private flowRest = 0;
+  private growSec = GROW_HOLD_SEC;
   private flowSoundAt = 0;
   private pressedAt = 0;
   private wheelAt = -1;
@@ -205,7 +209,7 @@ export class BodyView {
   /** Something inside waits for a decision: Essence that can be spent, or a scar that has not healed. */
   hasInsideNews(): boolean {
     const { saved } = this;
-    return countUnspentSkills(saved) > 0 || (saved.essence.unspent >= 10 && STATS.some((s) => getGlandFill(saved, s) < 1));
+    return countUnspentSkills(saved) > 0 || CLASS_STATS[saved.body].some((stat) => canBuyLevel(saved, stat));
   }
 
   hasNews(): boolean {
@@ -430,13 +434,15 @@ export class BodyView {
     }
     if (this.tap(thing)) return;
     this.isHolding = true;
+    this.growSec = GROW_HOLD_SEC;
     this.pressedAt = this.time;
   }
 
   private release(): void {
     if (this.isHolding && this.time - this.pressedAt < TAP_SEC) {
       const thing = this.getFocused();
-      if (thing?.kind === "heap" && this.melted.some((k) => k.startsWith(`${thing.material}:`))) this.takeBack(thing.material);
+      if (thing?.kind === "gland") this.shrink(thing);
+      else if (thing?.kind === "heap" && this.melted.some((k) => k.startsWith(`${thing.material}:`))) this.takeBack(thing.material);
     }
     this.isHolding = false;
     this.hold = 0;
@@ -460,12 +466,10 @@ export class BodyView {
   private stepHold(dt: number): void {
     const thing = this.getFocused();
     if (!thing) return this.release();
-    if (thing.kind === "gland" || thing.kind === "heap") {
+    if (thing.kind === "gland") return this.grow(thing, dt);
+    if (thing.kind === "heap") {
       this.hold += dt / FLOW_HOLD_SEC;
-      if (this.hold < 1) return;
-      const flowing = (this.hold - 1) * FLOW_HOLD_SEC;
-      if (thing.kind === "gland") this.feed(thing, dt * (20 + flowing * 45));
-      else this.melt(thing, dt * (3 + flowing * 7));
+      if (this.hold >= 1) this.melt(thing, dt * (3 + (this.hold - 1) * FLOW_HOLD_SEC * 7));
       return;
     }
     if (thing.kind !== "bud" && thing.kind !== "organ") return this.release();
@@ -482,23 +486,30 @@ export class BodyView {
     soundEngine.play("ORGAN_SNAP");
   }
 
-  private feed(thing: Extract<Thing, { kind: "gland" }>, amount: number): void {
-    this.flowRest += amount;
-    const whole = Math.floor(this.flowRest);
-    if (whole === 0) return;
-    this.flowRest -= whole;
-    if (investEssence(this.saved, thing.stat, whole) === this.saved) {
-      this.refuse(thing);
+  private grow(thing: Extract<Thing, { kind: "gland" }>, dt: number): void {
+    if (!canBuyLevel(this.saved, thing.stat)) {
+      // A short press still means taking it back
+      if (this.time - this.pressedAt >= TAP_SEC) this.refuse(thing);
       return;
     }
-    // Essence that is spent cannot go back into the heaps
-    this.change((h) => investEssence(h, thing.stat, whole));
+    this.hold += dt / this.growSec;
     this.sendMote(this.getInside()[0], thing);
     this.playFlow();
-    if (getGlandFill(this.saved, thing.stat) >= 1) {
-      this.release();
-      this.heal(thing);
-    }
+    if (this.hold < 1) return;
+    // Essence that is spent cannot go back into the heaps
+    this.change((h) => buyLevel(h, thing.stat));
+    this.hold = 0;
+    this.growSec = GROW_NEXT_SEC;
+    this.heal(thing);
+    if (!canBuyLevel(this.saved, thing.stat)) this.release();
+  }
+
+  private shrink(thing: Extract<Thing, { kind: "gland" }>): void {
+    const level = getStatLevel(this.saved, thing.stat);
+    if (level === 0) return this.refuse(thing);
+    this.change((h) => takeBackStat(h, thing.stat));
+    for (let i = 0; i < 6 * level; i++) this.sendMote(thing, this.getInside()[0]);
+    soundEngine.play("ORGAN_SNAP", 0.7);
   }
 
   private melt(thing: Extract<Thing, { kind: "heap" }>, amount: number): void {

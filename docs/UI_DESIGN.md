@@ -27,7 +27,7 @@ The easy mistake is to take a menu, put it on an object and make the player swim
 | A mission board lists the bosses | Each boss has a gate. You hear it, see its shadow move, and dash through |
 | A statue opens the skill tree | The Crab, the Angler and the Wyrm each leave a scar on your body. It can heal in one of two ways, and you see both |
 | A chest opens the reward window | You tear materials out of the carcass, from the parts you broke |
-| A shopkeeper sells stat upgrades | Hold to feed a gland. It swells, and slows down as it fills |
+| A shopkeeper sells stat upgrades | Hold to feed a gland. It grows a ring, and a strike gives the Essence back |
 
 What the right column has in common: the thing **is** the choice, it does not contain the choice.
 
@@ -210,11 +210,27 @@ Strike your own body in the body view and you dive one step deeper. `Space` or t
 
 Light stirs in your body when something inside is waiting for you: Essence you can use, or a scar that has not healed.
 
-**Essence is the light in the middle.** Around it are six glands in three pairs: body (health, swimming), force (damage, stagger) and rhythm (dashes, organs).
+**Essence is the light in the middle.** Around it are four glands, one for each of the class's stats. A gland grows rings: the inner one on Normal, the next on Hard, the outer one on Nightmare. A ring is one level, or is cut into as many pieces as it has levels.
 
-- Hold on a gland to feed it. After 0.6s the light flows, slowly at first. Let go to stop.
-- How full a gland looks is how far it is toward today's ceiling. At the ceiling its wall turns thick, and near text says which bosses raise it.
-- Each class has its own light. Becoming the other class shows the other one.
+- Hold on a gland to grow its next piece. It closes after 0.6s, and each one after it takes 0.4s. Let go to stop.
+- Strike a gland to take all of its Essence back, exactly what went in. Same verbs as at the heaps.
+- Pointing at a gland says what the next piece gives and costs, before you pay.
+- Each class has its own light and its own glands. Becoming the other class shows the other ones.
+
+### Card: glands
+
+- **Sentence:** "I want to grow tougher before the next boss, because it nearly had me."
+- **Where:** on the body (step 3). Not earlier: what to grow is a real choice, and the game cannot make it.
+- **Verb:** hold to give, strike to take back.
+- **Glance:** pieces grown, open and closed, countable. **Near:** what the next piece gives, and its price. **Inspect:** what the stat does, what it adds now, pieces grown, Essence inside.
+- **States:** grown (thick and bright), next and affordable (breathes, and is lit), open but too dear (thin and still), closed until the tier is beaten (short dots, faint), refused (shudder, thud), all grown (every ring closed, near text says so).
+- **First / fiftieth time:** about 8s / 1.5s: open, dive, hold.
+- **Undo:** strike the gland. Free, any time.
+- **Keyboard, gamepad:** one gland in each direction from the light. The strike button, held or pressed.
+- **Friend:** sees nothing. Your partner feels it in the hunt: health, damage and guard count from the next one.
+- **As a button it would lose:** seeing at once how much of you has grown, and how far the next boss will let you.
+- **Three versions looked at:** six glands filling like a glass, as before (levels cannot be counted); a tree of buds (a second skill tree); rings (chosen).
+- **Score by the author, before play:** 1, 2, 2, 1, 2, 2, 1, 2 = 13 of 16. Question 7 gets 1: what grew shows inside, not on the outside of the body.
 
 **Skills are scars.** The first, third and fifth boss of a tier (Crab, Angler, Gyre Wyrm) leave one on the class that beat them.
 

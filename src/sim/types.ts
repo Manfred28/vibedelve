@@ -1126,6 +1126,7 @@ export interface CreatureEntity {
   organCooldownMult?: number;
   dashCooldownMult?: number;
   thrustMult?: number;
+  guardReduction?: number;
   /** Active skill nodes and modifiers (see skills.ts). */
   skills: readonly SkillId[];
   skillState: SkillState;
@@ -1336,13 +1337,7 @@ export interface PhysicsStepOptions {
 // Meta Progression, Personal Loot, Skill Trees & Netcode Latency Types
 // ============================================================================
 
-export type EssenceStatId =
-  | "coreHp"
-  | "damage"
-  | "thrust"
-  | "dashCooldown"
-  | "staggerPower"
-  | "organCooldown";
+export type EssenceStatId = "vitality" | "power" | "cadence" | "agility" | "bulwark";
 
 /** An organ the player has crafted. There is one of each. */
 export interface OwnedOrgan {
@@ -1391,20 +1386,28 @@ export interface SkillPick {
 
 export type SkillRows = Partial<Record<HuntBossId, SkillPick>>;
 
-export interface PlayerModifiers {
+/** Everything a level of an Essence stat can change. */
+export interface StatEffects {
   hpMult: number;
   damageMult: number;
   thrustMult: number;
   dashCooldownMult: number;
   staggerMult: number;
+  /** Also shortens how long a weapon takes to charge. */
   organCooldownMult: number;
+  /** Added to the share of a hit that good parries and held blocks stop. */
+  guardReduction: number;
+}
+
+export interface PlayerModifiers extends StatEffects {
   extraDashCharges: number;
   skills: SkillId[];
 }
 
 export interface EssencePurse {
   unspent: number;
-  invested: Record<EssenceStatId, number>;
+  /** `paid` is kept so that taking a stat back returns the same Essence, whatever levels cost by then. */
+  bought: Partial<Record<EssenceStatId, { levels: number; paid: number }>>;
 }
 
 /** One class's whole progress. Classes share nothing: switching class is switching character. */
@@ -1416,8 +1419,10 @@ export interface HunterProfile {
   essence: EssencePurse;
   /** 0..9 linear boss-difficulty clears unlocked (0 = Carapace Normal unlocked, 9 = all cleared) */
   progressionStep: number;
-  /** Keys like "CARAPACE_TYRANT:NORMAL". They open skill rows and modifier slots, and a tier cleared in full raises the Essence ceiling. */
+  /** Keys like "CARAPACE_TYRANT:NORMAL". They open skill rows and modifier slots. */
   clears: string[];
+  /** Tiers finished, 0..3. Each opens the stat levels of the next one. Saved, so that a new boss cannot close them again. */
+  tiersCleared: number;
   skills: SkillRows;
   huntsCompleted: number;
   /** Kills per hunt ("BOSS:TIER"). They decide the draw of the next approach. */
