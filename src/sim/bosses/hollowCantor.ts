@@ -61,7 +61,7 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
   turnSpeed: 3.2,
   rearWeakArcRad: 130 * DEG,
   shellDamageMult: 0.1,
-  weakPointDamageMult: 3.6,
+  weakPointDamageMult: 2,
   staggeredDamageMult: 2.1,
   maxStagger: 500,
   idlePauseTicks: 40,

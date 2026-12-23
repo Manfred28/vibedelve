@@ -51,7 +51,7 @@ The fans at the back of its head cover its ear pits. They have three looks and t
 | Fans | When | A hit from behind |
 |---|---|---|
 | **Cupped** forward, tight | It has a mark | 0.1×, like the front |
-| **Spread** wide and still, pits glowing | It listens: no string running and the trail is cold | 3.6× (Hard 2.2×, Nightmare 1.72×) |
+| **Spread** wide and still, pits glowing | It listens: no string running and the trail is cold | 2× (Hard 2.2×, Nightmare 1.72×) |
 | **Limp**, hanging and shaking | Deaf | The same as spread |
 
 - **Listening:** it stops attacking and drifts slowly toward the nearest whole bell it is not at yet. The first sound starts to close the fans, and everything you land in the next 1.8s counts (Hard 0.8s, Nightmare 0.67s).
@@ -148,17 +148,17 @@ None is mandatory.
 
 ## 12. Targets
 
-Expected gear, realistic bots, 10 fights per cell. All of these are gated.
+Expected gear, realistic bots, 10 to 40 fights per cell. All of these are gated.
 
 | Tier | Lancer, tuning / holdout | Bastion, tuning / holdout | Duo, Lancer / Bastion | Fewest wins |
 |---|---|---|---|---|
-| Normal (45–100s) | 71s / 67s | 73s / 75s | 59s / 73s | 10 of 10 |
-| Hard (100–180s) | 109s / 103s | 170s / 164s | 137s / 179s | 9 of 10 |
-| Nightmare (100–180s) | 115s / 122s | 153s / 173s | 142s / 163s | 10 of 10 |
+| Normal (40–100s) | 41s / 43s | 84s / 97s | 48s / 86s | 40 of 40 |
+| Hard (70–180s) | 90s / 88s | 145s / 151s | 88s / 129s | 20 of 20 |
+| Nightmare (70–180s) | 97s / 84s | 158s / 159s | 88s / 147s | 20 of 20 |
 
-**Silence has to pay.** A Lancer bot that ignores hearing needs 82s, 145s and 128s, against 71s, 109s and 115s for the quiet one. `hearingChecks.ts` holds the boss to that on other seeds. The gap is smallest on Nightmare.
+**Silence has to pay.** On Normal a Lancer bot that ignores hearing needs about 65s, against 45s for the quiet one (80 fresh fights each). `hearingChecks.ts` holds the boss to that on other seeds. The gap is smallest on Nightmare.
 
-**Parked Bastion with perfect parries** (report only): wins 34 of 40 on Normal, 1 of 40 on Hard, none on Nightmare.
+**Parked Bastion with perfect parries** (report only): wins 16 of 40 on Normal, 0 on Hard, 1 on Nightmare.
 
 ## 13. Weak points
 
@@ -167,7 +167,7 @@ From bots and from two blind reviewers. Judged lines are in [`RATINGS.md`](RATIN
 - **Normal can be parried from one spot** (M3, 6.0). Good parries deafen as well, and the sweeps come too rarely. First thing to try: let only perfect parries deafen.
 - **One opening can skip much of a short fight** (J5). A logged Bastion took it from 66% to 32% in 3.6s.
 - **Snap and Sounding look alike halfway through the wind-up** (J3): both tuck the neck. Boom changes the drum more than the throat.
-- **An expert Lancer beats Normal in 21 to 23s.** The ears pay 3.6× there.
+- **An expert Lancer beats Normal in 27 to 28s**, a realistic one in 41 to 43s. The least is 40s, so there is little room for stronger organs.
 - **Bastion takes up to 60% longer than Lancer** on Hard and Nightmare, and in entry gear it needs 247s on Hard, and wins 8 of 10.
 - **The rule was not clear** to the designer: "doesn't really get it across". The signs in section 4 came after that and are untested. If they are not enough, change the rule and not the signs: whoever hits and moves on all the time still never has to be quiet.
 - **Bells are optional** (J4). Bots seldom use them.

@@ -495,7 +495,9 @@ Measured on 80 to 160 fresh seeds. Only organs were weakened. The one boss chang
 - **Spike, full thrust at Form III** `174` → `155`px: Lancer on the Nightmare Siphon 64 → about 72s. The chain keeps its 60 ticks, because a longer pause costs the quiet Lancer his lead on the Cantor.
 - **Gauntlet, Form III:** extra riposte damage at full Pressure `0.9` → `0.4`, crush without a parry `0.3` → `0.2`. **Blister, fourth size** `190` → `175`. A parked Bastion on Nightmare: Angler 34 → 22%, Siphon 17%. The crush is now worth about one heavy jab.
 - **Wyrm health on Nightmare** `4` → `3.6`: Bastion took 186 to 193s, now 163s.
-- **Open, `sim:balance` fails on it:** Lancer beats the Normal Cantor in 26s and the Normal Wyrm in 42 to 48s (limit 45), and a parked Bastion wins 35 of 40 against the Normal Angler (limit 28). The limits wait for the designer.
+- **The designer on what was still too easy:** a Bastion that only stands and parries may beat the Normal Angler 35 of 40 times, but not on Hard. A Lancer who beats the Normal Cantor in 25s is too fast: 40s is the least.
+- **Limits on Normal:** shortest fight `45` → `40`s, parked Bastion `70%` → `90%` wins. Hard and Nightmare keep 20%.
+- **Cantor's open ears on Normal** `3.6×` → `2×`: Lancer 26 → 45s, Bastion 75 → 87s. A noisy Lancer needs 65s, so silence still pays. A Casual Bastion wins 75% instead of 84%, a Casual Lancer still all.
 
 ## Normal bosses, more generous on a first meeting
 

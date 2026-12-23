@@ -23,7 +23,7 @@ const TWENTY_SEEDS = [...TUNING_SEEDS, ...Array.from({ length: 10 }, (_, i) => 9
  * Largest share of fights a parked Bastion with perfect parries may win. Loose on Normal: this is where players
  * meet a boss for the first time, and hardly anyone parries like that. Harder damage to stop it hurts everyone else.
  */
-const MAX_PARKED_WIN_SHARE: Record<BossDifficulty, number> = { NORMAL: 0.7, HARD: 0.2, NIGHTMARE: 0.2 };
+const MAX_PARKED_WIN_SHARE: Record<BossDifficulty, number> = { NORMAL: 0.9, HARD: 0.2, NIGHTMARE: 0.2 };
 const REALISTIC_DELAY_TICKS = 15; // 250ms
 
 const CLASSES = ["LANCER", "BASTION"] as const;
@@ -57,7 +57,7 @@ interface Cell {
  * and 70-100s above it, averaged over both classes at the gear expected for the tier. Hard and Nightmare are
  * still longer until their retune, so their upper limit is too. Upgrades may shorten a fight down to the aim.
  */
-const BOSS_SEC = { NORMAL: [45, 100], HARD: [70, 180], NIGHTMARE: [70, 180] } as const satisfies Record<BossDifficulty, readonly [number, number]>;
+const BOSS_SEC = { NORMAL: [40, 100], HARD: [70, 180], NIGHTMARE: [70, 180] } as const satisfies Record<BossDifficulty, readonly [number, number]>;
 
 /** Tiers rebuilt for V2. The rest is report-only. */
 const TUNED_TIERS: ReadonlyArray<{
