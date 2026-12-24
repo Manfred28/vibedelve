@@ -718,6 +718,17 @@ export interface BossRopeState {
   whipSide: 1 | -1;
 }
 
+export interface BossSpineSpec {
+  /** Damage to the rear that brings them out, as a share of the boss's health. */
+  atDamageFrac: number;
+  /** They push through for this long. The rear is still soft and does not hurt yet. */
+  warnTicks: number;
+  /** The rear takes shell damage meanwhile. */
+  ticks: number;
+  /** What a strike by hand costs the hunter, as a share of class health. */
+  damageFrac: number;
+}
+
 export interface BossSpec {
   id: BossId;
   name: string;
@@ -751,8 +762,8 @@ export interface BossSpec {
   turnsWhirlpool?: boolean;
   breakables: readonly BossBreakableSpec[];
   moves: readonly BossMoveSpec[];
-  /** The rear takes shell damage. The weak point is the underside: a stagger break or a crash exposes it. */
-  isRearArmored?: boolean;
+  /** Enough damage to its soft rear makes spines grow there for a while. A crash also leaves it open from every side. */
+  spines?: BossSpineSpec;
   /** Damage multiplier on a shell cracked by a perfect parry, away from an open rear. Default: the weak point's. */
   crackedDamageMult?: number;
   /** The weak point is its mouth, not its rear. `rearWeakArcRad` is measured around it. */
@@ -986,6 +997,10 @@ export interface BossRuntimeState {
   ticksSinceLastStagger?: number;
   targetBehindTicks?: number;
   rearWeakpointDamageAccum?: number;
+  /** Damage towards the next spines, and how long they still push through or stand (`spines`). */
+  spineDamage: number;
+  spineWarnTicks: number;
+  spineTicks: number;
   burrowSubmerged?: boolean;
   burrowCrashRecovery?: boolean;
   phase2PlatesShed?: boolean;

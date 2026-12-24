@@ -11,7 +11,8 @@ import { getBossSpec, getCurrentBossSpec } from "./bosses/tiers.ts";
 import { createModifierState, drawBossModifier, getModifierSpec, noteCarriedPartBroken } from "./bossModifiers.ts";
 import { stepArenaHazards } from "./arenaHazards.ts";
 import { getRecoilPath } from "./bossRecoil.ts";
-import { getWeakPointAngle, isCrashedOpen, isWeakPointOpen } from "./bossWeakPoint.ts";
+import { noteRearDamage, prickAttacker } from "./bossSpines.ts";
+import { areSpinesUp, getWeakPointAngle, isCrashedOpen, isWeakPointOpen } from "./bossWeakPoint.ts";
 import { dropBait } from "./bossBait.ts";
 import { closeFortressVents, getChargingFortress, hitFortressVent } from "./bossFortress.ts";
 import { getGuardBrokenFrac, getRaisedGuardDamageMult } from "./bossGuard.ts";
@@ -721,6 +722,9 @@ export class ArenaSimulation {
       ticksSinceLastStagger: 0,
       targetBehindTicks: 0,
       rearWeakpointDamageAccum: 0,
+      spineDamage: 0,
+      spineWarnTicks: 0,
+      spineTicks: 0,
       burrowSubmerged: false,
       burrowCrashRecovery: false,
       phase2PlatesShed: false,
@@ -1033,6 +1037,8 @@ export class ArenaSimulation {
     let dmg = rawDamage * this.getMomentumDamageMult(attacker);
     let effectiveStagger = staggerAmount;
     let isWeakPointHit = false;
+    let isRearHit = false;
+    let isSpineHit = false;
     const sourceNode = attacker?.organs.find((o) => o.node.organId === sourceOrganId)?.node;
 
     // AoE consecutive blast dampening
@@ -1101,6 +1107,7 @@ export class ArenaSimulation {
         if (isWeakArcHit && !isWeakPointOpen(this.bossState) && this.bossState.shellCrackedTicks <= 0) {
           dmg *= this.bossState.shellDamageMult;
           effectiveStagger *= 0.45;
+          isSpineHit = areSpinesUp(this.bossState);
         } else if (isWeakArcHit || this.bossState.shellCrackedTicks > 0) {
           const activeSpec = this.getActiveBossSpec();
           const activeMv = this.bossState.activeMoveId
@@ -1117,6 +1124,7 @@ export class ArenaSimulation {
             dmg *= crackedMult ?? this.bossState.weakPointDamageMult;
             effectiveStagger *= 1.5;
             isWeakPointHit = true;
+            isRearHit = isWeakArcHit;
             this.bossState.rearWeakpointDamageAccum =
               (this.bossState.rearWeakpointDamageAccum ?? 0) + dmg;
             this.emitCue(
@@ -1241,6 +1249,8 @@ export class ArenaSimulation {
     if (target.isBoss) applied = Math.min(applied, getDamageRoom(this, target));
     target.hp = Math.max(0, target.hp - applied);
     target.hitFlashTicks = 8;
+    if (isRearHit) noteRearDamage(this, target, applied);
+    if (isSpineHit) prickAttacker(this, target, attacker, sourceOrganId);
     this.wasLastHitWeakPoint = isWeakPointHit;
     if (attacker?.isPlayer) feedBlisters(this, target, applied);
     if (attacker?.isPlayer && target.isBoss) strikeRing(this, target, attacker, applied);

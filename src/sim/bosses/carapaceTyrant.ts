@@ -45,17 +45,17 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
   idlePauseTicks: 54,
   phase2HpFrac: 0.55,
   signatureMoveInterval: 3,
-  targetDurationSec: { NORMAL: 75, HARD: 135, NIGHTMARE: 135 },
+  targetDurationSec: { NORMAL: 75, HARD: 90, NIGHTMARE: 110 },
   difficultyHpMultOverride: {
     NORMAL: 1.1,
-    HARD: 2.3637,
-    NIGHTMARE: 3.1818,
+    HARD: 1.95,
+    NIGHTMARE: 3.15,
   },
-  // Its short Normal fight would otherwise be won too easily by parrying from one spot
-  difficultyDamageMult: { NORMAL: 1.3 },
+  // Its short fights would otherwise be won too easily by parrying from one spot
+  difficultyDamageMult: { NORMAL: 1.3, HARD: 1.2 },
   coopHpMultByDifficulty: {
     NORMAL: 1.9,
-    HARD: 2.3,
+    HARD: 2.05,
     NIGHTMARE: 2.25,
   },
   breakables: [
@@ -401,9 +401,9 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       moveChanges: {
         carapace_burrow_charge: { trail: { kind: "URCHIN", ticks: 480, armTicks: 30, width: 64 } },
       },
-      // Molt: the rear grows spines, so the answer becomes baiting it into rocks
+      // Molt: hurt its rear enough and spines cover it for a while. Until they go, bait it into rocks
       phase2: {
-        isRearArmored: true,
+        spines: { atDamageFrac: 0.06, warnTicks: 48, ticks: 420, damageFrac: 0.08 },
         skitter: {
           speed: 250,
           turnRateRad: 2.0,
@@ -536,15 +536,15 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       hpMult: { NORMAL: 0.92, HARD: 1, NIGHTMARE: 1 },
       starts: { onToppleBelowHpFrac: 0.6, atHpFrac: 0.45 },
       form: {
-        ticks: 720,
+        ticks: 1200,
         startLabel: "IT CASTS OFF ITS SHELL!",
         endLabel: "SHELL BACK ON",
         endMoveId: "carapace_homecoming",
         changes: {
           guard: null,
           bareFrontMult: 0.8,
-          stringShare: 0.3,       // Strings can all be parried, so more of them pay whoever stands still
-          isRearArmored: false,
+          stringShare: 0.15,      // Strings can all be parried, so more of them pay whoever stands still
+          spines: undefined,
           moveSpeed: 210,
           idlePauseTicks: 34,
           skitter: { speed: 380, turnRateRad: 3.4, phase2Mult: 1, circle: { speed: 280, withinPx: 330 } },
@@ -558,7 +558,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
             "carapace_shell_fortress",
           ],
           // It darts at whoever stands still, and a parry does not stop that
-          moveChanges: { carapace_burrow_charge: { rangeBand: "ANY", cooldownTicks: 160 } },
+          moveChanges: { carapace_burrow_charge: { rangeBand: "ANY", cooldownTicks: 120, weight: 14 } },
           strings: [
             {
               id: "snip_snip_sweep",
@@ -601,7 +601,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
           recoveryTicks: 60,
           shape: "TARGET_ZONE",
           radius: 165,
-          damageFrac: 0.24,
+          damageFrac: 0.34,
           knockbackSpeed: 380,
           staggerOnPerfectParry: 0,
           noPivot: true,

@@ -33,6 +33,9 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-23 | Den | "too sprawling". Difficulties stacked under each other, "so that hard crab feels like going deeper into their den" |
 | 2026-12-23 | Way to the boss | No healing area before bosses, "except maybe on initial tutorial run". Entering the den "shouldnt heal to full" either |
 | 2026-12-24 | First visit | "instructions to break bosses dead body", and after upgrading say that `Tab` opens the view again |
+| 2026-12-24 | Fight length above Normal | "Hard target lenght is closer to 90 seconds, and nightmare is 110 ish" |
+| 2026-12-24 | Crab's spines on Hard | They look "like somrthing that should also dmg the player if they hit it. I think thats not a bad idea, but then maybe the state should be temporary (triggered when a dmg threshhold is donr through weak point)" |
+| 2026-12-24 | Testing | "a test mode where each boss/each difficulty can be fought with what we consider the expected lvl of gear" |
 
 ## Decided while you were away
 
@@ -56,6 +59,9 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 | 2026-12-23 | Spike, Form III | The next chained thrust takes 1s | 0.5s | Nightmare fights fell to 53s, and the bosses should not get tougher for it |
 | 2026-12-23 | Blister, Form II | Two sacs worth 62% each | Two whole ones | Twice the bombs is twice the damage |
 | 2026-12-23 | Jet, Forms II and III | Bends only while you hold the dash. Two dashes join, never three | Always bending | A dash away from the boss must stay a dash away |
+| 2026-12-24 | Crab's spines | Out after 6% of its health through the rear, for 7s. A strike by hand costs 8% health; shots, hooks and blasts are free | Hurting everyone who hits them | You touch them only with your body, and Lancer keeps a second answer |
+| 2026-12-24 | Shorter Hard and Nightmare | Less health on most, but Bastion's parries pay more on the Hard Siphon and above Normal on the Cantor | Only less health | Bastion took up to twice as long as Lancer there |
+| 2026-12-24 | Cast Off | Lasts 20s instead of 12, with more charges | Harder hits everywhere | With a soft rear again, standing still won a third of the Nightmare fights |
 | 2026-12-23 | The other eleven organs | Old Rank 2 became Form II, Rank 3 Form III. Grown is mostly 15% more damage, or a little more reach or guard | New effects | They get their own when they get outlines |
 | 2026-12-23 | Apex traits | Hunger went to the Maw, Hush to the Cloak, Coil to the Grapple, all at Form III. Breaker and Pressurized are gone | Keeping them for every organ of a boss | They fit those three organs |
 | 2026-12-23 | Old saves | The form pays for building and levels. Grown counts as paid by Rank 2, the rare of Form III by Rank 3. The rest comes back | Paying back everything and keeping the form | Nothing is lost and nothing is paid twice |

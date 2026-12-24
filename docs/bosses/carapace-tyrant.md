@@ -137,11 +137,11 @@ Damage is a share of the class's health before Essence, so Vitality always buys 
 | Terrain | Burrow Charge leaves an urchin trench for about 8s | Rim urchin beds creep inward in phase 2. This is the soft enrage |
 | Combos | The strings, plus a signalled pair: Burrow then an emerging Claw Sweep | As on Hard, with shorter wind-ups and markers |
 | Adds | Scuttlers burrow in about every 45s | Adds arrive with the Shell Fortress check |
-| Phase 2 | Molt: rear spines grow, so the rear is no longer safe. The weak point moves to the underside, reachable only through a stagger break or a rock crash | Molt, plus faster guard cycling |
+| Phase 2 | Molt: hurt its rear enough and spines cover it for 7s. Meanwhile the way in is a topple or a rock crash | Molt, plus faster guard cycling |
 | Named check | — | Shell Fortress |
 | Co-op | A grabbed player is freed by the partner hitting the Crusher | One player baits Burrow into a rock while the other punishes the underside |
 
-Why: Hard punishes hitting the guard without thinking, and Molt changes the answer from "flank" to "bait it into rocks". Nightmare adds the gear check.
+Why: Hard punishes hitting the guard without thinking, and Molt makes a flanker switch for a while from "flank" to "bait it into rocks". Nightmare adds the gear check.
 
 How each piece works. All of it is data: the `tiers` patches in `carapaceTyrant.ts`.
 
@@ -149,7 +149,12 @@ How each piece works. All of it is data: the `tiers` patches in `carapaceTyrant.
 - **Half-open front (Nightmare).** With one claw broken the other keeps guarding, but frontal hits deal several times more than against two claws. With both broken the front is open.
 - **Urchin trench.** The trail Burrow Charge leaves arms half a second after the charge, so it never punishes the dodge itself. It uses the rim urchins' damage and knocks you out to the nearer side.
 - **Combos.** The next move of a combo is announced during the recovery before it, and every step keeps its full tell.
-- **Molt.** The rear takes shell damage and Tail Slam comes after a shorter dwell. A crash exposes the underside for its whole recovery, from every side. Burrow Charge comes more often, so the bait is always on offer: stand with a rock, or the rim, behind you.
+- **Molt** (`spines`, `src/sim/bossSpines.ts`). In phase 2 the rear stays soft until hits there add up to 6% of the crab's health. Then spines push through for 0.8s, with a callout; the rear is still soft and harmless. Then they stand for 7s, and the count starts again.
+  - **While they stand,** the rear takes shell damage, and a weapon strike or a lunge into it costs the hunter 8% of class health and throws them back, at most once every 0.75s. Shots, the Grapple's hook and blasts are safe, and so is anyone who cannot be hurt at that moment.
+  - **A crash or a topple puts them away at once** and exposes the underside. So does Shell Fortress, whose vent is at the rear. Without its shell (Cast Off) it grows none.
+  - They have the purple of everything that hurts to touch.
+  - Burrow Charge comes more often in phase 2, so the bait is always on offer: stand with a rock, or the rim, behind you. Tail Slam comes after a shorter dwell.
+  - Mostly a Lancer problem: bots bring them out about twice a fight and run into them once. Bastion, in front, almost never does.
 - **Back to open water.** From Hard phase 2 the crab drifts back toward the middle between attacks. Without it every charge ended at the rim and the rest of the fight was spent among the urchins.
 - **Creeping rim.** The urchin beds deepen and widen through phase 2. Baiting into the rim gets riskier as the fight drags on, which pushes the player toward the rocks.
 
@@ -179,14 +184,16 @@ Realistic bot, solo, wins and average boss phase on tuning / holdout seeds:
 | | Lancer | Bastion | Duo (Lancer / Bastion host) |
 |---|---|---|---|
 | Normal, starting gear | 10 / 10, 67s / 71s | 9 / 10, 79s / 81s | 10, 82s / 84s |
-| Hard, Expected gear | 10 / 10, 161s / 164s | 10 / 10, 113s / 115s | 10, 166s / 136s |
-| Nightmare, Expected gear | 10 / 10, 148s / 141s | 10 / 10, 136s / 132s | 10 / 9, 154s / 142s |
+| Hard, Expected gear | 20 / 10, 87s / 86s | 20 / 10, 93s / 87s | 10, 100s / 107s |
+| Nightmare, Expected gear | 20 / 10, 99s / 99s | 18 / 6, 119s / 112s | 10, 129s / 135s |
 
-- **Other gear.** Entry gear wins 10 of 10 with both classes on Hard. On Nightmare, over 45 seeds, it wins 27 (Lancer) and 31 (Bastion). Overgeared fights last 80–86s.
+Hard and Nightmare: 20 tuning fights and 10 holdout ones. Bastion's 6 of 10 on Nightmare is a bad draw: over 80 fresh fights it wins 90%.
+
+- **Other gear.** Entry gear wins 10 of 10 with both classes on Hard. On Nightmare it wins about half, in about 180 and 200s. Overgeared fights last 63–71s on Hard and 75–115s on Nightmare.
 - **Shell Fortress.** All six gated loadouts win Nightmare 9 or 10 of 10.
 - **Standing still.** The crab is motionless for 70–79% of the fight, mostly wind-ups and recoveries. The aim was 60%.
 - **Parked Bastion.** Perfect parries from one spot win at most 8 of 40 on Hard and Nightmare. On Normal they win 14 of 40, and up to 18 with a modifier. That is allowed there: the damage it took to stop them (×1.5) was too hard on new players. Now ×1.3, so Hammer Drop costs 55%.
-- **Class gap.** On Hard, Lancer takes 1.4 to 1.5 times as long as Bastion, near the edge of the limit.
+- **Class gap.** None on Hard. On Nightmare Bastion takes 1.2 times as long as Lancer.
 
 ## 11. Modifiers
 
@@ -196,7 +203,7 @@ The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). The first kill
 |---|---|---|---|---|
 | In short | Drops its guard and hardly pauses | Carries a rock as a shield, then throws it | Hunts from under the sand while elites attack | Leaves its shell and fights soft and fast |
 | Starts | Every time it gets up from a topple, or after 40s without one | After 12s, then 30s after the last one | Once, at 50% health | Once: at the first topple below 60% health, or by itself at 45% |
-| Lasts | 14s | 12s, or until the rock breaks | 15s, or until it crashes or both elites are dead | 12s, or for good if its shell breaks |
+| Lasts | 14s | 12s, or until the rock breaks | 15s, or until it crashes or both elites are dead | 20s, or for good if its shell breaks |
 | Health, Normal / Hard / Nightmare | ×1.04 | ×1 | ×0.85 / 0.94 / 0.78 | ×0.92 / 1 / 1 |
 | Lancer | Hit it from any side | Go around: the rock only covers the front | Kill the elites; bait it into a rock or the rim | Chase it, or break the shell |
 | Bastion | More attacks to parry, and no guard to open | Break the rock: the guard falls with it | Parry the elites; bait it into a rock or the rim | Hold the shell and parry it when it comes |
@@ -204,23 +211,24 @@ The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). The first kill
 - **Rage.** The front takes 80% damage. Wind-ups stay as they are, so what you learned still works; the pauses get shorter. Half its attacks are strings, the rest single moves you mostly have to leave.
 - **Boulder.** The rock is a part with its own health bar. Breaking it opens the guard and adds stagger. If it still has it after 12s, it throws the rock where you stand. Breaking the rock while it winds up topples the crab.
 - **Submerged.** Its body takes 65% damage and has no parts to hit. It only charges. Two elite Scuttlers come up, each Plated, Splitting or Relentless, with 60% of a normal Scuttler's health. A crash into a rock or the rim stuns it and ends the dive; so does killing both elites. Its stagger bar neither fills nor drains. Elites called by a boss pay nothing.
-  - It starts by health and not by the clock, so that it comes halfway through on every tier: after about 35s on Normal, 60s on Hard and 55s on Nightmare. One dive per fight.
+  - It starts by health and not by the clock, so that it comes halfway through on every tier: after about 35 to 40s. One dive per fight.
 - **Cast Off.** It slips out and leaves the shell lying there. Out of it: the front takes 80% damage and the rear stays soft, no guard, no Hammer Drop, no Tail Slam, quick claws and frequent Burrow Charges, which cannot be parried. Then it dives and comes up under its shell, which hits everyone near it and cannot be parried.
   - **Hit the crab,** and it gets its shell and guard back in the end.
   - **Break the shell** (12% of the boss's health), and it stays soft and fast until it dies. Breaking it while the crab is on its way back also topples it.
   - On Nightmare a crab without a shell cannot use Shell Fortress.
 
-Fight length in seconds, realistic bots, Normal / Hard / Nightmare. Average of tuning and holdout seeds. Without a modifier: Lancer 69 / 162 / 144, Bastion 77 / 114 / 134.
+Fight length in seconds, realistic bots, Normal / Hard / Nightmare, tuning seeds. Without a modifier: Lancer 69 / 87 / 99, Bastion 77 / 93 / 119.
 
 | | Lancer | Bastion |
 |---|---|---|
-| Rage | 72 / 164 / 138 | 74 / 122 / 140 |
-| Boulder | 75 / 167 / 144 | 80 / 116 / 144 |
-| Submerged (Nightmare eased since: about 90 and 125) | 77 / 166 / 140 | 76 / 116 / 134 |
-| Cast Off, breaking the shell | 76 / 165 / 120 | 81 / 127 / 142 |
-| Cast Off, ignoring the shell | 67 / 160 / 142 | 72 / 118 / 142 |
+| Rage | 76 / 93 / 104 | 88 / 99 / 127 |
+| Boulder | 77 / 87 / 99 | 80 / 95 / 121 |
+| Submerged | 86 / 98 / 97 | 81 / 103 / 106 |
+| Cast Off, breaking the shell | 86 / 108 / 100 | 96 / 118 / 118 |
+| Cast Off, ignoring the shell | 74 / 94 / 104 | 83 / 101 / 114 |
 
-Watch in playtests: breaking the shell is still faster for Lancer on Nightmare (120s against 142s), because the crab then cannot use Shell Fortress.
+- **Hardest for Bastion:** Submerged on Nightmare, 81% wins over 112 fresh fights against 90% without a modifier.
+- **Cast Off** without its shell cannot use Shell Fortress on Nightmare, so it is where standing still pays most: 8 of 40, right at the limit.
 
 ## 12. Risks and tuning history
 

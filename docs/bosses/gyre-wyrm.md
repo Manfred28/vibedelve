@@ -175,10 +175,10 @@ Bots at Expected gear, 10 fights per cell on tuning and 10 on holdout seeds:
 | Tier | Lancer | Bastion | Wins of 10 |
 |---|---|---|---|
 | Normal | 75 / 63s | 47 / 67s | 9 to 10 |
-| Hard | 119 / 137s | 160 / 154s | 9 to 10 |
-| Nightmare | 121 / 129s | 149 / 168s | 9 to 10 |
+| Hard | 80 / 81s | 89 / 94s | 10 |
+| Nightmare | 94 / 105s | 132 / 141s | 10 |
 
-Bots that react like a person tie about 2 knots a minute and do 70 to 80% of their damage in openings. They break the joint of Ouroboros in 13 of 16 tries. A Bastion that parries from one spot wins 10 of 40 on Normal and none above.
+Bots that react like a person tie about 2 knots a minute and do 70 to 80% of their damage in openings. They break the joint of Ouroboros in 13 of 16 tries. A Bastion that parries from one spot wins 10 of 40 on Normal, 1 on Hard and none on Nightmare.
 
 **Weak points, worst first:**
 

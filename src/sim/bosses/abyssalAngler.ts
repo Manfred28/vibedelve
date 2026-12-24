@@ -93,7 +93,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   color: "#6366f1",
   mapId: "ANGLER_RIFT",
   maxHp: 2350,
-  difficultyHpMultOverride: { HARD: 2.4, NIGHTMARE: 3.45 },
+  difficultyHpMultOverride: { HARD: 2.4, NIGHTMARE: 3.75 },
   // Its short Normal fight could otherwise be won by parrying from one spot
   difficultyDamageMult: { NORMAL: 1.25 },
   coreRadius: 68,
@@ -114,7 +114,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   phase2Opening: { stringId: DARK_STRING.id, label: "LIGHTS OUT" },
   finale: { atHpFrac: 0.3, stringId: LAST_HUNT_STRING.id, label: "IT IS STARVING", holdsPerAttackFrac: 0.07 },
   isDarkInPhase2: true,
-  targetDurationSec: { NORMAL: 75, HARD: 135, NIGHTMARE: 135 },
+  targetDurationSec: { NORMAL: 75, HARD: 90, NIGHTMARE: 110 },
   coopHpMultByDifficulty: {
     NORMAL: 2.4,
     HARD: 1.85,

@@ -11,13 +11,18 @@ export function getWeakPointAngle(bs: BossRuntimeState, bossAngle: number): numb
 /** Whether the boss lies stunned after running into something, open from every side. */
 export function isCrashedOpen(bs: BossRuntimeState): boolean {
   const spec = getCurrentBossSpec(bs);
-  return Boolean(bs.burrowCrashRecovery) && Boolean(spec.isRearArmored || spec.shutter || spec.rope);
+  return Boolean(bs.burrowCrashRecovery) && Boolean(spec.spines || spec.shutter || spec.rope);
+}
+
+/** Whether spines cover its rear and hurt whoever strikes them by hand. */
+export function areSpinesUp(bs: Pick<BossRuntimeState, "spineTicks">): boolean {
+  return bs.spineTicks > 0;
 }
 
 /** Whether hits on the weak point count as such right now. */
 export function isWeakPointOpen(bs: BossRuntimeState): boolean {
   const spec = getCurrentBossSpec(bs);
-  if (spec.isRearArmored) return false;
+  if (areSpinesUp(bs)) return isCrashedOpen(bs) || bs.stage === "STAGGERED";
   if (spec.rope) return isCrashedOpen(bs) || bs.stage === "STAGGERED";
   if (spec.hearing) return bs.stage === "STAGGERED" || areEarsOpen(bs);
   if (!spec.shutter) return true;

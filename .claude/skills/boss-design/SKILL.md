@@ -24,7 +24,7 @@ In this order. A later point does not make up for an earlier one. A second phase
 5. **A reason to move.** The boss moves, or its attacks move you. Standing in front and parrying must lose.
 6. **A payoff.** Every answered phrase gives a moment to hit back, larger after a harder answer.
 7. **No more than it needs.** A few involved moves beat many small ones. Combine before adding. Some bosses are just simple.
-8. **The right length.** About 60s on Normal (75s on a first meeting) and 120–150s on Hard and Nightmare are the working values and may still change. Nightmare asks more than Hard in the same time.
+8. **The right length.** About 60s on Normal (75s on a first meeting) about 90s on Hard and about 110s on Nightmare. The values may still change.
 9. **An arena chosen on purpose.** From a plain backdrop to the heart of the fight. Taking part is optional, deciding is not.
 10. **Light gear needs.** Skill decides. Nightmare wants some crafting, but no farming wall.
 

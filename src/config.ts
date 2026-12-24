@@ -93,6 +93,8 @@ export interface OrganSpec {
   slot: SlotType;
   /** Weapons belong to one class. Everything else fits any body with the slot. */
   body?: CoreBodyPlanId;
+  /** Its hits are shots or a hook, so nothing on the target can hurt whoever uses it. */
+  strikesFromAfar?: boolean;
   /** Weapons only: also strikes while the guard is up. */
   worksBehindGuard?: boolean;
   /** Weapons only: the guard cannot be raised during its swing, or while it is attached to an enemy. */
@@ -936,6 +938,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     sourceBoss: "SIEGE_SIPHON",
     recipeParts: ["MORTAR_BLADDER"],
     slot: "WEAPON",
+    strikesFromAfar: true,
     body: "LANCER",
     role: "Mid-Range Part-Breaker",
     keybindHint: "LMB, aims at cursor",
@@ -1056,6 +1059,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     sourceBoss: "GYRE_WYRM",
     recipeParts: ["CREST_SPINE", "RATTLE_PLATE"],
     slot: "MOBILITY",
+    strikesFromAfar: true,
     role: "Gap-Closer & Rescue",
     keybindHint: "Q / E, aims at cursor",
     description:

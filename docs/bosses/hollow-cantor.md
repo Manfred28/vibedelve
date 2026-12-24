@@ -57,7 +57,7 @@ The fans at the back of its head cover its ear pits. They have three looks and t
 - **Listening:** it stops attacking and drifts slowly toward the nearest whole bell it is not at yet. The first sound starts to close the fans, and everything you land in the next 1.8s counts (Hard 0.8s, Nightmare 0.67s).
 - **After 3s of hearing nothing** it searches with a Sounding (section 7). Waiting is never safe for long.
 - **Deaf:** 4s after striking a bell, and after a perfect parry that ends a string or a single attack. A good parry gives 2.6s. No noise moves the mark meanwhile. Afterwards it knows where the nearest hunter is. It cannot be deafened again until 8s after the last time began, whatever the cause: parries and bells share that limit.
-- The front always takes 0.1×, and a riposte to the front pays 0.6 of a normal one. Parry, then walk behind it.
+- The front always takes 0.1×, and a riposte to the front pays 0.6 of a normal one on Normal, 1.1 on Hard and 1.2 on Nightmare. Parry, then walk behind it.
 
 ## 6. Anatomy, locomotion and arena
 
@@ -153,12 +153,12 @@ Expected gear, realistic bots, 10 to 40 fights per cell. All of these are gated.
 | Tier | Lancer, tuning / holdout | Bastion, tuning / holdout | Duo, Lancer / Bastion | Fewest wins |
 |---|---|---|---|---|
 | Normal (40–100s) | 41s / 43s | 84s / 97s | 48s / 86s | 40 of 40 |
-| Hard (70–180s) | 90s / 88s | 145s / 151s | 88s / 129s | 20 of 20 |
-| Nightmare (70–180s) | 97s / 84s | 158s / 159s | 88s / 147s | 20 of 20 |
+| Hard (65–130s) | 79s / 84s | 107s / 104s | 73s / 96s | 20 of 20 |
+| Nightmare (70–155s) | 97s / 78s | 138s / 139s | 82s / 117s | 20 of 20 |
 
 **Silence has to pay.** On Normal a Lancer bot that ignores hearing needs about 65s, against 45s for the quiet one (80 fresh fights each). `hearingChecks.ts` holds the boss to that on other seeds. The gap is smallest on Nightmare.
 
-**Parked Bastion with perfect parries** (report only): wins 16 of 40 on Normal, 0 on Hard, 1 on Nightmare.
+**Parked Bastion with perfect parries** (report only): wins 16 of 40 on Normal, 7 on Hard, 4 on Nightmare.
 
 ## 13. Weak points
 

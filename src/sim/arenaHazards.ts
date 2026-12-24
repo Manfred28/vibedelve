@@ -101,10 +101,20 @@ export function leaveTrench(sim: ArenaSimulation, boss: CreatureEntity, move: Bo
   });
 }
 
-function hurt(sim: ArenaSimulation, c: CreatureEntity, srcX: number, srcY: number, nx: number, ny: number, label: string): void {
+/** One touch of something sharp or hot: damage as a share of class health, and a push away. */
+export function hurtByHazard(
+  sim: ArenaSimulation,
+  c: CreatureEntity,
+  srcX: number,
+  srcY: number,
+  nx: number,
+  ny: number,
+  label: string,
+  damageFrac: number = SIM_CONFIG.rimHazardDamageFrac
+): void {
   sim.hazardCooldownByPlayerId.set(c.id, SIM_CONFIG.rimHazardCooldownTicks);
   const damage =
-    SIM_CONFIG.rimHazardDamageFrac * getBaseMaxHp(c) * SIM_CONFIG.difficultyScaling[sim.difficulty].damageMult;
+    damageFrac * getBaseMaxHp(c) * SIM_CONFIG.difficultyScaling[sim.difficulty].damageMult;
   sim.applyDamage(c, damage, { kind: "CORE", organIndex: null, organId: null }, srcX, srcY);
   const push = c.totalMass * SIM_CONFIG.rimHazardReboundSpeed;
   applyImpulseAtWorldPoint(c, nx * push, ny * push, c.x, c.y);
@@ -147,14 +157,14 @@ export function stepArenaHazards(sim: ArenaSimulation): void {
         Math.abs(wrapAngleRad(ang - hz.angleRad)) <= hz.arcRad * 0.5
     );
     if (bed) {
-      hurt(sim, c, Math.cos(ang) * sim.arenaRadius, Math.sin(ang) * sim.arenaRadius, -c.x / r, -c.y / r, "URCHIN BED!");
+      hurtByHazard(sim, c, Math.cos(ang) * sim.arenaRadius, Math.sin(ang) * sim.arenaRadius, -c.x / r, -c.y / r, "URCHIN BED!");
       continue;
     }
 
     const hazard = armed.find((h) => isOnSeabedHazard(h, c.x, c.y, c.coreRadius * 0.4));
     if (hazard) {
       const exit = getHazardExit(hazard, c.x, c.y);
-      hurt(sim, c, c.x - exit.x * 30, c.y - exit.y * 30, exit.x, exit.y, HAZARD_LABELS[hazard.kind]);
+      hurtByHazard(sim, c, c.x - exit.x * 30, c.y - exit.y * 30, exit.x, exit.y, HAZARD_LABELS[hazard.kind]);
     }
   }
 }

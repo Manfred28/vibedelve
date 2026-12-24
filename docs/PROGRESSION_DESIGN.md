@@ -75,7 +75,7 @@ Every boss counts. *Today the whole ladder is one fixed line, `LINEAR_HUNT_STEPS
 
 **Skill is the slow way, farming the fast one.** A skilled player may get through with little gear, but the fight then takes about 1.5 to 2 times as long. That should make most of them want to farm a little more.
 
-**Harder is not longer.** With expected gear a fight lasts **60–80s on Normal and somewhat longer above it, 70–100s to start with**: long enough for the boss to show what it has, short enough not to tire. Mistakes pile up over a long fight, so length itself is a hidden difficulty. Today Hard and Nightmare last about 130s for the realistic bot and 160s for an Average player. The exact length can be tuned later. A grown boss therefore gains little health, and becomes harder through what it does and how hard it hits.
+**Harder is not longer.** With expected gear a fight lasts **60–80s on Normal, about 90s on Hard and about 110s on Nightmare**: long enough for the boss to show what it has, short enough not to tire. Mistakes pile up over a long fight, so length itself is a hidden difficulty. The realistic bot now takes that long; an Average player was not measured again. A grown boss therefore gains little health, and becomes harder through what it does and how hard it hits.
 
 ## 4. Stats
 
@@ -148,7 +148,7 @@ Each of these needs a feature card and a score in [`UI_DESIGN.md`](UI_DESIGN.md)
 1. **Player profiles and the scoring script,** and today's game scored with them. *Done.*
 2. **Split the save per hunter** and reset old saves. *Done.*
 3. **Stats,** until both classes reach their target. *Built; the measured lines pass, the judged ones are open. `sim:balance` passes.*
-4. **Ladder and feeding,** until the ladder reaches its target. `gearProfiles.ts` learns to feed and buy levels, and Hard and Nightmare are retuned to 70–100s. That is a rebalance of every boss: with clearly less health they need denser or harder attacks, or a parked Bastion wins. Abilities on 15–25s cooldowns will be used 3–6 times a fight instead of 5–9, so `ABILITY_DESIGN.md` needs another look too.
+4. **Ladder and feeding,** until the ladder reaches its target. `gearProfiles.ts` learns to feed and buy levels. Hard and Nightmare were already shortened to about 90 and 110s (`TUNING_LOG.md`); feeding has to keep them there. Abilities on 15–25s cooldowns will be used 3–6 times a fight instead of 5–9, so `ABILITY_DESIGN.md` needs another look too.
 5. **Growth of the bosses,** one at a time, each with its own review.
 
 The UI for each step is part of that step, starting with its feature card.

@@ -52,12 +52,12 @@ interface Cell {
   gate?: Gate;
 }
 
-/**
- * How long the boss phase may take. The aim is about 60s on Normal (75s on the first boss, in starter gear)
- * and 70-100s above it, averaged over both classes at the gear expected for the tier. Hard and Nightmare are
- * still longer until their retune, so their upper limit is too. Upgrades may shorten a fight down to the aim.
- */
-const BOSS_SEC = { NORMAL: [40, 100], HARD: [70, 180], NIGHTMARE: [70, 180] } as const satisfies Record<BossDifficulty, readonly [number, number]>;
+/** What the boss phase should take at expected gear, averaged over both classes, and how far it may be off. */
+const TARGET_SEC: Partial<Record<BossDifficulty, number>> = { HARD: 90, NIGHTMARE: 110 };
+const MAX_TARGET_MISS = 0.15;
+
+/** What one class may take. Normal aims at about 60s, 75s on the first boss in starter gear. */
+const BOSS_SEC = { NORMAL: [40, 100], HARD: [65, 130], NIGHTMARE: [70, 155] } as const satisfies Record<BossDifficulty, readonly [number, number]>;
 
 /** Tiers rebuilt for V2. The rest is report-only. */
 const TUNED_TIERS: ReadonlyArray<{
@@ -151,13 +151,14 @@ function buildCells(): Cell[] {
       const choices: ShellChoice[] = mod.castsShell ? ["SHELL", "BOSS"] : ["SHELL"];
       for (const shellChoice of choices) {
         const suffix = mod.castsShell ? ` for the ${shellChoice.toLowerCase()}` : "";
-        for (const [set, seeds] of [["tuning", TUNING_SEEDS], ["holdout", HOLDOUT_SEEDS]] as const) {
+        // The later losses with a modifier vary a lot between ten seeds
+        for (const [set, seeds] of [["tuning", TWENTY_SEEDS], ["holdout", HOLDOUT_SEEDS]] as const) {
           for (const body of CLASSES) {
             cells.push({
               label: `${difficulty} +${mod.id}${suffix} ${body} (${set})`,
               params: { ...base, body, modifierId: mod.id, shellChoice },
               seeds,
-              gate: { minWins: set === "holdout" ? 6 : 7, bossSec: BOSS_SEC[difficulty], maxStillShare },
+              gate: { minWins: set === "holdout" ? 6 : seeds.length * 0.7, bossSec: BOSS_SEC[difficulty], maxStillShare },
             });
           }
         }
@@ -323,6 +324,18 @@ async function main(): Promise<void> {
       `| ${cell.label.padEnd(58)} | ${`${wins.length}/${cell.seeds.length}`.padStart(5)} | ${bossSec.toFixed(0).padStart(8)} | ${avg((r) => r.phase2Sec).toFixed(0).padStart(6)} | ${avg((r) => r.damageTaken).toFixed(0).padStart(3)} | ${avg((r) => r.staggers).toFixed(1).padStart(5)} | ${avg((r) => r.breaks).toFixed(1).padStart(6)} | ${avg((r) => r.guardOpens).toFixed(1).padStart(5)} | ${`${avg((r) => r.perfectParries).toFixed(1)}/${avg((r) => r.goodParries).toFixed(1)}`.padStart(9)} | ${`${(still * 100).toFixed(0)}%`.padStart(5)} | ${`${(hpLeft * 100).toFixed(0)}%`.padStart(7)} | ${`${top.id.slice(top.id.indexOf("_") + 1)} ${(top.share * 100).toFixed(0)}%`.padEnd(27)} | ${status.padEnd(4)} |`
     );
   });
+
+  for (const { bossId, difficulty } of TUNED_TIERS) {
+    const target = TARGET_SEC[difficulty];
+    const secs = CLASSES.map((body) => {
+      const i = cells.findIndex((c) => c.label === `${bossId} ${difficulty} ${body} realistic (tuning)`);
+      return i < 0 ? NaN : mean(results[i].filter((r) => r.victory).map((r) => r.bossSec));
+    });
+    const length = mean(secs);
+    if (!target || Number.isNaN(length)) continue;
+    console.log(`${`${bossId} ${difficulty}`.padEnd(26)} ${length.toFixed(0)}s over both classes, target ${target}s`);
+    if (Math.abs(length / target - 1) > MAX_TARGET_MISS) violations.push(`${bossId} ${difficulty}: ${length.toFixed(0)}s over both classes, target ${target}s`);
+  }
 
   const withForms = cells.map((cell, i) => ({ cell, wins: results[i].filter((r) => r.victory) })).filter(({ cell, wins }) => cell.params.modifierId && wins.length > 0);
   if (withForms.length > 0) console.log("\n=== Modifiers: seconds into the fight at which the form started, per win ===");

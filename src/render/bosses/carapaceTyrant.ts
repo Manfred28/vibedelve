@@ -1,3 +1,5 @@
+import { areSpinesUp } from "../../sim/bossWeakPoint.ts";
+import { HAZARD_EDGE_COLOR } from "../../sim/telegraphStyle.ts";
 import { getCurrentBossSpec } from "../../sim/bosses/tiers.ts";
 import type { BossBreakableState, BossRuntimeState, CreatureEntity } from "../../sim/types.ts";
 
@@ -87,20 +89,28 @@ interface PincerPose {
 }
 
 function isCrabMolted(bs: BossRuntimeState | null): boolean {
-  return bs !== null && getCurrentBossSpec(bs).isRearArmored === true;
+  return bs !== null && getCurrentBossSpec(bs).spines !== undefined;
 }
 
-/** Spines that replace the soft rear after the molt. */
-function drawRearSpines(ctx: CanvasRenderingContext2D, r: number, weakHalf: number, timeSec: number): void {
+/** How far the spines are out: 0 to 0.5 while they push through, 1 while they hurt. */
+function getSpineGrowth(bs: BossRuntimeState | null): number {
+  const spec = bs && getCurrentBossSpec(bs).spines;
+  if (!spec) return 0;
+  if (bs.spineWarnTicks > 0) return 0.5 * (1 - bs.spineWarnTicks / spec.warnTicks);
+  return Math.min(1, bs.spineTicks / 20);
+}
+
+/** Spines over the soft rear, in the color of everything that hurts to touch. */
+function drawRearSpines(ctx: CanvasRenderingContext2D, r: number, weakHalf: number, timeSec: number, growth: number): void {
   ctx.save();
   ctx.lineWidth = 2.4;
   ctx.strokeStyle = "#1c1917";
   for (let k = 0; k < 9; k++) {
     const a = Math.PI - weakHalf + (k / 8) * weakHalf * 2;
-    const len = r * (0.34 + (k % 2) * 0.16) + Math.sin(timeSec * 3 + k) * 2;
+    const len = (r * (0.4 + (k % 2) * 0.18) + Math.sin(timeSec * 3 + k) * 2) * growth;
     ctx.save();
     ctx.rotate(a);
-    ctx.fillStyle = k % 2 ? "#fecdd3" : "#be123c";
+    ctx.fillStyle = k % 2 ? "#fbe4f0" : HAZARD_EDGE_COLOR;
     ctx.beginPath();
     ctx.moveTo(r * 0.82, -8);
     ctx.lineTo(r + len, 0);
@@ -110,11 +120,13 @@ function drawRearSpines(ctx: CanvasRenderingContext2D, r: number, weakHalf: numb
     ctx.stroke();
     ctx.restore();
   }
-  ctx.strokeStyle = "#881337";
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  ctx.arc(0, 0, r - 4, Math.PI - weakHalf, Math.PI + weakHalf);
-  ctx.stroke();
+  if (growth > 0.5) {
+    ctx.strokeStyle = "#5b2145";
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(0, 0, r - 4, Math.PI - weakHalf, Math.PI + weakHalf);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -751,9 +763,8 @@ export function drawCarapaceTyrantBoss(
     const weakHalf = (bossState?.rearWeakArcRad ?? 2.0) * 0.5;
     const pulse = 0.72 + Math.sin(timeSec * 5.6) * 0.28;
     const rearClamped = isShellSnap && (isTell || isActive);
-    if (isMolted) {
-      drawRearSpines(ctx, r, weakHalf, timeSec);
-    } else {
+    const spineGrowth = getSpineGrowth(bossState);
+    if (!bossState || !areSpinesUp(bossState)) {
       ctx.save();
       ctx.fillStyle = rearClamped ? "rgba(234, 88, 12, 0.52)" : "rgba(56, 189, 248, 0.34)";
       ctx.beginPath();
@@ -775,6 +786,7 @@ export function drawCarapaceTyrantBoss(
       ctx.stroke();
       ctx.restore();
     }
+    if (spineGrowth > 0) drawRearSpines(ctx, r, weakHalf, timeSec, spineGrowth);
 
     // Heavy Layered Front Shield Plates (thinner/jagged after Phase 2 shed, or glowing golden cracks when cracked!)
     const frontHalf = Math.PI - weakHalf - 0.1;

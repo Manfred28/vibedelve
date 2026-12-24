@@ -119,10 +119,10 @@ None may be mandatory.
 | | Target | Measured, realistic bots, expected gear |
 |---|---|---|
 | Length, Normal | 60s | Lancer 81s, Bastion 65s |
-| Length, Hard | 120–150s | Lancer 110s, Bastion 138s |
-| Length, Nightmare | 120–150s | Lancer 116s, Bastion 156s |
+| Length, Hard | 90s | Lancer 86s, Bastion 98s |
+| Length, Nightmare | 110s | Lancer 87s, Bastion 134s |
 | Phase 2 | Gets played | 39–40s of a Normal fight |
-| Bastion that only parries from one spot | At most 20% wins, 70% on Normal | 25 of 40 on Normal, 0 of 40 on Hard and Nightmare |
+| Bastion that only parries from one spot | At most 20% wins, 70% on Normal | 25 of 40 on Normal, 6 of 40 on Hard and 3 on Nightmare |
 | Stands still | At most 78% | 72–75% on Normal, 64–72% above |
 | Dies open, toppled or in its last Gulp | Most kills | 47 of 60 Normal fights |
 

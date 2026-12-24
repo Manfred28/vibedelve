@@ -20,7 +20,7 @@ const SEEDS = [
   9501, 9517, 9533, 9551, 9577, 9593, 9611, 9629, 9647, 9661,
   81013, 81197, 81373, 81551, 81727, 81919, 82103, 82279, 82469, 82657,
 ];
-const TARGET_SEC: Record<BossDifficulty, number> = { NORMAL: 60, HARD: 135, NIGHTMARE: 135 };
+const TARGET_SEC: Record<BossDifficulty, number> = { NORMAL: 60, HARD: 90, NIGHTMARE: 110 };
 const MAX_SEC: Record<BossDifficulty, number> = { NORMAL: 285, HARD: 390, NIGHTMARE: 420 };
 const CLASSES = ["LANCER", "BASTION"] as const;
 

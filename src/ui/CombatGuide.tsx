@@ -29,6 +29,7 @@ const GUARD = BASTION.guard!;
 const CRAB_MODIFIERS = (CARAPACE_TYRANT_SPEC.modifiers ?? []).map((m) => `${m.name}: ${m.hint}`).join(" ");
 const CRAB_GUARD = CARAPACE_TYRANT_SPEC.guard!;
 const REGROW_SEC = sec(SIM_CONFIG.bossBreakableRegrowTicks);
+const CRAB_SPINES = getBossSpec("CARAPACE_TYRANT", "HARD", 2).spines!;
 const TAIL_DWELL_SEC = sec(getMove(CARAPACE_TYRANT_SPEC, "carapace_tail_slam").minBehindTicks!, 1);
 const FORTRESS_SEC = sec(getBossSpec("CARAPACE_TYRANT", "NIGHTMARE", 2).moves.find((m) => m.fortress)!.nightmareTellTicks!);
 const ERUPTION_SEC = sec(getMove(SIEGE_SIPHON_SPEC, "siphon_caldera_eruption").tellTicks, 1);
@@ -113,7 +114,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     summary: `The small claw raises a guard between attacks. Hits on it do almost nothing, but they fill its meter, and a full meter opens the front for ${sec(CRAB_GUARD.openTicks)}s at ${CRAB_GUARD.openDamageMult}x damage. The other way is around: the rear is soft, but stay there for ${TAIL_DWELL_SEC}s and the tail comes down. It circles for your side. Unless you parry it perfectly, Claw Sweep carries it past you with its back turned.`,
     lookFor: "The pale arc across its front. It fills with the meter.",
     howToUse: `Up close it attacks in fixed strings: ${CRAB_STRINGS}. Learn them by how they start, and riposte after the last hit. The hammer is held high before it falls and costs ${pct(HAMMER_DAMAGE * getBossDamageMult("CARAPACE_TYRANT", "NORMAL"))} of your health on Normal, so wait for it. Breaking a claw takes its hits out of the strings. Burrow Charge aims at you until its lane shows: lead it onto a rock or the rim, then sidestep, and the crash stuns it.`,
-    stats: `Hard: it hits back at the guard, molts, and grabs, which no parry stops · Nightmare: break the vent in Shell Fortress within ${FORTRESS_SEC}s`,
+    stats: `Hard: it hits back at the guard, and grabs, which no parry stops. Late in the fight, enough damage to its rear makes purple spines grow there for ${sec(CRAB_SPINES.ticks)}s: striking them costs you ${pct(CRAB_SPINES.damageFrac * getBossDamageMult("CARAPACE_TYRANT", "HARD"))} of your health, shots are safe · Nightmare: break the vent in Shell Fortress within ${FORTRESS_SEC}s`,
   },
   {
     id: "modifiers",

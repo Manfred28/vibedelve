@@ -11,6 +11,8 @@ const QUICK_SNAP: BossBeatSpec = {
 };
 /** Bone in front, whatever is parried. What a parry earns here is deafness: the riposte belongs behind it. */
 const FRONT_RIPOSTE_MULT = 0.6;
+/** Bastion fights it from the front, so harder tiers pay its parries more. Else it takes far longer than Lancer. */
+const payRipostes = (riposteMult: number) => ({ cantor_snap: { riposteMult }, cantor_fan_clap: { riposteMult } });
 const TOLL: BossBeatSpec = { moveId: "cantor_toll", pauseTicks: 34 };
 
 const STRINGS: readonly BossStringSpec[] = [
@@ -54,7 +56,7 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
   color: "#e7d3a1",
   mapId: "DROWNED_BELFRY",
   maxHp: 1930,
-  difficultyHpMultOverride: { HARD: 2.2, NIGHTMARE: 2.33 },
+  difficultyHpMultOverride: { HARD: 1.95, NIGHTMARE: 2.3 },
   coreRadius: 68,
   moveSpeed: 0, // It prowls around the mark instead
   prowl: { radiusPx: 220, speed: 175, turnRateRad: 2.6, phase2Mult: 1.15, recoveryMult: 0, reverseTicks: [140, 280] },
@@ -68,7 +70,7 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
   phase2HpFrac: 0.5,
   // Whoever misreads the mark pays for it, even in a short fight
   difficultyDamageMult: { NORMAL: 1.25, HARD: 1.5, NIGHTMARE: 1.5 },
-  targetDurationSec: { NORMAL: 75, HARD: 135, NIGHTMARE: 140 },
+  targetDurationSec: { NORMAL: 75, HARD: 90, NIGHTMARE: 110 },
   coopHpMultByDifficulty: { NORMAL: 2.2, HARD: 2.1, NIGHTMARE: 2.2 },
   hearing: HEARING,
   breakables: [
@@ -246,8 +248,8 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
   tiers: {
     NORMAL: { phase2: { strings: [...STRINGS, CLAP_TOLL_BOOM] } },
     // "The floor remembers"
-    HARD: { weakPointDamageMult: 2.2, maxStagger: 420, hearing: { ...HEARING, fadeTicks: 185, closeTicks: 48 }, moveChanges: { cantor_toll: { leavesRinging: { ticks: 300 } } } },
+    HARD: { weakPointDamageMult: 2.2, maxStagger: 420, hearing: { ...HEARING, fadeTicks: 185, closeTicks: 48 }, moveChanges: { ...payRipostes(1.1), cantor_toll: { riposteMult: 1.1, leavesRinging: { ticks: 300 } } } },
     // "Requiem"
-    NIGHTMARE: { weakPointDamageMult: 1.72, maxStagger: 500, hearing: { ...HEARING, fadeTicks: 220, closeTicks: 40 }, moveChanges: { cantor_toll: { leavesRinging: { ticks: 420 } } } },
+    NIGHTMARE: { weakPointDamageMult: 1.72, maxStagger: 500, hearing: { ...HEARING, fadeTicks: 220, closeTicks: 40 }, moveChanges: { ...payRipostes(1.2), cantor_toll: { riposteMult: 1.2, leavesRinging: { ticks: 420 } } } },
   },
 };

@@ -10,11 +10,12 @@ import { wrapAngleRad } from "../sim/physics.ts";
 import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
 import { getBossSpec, getCurrentBossSpec } from "../sim/bosses/tiers.ts";
 import { areEarsOpen } from "../sim/bossHearing.ts";
-import { getWeakPointAngle, isCrashedOpen, isWeakPointOpen } from "../sim/bossWeakPoint.ts";
+import { areSpinesUp, getWeakPointAngle, isCrashedOpen, isWeakPointOpen } from "../sim/bossWeakPoint.ts";
 import { getTellTicks } from "../sim/moveTiming.ts";
 import { getHazardExit, getRimHazards, isOnSeabedHazard } from "../sim/arenaHazards.ts";
 import { computePlayerModifiers } from "../sim/progression.ts";
 import type {
+  BossRuntimeState,
   BossDifficulty,
   BossId,
   BossTelegraph,
@@ -194,11 +195,11 @@ function planBossFight(
     const side = Math.sign(wrapAngleRad(Math.atan2(p.y - boss.y, p.x - boss.x) - rearAngle)) || 1;
     return { ...body, style: "FLANK", angle: rearAngle + side * 1.4 };
   }
-  if (flanks && !spec.isRearArmored) return { ...body, style: "FLANK" };
+  if (flanks && !areSpinesUp(bs)) return { ...body, style: "FLANK" };
   // It swung past and shows its back: hit that instead of walking around to the front
   const bearing = Math.atan2(p.y - boss.y, p.x - boss.x);
   const isBehind = Math.abs(wrapAngleRad(bearing - rearAngle)) < bs.rearWeakArcRad * 0.5;
-  if (isBehind && !spec.isRearArmored && !spec.weakPointInFront && bs.stage === "RECOVERY") return { ...body, style: "RUSH" };
+  if (isBehind && !areSpinesUp(bs) && !spec.weakPointInFront && bs.stage === "RECOVERY") return { ...body, style: "RUSH" };
 
   // Its next shot throws it back: stand where that takes it into a pylon
   const move = spec.moves.find((m) => m.id === bs.activeMoveId);
@@ -212,7 +213,7 @@ function planBossFight(
     }
   }
 
-  if (spec.isRearArmored) {
+  if (isWorthBaiting(p, bs)) {
     // Bait its charge into the rim: stay on the outer side
     const outward = Math.atan2(boss.y, boss.x);
     const self = Math.atan2(p.y - boss.y, p.x - boss.x);
@@ -227,6 +228,11 @@ function planBossFight(
     if (part) return { x: part.worldX, y: part.worldY, radius: part.radius, style: "FRONT", angle: rearAngle };
   }
   return { ...body, style: "FRONT" };
+}
+
+/** Once the crab can grow spines, a crash is the best opening for whoever fights its front. A flanker only needs one while they stand. */
+function isWorthBaiting(p: CreatureEntity, bs: BossRuntimeState): boolean {
+  return areSpinesUp(bs) || (p.coreBodyPlan === "BASTION" && getCurrentBossSpec(bs).spines !== undefined);
 }
 
 /** Seconds of its own movement a bot looks ahead for hazards. */
@@ -258,7 +264,7 @@ function aimDashClear(snap: SimSnapshot, p: CreatureEntity, moveX: number, moveY
   return { x: moveX, y: moveY };
 }
 
-/** Keeps off urchin beds and trenches, and leads a molted boss outward so its charge reaches the rim. */
+/** Keeps off urchin beds and trenches, and leads a boss worth baiting outward so its charge reaches the rim. */
 function steerAroundHazards(
   snap: SimSnapshot,
   p: CreatureEntity,
@@ -285,7 +291,7 @@ function steerAroundHazards(
   }
   const spec = getCurrentBossSpec(bs);
   const bossR = Math.hypot(boss.x, boss.y);
-  if (!spec.isRearArmored) {
+  if (!isWorthBaiting(p, bs)) {
     // Drag the fight back toward the open middle
     if (bossR > 480) {
       move.x -= (boss.x / bossR) * 0.45;

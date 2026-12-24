@@ -13,7 +13,7 @@ Second boss of every tier. The crab's weak rear is always there and the crab tur
 "How do you get at a gun that is only open while it fires?"
 
 - **Lancer:** outrun the aim. The volley turns at 26°/s and Lancer circles faster, so it reaches the intake with seconds to spare. After a Siege Shot, dash past and chase.
-- **Bastion:** send the shell back. A perfect parry of the Siege Shot cracks the hull for 2.3s: it takes plain damage from every side. The intake is open at the same time and still takes twice that, so walking round pays. Against the volley it circles behind its guard.
+- **Bastion:** send the shell back. A perfect parry of the Siege Shot cracks the hull for 2.3s, 4s from Hard on: it takes plain damage from every side. The intake is open at the same time and still takes twice that (1.5 times on Nightmare), so walking round pays. Against the volley it circles behind its guard.
 - **Either, with some thought:** stand so that a pylon is behind the Siphon when it fires. The recoil rams it into the pylon and it lies stunned for 2s, open from every side.
 
 ## 3. Availability
@@ -127,8 +127,10 @@ The tier targets in `BOSS_DESIGN.md` apply unchanged. Measured with realistic bo
 | | Lancer | Bastion |
 |---|---|---|
 | Normal | 10 and 10 wins, 69s and 64s | 10 and 10 wins, 72s and 75s |
-| Hard | 9 and 10 wins, 135s and 130s | 10 and 10 wins, 135s and 146s |
-| Nightmare | 10 and 10 wins, 121s and 120s | 10 and 10 wins, 166s and 159s |
+| Hard | 20 and 10 wins, 82s and 74s | 20 and 10 wins, 100s and 112s |
+| Nightmare | 20 and 10 wins, 80s and 74s | 20 and 10 wins, 150s and 139s |
+
+Hard and Nightmare after the retune to 90 and 110s, 20 tuning fights and 10 holdout ones. Two things are over their limits there: Bastion takes 1.9 times as long as Lancer on Nightmare (2.1 before), and a Bastion that parries from one spot wins 10 of 40 on Hard and 12 of 40 on Nightmare (1 and 8 before).
 
 These are bots. They say nothing about whether it is fun, or whether people discover the pylons.
 

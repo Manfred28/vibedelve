@@ -58,7 +58,7 @@ export const GYRE_WYRM_SPEC: BossSpec = {
   color: "#5eead4",
   mapId: "GYRE_EYE",
   maxHp: 2200,
-  difficultyHpMultOverride: { HARD: 3.4, NIGHTMARE: 3.6 },
+  difficultyHpMultOverride: { HARD: 2.05, NIGHTMARE: 2.95 },
   difficultyDamageMult: { NORMAL: 1.35, HARD: 1.3, NIGHTMARE: 1.2 },
   coreRadius: 52,
   moveSpeed: 0, // It swims along its rope instead
@@ -70,7 +70,7 @@ export const GYRE_WYRM_SPEC: BossSpec = {
   maxStagger: 420,
   idlePauseTicks: 44,
   phase2HpFrac: 0.5,
-  targetDurationSec: { NORMAL: 75, HARD: 135, NIGHTMARE: 140 },
+  targetDurationSec: { NORMAL: 75, HARD: 90, NIGHTMARE: 110 },
   rope: ROPE,
   breakables: [
     {

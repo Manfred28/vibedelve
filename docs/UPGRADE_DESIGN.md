@@ -264,7 +264,7 @@ Three facts for whoever builds it:
 
 - **Draw size and body size apart.** An organ's radius also counts when bodies push each other and for how close things hold you. A lance as long as your body must not make you bulky.
 - **Paying back is a formula:** Rank 2 cost 5 parts and 10 shards, Rank 3 cost 8 parts and 2 rares, Apex 10 shards and 4 rares. The save does not record their tier, so use the organ's level.
-- **The ladder step retunes Hard and Nightmare anyway** (70–100s). Doing upgrades before it avoids tuning all bosses twice.
+- **Hard and Nightmare were to be retuned anyway** (done since: about 90 and 110s). Doing upgrades before it avoids tuning all bosses twice.
 
 ## 5. Recommendation
 

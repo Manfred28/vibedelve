@@ -13,6 +13,7 @@ import type {
   BossMoveSpec,
   ControlInput,
   CreatureEntity,
+  OrganId,
   PlayerModifiers,
   SimSnapshot,
 } from "../sim/types.ts";
@@ -169,15 +170,47 @@ function checkGuardTiers(): void {
   assert(full < half && half < open, `Nightmare guard must open claw by claw (${full}, ${half}, ${open})`);
 }
 
-function checkMolt(): void {
-  const rear = (d: BossDifficulty, phase: 1 | 2) => strike(fight(d, { phase }), Math.PI);
-  assert(rear("HARD", 1) > rear("HARD", 2) * 2, "Hard phase 2 must armor the rear");
-  assert(rear("NORMAL", 2) > rear("HARD", 2) * 2, "Normal must keep its soft rear in phase 2");
+function checkSpines(): void {
+  const RAW = 20;
+  const spec = getBossSpec("CARAPACE_TYRANT", "HARD", 2).spines!;
+  assert(!getBossSpec("CARAPACE_TYRANT", "NORMAL", 2).spines, "Normal must keep its soft rear in phase 2");
+  assert(!getBossSpec("CARAPACE_TYRANT", "HARD").spines, "Hard must keep it until the molt");
 
-  const sim = fight("HARD", { phase: 2 });
-  const armored = strike(sim, Math.PI);
-  sim.getBossState()!.burrowCrashRecovery = true;
-  assert(strike(sim, Math.PI) > armored * 2 && strike(sim, 0) > armored * 2, "A crash must expose the underside from every side");
+  /** A strike with an organ from right behind it. Returns what boss and hunter lose. */
+  const hit = (sim: ArenaSimulation, organId: OrganId): { boss: number; hunter: number } => {
+    const [boss, p] = [sim.getBoss()!, sim.getPlayer()];
+    [p.x, p.y, p.hp, p.iframeTicks] = [boss.x - Math.cos(boss.angle) * 130, boss.y - Math.sin(boss.angle) * 130, p.maxHp, 0];
+    p.angle = boss.angle; // Facing it, so that Bastion's own shell does not count
+    sim.hazardCooldownByPlayerId.clear();
+    const before = boss.hp;
+    sim.applyDamage(boss, RAW, CORE, boss.x - Math.cos(boss.angle) * 90, boss.y - Math.sin(boss.angle) * 90, p, false, organId);
+    return { boss: before - boss.hp, hunter: (p.maxHp - p.hp) / getBaseMaxHp(p) };
+  };
+  const grow = (difficulty: BossDifficulty = "HARD"): ArenaSimulation => {
+    const sim = fight(difficulty, { phase: 2 });
+    let dealt = 0;
+    for (let i = 0; i < 200 && sim.getBossState()!.spineWarnTicks === 0; i++) dealt += hit(sim, "PINCER_GAUNTLET").boss;
+    const frac = dealt / sim.getBoss()!.maxHp;
+    assert(frac >= spec.atDamageFrac && frac < spec.atDamageFrac + 0.02, `Spines must come at ${spec.atDamageFrac} of its health, came at ${frac.toFixed(3)}`);
+    return sim;
+  };
+  const sim = grow();
+  const soft = hit(sim, "PINCER_GAUNTLET");
+  assert(soft.hunter === 0 && soft.boss > RAW, "While they push through, the rear is still soft and hurts nobody");
+  run(sim, spec.warnTicks + 1, (s) => s.boss!.spineTicks > 0);
+  const up = hit(sim, "PINCER_GAUNTLET");
+  assert(up.boss < soft.boss / 2, "Spines must armor the rear");
+  assert(Math.abs(up.hunter - spec.damageFrac) < 0.005, `A strike on spines must cost ${spec.damageFrac} of class health, cost ${up.hunter.toFixed(3)}`);
+  assert(hit(sim, "RECOIL_SPITTER").hunter === 0 && hit(sim, "VOLATILE_BLISTER").hunter === 0, "Shots and blasts must be safe");
+  run(sim, spec.ticks + 2, (s) => s.boss!.spineTicks === 0);
+  assert(sim.getBossState()!.spineTicks === 0 && hit(sim, "PINCER_GAUNTLET").boss > RAW, "They must go away again and leave the rear soft");
+
+  const crashed = grow();
+  run(crashed, spec.warnTicks + 1, (s) => s.boss!.spineTicks > 0);
+  crashed.getBossState()!.burrowCrashRecovery = true;
+  assert(strike(crashed, Math.PI) > 15 && strike(crashed, 0) > 15, "A crash must expose the underside from every side");
+  crashed.step(makeInput());
+  assert(crashed.getBossState()!.spineTicks === 0, "A crash must put the spines away");
 }
 
 function checkTrench(): void {
@@ -305,7 +338,7 @@ export function runTierChecks(): void {
   runCheck("Tiers: every tier and phase keeps the timing floors and valid move references", checkTimingFloors);
   runCheck("Health: Core Vitality buys survival, because hits do not scale with it", checkHealthCounts);
   runCheck("Guard tiers: Hard ripostes, Nightmare opens claw by claw", checkGuardTiers);
-  runCheck("Molt: armored rear, and a crash exposes the underside", checkMolt);
+  runCheck("Molt: enough damage to the rear brings spines for a while, and they hurt whoever strikes them", checkSpines);
   runCheck("Trenches: only from Hard, armed after a delay, and they close", checkTrench);
   runCheck("Rim creep: capped and never covering the whole arena", checkRimCreep);
   runCheck("Shell Fortress: vent, escorts, failure, topple and thresholds", checkFortress);

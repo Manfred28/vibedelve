@@ -52,12 +52,10 @@ Every review gives **one number per boss and tier**, so that a change can be cal
 | | Health a Bastion that only parries from one spot leaves the boss | 0 → 2, 0.12 → 6, 0.5 → 9, 0.7 → 10 |
 | M4 Payoff | Share of the boss's lost health that was dealt in an opening (weak point, open guard, topple), for the class with less of it | 0 → 2, 0.25 → 5, 0.5 → 7, 0.75 → 9, 0.9 → 10 |
 | | Damage per second in openings ÷ damage per second outside them, same class | 1 → 2, 2 → 5, 4 → 8, 6 → 10 |
-| M5 Fairness | Fight length, mean of both classes, away from the target (60s Normal, 135s above) | 0% → 10, 20% → 8, 50% → 5, 100% → 2 |
+| M5 Fairness | Fight length, mean of both classes, away from the target (60s Normal, 90s Hard, 110s Nightmare) | 0% → 10, 20% → 8, 50% → 5, 100% → 2 |
 | | Slower class ÷ faster class | 1 → 10, 1.2 → 8, 1.5 → 5, 2 → 2 |
 | | Wins of the worse class | 0.5 → 2, 0.7 → 5, 0.9 → 9, 1 → 10 |
 | | Largest share of picks one move takes, worse class | 0.5 → 2, 0.35 → 5, 0.25 → 8, 0.18 → 10 |
-
-**Planned change to M5:** once Hard and Nightmare are retuned, the target is 60–80s on Normal and 70–100s above it, and only seconds outside that window cost points. The script changes in the same step.
 
 ## Judged lines (the other half)
 

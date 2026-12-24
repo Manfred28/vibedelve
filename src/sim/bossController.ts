@@ -1,4 +1,5 @@
 /** Boss brain: target choice, move selection, telegraphs, and the tell/active/recovery state machine. */
+import { stepSpines } from "./bossSpines.ts";
 import { SIM_CONFIG } from "../config.ts";
 import { stepBossKinematicTranslate, wrapAngleRad } from "./physics.ts";
 import type {
@@ -922,8 +923,8 @@ function stepBossTick(sim: ArenaSimulation): void {
       "#f97316",
       spec.phase2Opening
         ? spec.phase2Opening.label
-        : sim.getActiveBossSpec().isRearArmored
-        ? "MOLT! REAR ARMORED"
+        : sim.getActiveBossSpec().spines
+        ? "MOLT! IT GROWS SPINES"
         : spec.phase2ShellDamageMult !== undefined
         ? "PLATES SHED!"
         : "PHASE 2!",
@@ -957,6 +958,8 @@ function stepBossTick(sim: ArenaSimulation): void {
       );
     }
   }
+
+  stepSpines(sim);
 
   // Decrement move & combo cooldowns
   if (sim.bossComboCooldownTicks > 0) sim.bossComboCooldownTicks--;

@@ -48,7 +48,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   color: "#ef4444",
   mapId: "SIPHON_CALDERA",
   maxHp: 1745,
-  difficultyHpMultOverride: { HARD: 3.2, NIGHTMARE: 3.8 },
+  difficultyHpMultOverride: { HARD: 2.5, NIGHTMARE: 3.8 },
   coreRadius: 70,
   moveSpeed: 0, // It prowls instead
   prowl: { radiusPx: 310, speed: 95, turnRateRad: 2.4, phase2Mult: 1.15, recoveryMult: 0, reverseTicks: [150, 300] },
@@ -63,9 +63,9 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
   maxStagger: 240,
   idlePauseTicks: 34,
   phase2HpFrac: 0.55,
-  targetDurationSec: { NORMAL: 75, HARD: 135, NIGHTMARE: 135 },
+  targetDurationSec: { NORMAL: 75, HARD: 90, NIGHTMARE: 110 },
   // Its short Normal fight could otherwise be won by parrying from one spot
-  difficultyDamageMult: { NORMAL: 1.15 },
+  difficultyDamageMult: { NORMAL: 1.15, NIGHTMARE: 1.15 },
   coopHpMultByDifficulty: {
     NORMAL: 2.3,
     HARD: 2.1,
@@ -296,13 +296,14 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
         siphon_pylon_relocate: { whenCrowded: { radiusPx: 260, ticks: 780 } },
         siphon_suppressing_volley: { volley: HARD_VOLLEY },
         siphon_siege_barrage: { pools: { kind: "THERMAL", ticks: 360, armTicks: 40, radiusFrac: 0.6 } },
-        siphon_siege_shot: { riposteMult: 1 },
+        siphon_siege_shot: { riposteMult: 1, parryCracksShellTicks: 240 }, // Bastion rarely reaches the intake
       },
       phase2: { moveChanges: { siphon_suppressing_volley: { volley: loosen(HARD_VOLLEY) } } },
     },
     // "Eruption"
     NIGHTMARE: {
       maxComboFollowUps: 2,
+      weakPointDamageMult: 1.5, // Lancer lives off the intake, and by now took half as long as Bastion
       moveChanges: {
         siphon_pylon_relocate: { whenCrowded: { radiusPx: 260, ticks: 780 } },
         siphon_suppressing_volley: { volley: NIGHTMARE_VOLLEY },

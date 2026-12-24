@@ -24,7 +24,7 @@ Every family of features, how it is judged, and whether that judgement still hol
 
 Full history in [`RATINGS.md`](../docs/bosses/RATINGS.md). Normal tier only: **Hard and Nightmare have never been rated.**
 
-**All five are stale on tempo and damage:** Normal wind-ups are 14% longer since, and hits cost 13 to 29% less.
+**All five are stale on tempo and damage:** Normal wind-ups are 14% longer since, and hits cost 13 to 29% less. Hard and Nightmare last about 90 and 110s since December 2026.
 
 | Boss | Total | Still valid? | Played in its current form |
 |---|---|---|---|

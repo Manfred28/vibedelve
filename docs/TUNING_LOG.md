@@ -580,3 +580,25 @@ The floor now shows where a Siege Shot will throw it. No number changed. Realist
 - **Pylons in reach of a shot:** 54% (Lancer) and 31% (Bastion) on Normal, 51 and 33% on Nightmare.
 - **Tried and dropped:** every second pylon at 300px or 380px instead of 480. Bastion stays at 31 to 32%, Lancer gets 51% at 300 and 71% at 380.
 - **If every shot that can hit a pylon does,** a Normal fight lasts 59s for Lancer instead of 70, and 76s for Bastion instead of 80. That is still about the target, so its health stays.
+
+## Shorter Hard and Nightmare, and spines that come and go
+
+The designer asked for about 90s on Hard and 110s on Nightmare (was 120 to 150s on both). Realistic bots in expected gear, average of both classes. Chosen on 12 to 80 fresh seeds per cell, then run through the whole gate. The gate now also checks that average, 15% either way.
+
+| Boss | Health, Hard | Hard | Health, Nightmare | Nightmare |
+|---|---|---|---|---|
+| Crab | `2.36` → `1.95` | 121 → 90s | `3.18` → `3.15` | 120 → 109s |
+| Siphon | `3.2` → `2.5` | 128 → 91s | `3.8` (kept) | 107 → 115s |
+| Angler | `2.4` (kept) | 92s | `3.45` → `3.75` | 102 → 111s |
+| Cantor | `2.2` → `1.95` | 118 → 93s | `2.33` → `2.3` | 128 → 117s |
+| Wyrm | `3.4` → `2.05` | 136 → 84s | `3.6` → `2.95` | 141 → 113s |
+
+- **`targetDurationSec`** `135` to `140` → `90 / 110`. The soft enrage, at twice that, now comes after 180 and 220s.
+- **One class may take** `70–180s` → `65–130s` on Hard and `70–155s` on Nightmare.
+- **Crab's spines:** the rear was shut for all of phase 2. Now it shuts for 7s after 6% of the crab's health went through it, and striking it costs 8% of class health. A Lancer bot sees them 2 times a fight and runs into them once, a Bastion bot almost never sees them. Bastion bots still bait charges for all of phase 2, as they did before.
+- **Crab damage on Hard** `1` → `1.2`: with less health a parked Bastion won 4 of 12, now 5 of 40. **Co-op health on Hard** `2.3` → `2.05`, duo 154 → 104s.
+- **Cast Off:** form `720` → `1200` ticks, share of strings `0.3` → `0.15`, Burrow Charge every `160` → `120` ticks with weight `14`, Homecoming `24%` → `34%`. A parked Bastion won 34% of 80 Nightmare fights once the rear was soft again. The old build already won 22%, over the limit of 20%; its gate passed on lucky seeds. Now 17% of 64. More damage alone did not help.
+- **Hard Siphon:** a returned shell cracks the hull for `140` → `240` ticks from Hard on. **Nightmare Siphon:** the intake takes `2.1` → `1.5` times damage, and it hits `1` → `1.15` times as hard. Lancer took half as long as Bastion.
+- **Tried and dropped on the Nightmare Siphon:** a cracked hull at 1.2 to 1.4 times damage and larger ripostes. Bastion came down to 101 to 126s, but a parked one won 7 to 10 of 12. An intake at 1.2 with 1.3 times damage let a Lancer in entry gear win 1 of 10 instead of 7; now 5.
+- **Cantor, ripostes to the front** `0.6` → `1.1` on Hard and `1.2` on Nightmare. Bastion took 1.6 times as long as Lancer, now 1.4.
+- **Modifier cells** run 20 tuning seeds instead of 10. Submerged won 5 of 10 on Nightmare there and 81% of 112 fresh fights.

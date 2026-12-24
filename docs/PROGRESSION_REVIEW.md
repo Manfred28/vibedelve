@@ -68,7 +68,7 @@ Score each class alone. Classes may have entirely different stats.
 - **Adding a boss takes nothing away** from an existing hunter: no hunt, no level, no Essence. Check it with a made-up extra boss.
 - Classes share nothing: a hunt by one changes nothing for the other.
 - No dead end: a hunter without any Essence can always earn some.
-- **A harder tier is not a longer one.** With expected gear a fight lasts 60–80s on Normal, and only somewhat longer above it: 70–100s to start with. Two minutes is too long.
+- **A harder tier is not a longer one.** With expected gear a fight lasts 60–80s on Normal, and only somewhat longer above it: about 90s on Hard and 110s on Nightmare. Two minutes is too long.
 - Two hunters who start together and always play together stay together: neither ever has to repeat a hunt alone to catch up.
 
 ### Measured
