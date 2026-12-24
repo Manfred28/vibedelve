@@ -653,10 +653,8 @@ export const ELITE_CONFIG = {
   linkedSpreadPx: 120,
 } as const;
 
-/** The way to a boss: healing, the current of the Rift, and what it carries. */
+/** The way to a boss: the current of the Rift, and what it carries. */
 export const APPROACH_CONFIG = {
-  healTicks: 240,
-  healTicksOnKnownGround: 60,
   /** Boss kills on a tier after which its approach starts further in. */
   killsForKnownGround: 2,
   carryVerticalSpeed: 150,
@@ -1146,6 +1144,8 @@ export const ECONOMY_CONFIG = {
   essencePerKill: 65,
   essencePerBreak: 18,
   essenceFirstClear: 50,
+  /** The very first boss gives at least this much, on Normal: always enough for a first level (docs/UI_DESIGN.md, "The first growth"). */
+  essenceFirstBossMin: 300,
   essencePerWipe: 18,
   essencePerBreakOnWipe: 10,
   essenceTierMult: [1, 1.6, 2.4],

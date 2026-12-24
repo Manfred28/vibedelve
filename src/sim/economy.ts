@@ -91,9 +91,10 @@ export function rollHuntRewards(options: {
   const essence = victory
     ? cfg.essencePerKill + breaksAchieved * cfg.essencePerBreak + (isFirstClear ? cfg.essenceFirstClear : 0)
     : cfg.essencePerWipe + breaksAchieved * cfg.essencePerBreakOnWipe;
+  const isFirstBoss = isFirstClear && bossId === REAL_BOSS_IDS[0] && difficulty === "NORMAL";
   return {
     ...base,
-    essenceEarned: Math.round(essence * cfg.essenceTierMult[tier - 1]),
+    essenceEarned: Math.max(isFirstBoss ? cfg.essenceFirstBossMin : 0, Math.round(essence * cfg.essenceTierMult[tier - 1])),
     isFirstClear,
     materials,
   };

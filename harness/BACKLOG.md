@@ -31,6 +31,7 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | `crab-phase-two` | On Normal the crab's second phase only adds a wave and speed. Change moves, or drop the phase | Cut | The crab is touched | 0 |
 | `crab-breaking-shells` | Shells that break in a crash and open the guard | Extend | Solid shells were played | 0 |
 | `cantor-way` | Cantor is the only boss without an approach level | Extend | The next level is made | 0 |
+| `nightmare-trench-toll` | The way to the Nightmare crab costs a Lancer bot 82% of its health, and nothing heals it any more. Every other way costs 6 to 40% | Fix | Someone plays the Nightmare crab | 0 |
 | `guest-skips-ahead` | A guest who wins a later hunt with a friend moves on to the hunt after it. Decided instead: the win counts once they reach that boss, and only on their own tier | Fix | With `real-coop` | 0 |
 | `gyre-eye-rescore` | Version 2 of the Wyrm's way was not scored again. Version 1 got 6.9 and 6.5, the goal is 8. Much of the rest hangs on `boss-meetings` | Fix | The way was played | 0 |
 | `caldera-guns` | The sweeping gun and falling blocks, the Rift's harpoon in the current, and what bosses do to the ground on Hard and Nightmare. Designed, not built | Extend | With `boss-meetings` | 0 |

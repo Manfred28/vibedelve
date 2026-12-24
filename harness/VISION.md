@@ -38,7 +38,7 @@ What is new at each stage. **A new boss, organ or system says here where it land
 
 | Stage | New to do | New to get | New to see | Pull to the next |
 |---|---|---|---|---|
-| Start | Two classes, a dash or a parry | Bone Spike and Jet Flagella, or Pincer Gauntlet and Chitin Plate | The den | The first gate |
+| Start | Two classes, a dash or a parry | Bone Spike and Jet Flagella, or Pincer Gauntlet and Chitin Plate | The den: a wall to strike open, then the crab's den lit up. After the kill, the first growth | The first gate |
 | **Crab, Normal** | Get past an armored front | Bumper Sac, Crusher Maul · first skill row | Molting den | Two organs |
 | Crab again | Modifiers, elites, three casts | The starting weapon Grown (the first kill pays for it) | Four forms of the crab | Materials |
 | **Siphon, Normal** | Strike while its gun is hot | Recoil Spitter, Piercing Lunge, Volatile Blister, Thorn Buckler | Crater with pylons | Four organs |

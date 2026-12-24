@@ -15,7 +15,6 @@ export interface WorldView {
   bottom: number;
 }
 
-const STILL_COLOR = "#34d399";
 const PARTICLE_GRID = 120;
 
 function hash(n: number): number {
@@ -39,8 +38,7 @@ export function drawApproachWater(
   ctx: CanvasRenderingContext2D,
   plan: ApproachPlan,
   mapId: ArenaMapId,
-  view: WorldView,
-  timeSec: number
+  view: WorldView
 ): void {
   const { palette, accentColor } = ARENA_MAPS[mapId];
   ctx.save();
@@ -71,31 +69,7 @@ export function drawApproachWater(
     }
   }
   ctx.globalAlpha = 1;
-  drawStillWater(ctx, plan, timeSec);
   ctx.restore();
-}
-
-function drawStillWater(ctx: CanvasRenderingContext2D, { still }: ApproachPlan, timeSec: number): void {
-  const glow = ctx.createRadialGradient(still.x, still.y, 10, still.x, still.y, still.r);
-  glow.addColorStop(0, "rgba(52, 211, 153, 0.26)");
-  glow.addColorStop(0.8, "rgba(52, 211, 153, 0.1)");
-  glow.addColorStop(1, "rgba(52, 211, 153, 0)");
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(still.x, still.y, still.r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = STILL_COLOR;
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 9; i++) {
-    const t = (timeSec * 0.16 + hash(i)) % 1;
-    const a = i * 2.4;
-    const d = still.r * 0.75 * Math.sqrt(hash(i + 20));
-    ctx.globalAlpha = 0.7 * Math.sin(t * Math.PI);
-    ctx.beginPath();
-    ctx.arc(still.x + Math.cos(a) * d, still.y + Math.sin(a) * d - t * 60, 3 + hash(i + 9) * 5, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
 }
 
 /** Pale streaks and bubbles that rush up past everyone. They run faster than the walls go by. */
@@ -357,12 +331,6 @@ export function clipByWalls(ctx: CanvasRenderingContext2D, plan: ApproachPlan, t
   }
   ctx.closePath();
   ctx.clip();
-}
-
-/** Where everyone should go next: the still water, then the den. */
-export function getNextGoal(plan: ApproachPlan, view: ApproachView, creatureId: number): { x: number; y: number; color: string } {
-  const isMended = (view.mending[creatureId] ?? 0) >= 1;
-  return isMended ? { x: 0, y: 0, color: "#f97316" } : { ...plan.still, color: STILL_COLOR };
 }
 
 export const CURRENT_CAMERA_LEAD_PX = APPROACH_CONFIG.pursuerAbovePx * 0.3;

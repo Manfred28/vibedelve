@@ -1,5 +1,5 @@
 /** Draws the den: its water, the gates with a boss behind each, trophies, and the conch. */
-import { DEN_CONFIG, type DenGate, type DenPlan } from "../sim/den.ts";
+import { DEN_CONFIG, getDenWall, type DenGate, type DenPlan } from "../sim/den.ts";
 import type { Capsule } from "../sim/levels/types.ts";
 import type { HuntBossId } from "../sim/materials.ts";
 import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
@@ -23,7 +23,13 @@ export interface DenLook {
   openedGate: { id: string; at: number } | null;
   /** Two hunters light a gate together. Null when alone. */
   gateLights: { gateId: string | null; mine: boolean; friend: boolean } | null;
+  /** Strikes the wall still takes, and when it was last struck. */
+  wallLeft: number;
+  wallHitAt: number;
 }
+
+/** Gates are drawn around their own middle, at this size. */
+const GATE_SCALE = 0.56;
 
 interface Outlines {
   rock: Path2D[];
@@ -74,7 +80,7 @@ export function drawDen(ctx: CanvasRenderingContext2D, plan: DenPlan, view: Worl
   const { rock, rim, water } = getOutlines(plan);
   const cx = (view.left + view.right) / 2;
   const cy = (view.top + view.bottom) / 2;
-  const deep = clamp01((cy - 200) / 1900);
+  const deep = clamp01((cy - 200) / 1300);
   ctx.save();
   ctx.fillStyle = "#050d14";
   ctx.fillRect(view.left, view.top, view.right - view.left, view.bottom - view.top);
@@ -87,11 +93,21 @@ export function drawDen(ctx: CanvasRenderingContext2D, plan: DenPlan, view: Worl
   glow.addColorStop(1, `rgb(${lerp(9, 4, deep)}, ${lerp(33, 14, deep)}, ${lerp(48, 24, deep)})`);
   ctx.fillStyle = glow;
   for (const p of water) ctx.fill(p);
+  plan.shafts.forEach((shaft, i) => {
+    // Each den has the color of its boss, and gets darker the deeper it goes
+    const depth = ctx.createLinearGradient(0, plan.water[2].y1 + 90, 0, plan.water[2].y1 + 760);
+    depth.addColorStop(0, `${BOSS_TINT[shaft.bossId]}00`);
+    depth.addColorStop(0.25, `${BOSS_TINT[shaft.bossId]}30`);
+    depth.addColorStop(1, "rgba(2, 6, 11, 0.85)");
+    ctx.fillStyle = depth;
+    ctx.fill(water[3 + i]);
+  });
   if (view.top < 420) drawChamber(ctx, water[0], look);
   drawFlow(ctx, plan, look.time);
   for (const gate of plan.gates) {
-    if (gate.y > view.top - 400 && gate.y < view.bottom + 250) drawGate(ctx, gate, look);
+    if (gate.isFound && gate.y > view.top - 200 && gate.y < view.bottom + 200) drawGate(ctx, gate, look);
   }
+  if (look.wallLeft > 0) drawWall(ctx, look);
   ctx.restore();
 }
 
@@ -213,7 +229,53 @@ function drawConch(ctx: CanvasRenderingContext2D, look: DenLook): void {
   ctx.restore();
 }
 
-/** The current down the shaft. */
+/** The rock that seals the way down for a new player. Every strike opens more cracks, and light falls through. */
+function drawWall(ctx: CanvasRenderingContext2D, look: DenLook): void {
+  const wall = getDenWall();
+  const broken = DEN_CONFIG.wallStrikes - look.wallLeft;
+  const since = look.time - look.wallHitAt;
+  const shake = since < 0.35 ? Math.sin(since * 70) * 5 * (1 - since / 0.35) : 0;
+  ctx.save();
+  ctx.translate(shake, wall.y1);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.fillStyle = "#2a4f5f";
+  ctx.strokeStyle = "#7fb0c4";
+  ctx.lineWidth = 3;
+  const stones = 6;
+  const width = (wall.x2 - wall.x1 + 30) / stones;
+  for (let i = 0; i < stones; i++) {
+    const x = wall.x1 - 15 + i * width;
+    const top = -30 - ((i * 29) % 13);
+    const bottom = 30 + ((i * 17) % 12);
+    ctx.beginPath();
+    ctx.moveTo(x + 5, top + 9);
+    ctx.lineTo(x + width * 0.45, top);
+    ctx.lineTo(x + width, top + 11);
+    ctx.lineTo(x + width + 3, bottom - 10);
+    ctx.lineTo(x + width * 0.55, bottom);
+    ctx.lineTo(x, bottom - 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  // One crack is there from the start, so that it looks like something that can break
+  ctx.strokeStyle = "#dff6ff";
+  ctx.lineWidth = 3 + broken * 2;
+  ctx.globalAlpha = 0.75 + Math.sin(look.time * 3) * 0.2;
+  for (let i = 0; i < 1 + broken * 2; i++) {
+    const x = [0, -58, 52, -100, 96][i];
+    ctx.beginPath();
+    ctx.moveTo(x, -32);
+    ctx.lineTo(x + 12, -12);
+    ctx.lineTo(x - 9, 4);
+    ctx.lineTo(x + 7, 32);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** The currents that carry you to the boss dens. */
 function drawFlow(ctx: CanvasRenderingContext2D, plan: DenPlan, time: number): void {
   ctx.save();
   ctx.strokeStyle = "rgba(190, 234, 245, 0.55)";
@@ -224,12 +286,14 @@ function drawFlow(ctx: CanvasRenderingContext2D, plan: DenPlan, time: number): v
     const count = Math.round(length / 65);
     for (let i = 0; i < count; i++) {
       const t = (time * (280 / length) + i / count) % 1;
-      const x = lane.x + Math.sin(i * 9.7) * lane.halfWidth * 0.95;
-      const y = lane.y - lane.halfLength + t * length;
+      const along = t * length - lane.halfLength;
+      const across = Math.sin(i * 9.7) * lane.halfWidth * 0.95;
+      const x = lane.x + lane.dirX * along - lane.dirY * across;
+      const y = lane.y + lane.dirY * along + lane.dirX * across;
       ctx.globalAlpha = Math.min(1, Math.min(t, 1 - t) * 8);
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x, y + 40);
+      ctx.lineTo(x + lane.dirX * 40, y + lane.dirY * 40);
       ctx.stroke();
     }
   }
@@ -238,14 +302,19 @@ function drawFlow(ctx: CanvasRenderingContext2D, plan: DenPlan, time: number): v
 
 function drawGate(ctx: CanvasRenderingContext2D, gate: DenGate, look: DenLook): void {
   const { time, hunter, openedGate } = look;
-  const { x, y, side, bossId } = gate;
+  const { side, bossId } = gate;
+  const [x, y] = [0, 0];
   const tier = TIER_INDEX[gate.difficulty];
   const tint = BOSS_TINT[bossId];
   // Roots give way when a gate has just opened
   const opening = openedGate?.id === gate.id ? clamp01((time - openedGate.at) / 1.2) : 1;
   const open = gate.isOpen ? opening : 0;
-  const wake = open * clamp01(1 - (Math.hypot(hunter.x - x, hunter.y - y) - 150) / 260);
+  const wake = open * clamp01(1 - (Math.hypot(hunter.x - gate.x, hunter.y - gate.y) - 95) / 130);
   const cx = x + side * 165;
+  ctx.save();
+  ctx.translate(gate.x, gate.y);
+  ctx.scale(GATE_SCALE, GATE_SCALE);
+  if (open > 0 && !look.clears.includes(gate.id)) drawCall(ctx, tint, side, open, time);
   ctx.save();
   const hole = new Path2D();
   hole.ellipse(cx, y, 175, 128, 0, 0, TAU);
@@ -264,7 +333,7 @@ function drawGate(ctx: CanvasRenderingContext2D, gate: DenGate, look: DenLook): 
   const size = 270 + tier * 16;
   const picture = getBossPortrait(bossId, `gate${gate.difficulty}`, { rgb: "3, 11, 18", alpha: 0.86 - wake * 0.62 }, time);
   ctx.drawImage(picture, -size / 2, -size / 2, size, size);
-  const blink = Math.sin(time * 0.7 + y) > 0.985 ? 0.1 : 1;
+  const blink = Math.sin(time * 0.7 + gate.y + gate.x) > 0.985 ? 0.1 : 1;
   ctx.globalAlpha = 1 - wake;
   ctx.fillStyle = "#ffe7cf";
   for (const e of [-1, 1]) {
@@ -295,6 +364,28 @@ function drawGate(ctx: CanvasRenderingContext2D, gate: DenGate, look: DenLook): 
   }
   if (open < 1) drawRoots(ctx, gate, 1 - open, time);
   if (look.gateLights?.gateId === gate.id) drawGateLights(ctx, gate, look.gateLights, time);
+  ctx.restore();
+}
+
+/** Light spills out of a hunt that is open and not won yet, so that the next way to go shows from afar. */
+function drawCall(ctx: CanvasRenderingContext2D, tint: string, side: number, open: number, time: number): void {
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = open * (0.75 + Math.sin(time * 2.2) * 0.25);
+  const light = ctx.createRadialGradient(0, 0, 10, 0, 0, 290);
+  light.addColorStop(0, `${tint}b0`);
+  light.addColorStop(1, `${tint}00`);
+  ctx.fillStyle = light;
+  ctx.fillRect(-290, -290, 580, 580);
+  ctx.fillStyle = "#ffe7cf";
+  for (let i = 0; i < 7; i++) {
+    const t = (time * 0.35 + i / 7) % 1;
+    ctx.globalAlpha = open * Math.sin(t * Math.PI) * 0.9;
+    ctx.beginPath();
+    ctx.arc(-side * t * 300, Math.sin(i * 2.3) * 80 * (1 - t * 0.5) - t * 40, 7 - t * 3, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 /** Overgrown: this hunt is not open yet. */
@@ -303,8 +394,8 @@ function drawRoots(ctx: CanvasRenderingContext2D, gate: DenGate, amount: number,
   ctx.lineCap = "round";
   for (let i = 0; i < 9; i++) {
     const up = i % 2 ? -1 : 1;
-    const x = gate.x + gate.side * (i * 6 - 16);
-    const y = gate.y + up * 125;
+    const x = gate.side * (i * 6 - 16);
+    const y = up * 125;
     const length = (130 + ((i * 53) % 90)) * amount;
     ctx.strokeStyle = i % 3 ? "#1d3a3c" : "#2b5450";
     ctx.lineWidth = 15 - (i % 4) * 2.5;
@@ -326,7 +417,7 @@ function drawGateLights(ctx: CanvasRenderingContext2D, gate: DenGate, lights: { 
     ctx.strokeStyle = "#7fb0c4";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(gate.x - gate.side * 34, gate.y + up * 104, isLit ? 13 + Math.sin(time * 5) * 2 : 9, 0, TAU);
+    ctx.arc(-gate.side * 34, up * 104, isLit ? 13 + Math.sin(time * 5) * 2 : 9, 0, TAU);
     ctx.fill();
     ctx.stroke();
   }

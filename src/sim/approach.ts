@@ -1,4 +1,4 @@
-/** The way to a boss: casts and beats, the current of the Rift, glimmers, still water, and the door of the den. */
+/** The way to a boss: casts and beats, the current of the Rift, glimmers, and the door of the den. */
 import { APPROACH_CONFIG, ELITE_CONFIG, ESCORT_CONFIG, SIM_CONFIG } from "../config.ts";
 import { getHazardExit, isOnSeabedHazard } from "./arenaHazards.ts";
 import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
@@ -36,7 +36,6 @@ export class ApproachRuntime {
   private bursts: Array<Shell & { id: number }> = [];
   private takenGlimmers: string[];
   private prizes: PrizeClaim[] = [];
-  private mendingTicks = new Map<number, number>();
   private trailCooldowns = new Map<number, number>();
   private hasPursuer = false;
   /** The body of a boss on its round: solid for everyone. */
@@ -172,7 +171,6 @@ export class ApproachRuntime {
     this.stepCurrent(sim, hunters);
     this.stepPatrol(sim, hunters);
     this.stepGlimmers(sim, hunters);
-    this.stepStillWater(sim, hunters);
     // The den closes once everybody who can swim is inside
     const line = sim.arenaRadius - 70;
     if (hunters.length > 0 && hunters.every((c) => Math.hypot(c.x, c.y) < line)) sim.closeDen();
@@ -490,32 +488,13 @@ export class ApproachRuntime {
     }
   }
 
-  private stepStillWater(sim: ArenaSimulation, hunters: readonly CreatureEntity[]): void {
-    const { still } = this.plan;
-    const total = this.getHealTicks();
-    for (const h of hunters) {
-      const done = this.mendingTicks.get(h.id) ?? 0;
-      if (done >= total || Math.hypot(h.x - still.x, h.y - still.y) > still.r) continue;
-      this.mendingTicks.set(h.id, done + 1);
-      // Closes the same share of the gap each tick, so it ends full wherever it began
-      sim.healCreature(h, (h.maxHp - h.hp) / (total - done));
-      if (done + 1 === total) sim.emitCue("PLAYER_REVIVED", h.x, h.y, 0.8, 90, "#34d399", "MENDED", h.id, h.id);
-    }
-  }
-
-  private getHealTicks(): number {
-    return this.plan.key.start === "ENTRY" ? APPROACH_CONFIG.healTicks : APPROACH_CONFIG.healTicksOnKnownGround;
-  }
-
   getView(): ApproachView {
-    const total = this.getHealTicks();
     return {
       key: this.plan.key,
       hazards: this.hazards.map((h) => ({ ...h })),
       burrows: this.rising.map((r) => ({ x: r.x, y: r.y, frac: 1 - r.ticks / ESCORT_CONFIG.burrowWarnTicks })),
       takenGlimmers: [...this.takenGlimmers],
       prizes: this.prizes.map((p) => ({ ...p })),
-      mending: Object.fromEntries([...this.mendingTicks].map(([id, t]) => [id, t / total])),
       ...(this.plan.patrol ? { patrolPx: Math.round(this.patrolPx) } : {}),
     };
   }

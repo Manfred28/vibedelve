@@ -348,3 +348,9 @@ export function getApproachPlan(mapId: ArenaMapId, difficulty: BossDifficulty, k
   }
   return lastPlan;
 }
+
+/** Where a hunter should go next: the calm water in front of the den, then the den. */
+export function getNextGoal({ still }: ApproachPlan, hunter: { x: number; y: number }): { x: number; y: number } {
+  const isPast = Math.hypot(hunter.x, hunter.y) < Math.hypot(still.x, still.y) + 60;
+  return isPast ? { x: 0, y: 0 } : still;
+}

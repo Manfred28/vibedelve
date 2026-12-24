@@ -15,6 +15,7 @@ import { getApproachKey } from "../sim/progression.ts";
 import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import type { BossDifficulty, CreatureBlueprint, CreatureEntity, HunterProfile, PlayerModifiers } from "../sim/types.ts";
 import { makeModel } from "./body/bodyArt.ts";
+import { isLearned, learn } from "./hints.ts";
 import { useWaterView, type WaterViewProps } from "./useWaterView.ts";
 
 const SEND_EVERY_SEC = 0.1;
@@ -50,6 +51,8 @@ interface DenViewProps extends WaterViewProps {
   /** The next dash through this gate leads straight back to its boss. */
   returnGateId: string | null;
   isFirstVisit: boolean;
+  /** Nothing was hunted yet: the way down is still walled up (docs/UI_DESIGN.md, "The wall"). */
+  isNew: boolean;
   room: DenRoom | null;
   /** Something went wrong with the connection. */
   note: string | null;
@@ -65,13 +68,13 @@ const smooth = (from: number, to: number, v: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** The chamber stays whole on screen. In the shaft the camera sinks with you. */
-function followInDen(camera: CameraState, me: { x: number; y: number }, dt: number): CameraState {
-  const inShaft = smooth(230, 560, me.y);
-  const x = me.x * lerp(0.1, 0.4, inShaft);
-  const y = lerp(me.y * 0.12, me.y + 70, inShaft);
+/** The chamber stays whole on screen. Below it the picture steps back until every boss's den fits. */
+function followInDen(camera: CameraState, { middle }: DenPlan, me: { x: number; y: number }, dt: number): CameraState {
+  const below = smooth(230, 560, me.y);
+  const x = lerp(me.x * 0.1, middle.x + (me.x - middle.x) * 0.5, below);
+  const y = lerp(me.y * 0.12, middle.y + (me.y - middle.y) * 0.2, below);
   const k = 1 - Math.exp(-6 * dt);
-  return { x: lerp(camera.x, x, k), y: lerp(camera.y, y, k), zoom: 0.9 };
+  return { x: lerp(camera.x, x, k), y: lerp(camera.y, y, k), zoom: lerp(camera.zoom, lerp(0.9, 0.7, below), k) };
 }
 
 /** Home. Everything in it is something you swim to and strike or dash through (docs/UI_DESIGN.md). */
@@ -91,7 +94,8 @@ export const DenView: React.FC<DenViewProps> = (props) => {
     const plan = createDenPlan(step);
     let worn = hunter.blueprint;
     let grown = modifiers;
-    const sim = new ArenaSimulation({ seed: 1, playerBlueprint: worn, playerModifiers: grown, den: { plan, at: whereRef.current } });
+    const isWalled = propsRef.current.isNew && !isLearned("WALL");
+    const sim = new ArenaSimulation({ seed: 1, playerBlueprint: worn, playerModifiers: grown, den: { plan, at: whereRef.current, isWalled } });
     const localId = sim.getPlayer().id;
     const readout = new FightReadout();
     const particles = new ParticlePool();
@@ -104,6 +108,8 @@ export const DenView: React.FC<DenViewProps> = (props) => {
       conchHitAt: -99,
       openedGate: null,
       gateLights: null,
+      wallLeft: sim.den!.wallLeft,
+      wallHitAt: -99,
     };
     let last = start;
     let acc = 0;
@@ -112,7 +118,7 @@ export const DenView: React.FC<DenViewProps> = (props) => {
     let guestDashAt = -99;
     let wasStriking = false;
     let friend: { blueprint: CreatureBlueprint; model: CreatureEntity; x: number; y: number; angle: number } | null = null;
-    cameraRef.current = followInDen({ x: 0, y: 0, zoom: 0.9 }, sim.getPlayer(), 99);
+    cameraRef.current = followInDen({ x: 0, y: 0, zoom: 0.9 }, plan, sim.getPlayer(), 99);
 
     const strikeThings = (): void => {
       const isStriking = !bodyView.isOpen && inputRef.current.firePrimary;
@@ -179,6 +185,7 @@ export const DenView: React.FC<DenViewProps> = (props) => {
       look.time = (now - start) / 1000;
       const input = bodyView.isOpen || isPanelOpen || view.isLeaving() ? NEUTRAL_INPUT : inputRef.current;
       if (bodyView.isOpen) sim.den?.calm();
+      else if (!view.isLeaving() && bodyView.shown === 0 && bodyView.isLessonDue()) bodyView.startLesson();
       const { blueprint } = h;
       if (!bodyView.isOpen && (blueprint !== worn || propsRef.current.modifiers !== grown)) {
         worn = blueprint;
@@ -191,6 +198,12 @@ export const DenView: React.FC<DenViewProps> = (props) => {
           particles.ingestSnapshot(stepped, localId);
           particles.update(SIM_CONFIG.dt);
           for (const cue of stepped.cues) soundEngine.play(cue.kind, cue.intensity);
+          const { wallLeft } = sim.den!;
+          if (wallLeft !== look.wallLeft) {
+            look.wallLeft = wallLeft;
+            look.wallHitAt = look.time;
+            if (wallLeft === 0) learn("WALL");
+          }
           tryGate();
         }
         strikeThings();
@@ -210,7 +223,7 @@ export const DenView: React.FC<DenViewProps> = (props) => {
       const canvas = view.beginFrame(me);
       if (!canvas) return;
       const { ctx, width, height } = canvas;
-      if (!isPanelOpen) cameraRef.current = followInDen(cameraRef.current, me, dt);
+      if (!isPanelOpen) cameraRef.current = followInDen(cameraRef.current, plan, me, dt);
       const camera = cameraRef.current;
       const scale = getEffectiveWorldScale(width, height, 0, false, camera);
       const halfW = width / scale / 2 + 40;
@@ -221,7 +234,8 @@ export const DenView: React.FC<DenViewProps> = (props) => {
       const opened = plan.gates.find((g) => g.id === openedGateRef.current);
       if (opened && !look.openedGate) {
         // Its roots wait to give way until you see them
-        const isSeen = opened.y > world.top + 100 && opened.y < world.bottom - 100;
+        const isIn = (at: number, from: number, to: number): boolean => at > from + 100 && at < to - 100;
+        const isSeen = isIn(opened.x, world.left, world.right) && isIn(opened.y, world.top, world.bottom);
         look.openedGate = isSeen ? { id: opened.id, at: look.time } : null;
         if (isSeen) soundEngine.play("BOSS_PART_BREAK", 0.6);
       }
@@ -282,6 +296,7 @@ export const DenView: React.FC<DenViewProps> = (props) => {
           bodyKey: bodyView.isFresh && bodyView.hasNews() ? view.getKey("BODY") : null,
           dashKey: view.getHint("DASH"),
           inspectKey: view.getHint("INSPECT"),
+          strikeKey: view.getKey("LMB"),
           moveKeys: view.deviceRef.current === "PAD" ? "Left stick" : "W A S D",
           props: propsRef.current,
         });
@@ -318,6 +333,7 @@ interface WordsScene {
   bodyKey: string | null;
   dashKey: string | null;
   inspectKey: string | null;
+  strikeKey: string;
   moveKeys: string;
   props: DenViewProps;
 }
@@ -333,6 +349,10 @@ function drawDenWords(scene: WordsScene): void {
   }
   if (scene.bodyKey) say(ctx, scene.bodyKey, ...toScreen(me.x, me.y - 84 - Math.abs(Math.sin(look.time * 3)) * 6), { size: 19 });
   if (gate) return drawGateWords(scene, gate);
+  if (look.wallLeft > 0 && me.y > 150) {
+    say(ctx, `${scene.strikeKey}: break through`, ...toScreen(0, me.y < 372 ? 440 : 300), { size: 24, weight: 700 });
+    return;
+  }
   const isNear = (at: { x: number; y: number }): boolean => Math.hypot(me.x - at.x, me.y - at.y) < DEN_CONFIG.reachPx + 40;
   const { conch, hooks, dummy } = DEN_CONFIG;
   if (isNear(conch)) {
@@ -365,8 +385,10 @@ function describeTrophy(bossId: HuntBossId, clears: readonly string[]): string {
 }
 
 function drawGateWords(scene: WordsScene, gate: DenGate): void {
-  const { ctx, width, toScreen, isInspecting, dashKey, props, plan } = scene;
-  const [x, above] = toScreen(gate.x - gate.side * 20, gate.y - 190);
+  const { ctx, width, toScreen, me, isInspecting, dashKey, props, plan } = scene;
+  // Its name stands over the den, where it covers no other gate. What to press stands beside you
+  const shaft = plan.shafts.find((s) => s.bossId === gate.bossId)!;
+  const [x, above] = toScreen(shaft.x, shaft.top - 75);
   const y = Math.max(40, above);
   if (!gate.isOpen) {
     const before = gate.after;
@@ -381,14 +403,14 @@ function drawGateWords(scene: WordsScene, gate: DenGate): void {
   say(ctx, title, x, y, { size: 24, weight: 700 });
   const isWaiting = Boolean(props.room?.friend) && !scene.isFriendHere;
   const dash = dashKey ? `${dashKey}: dash through` : "Dash through";
-  say(ctx, isWaiting ? "Wait for your friend" : dash, x, y + 28, { alpha: 0.9 });
+  say(ctx, isWaiting ? "Wait for your friend" : dash, ...toScreen(me.x, me.y - 78));
   // A guest hunts in the host's draw, which only the host knows
   const modifier = props.room?.isGuest
     ? undefined
     : drawBossModifier(gate.bossId, getApproachKey(props.hunter, gate.bossId, gate.difficulty).index);
   if (!isInspecting) {
-    if (modifier) say(ctx, modifier.name, x, y + 54, { size: 16, alpha: 0.85 });
-    if (scene.inspectKey) say(ctx, `${scene.inspectKey}: details`, x, y + (modifier ? 78 : 54), { size: 14, alpha: 0.7 });
+    if (modifier) say(ctx, modifier.name, x, y + 28, { size: 16, alpha: 0.85 });
+    if (scene.inspectKey) say(ctx, `${scene.inspectKey}: details`, x, y + (modifier ? 52 : 28), { size: 14, alpha: 0.7 });
     return;
   }
   const parts = spec.breakables.map((b) => b.name).join(" and the ");
@@ -396,5 +418,5 @@ function drawGateWords(scene: WordsScene, gate: DenGate): void {
     modifier ? `${modifier.name}: ${modifier.hint}` : `Breaking the ${parts} gives their material.`,
     props.returnGateId === gate.id ? "This way leads straight back to it." : "",
   ];
-  sayWrapped(ctx, lines.join(" "), Math.max(190, Math.min(width - 190, x)), y + 56, 340);
+  sayWrapped(ctx, lines.join(" "), Math.max(190, Math.min(width - 190, x)), y + 28, 340);
 }

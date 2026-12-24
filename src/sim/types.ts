@@ -875,8 +875,6 @@ export interface ApproachView {
   burrows: Array<{ x: number; y: number; frac: number }>;
   takenGlimmers: string[];
   prizes: PrizeClaim[];
-  /** 0..1 per hunter. */
-  mending: Record<number, number>;
   /** How far along its round the head of a passing boss is. */
   patrolPx?: number;
 }

@@ -180,8 +180,8 @@ Bots, 8 runs per cell, from the entry or from known ground, `npx tsx scripts/app
 
 | | Lancer: seconds, health lost | Bastion: seconds, health lost |
 |---|---|---|
-| Normal | 27s, 12% | 38s, 6% |
-| Hard | 25s, 8% | 31s, 5% |
-| Nightmare | 24s, 24% | 31s, 32% |
+| Normal | 23s, 12% | 34s, 6% |
+| Hard | 21s, 8% | 27s, 5% |
+| Nightmare | 20s, 24% | 27s, 32% |
 
-Bots know that they can dash over the body. What people do is on the play list.
+Nothing heals before the fight, so this health is missing against the Wyrm. Bots know that they can dash over the body. What people do is on the play list.

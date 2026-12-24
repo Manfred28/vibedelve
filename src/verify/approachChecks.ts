@@ -1,5 +1,5 @@
 /** Contract checks for the way to a boss: plans, escorts, elites, the barrage, the current, and prizes. */
-import { APPROACH_CONFIG, ELITE_CONFIG, ESCORT_CONFIG } from "../config.ts";
+import { APPROACH_CONFIG, ELITE_CONFIG, ESCORT_CONFIG, SIM_CONFIG } from "../config.ts";
 import { GuestSelfPredictor } from "../net/guestPredictor.ts";
 import { SnapshotPacker, SnapshotUnpacker } from "../net/snapshotCodec.ts";
 import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
@@ -312,21 +312,26 @@ function checkPlaces(): void {
     });
   });
 
-  runCheck("Still water fills everyone up once, and the den closes with nothing left outside", () => {
+  runCheck("Nothing mends before the fight, and the den closes with nothing left outside", () => {
     const sim = stage({ approachKey: { index: 0, start: "STILL" } });
     const p = sim.getPlayer();
     p.hp = 20;
-    runTicks(sim, APPROACH_CONFIG.healTicks + 5);
-    assert(p.hp === p.maxHp, `healed to ${p.hp}/${p.maxHp}`);
-    p.hp = 20;
-    runTicks(sim, 60);
-    assert(p.hp === 20, "still water healed twice");
+    runTicks(sim, 5 * SIM_CONFIG.tickRate);
+    assert(p.hp === 20, `mended to ${p.hp} outside the den`);
     p.x = 0;
     p.y = 0;
     runTicks(sim, 1);
     const snap = sim.getSnapshot();
     assert(snap.runPhase === "BOSS" && snap.approach === null && snap.boss !== null, "the den did not close");
+    assert(p.hp === 20, `the den mended to ${p.hp}`);
     assert(!snap.creatures.some((c) => c.minorEnemyKind) && !snap.arenaToys.some((t) => t.kind === "WALL"), "something followed");
+
+    const duo = stage({ allyBlueprint: createStarterBlueprint("BASTION"), approachKey: { index: 0, start: "STILL" } });
+    const [first, second] = duo.getPlayers();
+    Object.assign(second, { downed: true, hp: 0 });
+    Object.assign(first, { x: 0, y: 0 });
+    runTicks(duo, 1);
+    assert(duo.getRunPhase() === "BOSS" && !second.downed && second.hp > 0 && second.hp < second.maxHp, "a downed friend must get up hurt");
   });
 
   runCheck("Approach: bots of both classes, alone and together, reach every den on every tier", () => {
