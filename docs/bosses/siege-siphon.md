@@ -143,7 +143,7 @@ Fight length in seconds, realistic bots, Normal / Hard / Nightmare, tuning seeds
 
 | | Lancer | Bastion | A parked Bastion wins, of 40 |
 |---|---|---|---|
-| Overcharge | 97 / 79 / 76 | 78 / 106 / 145 | 13 / 8 / 10 |
+| Overcharge | 92 / 85 / 77 | 77 / 107 / 146 | 13 / 8 / 10 |
 | Dug In | 77 / 85 / 72 | 80 / 103 / 149 | 5 / 1 / 5 |
 | Duds | 73 / 85 / 76 | 81 / 109 / 141 | 14 / 11 / 10 |
 
