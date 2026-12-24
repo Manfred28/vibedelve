@@ -147,10 +147,11 @@ None is mandatory.
 
 ## Modifiers
 
-The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). The first kill has none. After that every hunt has one, the same on all tiers. There are two, so they take turns. Both turn on its hearing.
+The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). Unfed it has none. The part you feed brings one out, the same on all tiers that take meals. Both turn on its hearing.
 
 | | Full Peal | Dozing |
 |---|---|---|
+| Fed by | Tail Clapper | Throat Drum |
 | In short | The bells ring by themselves, and it goes for them | It falls asleep |
 | Starts | After 9s, then 25s after the last one | After 10s, then 18s after the last one |
 | Lasts | 15s | 12s, or until something wakes it |

@@ -252,6 +252,7 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
     {
       id: "full_peal",
       name: "Full Peal",
+      partId: "cantor_tail_clapper",
       hint: "The bells ring by themselves, and it goes for them. It is deaf once it has struck one.",
       hpMult: { NORMAL: 1.1, HARD: 1.15, NIGHTMARE: 1.15 },
       starts: { afterTicks: 540, againAfterTicks: 1500 },
@@ -273,6 +274,7 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
     {
       id: "dozing",
       name: "Dozing",
+      partId: "cantor_throat_drum",
       hint: "It falls asleep. Stop outside the ring and strike its ears. Every sound wakes it.",
       hpMult: { NORMAL: 1.1, HARD: 1.1, NIGHTMARE: 1.1 },
       starts: { afterTicks: 600, againAfterTicks: 1080 },

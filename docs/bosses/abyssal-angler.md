@@ -128,10 +128,11 @@ None may be mandatory.
 
 ## Modifiers
 
-The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). The first kill has none. After that every hunt has one, the same on all tiers. There are two, so they take turns. Both turn on what only this boss has: it eats.
+The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). Unfed it has none. The part you feed brings one out, the same on all tiers that take meals. Both turn on what only this boss has: it eats.
 
 | | Loose Lamp | Slack Jaw |
 |---|---|---|
+| Fed by | Lure | Harpoon Tendril |
 | In short | Its lamp falls off and it wants it back | It cannot shut its mouth |
 | Starts | After 10s, then 22s after the last one, but only while its lamp is whole | Every time it gets up from a topple, or after 12s; again after 25s |
 | Lasts | 13s, or until it has swallowed the lamp | 15s |

@@ -11,7 +11,9 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | Name | What and why | Kind | Wakes when | Passed over |
 |---|---|---|---|---|
 | `organ-art` | Eleven organs only grow with their steps: Recoil Spitter, Razor Fins, Crusher Maul, Grinder Maw, Piercing Lunge, Grapple, Chitin Plate, Thorn Buckler, Bumper Sac, Voltaic Node, Ink Cloak. Each needs an outline per form, as in `src/render/organForms.ts` | Extend | The designer has seen the first four in the game | 0 |
-| `feeding` | Feed a boss Essence to open its next tier, and bosses that grow with it. Agreed: `PROGRESSION_DESIGN`, sections 2 and 3 | Extend | Now: stats and steps are built | 3 |
+| `nightmare-meals` | Nightmare hunts take no meals, so their repeats are plain. Allow one meal (a price in `ECONOMY_CONFIG.mealPrice`), or feed both parts at once for two forms: that needs tuning, since no two were ever fought together | Extend | Nightmare is played, and its repeats feel thin | 0 |
+| `nightmare-thin` | Hard and Nightmare differ from Normal by little more than one set piece per boss. One more change of its own for each | Extend | `rate-hard-tiers` says so | 0 |
+| `quiet-forms` | Submerged, Full Peal and Bare Scales look like the plain boss at its mouth, so only the name and the full morsel tell what you fed it | Fix | Someone is confused at a gate | 0 |
 | `bastion-feel` | Bastion "feels not great to play". Its weapons were redone since. Its basics (step, guard, speed) never had their own workshop | Fix | The designer has tried the new weapons | 0 |
 | `third-modifiers` | A third change for the Angler, the Cantor and the Wyrm, which have two. Ideas: posts that charge up and burst when the Angler bites them; every blow of the Cantor lands a second time; the Wyrm sheds a husk that is solid and catches its Lunges | Extend | The two each were played and liked | 0 |
 | `escort-depth` | Ordinary escorts are very basic: one move each. Elites help, but not a lot | Extend | Work on any level, or `escort-reward` | 0 |
@@ -35,7 +37,6 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | `crab-phase-two` | On Normal the crab's second phase only adds a wave and speed. Change moves, or drop the phase | Cut | The crab is touched | 0 |
 | `crab-breaking-shells` | Shells that break in a crash and open the guard | Extend | Solid shells were played | 0 |
 | `nightmare-trench-toll` | The way to the Nightmare crab costs a Lancer bot 70% of its health and Bastion 44% (30 runs), against 3 and 10% on Hard. Most of it is one attack: the plain Scuttler's claw, whose warning drops from 42 to 30 ticks. A loss starts you at the den with full health, so losing once is the better way in | Fix | Proposed 2026-12-24 | 0 |
-| `guest-skips-ahead` | A guest who wins a later hunt with a friend moves on to the hunt after it. Decided instead: the win counts once they reach that boss, and only on their own tier | Fix | With `real-coop` | 0 |
 | `nightmare-belfry-toll` | The way to the Nightmare Cantor costs a Bastion bot 64% of its health, Lancer 22%. The level was made when the den still healed | Fix | With `nightmare-trench-toll`, or someone plays the Nightmare Cantor | 0 |
 | `gyre-eye-rescore` | Version 2 of the Wyrm's way was not scored again. Version 1 got 6.9 and 6.5, the goal is 8. Much of the rest hangs on `boss-meetings` | Fix | The way was played | 0 |
 | `caldera-guns` | The sweeping gun and falling blocks, the Rift's harpoon in the current, and what bosses do to the ground on Hard and Nightmare. Designed, not built | Extend | With `boss-meetings` | 0 |

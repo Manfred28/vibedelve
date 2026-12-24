@@ -1,20 +1,24 @@
 import React, { useEffect, useRef, useState } from "react";
 import { soundEngine } from "../audio/soundEngine.ts";
-import { ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
+import { ECONOMY_CONFIG, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { drawCreature, getEffectiveWorldScale, renderArenaSnapshot, type CameraState } from "../render/canvasRenderer.ts";
-import { drawDen, drawDrift, getStruckObject, type DenLook } from "../render/denStage.ts";
+import { drawDen, drawDrift, getStruckObject, type DenLook, type FeedingLook } from "../render/denStage.ts";
 import { FightReadout } from "../render/fightReadout.ts";
 import { ParticlePool } from "../render/particles.ts";
 import { say, sayWrapped } from "../render/waterText.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
-import { DEN_CONFIG, createDenPlan, getGateEntered, getGateId, getGateNear, type DenGate, type DenPlan } from "../sim/den.ts";
+import { DEN_CONFIG, createDenPlan, getGateEntered, getGateEntry, getGateNear, type DenGate, type DenPlan } from "../sim/den.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import type { HuntBossId } from "../sim/materials.ts";
-import { getNextModifier } from "../sim/progression.ts";
+import { getModifierSpec } from "../sim/bossModifiers.ts";
+import { getFullness, getHuntKey, getMealPrice, type DenLadder } from "../sim/feeding.ts";
 import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
+import { MATERIAL_SPECS } from "../sim/materials.ts";
 import type { BossDifficulty, CreatureBlueprint, CreatureEntity, HunterProfile, PlayerModifiers } from "../sim/types.ts";
 import { makeModel } from "./body/bodyArt.ts";
+import { GateFeeding, getMorsels, type FeedingActions, type Morsel } from "./gateFeeding.ts";
 import { isLearned, learn } from "./hints.ts";
+import type { DenState } from "./useCoopRoom.ts";
 import { useWaterView, type WaterViewProps } from "./useWaterView.ts";
 
 const SEND_EVERY_SEC = 0.1;
@@ -38,11 +42,11 @@ export interface DenRoom {
   isGuest: boolean;
 }
 
-interface DenViewProps extends WaterViewProps {
+interface DenViewProps extends WaterViewProps, FeedingActions {
   hunter: HunterProfile;
   modifiers: PlayerModifiers;
-  /** Which gates are open: the host's count when you hunt together. */
-  step: number;
+  /** Which gates are open and what their bosses have eaten: the host's when you hunt together. */
+  den: DenState;
   /** Where you come in. */
   entry: { x: number; y: number };
   /** The gate that opened with the last kill. */
@@ -60,6 +64,8 @@ interface DenViewProps extends WaterViewProps {
   onCallFriend: () => void;
   onEnterGate: (gate: DenGate) => void;
 }
+
+const getLadderKey = ({ open, beaten, hungry }: DenLadder): string => [open, beaten, hungry].join();
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const smooth = (from: number, to: number, v: number): number => {
@@ -82,7 +88,8 @@ export const DenView: React.FC<DenViewProps> = (props) => {
   propsRef.current = props;
   const view = useWaterView(props, () => !view.isLeaving());
   /** The open gates of the picture. They wait while the body view covers them, where you may become another hunter. */
-  const [step, setStep] = useState(props.step);
+  const [ladder, setLadder] = useState(props.den.ladder);
+  const feedingRef = useRef(new GateFeeding());
   const openedGateRef = useRef(props.openedGateId);
   const hasMovedRef = useRef(false);
   const whereRef = useRef(props.entry);
@@ -90,7 +97,9 @@ export const DenView: React.FC<DenViewProps> = (props) => {
   useEffect(() => {
     const { bodyView, hunter, modifiers } = propsRef.current;
     const { cameraRef, inputRef } = view;
-    const plan = createDenPlan(step);
+    const plan = createDenPlan(ladder);
+    const feeding = feedingRef.current;
+    const hasChanged = (): boolean => getLadderKey(propsRef.current.den.ladder) !== getLadderKey(ladder);
     let worn = hunter.blueprint;
     let grown = modifiers;
     const isWalled = propsRef.current.isNew && !isLearned("WALL");
@@ -107,6 +116,9 @@ export const DenView: React.FC<DenViewProps> = (props) => {
       conchHitAt: -99,
       openedGate: null,
       gateLights: null,
+      fullness: {},
+      fedForms: {},
+      feeding: null,
       wallLeft: sim.den!.wallLeft,
       wallHitAt: -99,
     };
@@ -157,7 +169,7 @@ export const DenView: React.FC<DenViewProps> = (props) => {
     };
 
     const tryGate = (): void => {
-      if (view.isLeaving() || propsRef.current.step !== step) return;
+      if (view.isLeaving() || hasChanged()) return;
       const entered = getGateEntered(plan, sim.getPlayer());
       if (!entered) return;
       const { room, onEnterGate } = propsRef.current;
@@ -177,12 +189,24 @@ export const DenView: React.FC<DenViewProps> = (props) => {
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       const { isPanelOpen, room, onMove, hunter: h } = propsRef.current;
-      if (propsRef.current.step !== step && bodyView.shown === 0) {
-        openedGateRef.current = null;
-        setStep(propsRef.current.step);
+      if (hasChanged() && bodyView.shown === 0) {
+        const next = propsRef.current.den.ladder;
+        const fed = plan.gates.find((g) => g.id === feeding.gateId);
+        const isOpen = Boolean(fed && createDenPlan(next).gates.find((g) => g.id === fed.id)!.isOpen);
+        openedGateRef.current = fed && isOpen && !fed.isOpen ? fed.id : null;
+        // A mouth that closes again pushes you out
+        if (fed?.isOpen && !isOpen && (whereRef.current.x - fed.x) * fed.side > -70 && Math.abs(whereRef.current.y - fed.y) < 90) {
+          whereRef.current = getGateEntry(fed.id);
+        }
+        setLadder(next);
       }
       look.time = (now - start) / 1000;
-      const input = bodyView.isOpen || isPanelOpen || view.isLeaving() ? NEUTRAL_INPUT : inputRef.current;
+      let input = bodyView.isOpen || isPanelOpen || view.isLeaving() ? NEUTRAL_INPUT : inputRef.current;
+      const isGuestHere = Boolean(room?.isGuest && room.friend);
+      const near = getGateNear(plan, sim.getPlayer());
+      const feedable = near && !isGuestHere && !bodyView.isOpen && !hasChanged() && GateFeeding.isFeedable(h, near) ? near : null;
+      feeding.update(dt, feedable, input, h, propsRef.current);
+      if (feedable && input.firePrimary) input = { ...input, firePrimary: false };
       if (bodyView.isOpen) sim.den?.calm();
       else if (!view.isLeaving() && bodyView.shown === 0 && bodyView.isLessonDue()) bodyView.startLesson();
       const { blueprint } = h;
@@ -239,6 +263,10 @@ export const DenView: React.FC<DenViewProps> = (props) => {
         if (isSeen) soundEngine.play("BOSS_PART_BREAK", 0.6);
       }
       const friendGate = getFriendGate();
+      const morsels = feedable ? getMorsels(h, feedable) : [];
+      look.fedForms = propsRef.current.den.fedForms;
+      look.fullness = isGuestHere ? {} : Object.fromEntries(plan.gates.filter((g) => g.isHungry).map((g) => [g.id, getFullness(h, g.bossId, g.difficulty)]));
+      look.feeding = feedable && describeFeeding(feeding, feedable, morsels, h);
       look.gateLights = room?.friend && openGate ? { gateId: openGate.id, mine: true, friend: friendGate === openGate.id } : null;
       const isBodyShown = bodyView.shown > 0;
       const shown = isBodyShown ? { ...snap, creatures: snap.creatures.filter((c) => c.id !== localId) } : snap;
@@ -289,6 +317,9 @@ export const DenView: React.FC<DenViewProps> = (props) => {
           look,
           me,
           gate,
+          morsel: morsels[feeding.selected],
+          canFeed: feedable !== null,
+          isTooPoor: feeding.sinceTooPoor < 1.6,
           isInspecting,
           hasMoved: hasMovedRef.current,
           isFriendHere: friendGate !== null && friendGate === openGate?.id,
@@ -310,10 +341,21 @@ export const DenView: React.FC<DenViewProps> = (props) => {
     };
     // Only a different set of open gates changes the den itself
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
+  }, [ladder]);
 
   return <canvas {...view.canvasProps} />;
 };
+
+function describeFeeding(feeding: GateFeeding, gate: DenGate, morsels: readonly Morsel[], hunter: HunterProfile): FeedingLook {
+  const fed = hunter.meals[gate.id]?.partId;
+  return {
+    gateId: gate.id,
+    morsels: morsels.map((m, i) => ({ material: m.material, isFed: m.partId === fed, isSelected: i === feeding.selected })),
+    tier: gate.difficulty === "NORMAL" ? 1 : gate.difficulty === "HARD" ? 2 : 3,
+    progress: feeding.progress,
+    flow: feeding.flow,
+  };
+}
 
 type ToScreen = (x: number, y: number) => [number, number];
 
@@ -326,6 +368,10 @@ interface WordsScene {
   look: DenLook;
   me: CreatureEntity;
   gate: DenGate | null;
+  /** The part you would feed. */
+  morsel: Morsel | undefined;
+  canFeed: boolean;
+  isTooPoor: boolean;
   isInspecting: boolean;
   hasMoved: boolean;
   isFriendHere: boolean;
@@ -379,43 +425,80 @@ function drawDenWords(scene: WordsScene): void {
 
 function describeTrophy(bossId: HuntBossId, clears: readonly string[]): string {
   const { name } = getBossSpec(bossId, "NORMAL");
-  const beaten = (Object.keys(TIER_WORDS) as BossDifficulty[]).filter((d) => clears.includes(getGateId(bossId, d)));
+  const beaten = (Object.keys(TIER_WORDS) as BossDifficulty[]).filter((d) => clears.includes(getHuntKey(bossId, d)));
   return beaten.length > 0 ? `${name}, beaten on ${beaten.map((d) => TIER_WORDS[d]).join(", ")}` : "An empty hook";
 }
 
+/** What to do about a mouth that is still closed. */
+function describeClosed(plan: DenPlan, gate: DenGate): string {
+  const tiers = Object.keys(TIER_WORDS) as BossDifficulty[];
+  const before = tiers[tiers.indexOf(gate.difficulty) - 1];
+  if (!before) {
+    const bossId = REAL_BOSS_IDS[REAL_BOSS_IDS.indexOf(gate.bossId) - 1];
+    return `Opens after ${getBossSpec(bossId, gate.difficulty).name}`;
+  }
+  const left = plan.gates.filter((g) => g.difficulty === before && !g.isBeaten).length;
+  return `Can be fed open once every boss is beaten on ${TIER_WORDS[before]}. ${left} left.`;
+}
+
 function drawGateWords(scene: WordsScene, gate: DenGate): void {
-  const { ctx, width, toScreen, me, isInspecting, dashKey, props, plan } = scene;
+  const { ctx, width, toScreen, me, isInspecting, dashKey, props, plan, morsel, canFeed } = scene;
   // Its name stands over the den, where it covers no other gate. What to press stands beside you
   const shaft = plan.shafts.find((s) => s.bossId === gate.bossId)!;
   const [x, above] = toScreen(shaft.x, shaft.top - 75);
   const y = Math.max(40, above);
+  const { food, meals, essence } = props.hunter;
+  const explain = (text: string): void => {
+    sayWrapped(ctx, text, Math.max(190, Math.min(width - 190, x)), y + 28, 340);
+  };
+  const sayBelow = (text: string, row = 0): void => say(ctx, text, ...toScreen(me.x, me.y + 90 + row * 30), { size: 17 - row * 2 });
+  const spec = getBossSpec(gate.bossId, gate.difficulty);
+  const title = gate.difficulty === "NORMAL" ? spec.name : `${spec.name}, ${TIER_WORDS[gate.difficulty]}`;
+  const strike = scene.strikeKey;
+  if (canFeed && scene.isTooPoor) sayBelow(`Not enough Essence: ${essence.unspent}`);
   if (!gate.isOpen) {
-    const before = gate.after;
-    say(ctx, "Overgrown", x, y, { size: 21, weight: 700 });
-    if (isInspecting && before) {
-      say(ctx, `Opens after ${getBossSpec(before.bossId, before.difficulty).name}, ${TIER_WORDS[before.difficulty]}`, x, y + 28);
+    say(ctx, gate.isHungry ? title : "Overgrown", x, y, { size: gate.isHungry ? 24 : 21, weight: 700 });
+    if (!gate.isHungry) {
+      if (isInspecting) explain(describeClosed(plan, gate));
+      return;
+    }
+    if (!canFeed) return;
+    const price = ECONOMY_CONFIG.openPrice[gate.difficulty];
+    const inside = food[gate.id] ?? 0;
+    say(ctx, `${inside} / ${price} Essence`, x, y + 28, { size: 17 });
+    if (!scene.isTooPoor) sayBelow(`Hold ${strike}: feed it`);
+    if (inside > 0 && !scene.isTooPoor) sayBelow(`Tap: take it back`, 1);
+    if (isInspecting) {
+      sayWrapped(ctx, `Full, this hunt opens. Win once and it stays open. Until then you can take everything back. You have ${essence.unspent} Essence.`, Math.max(190, Math.min(width - 190, x)), y + 56, 340);
     }
     return;
   }
-  const spec = getBossSpec(gate.bossId, gate.difficulty);
-  const title = gate.difficulty === "NORMAL" ? spec.name : `${spec.name}, ${TIER_WORDS[gate.difficulty]}`;
   say(ctx, title, x, y, { size: 24, weight: 700 });
   const isWaiting = Boolean(props.room?.friend) && !scene.isFriendHere;
   const dash = dashKey ? `${dashKey}: dash through` : "Dash through";
   say(ctx, isWaiting ? "Wait for your friend" : dash, ...toScreen(me.x, me.y - 78));
-  // A guest hunts in the host's draw, which only the host knows
-  const modifier = props.room?.isGuest
-    ? undefined
-    : getNextModifier(props.hunter, gate.bossId);
+  const form = getModifierSpec(gate.bossId, props.den.fedForms[gate.id]);
+  const price = canFeed ? getMealPrice(props.hunter, gate.bossId, gate.difficulty) : null;
+  const isFed = morsel !== undefined && meals[gate.id]?.partId === morsel.partId;
+  if (canFeed && !scene.isTooPoor) {
+    if (morsel && !isFed) sayBelow(`Hold ${strike}: ${morsel.form.name}, ${price} Essence`);
+    else if (isFed || gate.isHungry) sayBelow(`Tap ${strike}: take it back`);
+  }
   if (!isInspecting) {
-    if (modifier) say(ctx, modifier.name, x, y + 28, { size: 16, alpha: 0.85 });
-    if (scene.inspectKey) say(ctx, `${scene.inspectKey}: details`, x, y + (modifier ? 52 : 28), { size: 14, alpha: 0.7 });
+    if (form) say(ctx, form.name, x, y + 28, { size: 16, alpha: 0.85 });
+    if (scene.inspectKey) say(ctx, `${scene.inspectKey}: details`, x, y + (form ? 52 : 28), { size: 14, alpha: 0.7 });
     return;
   }
+  const shown = morsel?.form ?? form;
   const parts = spec.breakables.map((b) => b.name).join(" and the ");
-  const lines = [
-    modifier ? `${modifier.name}: ${modifier.hint}` : `Breaking the ${parts} gives their material.`,
-    props.returnGateId === gate.id ? "This way leads straight back to it." : "",
-  ];
-  sayWrapped(ctx, lines.join(" "), Math.max(190, Math.min(width - 190, x)), y + 28, 340);
+  const pays = morsel && `A kill then pays ${ECONOMY_CONFIG.mealMaterials} extra ${MATERIAL_SPECS[morsel.material].name}. You have ${essence.unspent} Essence.`;
+  explain(
+    [
+      shown ? `${shown.name}: ${shown.hint}` : `Breaking the ${parts} gives their material.`,
+      pays,
+      props.returnGateId === gate.id ? "This way leads straight back to it." : "",
+    ]
+      .filter(Boolean)
+      .join(" ")
+  );
 }

@@ -431,6 +431,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     {
       id: "rage",
       name: "Rage",
+      partId: "carapace_pincer",
       hint: "It drops its guard and hardly pauses. Hit it from any side.",
       hpMult: { NORMAL: 1.04, HARD: 1.04, NIGHTMARE: 1.04 },
       starts: { onToppleBelowHpFrac: 1, afterTicks: 2400, againAfterTicks: 2400 },
@@ -450,6 +451,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     {
       id: "boulder",
       name: "Boulder",
+      partId: "carapace_crusher_claw",
       hint: "It carries a rock and throws it in the end. Break the rock to bring its guard down.",
       hpMult: { NORMAL: 1, HARD: 1, NIGHTMARE: 1 },
       starts: { afterTicks: 720, againAfterTicks: 1800 },
@@ -492,6 +494,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     {
       id: "submerged",
       name: "Submerged",
+      partId: "carapace_pincer",
       hint: "It dives while elites attack. Kill them, or bait it into a rock, to bring it up.",
       hpMult: { NORMAL: 0.85, HARD: 0.94, NIGHTMARE: 0.78 },
       // By health, not by the clock, so that it comes halfway through on every tier
@@ -533,6 +536,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
     {
       id: "cast_off",
       name: "Cast Off",
+      partId: "carapace_crusher_claw",
       hint: "It leaves its shell and turns soft and fast. Break the shell, and it stays that way.",
       hpMult: { NORMAL: 0.92, HARD: 1, NIGHTMARE: 1 },
       starts: { onToppleBelowHpFrac: 0.6, atHpFrac: 0.45 },

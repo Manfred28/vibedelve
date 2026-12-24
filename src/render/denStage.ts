@@ -5,7 +5,9 @@ import type { HuntBossId } from "../sim/materials.ts";
 import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import type { BossDifficulty, SimSnapshot } from "../sim/types.ts";
 import type { WorldView } from "./approachStage.ts";
+import type { MaterialId } from "../sim/types.ts";
 import { BOSS_TINT, getBossPortrait } from "./bossPortrait.ts";
+import { drawPiece } from "./materialArt.ts";
 
 const TAU = Math.PI * 2;
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
@@ -23,9 +25,25 @@ export interface DenLook {
   openedGate: { id: string; at: number } | null;
   /** Two hunters light a gate together. Null when alone. */
   gateLights: { gateId: string | null; mine: boolean; friend: boolean } | null;
+  /** How full the closed bosses are, 0 to 1, by gate. */
+  fullness: Readonly<Record<string, number>>;
+  /** The form of each boss that was fed, by gate. */
+  fedForms: Readonly<Record<string, string>>;
+  feeding: FeedingLook | null;
   /** Strikes the wall still takes, and when it was last struck. */
   wallLeft: number;
   wallHitAt: number;
+}
+
+/** What the hunter can feed the boss it is at. */
+export interface FeedingLook {
+  gateId: string;
+  morsels: ReadonlyArray<{ material: MaterialId; isFed: boolean; isSelected: boolean }>;
+  tier: 1 | 2 | 3;
+  /** How far the meal in hand is given, 0 to 1. */
+  progress: number;
+  /** Essence into the boss (1), back to the hunter (-1), or none. */
+  flow: -1 | 0 | 1;
 }
 
 /** Gates are drawn around their own middle, at this size. */
@@ -107,6 +125,8 @@ export function drawDen(ctx: CanvasRenderingContext2D, plan: DenPlan, view: Worl
   for (const gate of plan.gates) {
     if (gate.isFound && gate.y > view.top - 200 && gate.y < view.bottom + 200) drawGate(ctx, gate, look);
   }
+  const fedGate = look.feeding?.flow ? plan.gates.find((g) => g.id === look.feeding!.gateId) : undefined;
+  if (fedGate) drawStream(ctx, fedGate, look, look.feeding!.flow);
   if (look.wallLeft > 0) drawWall(ctx, look);
   ctx.restore();
 }
@@ -314,7 +334,10 @@ function drawGate(ctx: CanvasRenderingContext2D, gate: DenGate, look: DenLook): 
   ctx.save();
   ctx.translate(gate.x, gate.y);
   ctx.scale(GATE_SCALE, GATE_SCALE);
+  const full = gate.isOpen ? 1 : (look.fullness[gate.id] ?? 0);
+  const isHungry = gate.isHungry && !gate.isOpen;
   if (open > 0 && !look.clears.includes(gate.id)) drawCall(ctx, tint, side, open, time);
+  else if (isHungry) drawCall(ctx, tint, side, 0.4 + full * 0.4, time);
   ctx.save();
   const hole = new Path2D();
   hole.ellipse(cx, y, 175, 128, 0, 0, TAU);
@@ -322,7 +345,7 @@ function drawGate(ctx: CanvasRenderingContext2D, gate: DenGate, look: DenLook): 
   ctx.fill(hole);
   ctx.clip(hole);
   const light = ctx.createRadialGradient(cx, y, 8, cx, y, 190);
-  light.addColorStop(0, tint + (open > 0 ? "3c" : "1c"));
+  light.addColorStop(0, tint + (open > 0 ? "3c" : isHungry ? "78" : "1c"));
   light.addColorStop(1, `${tint}00`);
   ctx.fillStyle = light;
   ctx.fillRect(cx - 200, y - 150, 400, 300);
@@ -330,15 +353,16 @@ function drawGate(ctx: CanvasRenderingContext2D, gate: DenGate, look: DenLook): 
   ctx.save();
   ctx.translate(cx - side * wake * 26, y + Math.sin(time * (0.5 + wake)) * (6 + wake * 16));
   ctx.scale(side, 1);
-  const size = 270 + tier * 16;
-  const picture = getBossPortrait(bossId, `gate${gate.difficulty}`, { rgb: "3, 11, 18", alpha: 0.86 - wake * 0.62 }, time);
+  // A closed boss is small, and swells with what it is fed
+  const size = (270 + tier * 16) * (0.62 + full * 0.38);
+  const picture = getBossPortrait(bossId, `gate${gate.difficulty}`, { rgb: "3, 11, 18", alpha: 0.86 - wake * 0.62 }, time, gate.isOpen ? look.fedForms[gate.id] : undefined);
   ctx.drawImage(picture, -size / 2, -size / 2, size, size);
   const blink = Math.sin(time * 0.7 + gate.y + gate.x) > 0.985 ? 0.1 : 1;
   ctx.globalAlpha = 1 - wake;
   ctx.fillStyle = "#ffe7cf";
   for (const e of [-1, 1]) {
     ctx.beginPath();
-    ctx.ellipse(-78, e * 14, 5.5, 6.5 * blink, 0, 0, TAU);
+    ctx.ellipse(-78 * (0.62 + full * 0.38), e * 14, 5.5, 6.5 * blink, 0, 0, TAU);
     ctx.fill();
   }
   ctx.restore();
@@ -362,7 +386,8 @@ function drawGate(ctx: CanvasRenderingContext2D, gate: DenGate, look: DenLook): 
       ctx.stroke();
     }
   }
-  if (open < 1) drawRoots(ctx, gate, 1 - open, time);
+  if (open < 1) drawRoots(ctx, gate, (1 - open) * (gate.isOpen ? 1 : 1 - full * 0.3), time);
+  if (look.feeding?.gateId === gate.id) drawMorsels(ctx, side, look.feeding, time);
   if (look.gateLights?.gateId === gate.id) drawGateLights(ctx, gate, look.gateLights, time);
   ctx.restore();
 }
@@ -383,6 +408,52 @@ function drawCall(ctx: CanvasRenderingContext2D, tint: string, side: number, ope
     ctx.globalAlpha = open * Math.sin(t * Math.PI) * 0.9;
     ctx.beginPath();
     ctx.arc(-side * t * 300, Math.sin(i * 2.3) * 80 * (1 - t * 0.5) - t * 40, 7 - t * 3, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** One piece for each part of the boss, at its lips. Empty until it was fed. */
+function drawMorsels(ctx: CanvasRenderingContext2D, side: number, feeding: FeedingLook, time: number): void {
+  feeding.morsels.forEach(({ material, isFed, isSelected }, i) => {
+    const x = -side * 22;
+    const y = (i === 0 ? -1 : 1) * 84;
+    ctx.save();
+    ctx.fillStyle = "rgba(3, 13, 20, 0.88)";
+    ctx.strokeStyle = isSelected ? "#e9f6fb" : "#47707f";
+    ctx.lineWidth = isSelected ? 5 : 3;
+    ctx.beginPath();
+    ctx.arc(x, y, 42, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    if (isSelected && feeding.progress > 0) {
+      ctx.strokeStyle = "#5eead4";
+      ctx.lineWidth = 11;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(x, y, 42, -Math.PI / 2, -Math.PI / 2 + feeding.progress * TAU);
+      ctx.stroke();
+    }
+    drawPiece(ctx, material, x, y, { size: isSelected ? 56 + Math.sin(time * 4) * 3 : 46, isFull: isFed, tier: feeding.tier });
+    ctx.restore();
+  });
+}
+
+/** Essence between the hunter and the mouth it feeds. */
+function drawStream(ctx: CanvasRenderingContext2D, gate: DenGate, look: DenLook, flow: -1 | 0 | 1): void {
+  const { hunter, time } = look;
+  const [toX, toY] = [gate.x + gate.side * 60, gate.y];
+  const [dx, dy] = [toX - hunter.x, toY - hunter.y];
+  const length = Math.hypot(dx, dy) || 1;
+  ctx.save();
+  ctx.fillStyle = "#8ff5e2";
+  for (let i = 0; i < 16; i++) {
+    const t = (time * 1.7 + i / 16) % 1;
+    const at = flow > 0 ? t : 1 - t;
+    const bend = Math.sin(i * 2.4) * 26 * Math.sin(at * Math.PI);
+    ctx.globalAlpha = Math.min(1, Math.min(t, 1 - t) * 6);
+    ctx.beginPath();
+    ctx.arc(hunter.x + dx * at - (dy / length) * bend, hunter.y + dy * at + (dx / length) * bend, 5.5 - (i % 3), 0, TAU);
     ctx.fill();
   }
   ctx.restore();

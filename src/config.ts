@@ -1,4 +1,5 @@
 import type {
+  BossDifficulty,
   BossId,
   CoreBodyPlanId,
   EssenceStatId,
@@ -1110,7 +1111,7 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     name: "Ink Cloak",
     shortLabel: "Cloak",
     sourceBoss: "HOLLOW_CANTOR",
-    recipeParts: ["THROAT_REED"],
+    recipeParts: ["THROAT_REED", "CLAPPER_BONE"],
     slot: "ABILITY",
     role: "Make It Hit a Ghost",
     keybindHint: "Ability button, just before a hit",
@@ -1154,4 +1155,11 @@ export const ECONOMY_CONFIG = {
   essencePerBreakOnWipe: 10,
   essenceTierMult: [1, 1.6, 2.4],
   essencePerMaterial: { SHARD: 4, PART: 10, RARE: 40 },
+  // Feeding (docs/PROGRESSION_DESIGN.md, section 3)
+  /** Opens a boss's hunt on this tier. Normal opens by itself. */
+  openPrice: { NORMAL: 0, HARD: 150, NIGHTMARE: 250 } satisfies Record<BossDifficulty, number>,
+  /** A meal for a boss that was beaten on this tier. Null: it takes none there. */
+  mealPrice: { NORMAL: 40, HARD: 65, NIGHTMARE: null } as Record<BossDifficulty, number | null>,
+  /** Extra materials of the part that was fed, for each hunter, on a kill. */
+  mealMaterials: 2,
 } as const;

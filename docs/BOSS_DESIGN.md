@@ -153,17 +153,17 @@ Tells may shorten within the minimums, and numbers scale. Readability never drop
 
 ## Modifiers
 
-A modifier is one announced change to a boss for one hunt, so the tenth kill does not play like the first. Data: `BossSpec.modifiers`. Shared code: `src/sim/bossModifiers.ts`.
+A modifier is a form that feeding brings out for one hunt, so the tenth kill does not have to play like the first. Feeding: [`PROGRESSION_DESIGN.md`](PROGRESSION_DESIGN.md#3-feeding). Data: `BossSpec.modifiers`. Shared code: `src/sim/bossModifiers.ts`.
 
-1. **Never on a first kill.** Until a boss has died once, on any tier, it fights without one. The first fight teaches the boss.
-2. **One per hunt, drawn from kills and lost hunts.** Every modifier comes up once before any repeats, and never twice in a row. Two of them take turns. Losing moves on to the next one, on any tier, whether you died on the way or in the fight. Leaving a hunt does not. The way to the boss and its prizes still depend on kills alone.
+1. **Unfed, a boss is plain.** Always, and on every tier. A boss takes a meal only once it was beaten on that tier, so the first fight teaches the boss.
+2. **The part decides the form.** Each modifier names the breakable part it comes from (`partId`), and each of the two parts has at least one. Choose the part whose material fits, or whose idea does. A part with two forms changes to the other one when a hunt with it is won. Nothing is drawn, and a defeat changes nothing.
 3. **The same on every tier.** Harder tiers do not get a harder version. Only health scales, with the boss.
-4. **Announced.** The boss's gate names it before the hunt. Holding inspect, at the gate or in the fight, adds a short line on what to do.
+4. **Announced.** You see the form at the boss's mouth before you pay, and its shadow takes that shape when it is fed. Holding inspect, at the gate or in the fight, adds a short line on what to do.
 5. **It changes what the hunter does,** not only a number. It does not have to be big: dropping the guard is enough. A boss should have a mix of simple and involved ones.
 6. **It comes and goes.** The boss enters a *form* for a while, with a callout and a silhouette of its own, then returns to the fight you know. Causing it (a topple) beats a timer.
 7. **Both classes have an answer,** and hunters can do something to end the form early or profit from it.
 8. **All move rules still hold** inside a form: wind-ups, escapes, colors, poses.
-9. **Same fight length.** `hpMult` corrects the boss's health on each tier so that the hunt stays in the target window. Rewards do not change.
+9. **Same fight length.** `hpMult` corrects the boss's health on each tier so that the hunt stays in the target window. The meal pays for its own reward: 2 extra materials of that part.
 
 ## Co-op
 

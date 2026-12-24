@@ -1,38 +1,39 @@
 /** Contract checks for the den: every open gate can be entered, nothing there hurts for long. */
 import { ALL_CORE_BODY_PLAN_IDS, SIM_CONFIG } from "../config.ts";
-import { DEN_CONFIG, createDenPlan, getDenWall, getGateEntered, getGateEntry, getGateNear } from "../sim/den.ts";
+import { DEN_CONFIG, NEW_LADDER, createDenPlan, getDenWall, getGateEntered, getGateEntry, getGateNear } from "../sim/den.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import { getWaterDepth } from "../sim/levels/geometry.ts";
 import { createStarterBlueprint } from "../sim/loadout.ts";
-import { LINEAR_HUNT_STEPS, isHuntUnlocked } from "../sim/progression.ts";
+import { HUNTS, type DenLadder } from "../sim/feeding.ts";
 import type { CoreBodyPlanId } from "../sim/types.ts";
 import { assert, runCheck } from "./harness.ts";
 
 /** Rule 15 in docs/UI_DESIGN.md: from the den to inside a known hunt. */
 const GATE_TIME_LIMIT_SEC = 5;
 
-function enter(body: CoreBodyPlanId, step: number, at: { x: number; y: number }, isWalled = false): ArenaSimulation {
-  return new ArenaSimulation({ seed: 5, playerBlueprint: createStarterBlueprint(body), den: { plan: createDenPlan(step), at, isWalled } });
+function enter(body: CoreBodyPlanId, ladder: DenLadder, at: { x: number; y: number }, isWalled = false): ArenaSimulation {
+  return new ArenaSimulation({ seed: 5, playerBlueprint: createStarterBlueprint(body), den: { plan: createDenPlan(ladder), at, isWalled } });
 }
 
 export function runDenChecks(): void {
   runCheck("Den: a gate opens with its hunt", () => {
-    for (let step = 0; step <= LINEAR_HUNT_STEPS.length; step++) {
-      const { gates, water } = createDenPlan(step);
-      gates.forEach((gate) => {
-        assert(gate.isOpen === isHuntUnlocked(step, gate.bossId, gate.difficulty), `Gate ${gate.id} at step ${step}`);
+    // Every way through the hunts that an order of bosses can make is one of these or like it
+    for (const open of [1, 0b111, 0b11111, 0b1011111, 0b10000_11111, 0b01000_11111_11111, 2 ** HUNTS.length - 1]) {
+      const { gates, water } = createDenPlan({ open, beaten: open >> 1, hungry: 0b01000_00000 });
+      gates.forEach((gate, i) => {
+        assert(gate.isOpen === (((open >> i) & 1) === 1), `Gate ${gate.id} with ${open.toString(2)} open`);
         const isWater = getWaterDepth(water, gate.x + gate.side * 60, gate.y) > 40;
-        assert(isWater === gate.isOpen, `The water behind ${gate.id} at step ${step}`);
-        // The next hunt is always in sight, and the water reaches every gate that is
-        assert(gate.isFound || !gate.isOpen, `${gate.id} is open under rock at step ${step}`);
+        assert(isWater === gate.isOpen, `The water behind ${gate.id} with ${open.toString(2)} open`);
+        // The water reaches every gate that can be opened or fed
+        assert(gate.isFound || !(gate.isOpen || gate.isHungry), `${gate.id} is under rock with ${open.toString(2)} open`);
         const entry = getGateEntry(gate.id);
-        assert(getWaterDepth(water, entry.x, entry.y) > 40 === gate.isFound, `The shaft at ${gate.id} at step ${step}`);
+        if (gate.isFound) assert(getWaterDepth(water, entry.x, entry.y) > 40, `The shaft at ${gate.id} with ${open.toString(2)} open`);
       });
     }
   });
 
   runCheck("Den: harder is deeper in the same shaft", () => {
-    const { gates } = createDenPlan(0);
+    const { gates } = createDenPlan(NEW_LADDER);
     for (const gate of gates) {
       const [normal, hard, nightmare] = gates.filter((g) => g.bossId === gate.bossId);
       assert(normal.x === hard.x && hard.x === nightmare.x, `${gate.bossId} has more than one shaft`);
@@ -42,7 +43,7 @@ export function runDenChecks(): void {
 
   runCheck("Den: a new player strikes the wall open, and only that opens it", () => {
     for (const body of ALL_CORE_BODY_PLAN_IDS) {
-      const sim = enter(body, 0, { x: 0, y: 250 }, true);
+      const sim = enter(body, NEW_LADDER, { x: 0, y: 250 }, true);
       const down = { ...NEUTRAL_INPUT, scheme: "KEYBOARD", moveY: 1 } as const;
       for (let t = 0; t < 300; t++) sim.step({ ...down, dash: t % 30 < 3 });
       assert(sim.getPlayer().y < getDenWall().y1, `${body} swam through the wall`);
@@ -54,14 +55,15 @@ export function runDenChecks(): void {
       for (let t = 0; t < 120; t++) sim.step(down);
       assert(sim.getPlayer().y > getDenWall().y1 + 60, `${body} cannot get past the broken wall`);
     }
-    const far = enter("LANCER", 0, DEN_CONFIG.start, true);
+    const far = enter("LANCER", NEW_LADDER, DEN_CONFIG.start, true);
     for (let t = 0; t < 60; t++) far.step({ ...NEUTRAL_INPUT, firePrimary: t % 20 < 3 });
     assert(far.den!.wallLeft === DEN_CONFIG.wallStrikes, "The wall broke from afar");
-    assert(enter("LANCER", 0, DEN_CONFIG.start).den!.wallLeft === 0, "There is a wall for someone who knows the way");
+    assert(enter("LANCER", NEW_LADDER, DEN_CONFIG.start).den!.wallLeft === 0, "There is a wall for someone who knows the way");
   });
 
   runCheck("Den: both classes reach and enter every open gate in time", () => {
-    const last = LINEAR_HUNT_STEPS.length;
+    const all = 2 ** HUNTS.length - 1;
+    const last: DenLadder = { open: all, beaten: all, hungry: 0 };
     for (const body of ALL_CORE_BODY_PLAN_IDS) {
       for (const gate of createDenPlan(last).gates) {
         const sim = enter(body, last, DEN_CONFIG.start);
@@ -93,9 +95,9 @@ export function runDenChecks(): void {
   });
 
   runCheck("Den: a closed gate cannot be entered", () => {
-    const { gates } = createDenPlan(0);
+    const { gates } = createDenPlan(NEW_LADDER);
     const closed = gates[1];
-    const sim = enter("LANCER", 0, { x: closed.x - closed.side * 60, y: closed.y });
+    const sim = enter("LANCER", NEW_LADDER, { x: closed.x - closed.side * 60, y: closed.y });
     for (let t = 0; t < 240; t++) {
       sim.step({ ...NEUTRAL_INPUT, scheme: "KEYBOARD", moveX: closed.side, dash: t % 30 < 3 });
       assert(!getGateEntered(sim.den!.plan, sim.getPlayer()), "Entered a closed gate");
@@ -105,7 +107,7 @@ export function runDenChecks(): void {
 
   runCheck("Den: the dummy only fights back when struck, and the den mends you", () => {
     const { dummy } = DEN_CONFIG;
-    const sim = enter("BASTION", 0, { x: dummy.x - 150, y: dummy.y });
+    const sim = enter("BASTION", NEW_LADDER, { x: dummy.x - 150, y: dummy.y });
     for (let t = 0; t < 600; t++) sim.step(NEUTRAL_INPUT);
     assert(sim.getPlayer().hp === sim.getPlayer().maxHp, "The dummy struck first");
     let wasHurt = false;

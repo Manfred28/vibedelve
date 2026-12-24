@@ -6,9 +6,10 @@
  *   npx tsx scripts/progression-rating.mts stats --fights=42     the same with a smaller error
  *   npx tsx scripts/progression-rating.mts ladder    the way from tier to tier (about 3 minutes)
  */
-import { CLASS_STATS, CORE_BODY_PLANS, ESSENCE_STATS } from "../src/config.ts";
+import { CLASS_STATS, CORE_BODY_PLANS, ECONOMY_CONFIG, ESSENCE_STATS } from "../src/config.ts";
 import { REAL_BOSS_IDS } from "../src/sim/bosses/registry.ts";
 import { getMaxLevels, getStatEffects, getStatLevel } from "../src/sim/economy.ts";
+import { HUNTS } from "../src/sim/feeding.ts";
 import { computePlayerModifiers } from "../src/sim/progression.ts";
 import type { BossDifficulty, CoreBodyPlanId, EssenceStatId, HunterProfile, PlayerModifiers } from "../src/sim/types.ts";
 import { runBotTrial, type BotTrialParams } from "../src/verify/bots.ts";
@@ -219,7 +220,8 @@ function rateLadder(jobs: readonly Job[], results: readonly Fight[][]): void {
   const used = mean(
     CLASSES.map((body) => {
       const hunter = getGearProfile(body, REAL_BOSS_IDS[REAL_BOSS_IDS.length - 1], "NIGHTMARE", EXPECTED_KILLS);
-      const spent = getSpentEssence(hunter);
+      // Opening the hunts above Normal, this last one too, was paid from the same purse
+      const spent = getSpentEssence(hunter) + HUNTS.reduce((sum, h) => sum + ECONOMY_CONFIG.openPrice[h.difficulty], 0);
       return spent / (spent + hunter.essence.unspent);
     })
   );

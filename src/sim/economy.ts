@@ -48,6 +48,8 @@ export function rollHuntRewards(options: {
   breaksByPart: Readonly<Record<string, number>>;
   durationSec: number;
   clears: readonly string[];
+  /** The part this boss was fed, if any. */
+  fedPartId?: string;
 }): HuntResult {
   const { bossId, difficulty, victory, breaksByPart, durationSec, clears } = options;
   const breaksAchieved = Object.values(breaksByPart).reduce((a, b) => a + b, 0);
@@ -81,6 +83,8 @@ export function rollHuntRewards(options: {
       isGuaranteed ? `${cfg.breaksForRare} breaks` : "Lucky find"
     );
   }
+  const fed = victory && options.fedPartId ? getPartMaterial(options.fedPartId, "PART") : undefined;
+  if (fed) add(fed, cfg.mealMaterials, "Fed");
   if (difficulty === "NIGHTMARE" && parts.length > 0) {
     const part = parts[prng.int(0, parts.length - 1)];
     add(getPartMaterial(part.id, "RARE")!, 1, "Nightmare trophy");

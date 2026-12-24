@@ -422,6 +422,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
     {
       id: "loose_lamp",
       name: "Loose Lamp",
+      partId: "angler_voltaic_lure",
       hint: "Its lamp falls off. Swim into it to knock it away, best behind a post. It heals if it gets it back.",
       hpMult: { NORMAL: 1.1, HARD: 1.05, NIGHTMARE: 0.95 },
       starts: { afterTicks: 600, againAfterTicks: 1320 },
@@ -431,6 +432,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
     {
       id: "slack_jaw",
       name: "Slack Jaw",
+      partId: "angler_harpoon_tendril",
       hint: "It cannot shut its mouth and sucks you in. Hit the throat, and leave before it swallows.",
       hpMult: { NORMAL: 1.3, HARD: 1.3, NIGHTMARE: 1.3 },
       starts: { onToppleBelowHpFrac: 1, afterTicks: 720, againAfterTicks: 1500 },

@@ -2,7 +2,7 @@
  * Gear a player would really have when they first meet a hunt. Each profile replays the hunts before
  * it through the real rewards, crafting and Essence rules, so it can never own the impossible.
  */
-import { CLASS_STATS, STEP_NAMES } from "../config.ts";
+import { CLASS_STATS, ECONOMY_CONFIG, STEP_NAMES } from "../config.ts";
 import { BOSS_SPECS } from "../sim/bosses/registry.ts";
 import {
   buyLevel,
@@ -18,12 +18,11 @@ import {
 import { ORGAN_STEPS } from "../sim/organSteps.ts";
 import { STARTER_LOADOUTS, equipOrgan, type Loadout } from "../sim/loadout.ts";
 import {
-  LINEAR_HUNT_STEPS,
   applyHuntResult,
   createDefaultHunter,
   rebindHunter,
-  type HuntStepDef,
 } from "../sim/progression.ts";
+import { HUNTS, feedBoss, isHuntOpen, type HuntStepDef } from "../sim/feeding.ts";
 import { SKILL_MOD_IDS, SKILL_ROWS, selectSkillNode, toggleSkillMod, type SkillNodeId } from "../sim/skills.ts";
 import type {
   BossDifficulty,
@@ -124,8 +123,17 @@ function pickSkills(start: HunterProfile): HunterProfile {
 
 const cache = new Map<string, HunterProfile>();
 
+/** Feeds a closed boss until it is open, out of the stats if need be. */
+function openHunt(start: HunterProfile, { bossId, difficulty }: HuntStepDef): HunterProfile {
+  if (isHuntOpen(start, bossId, difficulty)) return start;
+  const price = ECONOMY_CONFIG.openPrice[difficulty];
+  const hunter = feedBoss(start.essence.unspent < price ? takeBackAll(start) : start, bossId, difficulty, price);
+  if (!isHuntOpen(hunter, bossId, difficulty)) throw new Error(`${start.body} cannot open ${bossId} on ${difficulty}`);
+  return hunter;
+}
+
 function killRepeatedly(start: HunterProfile, hunt: HuntStepDef, kills: number, firstKill = 0): HunterProfile {
-  let hunter = start;
+  let hunter = openHunt(start, hunt);
   for (let kill = firstKill; kill < firstKill + kills; kill++) {
     const result = rollHuntRewards({
       seed: 4001 + hunt.stepIndex * 101 + kill,
@@ -188,13 +196,14 @@ export function getGearProfile(
   const killsPerHunt = typeof level === "number" ? level : level === "STARTER" ? 0 : KILLS_PER_HUNT[level];
   let hunter = createDefaultHunter(body);
   if (level !== "STARTER") {
-    const target = LINEAR_HUNT_STEPS.findIndex((s) => s.bossId === bossId && s.difficulty === difficulty);
+    const target = HUNTS.findIndex((s) => s.bossId === bossId && s.difficulty === difficulty);
     // Farming more of the hunt itself is part of being overgeared
-    const steps = LINEAR_HUNT_STEPS.slice(0, level === "OVERGEARED" ? target + 1 : target);
+    const steps = HUNTS.slice(0, level === "OVERGEARED" ? target + 1 : target);
     for (const hunt of steps) {
       hunter = killRepeatedly(hunter, hunt, killsPerHunt);
       hunter = craftWishes(hunter, finalWishes);
     }
+    if (killsPerHunt > 0) hunter = openHunt(hunter, HUNTS[target]);
   }
   hunter = pickSkills(spendEssence(equipWishes(hunter, wishes)));
   cache.set(key, hunter);

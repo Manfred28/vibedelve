@@ -43,15 +43,15 @@ function getLayer(key: string): Layer {
   return layer;
 }
 
-/** The boss from above, facing left, washed with `shade`. `key` names the place that shows it. */
-export function getBossPortrait(bossId: HuntBossId, key: string, shade: Shade, timeSec: number): HTMLCanvasElement {
-  const layer = getLayer(`${key}:${bossId}`);
+/** The boss from above, facing left, washed with `shade`. `key` names the place that shows it, `formId` the form it was fed into. */
+export function getBossPortrait(bossId: HuntBossId, key: string, shade: Shade, timeSec: number, formId?: string): HTMLCanvasElement {
+  const layer = getLayer(`${key}:${bossId}:${formId ?? ""}`);
   const age = timeSec - layer.drawnAt;
   if (age >= 0 && age < REDRAW_EVERY_SEC && Math.abs(layer.alpha - shade.alpha) < 0.03) return layer.canvas;
   layer.drawnAt = timeSec;
   layer.alpha = shade.alpha;
   const { ctx } = layer;
-  const { boss, state } = getBossModel(bossId);
+  const { boss, state } = getBossModel(bossId, formId);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = "source-over";
   ctx.globalAlpha = 1;

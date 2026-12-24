@@ -285,6 +285,7 @@ export const GYRE_WYRM_SPEC: BossSpec = {
     {
       id: "bare_scales",
       name: "Bare Scales",
+      partId: "gyre_crest",
       hint: "A stretch of its body has lost its scales and slides along it. Hit it there.",
       hpMult: { NORMAL: 1.25, HARD: 1.25, NIGHTMARE: 1.25 },
       starts: { afterTicks: 480, againAfterTicks: 900 },
@@ -298,6 +299,7 @@ export const GYRE_WYRM_SPEC: BossSpec = {
     {
       id: "constrictor",
       name: "Constrictor",
+      partId: "gyre_rattle",
       hint: "It keeps wrapping around you. Get out once the loop has closed, and it ties itself up tight.",
       hpMult: { NORMAL: 1.2, HARD: 1.2, NIGHTMARE: 1.2 },
       starts: { onToppleBelowHpFrac: 1, afterTicks: 660, againAfterTicks: 1200 },

@@ -1,5 +1,6 @@
 /** Bosses to draw outside their own fight. They come from a real simulation, so they always look like the real thing. */
 import { getBossSpec } from "../sim/bosses/tiers.ts";
+import { stepBossModifier } from "../sim/bossModifiers.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
 import { createStarterBlueprint } from "../sim/loadout.ts";
 import { getPointOnLine } from "../sim/ropeLine.ts";
@@ -10,10 +11,24 @@ export interface BossModel {
   state: BossRuntimeState;
 }
 
-const models = new Map<BossId, BossModel>();
+const models = new Map<string, BossModel>();
 
-export function getBossModel(bossId: BossId): BossModel {
-  let model = models.get(bossId);
+/** Starts the form right away, at full health. */
+function showForm(sim: ArenaSimulation, boss: CreatureEntity): void {
+  const state = sim.getBossState()!;
+  if (!state.modifier) return;
+  state.modifier.waitTicks = 0;
+  state.autoCycleMoves = true;
+  sim.bossToppledSinceForm = true;
+  boss.hp = 1;
+  stepBossModifier(sim, boss);
+  boss.hp = boss.maxHp;
+}
+
+/** `formId` is one of the boss's modifiers, shown in its form. */
+export function getBossModel(bossId: BossId, formId?: string): BossModel {
+  const key = `${bossId}:${formId ?? ""}`;
+  let model = models.get(key);
   if (!model) {
     const sim = new ArenaSimulation({
       seed: 7,
@@ -22,9 +37,12 @@ export function getBossModel(bossId: BossId): BossModel {
       skipApproach: true,
       playerBlueprint: createStarterBlueprint(),
       autoCycleBossMoves: false,
+      modifierId: formId,
     });
-    model = { boss: sim.getBoss()!, state: sim.getBossState()! };
-    models.set(bossId, model);
+    const boss = sim.getBoss()!;
+    showForm(sim, boss);
+    model = { boss, state: sim.getBossState()! };
+    models.set(key, model);
   }
   return model;
 }

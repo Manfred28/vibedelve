@@ -140,10 +140,11 @@ None is mandatory. **Grapple** crosses a flank on Hard and above. **Piercing Lun
 
 ## Modifiers
 
-The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). The first kill has none. After that every hunt has one, the same on all tiers. There are two, so they take turns. Both turn on its long body.
+The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). Unfed it has none. The part you feed brings one out, the same on all tiers that take meals. Both turn on its long body.
 
 | | Bare Scales | Constrictor |
 |---|---|---|
+| Fed by | Crest | Rattle |
 | In short | A stretch of its body is soft, and slides along it | It keeps wrapping around you |
 | Starts | After 8s, then 15s after the last one | Every time it gets up from a topple, or after 11s; again after 20s |
 | Lasts | 18s | 18s |

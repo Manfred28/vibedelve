@@ -48,6 +48,7 @@ import { runDenChecks } from "./denChecks.ts";
 import { runHearingChecks } from "./hearingChecks.ts";
 import { runRopeChecks } from "./ropeChecks.ts";
 import { runBossDesignChecks } from "./bossDesignChecks.ts";
+import { runFeedingChecks } from "./feedingChecks.ts";
 import { runModifierChecks } from "./modifierChecks.ts";
 import { runSkillChecks } from "./skillChecks.ts";
 
@@ -1771,6 +1772,7 @@ runBossPatternChecks();
 runBossDesignChecks();
 runHearingChecks();
 runRopeChecks();
+runFeedingChecks();
 runModifierChecks();
 runEconomyChecks();
 runSkillChecks();

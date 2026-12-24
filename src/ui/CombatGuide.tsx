@@ -27,6 +27,10 @@ const getMove = (spec: BossSpec, id: string) => spec.moves.find((m) => m.id === 
 
 const { LANCER, BASTION } = CORE_BODY_PLANS;
 const GUARD = BASTION.guard!;
+const TIER_NAMES: Readonly<Record<BossDifficulty, string>> = { NORMAL: "Normal", HARD: "Hard", NIGHTMARE: "Nightmare" };
+/** Prices of the tiers that take meals. */
+const MEALS = (Object.entries(ECONOMY_CONFIG.mealPrice) as Array<[BossDifficulty, number | null]>).filter(([, price]) => price !== null);
+const FEEDING = `Unfed, it always fights the way you know. Once beaten on a tier, it can be fed at its mouth: ${MEALS.map(([tier, price]) => `${price} Essence on ${TIER_NAMES[tier]}`).join(", ")}. The part you choose decides its form for the next hunt, and a kill pays ${ECONOMY_CONFIG.mealMaterials} extra pieces of that part. A defeat costs nothing: it stays fed, or you take the food back.`;
 const listModifiers = (spec: BossSpec): string => (spec.modifiers ?? []).map((m) => `${m.name}: ${m.hint}`).join(" ");
 const ANGLER_LAMP = ABYSSAL_ANGLER_SPEC.modifiers!.find((m) => m.dropsPart)!.dropsPart!;
 const CANTOR_SLEEP = HOLLOW_CANTOR_SPEC.modifiers!.find((m) => m.sleeps)!.sleeps!;
@@ -141,9 +145,9 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     id: "modifiers",
     boss: "CARAPACE_TYRANT",
     isAfterKill: true,
-    title: "Carapace Tyrant: Something New Every Hunt",
-    summary: "The first kill is always the plain fight. After that, every hunt changes one thing, the same on all tiers. The gate tells you which one is next. A lost fight moves on to another one.",
-    lookFor: "Its name at the gate. Hold F there, or in the fight, to read what it does.",
+    title: "Carapace Tyrant: What Feeding Brings Out",
+    summary: FEEDING,
+    lookFor: "The two pieces at its mouth, one for each part. Hold F there, or in the fight, to read what a form does.",
     howToUse: listModifiers(CARAPACE_TYRANT_SPEC),
     stats: `Broken shell: it stays soft until it dies · Diving crab: stunned by rocks and the rim`,
   },
@@ -160,8 +164,8 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     id: "siphonModifiers",
     boss: "SIEGE_SIPHON",
     isAfterKill: true,
-    title: "Siege Siphon: Something New Every Hunt",
-    summary: "After its first death the Siphon changes one thing every hunt as well, the same on all tiers. The gate tells you which one is next.",
+    title: "Siege Siphon: What Feeding Brings Out",
+    summary: FEEDING,
     lookFor: "A gun glowing white, spikes driven into the ground, or loose shells piled on its back.",
     howToUse: listModifiers(SIEGE_SIPHON_SPEC),
   },
@@ -182,8 +186,8 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     id: "anglerModifiers",
     boss: "ABYSSAL_ANGLER",
     isAfterKill: true,
-    title: "Abyssal Angler: Something New Every Hunt",
-    summary: "After its first death the Angler changes one thing every hunt as well, by turns. The gate tells you which one is next.",
+    title: "Abyssal Angler: What Feeding Brings Out",
+    summary: FEEDING,
     lookFor: "A lamp on the floor with four arrows around it: you can knock it about. Or blue light in its jaws all the time, and water that runs into them.",
     howToUse: listModifiers(ABYSSAL_ANGLER_SPEC),
     stats: `Loose lamp: swallowing it heals ${pct(ANGLER_LAMP.feedsFrac)} · Every other attack goes for it`,
@@ -204,8 +208,8 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     id: "cantorModifiers",
     boss: "HOLLOW_CANTOR",
     isAfterKill: true,
-    title: "Hollow Cantor: Something New Every Hunt",
-    summary: "After its first death the Cantor changes one thing every hunt as well, by turns. The gate tells you which one is next.",
+    title: "Hollow Cantor: What Feeding Brings Out",
+    summary: FEEDING,
     lookFor: "A bell that swings before it rings by itself. Or a sleeping Cantor with a dotted ring around it: inside, it hears you swim, so go slowly.",
     howToUse: listModifiers(HOLLOW_CANTOR_SPEC),
     stats: `A blow to the ears of a sleeping Cantor stuns it for ${sec(CANTOR_SLEEP.stunTicks)}s · Anywhere else it only wakes it`,
@@ -227,8 +231,8 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     id: "wyrmModifiers",
     boss: "GYRE_WYRM",
     isAfterKill: true,
-    title: "Gyre Wyrm: Something New Every Hunt",
-    summary: "After its first death the Wyrm changes one thing every hunt as well, by turns. The gate tells you which one is next.",
+    title: "Gyre Wyrm: What Feeding Brings Out",
+    summary: FEEDING,
     lookFor: "A blue stretch that slides along its body, or orange edges on all its scales.",
     howToUse: listModifiers(GYRE_WYRM_SPEC),
     stats: `A knot after a loop that caught nobody: ${sec(TIGHT_KNOT_TICKS, 1)}s instead of ${sec(ROPE.ring.looseKnotTicks, 1)}s`,
@@ -255,7 +259,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     summary: `Only a kill pays materials: shards, plus one for every part you broke. ${ECONOMY_CONFIG.breaksForRare} breaks of one part in a hunt guarantee its rare material. Strike the carcass to take them out. Your body view is where you build organs and let them grow. An organ has ${ORGAN_STEPS.length} steps: ${ORGAN_STEPS.map((s) => STEP_NAMES[s]).join(", ")}. Each looks and works differently, and hits up to ${Math.round((getStepPower("FORM_3") - 1) * 100)}% harder. ${STEP_NAMES.GROWN} needs only shards, ${STEP_NAMES.FORM_2} pieces from Hard, ${STEP_NAMES.FORM_3} pieces from Nightmare and a rare one.`,
     lookFor: `Left: ${STEP_NAMES.FORM_1}. Right: ${STEP_NAMES.FORM_3}, the last one.`,
     howToUse:
-      `Each class earns its own Essence and spends it on its own stats: ${listStats("LANCER")} for Lancer, ${listStats("BASTION")} for Bastion. Hold on a gland to grow it, strike it to take the Essence back. Clearing every boss of a tier opens the levels of the next. The first, third and fifth boss each leave a skill, and Hard and Nightmare let you modify it.`,
+      `Each class earns its own Essence and spends it on its own stats: ${listStats("LANCER")} for Lancer, ${listStats("BASTION")} for Bastion. Hold on a gland to grow it, strike it to take the Essence back. Clearing every boss of a tier opens the levels of the next, and lets you feed any boss until it breaks out on that tier: ${ECONOMY_CONFIG.openPrice.HARD} Essence for Hard, ${ECONOMY_CONFIG.openPrice.NIGHTMARE} for Nightmare. The first, third and fifth boss each leave a skill, and Hard and Nightmare let you modify it.`,
     stats: "Open your body with Tab, swim inside it for Essence and skills",
   },
 ];

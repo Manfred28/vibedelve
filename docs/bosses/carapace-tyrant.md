@@ -197,10 +197,11 @@ Hard and Nightmare: 20 tuning fights and 10 holdout ones. Bastion's 6 of 10 on N
 
 ## 11. Modifiers
 
-The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). The first kill has none. After that every hunt has one, the same on all tiers.
+The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). Unfed it has none. The part you feed brings one out, the same on all tiers that take meals.
 
 | | Rage | Boulder | Submerged | Cast Off |
 |---|---|---|---|---|
+| Fed by | Pincer | Crusher Claw | Pincer, second | Crusher Claw, second |
 | In short | Drops its guard and hardly pauses | Carries a rock as a shield, then throws it | Hunts from under the sand while elites attack | Leaves its shell and fights soft and fast |
 | Starts | Every time it gets up from a topple, or after 40s without one | After 12s, then 30s after the last one | Once, at 50% health | Once: at the first topple below 60% health, or by itself at 45% |
 | Lasts | 14s | 12s, or until the rock breaks | 15s, or until it crashes or both elites are dead | 20s, or for good if its shell breaks |

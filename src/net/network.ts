@@ -1,6 +1,7 @@
 import { joinRoom, type MessageAction, type Room } from "trystero";
 import { CORE_BODY_PLANS } from "../config.ts";
 import { normalizeBlueprint } from "../sim/loadout.ts";
+import type { DenLadder } from "../sim/feeding.ts";
 import type { HuntBossId } from "../sim/materials.ts";
 import type {
   BossDifficulty,
@@ -148,8 +149,10 @@ export type NetMessage =
       y: number;
       angle: number;
       gateId: string | null;
-      /** Which gates are open. The host's count, for both. */
-      step: number;
+      /** Which gates are open. The host's, for both. */
+      ladder: DenLadder;
+      /** The form of each boss the host has fed, by hunt. */
+      fedForms: Record<string, string>;
     }
   | {
       /** The guest dashed through a gate where both are waiting. */
@@ -164,6 +167,8 @@ export type NetMessage =
       difficulty: BossDifficulty;
       /** Which hunter in the host's fight is the guest's. */
       creatureId: number;
+      /** The form the host's boss was fed into. It decides what both are paid. */
+      modifierId?: string;
     }
   | {
       type: "returnToLobby";

@@ -1,4 +1,4 @@
-/** Modifiers: which one a hunt has, and how the boss enters and leaves its form. Rules: docs/BOSS_DESIGN.md. */
+/** Modifiers: how a boss that was fed enters and leaves its form. Which one it gets is in feeding.ts. Rules: docs/BOSS_DESIGN.md. */
 import { ELITE_CONFIG, SIM_CONFIG } from "../config.ts";
 import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
 import { BOSS_SPECS } from "./bosses/registry.ts";
@@ -7,7 +7,6 @@ import { dropBait, stunBoss } from "./bossBait.ts";
 import { peal, startSleep, wakeUp } from "./bossHearing.ts";
 import { slideBoss } from "./bossMovement.ts";
 import type { ArenaSimulation } from "./engine.ts";
-import { SeededPRNG } from "./prng.ts";
 import type { BossBreakableState, BossId, BossModifierSpec, BossModifierState, CreatureEntity } from "./types.ts";
 
 const CALLOUT_COLOR = "#fb923c";
@@ -15,31 +14,9 @@ const SLIP_TICKS = 24;
 /** Time to see what changed before the first attack of a form. */
 const FORM_PAUSE_TICKS = 30;
 
-/** The order of one round, in which every modifier comes up once. */
-function getRound(bossId: BossId, modifiers: readonly BossModifierSpec[], round: number): BossModifierSpec[] {
-  let seed = 2166136261 ^ round;
-  for (const ch of bossId) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619);
-  const prng = new SeededPRNG(seed);
-  const rest = [...modifiers];
-  const order: BossModifierSpec[] = [];
-  while (rest.length > 0) order.push(...rest.splice(prng.int(0, rest.length - 1), 1));
-  return order;
-}
-
-/** The modifier of the next hunt. Every kill and every lost hunt moves on to the next one. The first kill never has one. */
-export function drawBossModifier(bossId: BossId, kills: number, losses = 0): BossModifierSpec | undefined {
-  const { modifiers } = BOSS_SPECS[bossId];
-  if (!modifiers?.length || kills < 1) return undefined;
-  const n = modifiers.length;
-  const drawn = kills - 1 + losses;
-  const round = Math.floor(drawn / n);
-  // Of two, the same round over and over is what keeps them apart
-  const order = getRound(bossId, modifiers, n > 2 ? round : 0);
-  // Not the same one twice in a row where two rounds meet. Only the first two swap, so the end stays put
-  if (round > 0 && n > 2 && getRound(bossId, modifiers, round - 1)[n - 1] === order[0]) {
-    [order[0], order[1]] = [order[1], order[0]];
-  }
-  return order[drawn % n];
+/** The forms that feeding one part of a boss can bring out. */
+export function getFormsOfPart(bossId: BossId, partId: string): readonly BossModifierSpec[] {
+  return BOSS_SPECS[bossId].modifiers?.filter((m) => m.partId === partId) ?? [];
 }
 
 export function getModifierSpec(bossId: BossId, id: string | undefined): BossModifierSpec | undefined {

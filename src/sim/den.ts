@@ -4,10 +4,10 @@
  */
 import { SIM_CONFIG } from "../config.ts";
 import { REAL_BOSS_IDS } from "./bosses/registry.ts";
+import { HUNTS, getHuntKey, type DenLadder, type HuntStepDef } from "./feeding.ts";
 import { getDepth } from "./levels/geometry.ts";
 import type { Capsule } from "./levels/types.ts";
 import type { HuntBossId } from "./materials.ts";
-import { LINEAR_HUNT_STEPS, isHuntUnlocked } from "./progression.ts";
 import type { ArenaCurrentLane, BossDifficulty, BossRuntimeState, CreatureEntity } from "./types.ts";
 
 const DIFFICULTIES: readonly BossDifficulty[] = ["NORMAL", "HARD", "NIGHTMARE"];
@@ -70,8 +70,9 @@ export interface DenGate {
   isOpen: boolean;
   /** A den goes one hunt deeper each time its boss is beaten. What lies under that is still rock. */
   isFound: boolean;
-  /** The hunt that has to be won first. */
-  after?: { bossId: HuntBossId; difficulty: BossDifficulty };
+  /** Closed, or fed open and not won yet: it takes Essence. */
+  isHungry: boolean;
+  isBeaten: boolean;
 }
 
 export interface DenPlan {
@@ -84,26 +85,25 @@ export interface DenPlan {
   shafts: ReadonlyArray<{ bossId: HuntBossId; x: number; top: number; bottom: number }>;
 }
 
-export function getGateId(bossId: string, difficulty: BossDifficulty): string {
-  return `${bossId}:${difficulty}`;
-}
+/** What a new player finds. */
+export const NEW_LADDER: DenLadder = { open: 1, beaten: 0, hungry: 0 };
 
-export function createDenPlan(progressionStep: number): DenPlan {
-  const isBeaten = (bossId: HuntBossId, difficulty: BossDifficulty): boolean =>
-    LINEAR_HUNT_STEPS.some((s) => s.bossId === bossId && s.difficulty === difficulty && s.stepIndex < progressionStep);
-  const gates = LINEAR_HUNT_STEPS.map((hunt, i): DenGate => {
+export function createDenPlan(ladder: DenLadder): DenPlan {
+  const has = (mask: number, hunt: HuntStepDef): boolean => (mask & (1 << hunt.stepIndex)) !== 0;
+  const gates = HUNTS.map((hunt): DenGate => {
     const shaft = SHAFTS[REAL_BOSS_IDS.indexOf(hunt.bossId)];
     const tier = DIFFICULTIES.indexOf(hunt.difficulty);
     return {
-      id: getGateId(hunt.bossId, hunt.difficulty),
+      id: getHuntKey(hunt.bossId, hunt.difficulty),
       bossId: hunt.bossId,
       difficulty: hunt.difficulty,
       side: shaft.side,
       x: shaft.x + shaft.side * SHAFT_RADIUS,
       y: FIRST_GATE_Y + tier * GATE_GAP,
-      isOpen: isHuntUnlocked(progressionStep, hunt.bossId, hunt.difficulty),
-      isFound: tier === 0 || isBeaten(hunt.bossId, DIFFICULTIES[tier - 1]),
-      after: LINEAR_HUNT_STEPS[i - 1],
+      isOpen: has(ladder.open, hunt),
+      isFound: tier === 0 || has(ladder.open | ladder.hungry, hunt) || has(ladder.beaten, HUNTS[hunt.stepIndex - REAL_BOSS_IDS.length]),
+      isHungry: has(ladder.hungry, hunt),
+      isBeaten: has(ladder.beaten, hunt),
     };
   });
   const shafts = REAL_BOSS_IDS.map((bossId, i) => ({
@@ -144,7 +144,7 @@ export function createDenPlan(progressionStep: number): DenPlan {
 
 /** In front of a gate, in the middle of its shaft. */
 export function getGateEntry(id: string): { x: number; y: number } {
-  const gate = createDenPlan(0).gates.find((g) => g.id === id)!;
+  const gate = createDenPlan(NEW_LADDER).gates.find((g) => g.id === id)!;
   return { x: gate.x - gate.side * SHAFT_RADIUS, y: gate.y };
 }
 

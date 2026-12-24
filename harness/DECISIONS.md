@@ -38,6 +38,9 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-24 | Standing still against the Siphon | A perfect-parry bot that wins about 1 in 4 on Hard and Nightmare is fine, "likely much lower for casual profile" |
 | 2026-12-24 | Modifiers after a loss | "Failing a hunt should reroll the modifier" (it used to stay until the boss died) |
 | 2026-12-24 | Testing | "a test mode where each boss/each difficulty can be fought with what we consider the expected lvl of gear" |
+| 2026-12-24 | Feeding | Paying to open the next tier, in any order, "is enough". It is "an essence sink" |
+| 2026-12-24 | Random modifiers | "mold the random modifiers into this instead". "unfed boss is plain. losing surprise is fine". This replaces rerolling after a loss |
+| 2026-12-24 | Feeding on Nightmare | "no feeding on nightmare I guess for now" |
 
 ## Decided while you were away
 
@@ -45,6 +48,10 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 
 | When | Feature | Chosen | Instead of | Why |
 |---|---|---|---|---|
+| 2026-12-24 | Feeding, Nightmare | Nightmare is still opened by feeding, but its bosses take no meals | Opening Nightmare for free, or allowing single meals | "No feeding on nightmare" could mean either. One number changes it |
+| 2026-12-24 | Feeding, two forms on one part | The other form comes after you win with this one | By turns with every kill | With every kill, someone who alternates parts would never see half the forms |
+| 2026-12-24 | Ink Cloak | Costs Throat Reed and Clapper Bone | Throat Reed alone | Nothing used Clapper Bone, so feeding the Cantor's tail would have paid for nothing |
+| 2026-12-24 | Feeding, bad first pick | No warning that a boss is a hard one to start a tier with | A hint at the gate | You lose nothing: the food comes back, and another boss can be fed |
 | 2026-12-23 | Separate hunters, body view | You can look at the other hunter's organs, but not build them from there | Building for both, as before | Your materials are not theirs. One strike makes you the other hunter |
 | 2026-12-23 | Organ steps, balance | Organs weakened: Lunge recharges in 10s instead of 7, Form III of Spike, Gauntlet and Blister hits less | Tougher bosses, or looser limits | You did not want upgrades answered with harder bosses |
 | 2026-12-23 | Essence stats, Vitality | Two levels of 7.5% a tier | Three of 5%, as agreed | Same total and price, but a level you can feel |

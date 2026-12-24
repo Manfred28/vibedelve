@@ -27,7 +27,6 @@ import { ALL_MATERIAL_IDS, MATERIAL_SPECS, getPartMaterial, getShardOf, material
 import { createCreatureEntity } from "../sim/physics.ts";
 import {
   CURRENT_PROFILE_SCHEMA_VERSION,
-  LINEAR_HUNT_STEPS,
   STARTER_ORGANS,
   applyHuntResult,
   applyPrize,
@@ -37,18 +36,18 @@ import {
   createDefaultHunter,
   createDefaultProfile,
   getGrowthLessons,
-  isHuntUnlocked,
   isNewPlayer,
   migratePlayerProfile,
   rebindHunter,
   sanitizePeerModifiers,
 } from "../sim/progression.ts";
+import { HUNTS, HUNT_KEYS, feedBoss, giveMeal, isHuntOpen } from "../sim/feeding.ts";
 import { SKILL_NODES, SKILL_ROWS, countUnspentSkills, getActiveSkills, getSkillRow, selectSkillNode, toggleSkillMod } from "../sim/skills.ts";
 import type { CoreBodyPlanId, EssenceStatId, HuntResult, HunterProfile, MaterialId, MaterialTier, OrganId, OrganStep, OwnedOrgan, PlayerProfile } from "../sim/types.ts";
 import { getGearProfile, getSpentEssence, takeBackAll } from "./gearProfiles.ts";
 import { assert, createRangedTestCreature, makeInput, runCheck } from "./harness.ts";
 
-const ALL_CLEARS = LINEAR_HUNT_STEPS.map((s) => `${s.bossId}:${s.difficulty}`);
+const ALL_CLEARS = [...HUNT_KEYS];
 const hunterWith = (over: Partial<HunterProfile>, body: CoreBodyPlanId = "LANCER"): HunterProfile => ({ ...createDefaultHunter(body), ...over });
 const countOf = (r: HuntResult, id: MaterialId): number =>
   r.materials.filter((m) => m.id === id).reduce((n, m) => n + m.count, 0);
@@ -104,17 +103,13 @@ function checkRewards(): void {
   assert(nightmare.materials.some((m) => MATERIAL_SPECS[m.id].kind === "RARE" && m.tier === 3), "A Nightmare kill always pays a rare");
 
   let prof = createDefaultHunter("LANCER");
-  assert(!isHuntUnlocked(prof.progressionStep, "SIEGE_SIPHON", "NORMAL"), "Siphon starts locked");
+  assert(!isHuntOpen(prof, "SIEGE_SIPHON", "NORMAL"), "Siphon starts locked");
   prof = applyHuntResult(prof, wipe);
-  assert(prof.progressionStep === 0 && prof.clears.length === 0, "A wipe unlocks nothing");
+  assert(prof.opened.length === 1 && prof.clears.length === 0, "A wipe unlocks nothing");
   prof = applyHuntResult(prof, plain);
-  assert(isHuntUnlocked(prof.progressionStep, "SIEGE_SIPHON", "NORMAL"), "A clear unlocks the next hunt");
+  assert(isHuntOpen(prof, "SIEGE_SIPHON", "NORMAL"), "A clear unlocks the next hunt");
   let hunter = createDefaultHunter("LANCER");
-  LINEAR_HUNT_STEPS.forEach((hunt, i) => {
-    const open = LINEAR_HUNT_STEPS.filter((s) => isHuntUnlocked(hunter.progressionStep, s.bossId, s.difficulty));
-    assert(open.length === i + 1 && open[i] === hunt, `After ${i} hunts the next one is ${hunt.bossId} ${hunt.difficulty}, and nothing past it is open`);
-    hunter = applyHuntResult(hunter, rollCrab({ bossId: hunt.bossId, difficulty: hunt.difficulty }));
-  });
+  for (const { bossId, difficulty } of HUNTS) hunter = applyHuntResult(hunter, rollCrab({ bossId, difficulty }));
   const reloaded = migratePlayerProfile(JSON.parse(JSON.stringify(changeHunter(createDefaultProfile(), "LANCER", () => hunter))));
   assert(reloaded.hunters.LANCER.clears.join() === ALL_CLEARS.join(), "A save keeps every clear");
   assert(countUnspentSkills(prof) === 1, "A Normal clear opens a skill row");
@@ -131,7 +126,9 @@ function checkSeparateHunters(): void {
     const fed = applyPrize([kill, kill, { ...kill, victory: false }].reduce(applyHuntResult, tier), {
       bossId: "SIEGE_SIPHON", difficulty: "NORMAL", prizeId: "x", gains: kill.materials, isOwnDraw: true,
     });
-    const picked = selectSkillNode(buyLevel(fed, "power"), "CARAPACE_TYRANT", getSkillRow(h.body, "CARAPACE_TYRANT")[0].id);
+    const eats = feedBoss(giveMeal(fed, "SIEGE_SIPHON", "NORMAL", "siphon_anchor_clamp"), "GYRE_WYRM", "HARD", 40);
+    const ate = applyHuntResult(giveMeal(eats, "CARAPACE_TYRANT", "NORMAL", "carapace_pincer"), rollCrab({ clears: eats.clears }));
+    const picked = selectSkillNode(buyLevel(ate, "power"), "CARAPACE_TYRANT", getSkillRow(h.body, "CARAPACE_TYRANT")[0].id);
     return craftOrgan(picked, "BUMPER_SAC");
   };
   for (const [mine, other] of [["LANCER", "BASTION"], ["BASTION", "LANCER"]] as const) {
@@ -185,8 +182,8 @@ function checkRecipes(): void {
   assert(pool.CARAPACE_TYRANT === 5 && pool.SIEGE_SIPHON === 5 && pool.ABYSSAL_ANGLER === 3 && pool.HOLLOW_CANTOR === 1 && pool.GYRE_WYRM === 1, `Organs per boss: ${JSON.stringify(pool)}`);
 
   // Counters a boss file relies on must be craftable from earlier hunts
-  LINEAR_HUNT_STEPS.forEach((step) => {
-    const earlier = new Set(LINEAR_HUNT_STEPS.slice(0, step.stepIndex).map((s) => s.bossId as string));
+  HUNTS.forEach((step) => {
+    const earlier = new Set(HUNTS.slice(0, step.stepIndex).map((s) => s.bossId as string));
     for (const organId of BOSS_SPECS[step.bossId].intendedCounters?.[step.difficulty] ?? []) {
       const { recipeParts, sourceBoss } = ORGAN_SPECS[organId];
       const sources = [sourceBoss, ...recipeParts.map((p) => MATERIAL_SPECS[p].bossId)];
@@ -396,9 +393,18 @@ const OLD_ORGANS: OldOrgan[] = ([1, 2, 3] as const).flatMap((rank) =>
   ([1, 2, 3] as const).flatMap((ilvl) => (rank === 3 ? [false, true] : [false]).map((isApex) => ({ rank, ilvl, isApex })))
 );
 
+/** Until v13 the hunts were one line. */
+function toOldLadder(h: HunterProfile): object {
+  const { opened: _o, food: _f, meals: _m, mealsWon: _w, ...rest } = h;
+  return { ...rest, progressionStep: h.clears.length, bossLosses: { CARAPACE_TYRANT: 2 } };
+}
+
+/** Everything that line had opened. */
+const openedInV13 = (h: HunterProfile): string[] => HUNT_KEYS.slice(0, h.clears.length + 1);
+
 /** A hunter as v12 saved it, with other organs. */
 function toV12(h: HunterProfile, organs: Partial<Record<OrganId, OldOrgan>>): HunterProfile {
-  return { ...h, organs } as unknown as HunterProfile;
+  return { ...toOldLadder(h), organs } as unknown as HunterProfile;
 }
 
 /**
@@ -454,7 +460,7 @@ const LEVEL_OF: Record<OrganStep, MaterialTier> = { FORM_1: 1, GROWN: 1, FORM_2:
 function checkV11Saves(played: PlayerProfile): void {
   const invested = { coreHp: 431, damage: 430, thrust: 101, dashCooldown: 0, staggerPower: 77, organCooldown: 5 };
   const toV11 = (h: HunterProfile, unspent: number, spent: object): object => {
-    const { tiersCleared: _new, ...rest } = h;
+    const { tiersCleared: _new, ...rest } = toOldLadder(h) as HunterProfile;
     const organs = Object.fromEntries(Object.entries(h.organs).map(([id, o]) => [id, { rank: 1, ilvl: LEVEL_OF[o!.step], isApex: false }]));
     return { ...rest, organs, essence: { unspent, invested: spent } };
   };
@@ -467,8 +473,8 @@ function checkV11Saves(played: PlayerProfile): void {
   const now = migratePlayerProfile(old);
   assert(JSON.stringify(old) === text, "Migrating must not change its input");
   assert(now.schemaVersion === CURRENT_PROFILE_SCHEMA_VERSION && now.activeBody === played.activeBody, "A v11 save must arrive at the current version");
-  assert(isDeepStrictEqual(now.hunters.LANCER, { ...LANCER, essence: { unspent: 39 + 1044, bought: {} } }), "A v11 save gets all invested Essence back and keeps the rest");
-  assert(isDeepStrictEqual(now.hunters.BASTION, { ...BASTION, essence: { unspent: 7, bought: {} } }), "Each hunter gets back only its own Essence");
+  assert(isDeepStrictEqual(now.hunters.LANCER, { ...LANCER, opened: openedInV13(LANCER), food: {}, essence: { unspent: 39 + 1044, bought: {} } }), "A v11 save gets all invested Essence back and keeps the rest");
+  assert(isDeepStrictEqual(now.hunters.BASTION, { ...BASTION, opened: openedInV13(BASTION), food: {}, essence: { unspent: 7, bought: {} } }), "Each hunter gets back only its own Essence");
   assert(isDeepStrictEqual(migratePlayerProfile(JSON.parse(JSON.stringify(now))), now), "A migrated save must load unchanged");
 }
 
@@ -498,8 +504,8 @@ function checkSaves(): void {
 
   // A new boss must not close levels that were open, and levels a hunter cannot own come back as Essence
   const [reached, foreign] = [
-    { ...bastion, clears: ALL_CLEARS.slice(1), tiersCleared: 2 },
-    { ...lancer, tiersCleared: 0, clears: [], essence: { unspent: 1, bought: { bulwark: { levels: 1, paid: 400 }, power: { levels: 99, paid: 50 }, vitality: { levels: 1, paid: 300 } } } },
+    { ...bastion, clears: ALL_CLEARS.slice(1), tiersCleared: 2, food: {} },
+    { ...lancer, tiersCleared: 0, clears: [], food: {}, essence: { unspent: 1, bought: { bulwark: { levels: 1, paid: 400 }, power: { levels: 99, paid: 50 }, vitality: { levels: 1, paid: 300 } } } },
   ];
   const kept = migratePlayerProfile(JSON.parse(JSON.stringify({ ...played, hunters: { LANCER: foreign, BASTION: reached } }))).hunters;
   assert(kept.BASTION.tiersCleared === 2 && isDeepStrictEqual(kept.BASTION.essence, bastion.essence), "A tier that was finished stays finished");
@@ -516,15 +522,19 @@ function checkSaves(): void {
         materials: { GOLD: 5, [materialKey("PINCER_BLADE", 1)]: "3" },
         clears: ["CARAPACE_TYRANT:NORMAL", "MOON:HARD"],
         skills: { CARAPACE_TYRANT: { nodeId: "shatter", mods: "A" } },
-        progressionStep: 99,
+        opened: ["MOON:HARD", 7],
+        food: { "SIEGE_SIPHON:HARD": 5, "MOON:HARD": 5 },
+        meals: { "CARAPACE_TYRANT:NORMAL": { partId: "tail", paid: 7 }, "CARAPACE_TYRANT:NIGHTMARE": 3 },
+        mealsWon: { tail: 3 },
         blueprint: { ...createStarterBlueprint("BASTION") },
       },
     },
   });
   const { LANCER: saved, BASTION: missing } = broken.hunters;
-  assert(broken.activeBody === "LANCER" && saved.body === "LANCER" && saved.essence.unspent === 0 && saved.progressionStep === LINEAR_HUNT_STEPS.length, "A corrupted save must fall back to safe values");
+  assert(broken.activeBody === "LANCER" && saved.body === "LANCER" && saved.essence.unspent === 12 && saved.opened.join() === HUNT_KEYS.slice(0, 2).join(), "A corrupted save must fall back to safe values");
   assert(Object.keys(saved.organs).sort().join() === "BONE_SPIKE,JET_FLAGELLA" && saved.organs.BONE_SPIKE!.step === "FORM_1" && saved.organs.JET_FLAGELLA!.step === "FORM_2", "Unknown and foreign organs must go, broken steps must be safe");
   assert(JSON.stringify(saved.materials) === JSON.stringify({ [materialKey("PINCER_BLADE", 1)]: 3 }), "Unknown materials must go");
+  assert([saved.food, saved.meals, saved.mealsWon].every((x) => Object.keys(x).length === 0), "Impossible food must go");
   assert(saved.clears.join() === "CARAPACE_TYRANT:NORMAL" && Object.keys(saved.skills).length === 0, "Unknown clears and foreign skills must go");
   assert(saved.blueprint.coreBodyPlan === "LANCER" && saved.blueprint.organs.every((o) => isMadeFor("LANCER", o.organId)), "A foreign build must not be worn");
   assert(JSON.stringify(missing) === JSON.stringify(starter.hunters.BASTION), "A missing hunter starts fresh");

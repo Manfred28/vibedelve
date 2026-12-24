@@ -15,6 +15,9 @@ import {
   type NetMessage,
 } from "../net/network.ts";
 import type { PackedSnapshot } from "../net/snapshotCodec.ts";
+import { getModifierSpec } from "../sim/bossModifiers.ts";
+import { NEW_LADDER } from "../sim/den.ts";
+import { HUNTS, getHuntKey, type DenLadder } from "../sim/feeding.ts";
 import { sanitizePeerModifiers } from "../sim/progression.ts";
 import type { CreatureBlueprint, PlayerModifiers } from "../sim/types.ts";
 import type { DenPosition } from "./DenView.tsx";
@@ -40,13 +43,25 @@ export interface CoopEvents {
   onHuntCalledOff: () => void;
 }
 
+/** What a hunter's den looks like to a friend. */
+export interface DenState {
+  ladder: DenLadder;
+  fedForms: Record<string, string>;
+}
+
+function readDenState(raw: DenState): DenState {
+  const { open, beaten, hungry } = raw.ladder ?? NEW_LADDER;
+  const fedForms = Object.entries(raw.fedForms ?? {}).filter(([key, id]) => HUNTS.some((h) => getHuntKey(h.bossId, h.difficulty) === key && getModifierSpec(h.bossId, id)));
+  return { ladder: { open: open | 0, beaten: beaten | 0, hungry: hungry | 0 }, fedForms: Object.fromEntries(fedForms) };
+}
+
 interface Room {
   code: string;
   isGuest: boolean;
   isLinkCopied: boolean;
   members: readonly LobbyMember[];
-  /** Which gates the host has opened. */
-  hostStep: number;
+  /** What the host's den looks like. */
+  hostDen: DenState;
 }
 
 /** Hunting together: one room, one friend, no lobby. The guest's inputs and the host's snapshots pass through here. */
@@ -145,7 +160,10 @@ export function useCoopRoom(build: HunterBuild, playerName: string, events: Coop
           case "den":
             if (![msg.x, msg.y, msg.angle].every(Number.isFinite)) return;
             friendRef.current = { x: msg.x, y: msg.y, angle: msg.angle, gateId: msg.gateId, at: performance.now() };
-            if (!isHost && roomRef.current && roomRef.current.hostStep !== msg.step) changeRoom({ ...roomRef.current, hostStep: msg.step });
+            if (!isHost && roomRef.current) {
+              const hostDen = readDenState(msg);
+              if (JSON.stringify(hostDen) !== JSON.stringify(roomRef.current.hostDen)) changeRoom({ ...roomRef.current, hostDen });
+            }
             return;
           case "gateDash":
             if (isHost) latestRef.current.events.onGateDash(msg);
@@ -182,7 +200,7 @@ export function useCoopRoom(build: HunterBuild, playerName: string, events: Coop
       if (latency) net.setLatencyProfile(latency.profile);
       netRef.current = net;
       const self: LobbyMember = { peerId: localPeerId, name, isHost, color: PLAYER_COLORS[isHost ? 0 : 1], ...latestRef.current.build };
-      changeRoom({ code: net.roomSlug, isGuest: !isHost, isLinkCopied: false, members: isHost ? [self] : [], hostStep: 0 });
+      changeRoom({ code: net.roomSlug, isGuest: !isHost, isLinkCopied: false, members: isHost ? [self] : [], hostDen: { ladder: NEW_LADDER, fedForms: {} } });
       net.start();
       if (isHost) return;
       // Relays take a moment to connect, so the guest knocks until the host answers
@@ -213,11 +231,11 @@ export function useCoopRoom(build: HunterBuild, playerName: string, events: Coop
 
   const friend = useMemo(() => room?.members.find((m) => m.isHost === room.isGuest) ?? null, [room]);
 
-  const sendDenPosition = useCallback((position: DenPosition, step: number) => {
+  const sendDenPosition = useCallback((position: DenPosition, den: DenState) => {
     const net = netRef.current;
     const cur = roomRef.current;
     const to = cur?.members.find((m) => m.isHost === cur.isGuest)?.peerId;
-    if (net && to) net.sendRealtime({ type: "den", ...position, step }, { toPeerId: to });
+    if (net && to) net.sendRealtime({ type: "den", ...position, ...den }, { toPeerId: to });
   }, []);
 
   // Whatever grows on this body, the other side needs to know

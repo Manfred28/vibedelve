@@ -284,6 +284,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
     {
       id: "overcharge",
       name: "Overcharge",
+      partId: "siphon_mortar_battery",
       hint: "Its shots throw it twice as far. Steer it into a pylon, and the gun bursts.",
       hpMult: { NORMAL: 0.95, HARD: 0.95, NIGHTMARE: 0.88 },
       starts: { onToppleBelowHpFrac: 1, afterTicks: 900, againAfterTicks: 1500 },
@@ -306,6 +307,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
     {
       id: "dug_in",
       name: "Dug In",
+      partId: "siphon_anchor_clamp",
       hint: "It clamps down and sweeps its gun in a circle. Stay behind the gun, or break the clamp.",
       hpMult: { NORMAL: 1.4, HARD: 1.3, NIGHTMARE: 1.26 },
       starts: { afterTicks: 780, againAfterTicks: 1500 },
@@ -359,6 +361,7 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
     {
       id: "duds",
       name: "Duds",
+      partId: "siphon_mortar_battery",
       hint: "Its shells do not burst. Bait a Siege Shot that throws it back onto one.",
       hpMult: { NORMAL: 0.95, HARD: 1, NIGHTMARE: 0.95 },
       starts: { afterTicks: 600, againAfterTicks: 1200 },

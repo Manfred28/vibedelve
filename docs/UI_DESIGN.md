@@ -158,13 +158,31 @@ A chamber with the dummy, the conch and the trophies. Under it a hall, and from 
 - **Sentence:** "I want to go deeper into the crab's den, because I beat what lives at the top."
 - **Where:** in the den (step 4), in place of the one long shaft with fifteen gates.
 - **Verb:** dash through.
-- **Glance:** each shaft's color, its depth, sleeping eyes, more and longer teeth on harder mouths. **Near:** name, tier, modifier. **Inspect:** what the modifier does, what its parts give.
+- **Glance:** each shaft's color, its depth, sleeping eyes, more and longer teeth on harder mouths. **Near:** name, tier, the form it was fed into. **Inspect:** what that form does, what its parts give.
 - **States:** open and not won (light, specks), won (dark, eyes blink), overgrown (roots), not found (rock).
 - **First / fiftieth time:** about 5s / 2 to 5s from the chamber, measured in `denChecks.ts`. After a defeat you wake at the mouth.
 - **Keyboard, gamepad:** swimming and one dash.
 - **Friend:** both wait at the same mouth, as before. The host's den counts.
 - **As a button it would lose:** seeing how deep you have come in each den.
 - **Score by the author, before play:** 2, 2, 2, 2, 2, 2, 2, 1 = 15 of 16.
+
+### Card: feeding
+
+Rules and prices: [`PROGRESSION_DESIGN.md`](PROGRESSION_DESIGN.md#3-feeding).
+
+- **Sentence:** "I want it to come out bigger, because I beat it as it is," and later: "I need a Lure Filament, so today it gets its lamp fed."
+- **Where:** in the moment (step 2): at the boss's own mouth, where you stand before the hunt and where you wake after a defeat.
+- **Verb:** hold to give, strike to take everything back, dash to go. The same as at glands and heaps.
+- **Two uses.** *Opening:* below a beaten boss lies an overgrown mouth. Once every boss of the tier is beaten, hold there. Light streams from your body into it, the shadow swells with it, and when it is full the roots burst. *A meal:* a boss you have beaten on this tier shows two morsels at its lips, one for each of its parts. Aim at one (without a mouse: press up or down, the last one counts) and hold. The boss takes the form that goes with that part, and pays more of its material.
+- **Glance:** roots (closed), roots with a light behind them (hungry), size of the shadow (how much is in it), a filled morsel and the shape of the shadow (which form). **Near:** the form behind each morsel, its price, the key. **Inspect:** what the form does, what it pays, what you have.
+- **States:** closed (roots, "Overgrown"), hungry (roots and light, price), filling (stream, shadow grows), full (roots burst, "Tap: take it back"), beaten and plain (two empty morsels), fed (one full morsel, new shape), too dear (the stream stops, a thud).
+- **First / fiftieth time:** about 5s / under 1s: a meal closes after 0.6s of holding.
+- **Undo:** strike. Everything comes back until you win.
+- **Keyboard, gamepad:** the strike button, held or pressed. The last press up or down chooses the morsel. A press that has begun to pour never takes anything back, only a short tap does.
+- **Friend:** sees which of the host's mouths are open, and the form its bosses were fed into. The host pays. Both get the extra material.
+- **As a button it would lose:** seeing the boss grow from what was yours, and meeting that same shape a minute later.
+- **Three versions looked at:** a price on the roots that a strike pays (a toll); a bowl in the den that is filled for all bosses (a trip, and a menu you walk to); the boss's own mouth (chosen).
+- **Score by the author, before play:** 2, 2, 2, 1, 2, 2, 2, 2 = 15 of 16.
 
 ### Card: the wall
 

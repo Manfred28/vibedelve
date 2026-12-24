@@ -7,8 +7,6 @@ import {
   ECONOMY_CONFIG,
   ESSENCE_STATS,
 } from "../config.ts";
-import { drawBossModifier } from "./bossModifiers.ts";
-import { REAL_BOSS_IDS } from "./bosses/registry.ts";
 import {
   NO_STAT_EFFECTS,
   addEssence,
@@ -22,8 +20,10 @@ import {
   getStatEffects,
   getStatLevel,
 } from "./economy.ts";
+import { getFormsOfPart } from "./bossModifiers.ts";
+import { FIRST_HUNT_KEY, HUNT_KEYS, canBeOpened, climb, getHuntKey, getMealPrice, getOpened, takeFoodBack } from "./feeding.ts";
 import type { ApproachKey } from "./levels/types.ts";
-import { materialKey, parseMaterialKey } from "./materials.ts";
+import { getPartMaterial, materialKey, parseMaterialKey, type HuntBossId } from "./materials.ts";
 import { readStep } from "./organSteps.ts";
 import {
   STARTER_LOADOUTS,
@@ -42,7 +42,6 @@ import {
 import type {
   BossDifficulty,
   BossId,
-  BossModifierSpec,
   CoreBodyPlanId,
   CreatureBlueprint,
   EssencePurse,
@@ -62,33 +61,7 @@ import type {
 } from "./types.ts";
 
 export const PROFILE_STORAGE_KEY = "abyssal_hunter_profile_v1";
-export const CURRENT_PROFILE_SCHEMA_VERSION = 13;
-
-export interface HuntStepDef {
-  stepIndex: number;
-  bossId: Exclude<BossId, "TRAINING_DUMMY">;
-  difficulty: BossDifficulty;
-}
-
-const TIERS: readonly BossDifficulty[] = ["NORMAL", "HARD", "NIGHTMARE"];
-
-/** Every hunt, in the only order there is: all bosses of a tier, then the next tier. Each one waits for the one before. */
-export const LINEAR_HUNT_STEPS: readonly HuntStepDef[] = TIERS.flatMap((difficulty, tier) =>
-  REAL_BOSS_IDS.map((bossId, i) => ({ stepIndex: tier * REAL_BOSS_IDS.length + i, bossId, difficulty }))
-);
-
-export function isHuntUnlocked(
-  progressionStep: number,
-  bossId: BossId,
-  difficulty: BossDifficulty
-): boolean {
-  if (bossId === "TRAINING_DUMMY") return true;
-  const step = LINEAR_HUNT_STEPS.find(
-    (s) => s.bossId === bossId && s.difficulty === difficulty
-  );
-  if (!step) return false;
-  return step.stepIndex <= progressionStep;
-}
+export const CURRENT_PROFILE_SCHEMA_VERSION = 14;
 
 export const STARTER_ORGANS: ReadonlySet<OrganId> = new Set(
   ALL_CORE_BODY_PLAN_IDS.flatMap((body) => Object.values(STARTER_LOADOUTS[body]))
@@ -126,13 +99,15 @@ export function createDefaultHunter(body: CoreBodyPlanId): HunterProfile {
     organs: createStarterOrgans(body),
     materials: {},
     essence: { unspent: 0, bought: {} },
-    progressionStep: 0,
+    opened: [FIRST_HUNT_KEY],
+    food: {},
+    meals: {},
+    mealsWon: {},
     clears: [],
     tiersCleared: 0,
     skills: {},
     huntsCompleted: 0,
     bossKills: {},
-    bossLosses: {},
     claimedPrizes: {},
   });
 }
@@ -202,11 +177,6 @@ export function getApproachKey(
   };
 }
 
-/** The announced change of the next hunt for this boss. */
-export function getNextModifier(hunter: Pick<HunterProfile, "bossKills" | "bossLosses">, bossId: BossId): BossModifierSpec | undefined {
-  return drawBossModifier(bossId, getApproachKey(hunter, bossId, "NORMAL").index, hunter.bossLosses[bossId]);
-}
-
 /** Banks an elite's or glimmer's reward at once. `isOwnDraw` is false for a guest, who hunts in the host's draw. */
 export function applyPrize(
   hunter: HunterProfile,
@@ -223,33 +193,11 @@ export function applyHuntResult(hunter: HunterProfile, result: HuntResult): Hunt
   if (result.bossId === "TRAINING_DUMMY") return hunter;
   const materials = addMaterials(hunter.materials, result.materials);
   const next = addEssence({ ...hunter, materials }, result.essenceEarned);
-  if (!result.victory) {
-    return { ...next, bossLosses: { ...hunter.bossLosses, [result.bossId]: (hunter.bossLosses[result.bossId] ?? 0) + 1 } };
-  }
-
-  const clearKey = `${result.bossId}:${result.difficulty}`;
-  const step = LINEAR_HUNT_STEPS.find(
-    (s) => s.bossId === result.bossId && s.difficulty === result.difficulty
-  );
-  const { [clearKey]: _paid, ...claimedPrizes } = hunter.claimedPrizes;
-  const clears = hunter.clears.includes(clearKey) ? hunter.clears : [...hunter.clears, clearKey];
-  return {
-    ...next,
-    clears,
-    tiersCleared: Math.max(hunter.tiersCleared, countTiersCleared(clears)),
-    progressionStep: Math.max(hunter.progressionStep, step ? step.stepIndex + 1 : 0),
-    huntsCompleted: hunter.huntsCompleted + 1,
-    bossKills: { ...hunter.bossKills, [clearKey]: (hunter.bossKills[clearKey] ?? 0) + 1 },
-    claimedPrizes,
-  };
-}
-
-/** The hunt that opens when the given one is cleared for the first time. */
-export function getNextHunt(bossId: BossId, difficulty: BossDifficulty): HuntStepDef | undefined {
-  const index = LINEAR_HUNT_STEPS.findIndex(
-    (s) => s.bossId === bossId && s.difficulty === difficulty
-  );
-  return index < 0 ? undefined : LINEAR_HUNT_STEPS[index + 1];
+  if (!result.victory) return next;
+  const key = getHuntKey(result.bossId, result.difficulty);
+  const { [key]: _paid, ...claimedPrizes } = hunter.claimedPrizes;
+  const bossKills = { ...hunter.bossKills, [key]: (hunter.bossKills[key] ?? 0) + 1 };
+  return { ...climb(next, result), huntsCompleted: hunter.huntsCompleted + 1, bossKills, claimedPrizes };
 }
 
 export function computePlayerModifiers(hunter: HunterProfile): PlayerModifiers {
@@ -292,8 +240,6 @@ export function sanitizePeerModifiers(raw: unknown): PlayerModifiers {
 
 /** Saves from before each class had its own progress start over. */
 const OLDEST_READABLE_VERSION = 11;
-
-const HUNT_KEYS: readonly string[] = LINEAR_HUNT_STEPS.map((s) => `${s.bossId}:${s.difficulty}`);
 
 function toCount(value: unknown): number {
   return Math.max(0, Math.floor(Number(value) || 0));
@@ -382,6 +328,34 @@ function convertV12Hunter(raw: unknown, body: CoreBodyPlanId): unknown {
   return { ...hunter, organs, materials };
 }
 
+/** Until v13 the hunts were one line, and this many of it were won. All of them stay open, and so does the one after. */
+function convertV13Hunter(raw: unknown): unknown {
+  const { progressionStep, ...hunter } = toFields(raw);
+  return { ...hunter, opened: HUNT_KEYS.slice(0, toCount(progressionStep) + 1) };
+}
+
+/** Food and meals that this hunter cannot have given come back as Essence. */
+function readFeeding(hunter: HunterProfile, savedFood: unknown, savedMeals: unknown): HunterProfile {
+  let next = hunter;
+  for (const key of HUNT_KEYS) {
+    const [bossId, difficulty] = key.split(":") as [HuntBossId, BossDifficulty];
+    const poured = toCount(toFields(savedFood)[key]);
+    const meal = toFields(toFields(savedMeals)[key]);
+    const paid = toCount(meal.paid);
+    if (poured > 0) {
+      next = { ...next, food: { ...next.food, [key]: poured } };
+      if (!canBeOpened(next, bossId, difficulty) || poured > ECONOMY_CONFIG.openPrice[difficulty]) next = takeFoodBack(next, bossId, difficulty);
+    }
+    if (paid > 0) {
+      const partId = String(meal.partId);
+      next = { ...next, meals: { ...next.meals, [key]: { partId, paid } } };
+      const isPossible = getMealPrice(next, bossId, difficulty) !== null && getFormsOfPart(bossId, partId).length > 0;
+      if (!isPossible) next = takeFoodBack(next, bossId, difficulty);
+    }
+  }
+  return next;
+}
+
 function readHunter(raw: unknown, body: CoreBodyPlanId): HunterProfile {
   const starter = createDefaultHunter(body);
   const saved = toFields(raw);
@@ -405,21 +379,24 @@ function readHunter(raw: unknown, body: CoreBodyPlanId): HunterProfile {
   }
   const blueprint = toFields(saved.blueprint);
   const kills = toFields(saved.bossKills);
-  const losses = toFields(saved.bossLosses);
   const prizes = toFields(saved.claimedPrizes);
-  return rebindHunter({
+  const hunter = rebindHunter({
     body,
     blueprint: Array.isArray(blueprint.organs) ? { ...(saved.blueprint as CreatureBlueprint), coreBodyPlan: body } : starter.blueprint,
     organs,
     materials,
     essence: readPurse(saved.essence, { body, tiersCleared }),
-    progressionStep: Math.min(LINEAR_HUNT_STEPS.length, toCount(saved.progressionStep)),
+    opened: getOpened(Array.isArray(saved.opened) ? saved.opened.map(String) : [], clears, tiersCleared),
+    food: {},
+    meals: {},
+    mealsWon: Object.fromEntries(
+      Object.entries(toFields(saved.mealsWon)).flatMap(([partId, n]) => (getPartMaterial(partId, "PART") && toCount(n) > 0 ? [[partId, toCount(n)]] : []))
+    ),
     clears,
     tiersCleared,
     skills,
     huntsCompleted: toCount(saved.huntsCompleted),
     bossKills: Object.fromEntries(clears.map((key) => [key, Math.max(1, toCount(kills[key]))])),
-    bossLosses: Object.fromEntries(REAL_BOSS_IDS.flatMap((id) => (toCount(losses[id]) > 0 ? [[id, toCount(losses[id])]] : []))),
     claimedPrizes: Object.fromEntries(
       HUNT_KEYS.flatMap((key) => {
         const list = prizes[key];
@@ -428,6 +405,7 @@ function readHunter(raw: unknown, body: CoreBodyPlanId): HunterProfile {
       })
     ),
   });
+  return readFeeding(hunter, saved.food, saved.meals);
 }
 
 /**
@@ -436,6 +414,7 @@ function readHunter(raw: unknown, body: CoreBodyPlanId): HunterProfile {
  * From v11 on, every version is migrated.
  * v11 -> v12 replaced the shared Essence stats with levels per class, and refunded what was invested.
  * v12 -> v13 replaced Rank, item level and Apex with one step per organ, and refunded the rest.
+ * v13 -> v14 replaced the one line of hunts with feeding, and dropped the count of lost hunts.
  */
 export function migratePlayerProfile(raw: unknown): PlayerProfile {
   const saved = toFields(raw);
@@ -445,6 +424,7 @@ export function migratePlayerProfile(raw: unknown): PlayerProfile {
   for (const body of ALL_CORE_BODY_PLAN_IDS) {
     if (version < 12) hunters[body] = refundV11(hunters[body]);
     if (version < 13) hunters[body] = convertV12Hunter(hunters[body], body);
+    if (version < 14) hunters[body] = convertV13Hunter(hunters[body]);
   }
   return {
     schemaVersion: CURRENT_PROFILE_SCHEMA_VERSION,

@@ -122,10 +122,11 @@ None may be mandatory. On Normal only the starting organs, Bumper Sac and Crushe
 
 ## 11. Modifiers
 
-The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). The first kill has none. After that every hunt has one, the same on all tiers. All three turn on the one thing only this boss has: its own recoil.
+The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). Unfed it has none. The part you feed brings one out, the same on all tiers that take meals. All three turn on the one thing only this boss has: its own recoil.
 
 | | Overcharge | Dug In | Duds |
 |---|---|---|---|
+| Fed by | Mortar Battery | Anchor Clamp | Mortar Battery, second |
 | In short | Its shots throw it twice as far (440px) | It cannot be thrown at all: it clamps down and sweeps its gun once round | Its shells do not burst. Its recoil can throw it onto them |
 | Starts | Every time it gets up from a topple, or after 15s; again after 25s | After 13s, then 25s after the last one, but only while its clamp is whole | After 10s, then 20s after the last one |
 | Lasts | 15s, or until it rams a pylon | One sweep, about 10s, or until the clamp breaks | 16s. The duds lie there for 15s each |

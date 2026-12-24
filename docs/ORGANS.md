@@ -95,7 +95,7 @@ Shards come from the organ's boss. Parts:
 | Grinder Maw | Tendril Barb, Crusher Claw |
 | Grapple | Crest Spine, Rattle Plate |
 | Voltaic Node | Lure Filament |
-| Ink Cloak | Throat Reed |
+| Ink Cloak | Throat Reed and Clapper Bone |
 
 A build holds each organ once, so a Lancer with two mobility slots combines Jet Flagella with Piercing Lunge or Grapple.
 

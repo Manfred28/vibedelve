@@ -554,6 +554,8 @@ export interface BossTierPatch
 export interface BossModifierSpec {
   id: string;
   name: string;
+  /** The breakable part that has to be fed to bring this form out. */
+  partId: string;
   /** What to do about it, in one line. */
   hint: string;
   /** Keeps the fight as long as it is without the modifier. */
@@ -1482,8 +1484,14 @@ export interface HunterProfile {
   organs: Partial<Record<OrganId, OwnedOrgan>>;
   materials: MaterialStock;
   essence: EssencePurse;
-  /** 0..9 linear boss-difficulty clears unlocked (0 = Carapace Normal unlocked, 9 = all cleared) */
-  progressionStep: number;
+  /** Hunts that are open for good, as keys like "CARAPACE_TYRANT:NORMAL". */
+  opened: string[];
+  /** Essence poured into hunts that are not won yet, by the same keys. The first win uses it up. */
+  food: Record<string, number>;
+  /** What a beaten boss was fed for its next hunt. A win uses it up. */
+  meals: Record<string, BossMeal>;
+  /** Hunts won with a meal in this part, by part. They decide which of its forms is next. */
+  mealsWon: Record<string, number>;
   /** Keys like "CARAPACE_TYRANT:NORMAL". They open skill rows and modifier slots. */
   clears: string[];
   /** Tiers finished, 0..3. Each opens the stat levels of the next one. Saved, so that a new boss cannot close them again. */
@@ -1492,10 +1500,14 @@ export interface HunterProfile {
   huntsCompleted: number;
   /** Kills per hunt ("BOSS:TIER"). They decide the draw of the next approach. */
   bossKills: Record<string, number>;
-  /** Lost hunts per boss, on any tier. Each one moves on to the boss's next modifier. */
-  bossLosses: Partial<Record<BossId, number>>;
   /** Elites and glimmers already paid out, per hunt, until its boss dies. */
   claimedPrizes: Record<string, string[]>;
+}
+
+export interface BossMeal {
+  /** The breakable part it went into. It decides the boss's form and the extra material. */
+  partId: string;
+  paid: number;
 }
 
 export interface PlayerProfile {
@@ -1514,6 +1526,8 @@ export interface HuntResult {
   essenceEarned: number;
   isFirstClear: boolean;
   materials: MaterialGain[];
+  /** Won in a friend's hunt. The friend's boss ate, not this hunter's. */
+  isGuest?: boolean;
 }
 
 export interface MaterialGain {
