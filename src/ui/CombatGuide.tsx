@@ -142,7 +142,7 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     boss: "CARAPACE_TYRANT",
     isAfterKill: true,
     title: "Carapace Tyrant: Something New Every Hunt",
-    summary: "The first kill is always the plain fight. After that, every hunt changes one thing, the same on all tiers. The gate tells you which one is next, and it stays the same until you win.",
+    summary: "The first kill is always the plain fight. After that, every hunt changes one thing, the same on all tiers. The gate tells you which one is next. A lost fight moves on to another one.",
     lookFor: "Its name at the gate. Hold F there, or in the fight, to read what it does.",
     howToUse: listModifiers(CARAPACE_TYRANT_SPEC),
     stats: `Broken shell: it stays soft until it dies · Diving crab: stunned by rocks and the rim`,

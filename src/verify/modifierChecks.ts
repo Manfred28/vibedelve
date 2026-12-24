@@ -6,7 +6,8 @@ import { BOSS_SPECS, REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { drawBossModifier, getCastShell, getModifierSpec } from "../sim/bossModifiers.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
 import { createStarterBlueprint } from "../sim/loadout.ts";
-import type { BossDifficulty, BossId, BossModifierSpec, CreatureEntity } from "../sim/types.ts";
+import { applyHuntResult, createDefaultHunter, createDefaultProfile, getNextModifier, migratePlayerProfile } from "../sim/progression.ts";
+import type { BossDifficulty, BossId, BossModifierSpec, CreatureEntity, HunterProfile } from "../sim/types.ts";
 import { assert, makeInput, runCheck } from "./harness.ts";
 
 const DIFFICULTIES: readonly BossDifficulty[] = ["NORMAL", "HARD", "NIGHTMARE"];
@@ -56,16 +57,31 @@ function checkDraw(): void {
       assert(seen.size === all.length, `${bossId}: round ${round} misses a modifier`);
     }
   }
-  for (const kills of [0, 1, 2, 3]) {
+  // A lost hunt moves on to another one, and so does the kill after it
+  for (const bossId of REAL_BOSS_IDS) {
+    const result = { bossId, difficulty: "NORMAL", durationSec: 1, breaksAchieved: 0, essenceEarned: 0, isFirstClear: false, materials: [] } as const;
+    const after = (h: HunterProfile, victory: boolean): HunterProfile => applyHuntResult(h, { ...result, materials: [], victory });
+    let hunter = after(createDefaultHunter("LANCER"), false);
+    assert(getNextModifier(hunter, bossId) === undefined, `${bossId}: a loss before the first kill must not bring a modifier`);
+    hunter = after(hunter, true);
+    for (const victory of [false, false, true, false, true, true]) {
+      const before = getNextModifier(hunter, bossId)!.id;
+      hunter = after(hunter, victory);
+      assert(getNextModifier(hunter, bossId)!.id !== before, `${bossId}: ${before} comes again after a ${victory ? "kill" : "loss"}`);
+    }
+    const saved = migratePlayerProfile({ ...createDefaultProfile(), hunters: { LANCER: hunter } });
+    assert(getNextModifier(saved.hunters.LANCER, bossId)!.id === getNextModifier(hunter, bossId)!.id, `${bossId}: loading the game changes the draw`);
+  }
+  for (const id of [undefined, "cast_off"]) {
     const sim = new ArenaSimulation({
       seed: 5,
       playerBlueprint: createStarterBlueprint("BASTION"),
       bossId: "CARAPACE_TYRANT",
       skipApproach: true,
-      approachKey: { index: kills, start: "ENTRY" },
+      modifierId: id,
     });
     sim.step(makeInput());
-    assert(sim.getBossState()!.modifier?.id === drawBossModifier("CARAPACE_TYRANT", kills)?.id, "The fight must use the drawn modifier");
+    assert(sim.getBossState()!.modifier?.id === id, "The fight must use the drawn modifier");
   }
 }
 
@@ -414,7 +430,7 @@ function checkDeterministicAndSafe(): void {
 }
 
 export function runModifierChecks(): void {
-  runCheck("Modifiers: none on the first kill, then each once before any repeats", checkDraw);
+  runCheck("Modifiers: none on the first kill, then a new one after every kill and every loss", checkDraw);
   runCheck("Modifiers: the same on every tier, only health scales", checkSameOnEveryTier);
   runCheck("Modifiers: forms start no earlier than written, end, and come back", checkFormsStartAndEnd);
   runCheck("Modifiers: breaking what a boss carries opens it, or topples it in the throw", checkCarriedPart);

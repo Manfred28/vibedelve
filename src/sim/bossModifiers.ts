@@ -26,19 +26,20 @@ function getRound(bossId: BossId, modifiers: readonly BossModifierSpec[], round:
   return order;
 }
 
-/** The modifier of the hunt after `kills` kills of this boss. The first kill never has one. */
-export function drawBossModifier(bossId: BossId, kills: number): BossModifierSpec | undefined {
+/** The modifier of the next hunt. Every kill and every lost hunt moves on to the next one. The first kill never has one. */
+export function drawBossModifier(bossId: BossId, kills: number, losses = 0): BossModifierSpec | undefined {
   const { modifiers } = BOSS_SPECS[bossId];
   if (!modifiers?.length || kills < 1) return undefined;
   const n = modifiers.length;
-  const round = Math.floor((kills - 1) / n);
+  const drawn = kills - 1 + losses;
+  const round = Math.floor(drawn / n);
   // Of two, the same round over and over is what keeps them apart
   const order = getRound(bossId, modifiers, n > 2 ? round : 0);
   // Not the same one twice in a row where two rounds meet. Only the first two swap, so the end stays put
   if (round > 0 && n > 2 && getRound(bossId, modifiers, round - 1)[n - 1] === order[0]) {
     [order[0], order[1]] = [order[1], order[0]];
   }
-  return order[(kills - 1) % n];
+  return order[drawn % n];
 }
 
 export function getModifierSpec(bossId: BossId, id: string | undefined): BossModifierSpec | undefined {

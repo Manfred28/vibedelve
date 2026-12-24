@@ -7,11 +7,10 @@ import { FightReadout } from "../render/fightReadout.ts";
 import { ParticlePool } from "../render/particles.ts";
 import { say, sayWrapped } from "../render/waterText.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
-import { drawBossModifier } from "../sim/bossModifiers.ts";
 import { DEN_CONFIG, createDenPlan, getGateEntered, getGateId, getGateNear, type DenGate, type DenPlan } from "../sim/den.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import type { HuntBossId } from "../sim/materials.ts";
-import { getApproachKey } from "../sim/progression.ts";
+import { getNextModifier } from "../sim/progression.ts";
 import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import type { BossDifficulty, CreatureBlueprint, CreatureEntity, HunterProfile, PlayerModifiers } from "../sim/types.ts";
 import { makeModel } from "./body/bodyArt.ts";
@@ -407,7 +406,7 @@ function drawGateWords(scene: WordsScene, gate: DenGate): void {
   // A guest hunts in the host's draw, which only the host knows
   const modifier = props.room?.isGuest
     ? undefined
-    : drawBossModifier(gate.bossId, getApproachKey(props.hunter, gate.bossId, gate.difficulty).index);
+    : getNextModifier(props.hunter, gate.bossId);
   if (!isInspecting) {
     if (modifier) say(ctx, modifier.name, x, y + 28, { size: 16, alpha: 0.85 });
     if (scene.inspectKey) say(ctx, `${scene.inspectKey}: details`, x, y + (modifier ? 52 : 28), { size: 14, alpha: 0.7 });

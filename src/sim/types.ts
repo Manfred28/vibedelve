@@ -1492,6 +1492,8 @@ export interface HunterProfile {
   huntsCompleted: number;
   /** Kills per hunt ("BOSS:TIER"). They decide the draw of the next approach. */
   bossKills: Record<string, number>;
+  /** Lost hunts per boss, on any tier. Each one moves on to the boss's next modifier. */
+  bossLosses: Partial<Record<BossId, number>>;
   /** Elites and glimmers already paid out, per hunt, until its boss dies. */
   claimedPrizes: Record<string, string[]>;
 }

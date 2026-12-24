@@ -156,7 +156,7 @@ Tells may shorten within the minimums, and numbers scale. Readability never drop
 A modifier is one announced change to a boss for one hunt, so the tenth kill does not play like the first. Data: `BossSpec.modifiers`. Shared code: `src/sim/bossModifiers.ts`.
 
 1. **Never on a first kill.** Until a boss has died once, on any tier, it fights without one. The first fight teaches the boss.
-2. **One per hunt, drawn from the kill count,** like elites. Every modifier comes up once before any repeats, and never twice in a row. Two of them take turns. Losing or restarting does not reroll it.
+2. **One per hunt, drawn from kills and lost hunts.** Every modifier comes up once before any repeats, and never twice in a row. Two of them take turns. Losing moves on to the next one, on any tier, whether you died on the way or in the fight. Leaving a hunt does not. The way to the boss and its prizes still depend on kills alone.
 3. **The same on every tier.** Harder tiers do not get a harder version. Only health scales, with the boss.
 4. **Announced.** The boss's gate names it before the hunt. Holding inspect, at the gate or in the fight, adds a short line on what to do.
 5. **It changes what the hunter does,** not only a number. It does not have to be big: dropping the guard is enough. A boss should have a mix of simple and involved ones.

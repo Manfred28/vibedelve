@@ -11,6 +11,7 @@ import {
   computePlayerModifiers,
   getActiveHunter,
   getApproachKey,
+  getNextModifier,
   isNewPlayer,
   loadPlayerProfile,
   savePlayerProfile,
@@ -247,6 +248,7 @@ export function App() {
         key: settings.isWaySkipped || returnGateId === gate.id ? { ...key, start: "STILL" } : key,
         claimedPrizes: cur.claimedPrizes[gate.id] ?? [],
       },
+      modifierId: getNextModifier(cur, bossId)?.id,
       session,
     });
   };

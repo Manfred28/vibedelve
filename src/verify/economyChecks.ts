@@ -128,7 +128,7 @@ function checkSeparateHunters(): void {
   const kill = rollCrab({ breaksByPart: { carapace_pincer: 3 } });
   const progress = (h: HunterProfile): HunterProfile => {
     const tier = REAL_BOSS_IDS.reduce((x, bossId) => applyHuntResult(x, rollCrab({ bossId })), h);
-    const fed = applyPrize(applyHuntResult(applyHuntResult(tier, kill), kill), {
+    const fed = applyPrize([kill, kill, { ...kill, victory: false }].reduce(applyHuntResult, tier), {
       bossId: "SIEGE_SIPHON", difficulty: "NORMAL", prizeId: "x", gains: kill.materials, isOwnDraw: true,
     });
     const picked = selectSkillNode(buyLevel(fed, "power"), "CARAPACE_TYRANT", getSkillRow(h.body, "CARAPACE_TYRANT")[0].id);

@@ -8,7 +8,7 @@ import { getWallCircles, getWaterDepth, pullIntoWater } from "./levels/geometry.
 import type { ApproachKey, EliteAffix, PlannedSpawn } from "./levels/types.ts";
 import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
 import { getBossSpec, getCurrentBossSpec } from "./bosses/tiers.ts";
-import { createModifierState, drawBossModifier, getModifierSpec, noteFormPartBroken } from "./bossModifiers.ts";
+import { createModifierState, getModifierSpec, noteFormPartBroken } from "./bossModifiers.ts";
 import { stepArenaHazards } from "./arenaHazards.ts";
 import { getRecoilPath } from "./bossRecoil.ts";
 import { noteRearDamage, prickAttacker } from "./bossSpines.ts";
@@ -135,7 +135,7 @@ export interface SimulationInitOptions {
   approachKey?: Omit<ApproachKey, "duo">;
   /** Elites and glimmers of this draw that have already paid out. */
   claimedPrizes?: readonly string[];
-  /** The boss's modifier. Without it, the kill count in `approachKey` draws one. */
+  /** The boss's modifier. Without it, the fight is the plain one. */
   modifierId?: string;
   autoCycleBossMoves?: boolean;
   dragEnabled?: boolean;
@@ -359,9 +359,7 @@ export class ArenaSimulation {
     this.mapId = options.mapId ?? bossSpec.mapId;
     this.testDriveMode = Boolean(options.testDriveMode);
     this.den = options.den ? new DenRuntime(options.den.plan, options.den.isWalled) : null;
-    this.modifier = options.modifierId
-      ? getModifierSpec(this.bossId, options.modifierId)
-      : drawBossModifier(this.bossId, options.approachKey?.index ?? 0);
+    this.modifier = getModifierSpec(this.bossId, options.modifierId);
     this.dragEnabled = options.dragEnabled ?? true;
     this.autoCycleBossMoves = options.autoCycleBossMoves ?? true;
     this.prng = new SeededPRNG(options.seed);

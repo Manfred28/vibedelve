@@ -36,6 +36,7 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-24 | Fight length above Normal | "Hard target lenght is closer to 90 seconds, and nightmare is 110 ish" |
 | 2026-12-24 | Crab's spines on Hard | They look "like somrthing that should also dmg the player if they hit it. I think thats not a bad idea, but then maybe the state should be temporary (triggered when a dmg threshhold is donr through weak point)" |
 | 2026-12-24 | Standing still against the Siphon | A perfect-parry bot that wins about 1 in 4 on Hard and Nightmare is fine, "likely much lower for casual profile" |
+| 2026-12-24 | Modifiers after a loss | "Failing a hunt should reroll the modifier" (it used to stay until the boss died) |
 | 2026-12-24 | Testing | "a test mode where each boss/each difficulty can be fought with what we consider the expected lvl of gear" |
 
 ## Decided while you were away

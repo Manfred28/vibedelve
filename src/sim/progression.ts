@@ -7,6 +7,7 @@ import {
   ECONOMY_CONFIG,
   ESSENCE_STATS,
 } from "../config.ts";
+import { drawBossModifier } from "./bossModifiers.ts";
 import { REAL_BOSS_IDS } from "./bosses/registry.ts";
 import {
   NO_STAT_EFFECTS,
@@ -41,6 +42,7 @@ import {
 import type {
   BossDifficulty,
   BossId,
+  BossModifierSpec,
   CoreBodyPlanId,
   CreatureBlueprint,
   EssencePurse,
@@ -130,6 +132,7 @@ export function createDefaultHunter(body: CoreBodyPlanId): HunterProfile {
     skills: {},
     huntsCompleted: 0,
     bossKills: {},
+    bossLosses: {},
     claimedPrizes: {},
   });
 }
@@ -199,6 +202,11 @@ export function getApproachKey(
   };
 }
 
+/** The announced change of the next hunt for this boss. */
+export function getNextModifier(hunter: Pick<HunterProfile, "bossKills" | "bossLosses">, bossId: BossId): BossModifierSpec | undefined {
+  return drawBossModifier(bossId, getApproachKey(hunter, bossId, "NORMAL").index, hunter.bossLosses[bossId]);
+}
+
 /** Banks an elite's or glimmer's reward at once. `isOwnDraw` is false for a guest, who hunts in the host's draw. */
 export function applyPrize(
   hunter: HunterProfile,
@@ -215,7 +223,9 @@ export function applyHuntResult(hunter: HunterProfile, result: HuntResult): Hunt
   if (result.bossId === "TRAINING_DUMMY") return hunter;
   const materials = addMaterials(hunter.materials, result.materials);
   const next = addEssence({ ...hunter, materials }, result.essenceEarned);
-  if (!result.victory) return next;
+  if (!result.victory) {
+    return { ...next, bossLosses: { ...hunter.bossLosses, [result.bossId]: (hunter.bossLosses[result.bossId] ?? 0) + 1 } };
+  }
 
   const clearKey = `${result.bossId}:${result.difficulty}`;
   const step = LINEAR_HUNT_STEPS.find(
@@ -395,6 +405,7 @@ function readHunter(raw: unknown, body: CoreBodyPlanId): HunterProfile {
   }
   const blueprint = toFields(saved.blueprint);
   const kills = toFields(saved.bossKills);
+  const losses = toFields(saved.bossLosses);
   const prizes = toFields(saved.claimedPrizes);
   return rebindHunter({
     body,
@@ -408,6 +419,7 @@ function readHunter(raw: unknown, body: CoreBodyPlanId): HunterProfile {
     skills,
     huntsCompleted: toCount(saved.huntsCompleted),
     bossKills: Object.fromEntries(clears.map((key) => [key, Math.max(1, toCount(kills[key]))])),
+    bossLosses: Object.fromEntries(REAL_BOSS_IDS.flatMap((id) => (toCount(losses[id]) > 0 ? [[id, toCount(losses[id])]] : []))),
     claimedPrizes: Object.fromEntries(
       HUNT_KEYS.flatMap((key) => {
         const list = prizes[key];

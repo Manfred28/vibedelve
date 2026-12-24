@@ -27,7 +27,7 @@ Each class has its own:
 - Essence, stats, skills and build
 - Organs and materials
 - Open hunts, tier reached and stat ceilings
-- Kill counts and paid-out prizes, which decide the elites and the modifier of the next hunt
+- Kill counts, lost hunts and paid-out prizes, which decide the elites and the modifier of the next hunt
 - Trophies in the den: those of the hunter you are
 - Fed bosses, once feeding exists
 
