@@ -30,3 +30,12 @@ Scores are level designer, then encounter designer.
 | 1 | 6.6 and 6.6 | The Cantor strikes where it hears you. Held back by escorts that followed the hunter out of every blow, so it never hit them |
 | 2 | 7.0 and 7.5 | Escorts lie still under a blow, thrown ones ring bells, silent entry finds it listening. Held back by no peak, rings during a swell although the file forbade it, and one blow that killed a whole Linked pack |
 | 3 | not scored | Those faults fixed, and a bell that tolls by itself for the second beat. Stopped below 8: what both still miss is a peak and wounds, and that is the meeting, which no level has yet |
+
+## Eye of the Gyre
+
+Scored on its own, after it was built. Not comparable line by line with the table above: the ground was played and measured, the meeting is on paper.
+
+| Version | Scores | What it was |
+|---|---|---|
+| 1 | 6.9 and 6.5 | The boss as a moving wall. Best line in both: identity (9 and 8). Held back by an empty near room, an Eel whose ring reached a third of its room, corners that carried you over for free, escorts that pressed against the wall, and a meeting with undefined states |
+| 2 | not scored | All of that changed, and the claim of a closed ring dropped: a body long enough to close it leaves too little time to get past on Nightmare |

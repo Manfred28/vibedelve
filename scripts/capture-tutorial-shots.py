@@ -30,6 +30,7 @@ SCENES = [
     "angler",
     "cantor",
     "wyrm",
+    "patrol",
     "arena",
     "abilities",
     "crafting",

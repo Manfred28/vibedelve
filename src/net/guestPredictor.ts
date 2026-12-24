@@ -1,6 +1,7 @@
 import { CORE_BODY_PLANS, SIM_CONFIG } from "../config.ts";
 import { getApproachPlan } from "../sim/levels/approach.ts";
 import { getWallCircles } from "../sim/levels/geometry.ts";
+import { getPatrolSolid } from "../sim/levels/patrol.ts";
 import type { ApproachPlan } from "../sim/levels/types.ts";
 import {
   applyCoreControlForces,
@@ -21,10 +22,10 @@ import { ORGAN_PLUGINS, stepPiercingLunge } from "../sim/organs.ts";
 import { ARENA_MAPS, type Whirlpool } from "../sim/maps.ts";
 import type {
   ArenaToyEntity,
-  BossRopeState,
   ControlInput,
   CreatureBlueprint,
   CreatureEntity,
+  PhysicsStepOptions,
   PlayerModifiers,
   SimSnapshot,
 } from "../sim/types.ts";
@@ -144,7 +145,7 @@ export class GuestSelfPredictor {
   private approach: ApproachPlan | null = null;
   private walls: ArenaToyEntity[] = [];
   private whirlpool: Whirlpool | undefined;
-  private rope: BossRopeState | null = null;
+  private rope: PhysicsStepOptions["rope"] = null;
 
   private predicted: CreatureEntity;
   private inputBuffer: BufferedGuestInput[] = [];
@@ -303,7 +304,8 @@ export class GuestSelfPredictor {
   reconcileFromHost(hostSnapshot: SimSnapshot, hostApproxReceiptTimeMs: number, estimatedRttMs = 120): void {
     this.setApproach(hostSnapshot);
     this.whirlpool = getWhirlpool(ARENA_MAPS[hostSnapshot.mapId]?.whirlpool, hostSnapshot.boss);
-    this.rope = hostSnapshot.boss?.rope ?? null;
+    const patrolPx = hostSnapshot.approach?.patrolPx;
+    this.rope = this.approach?.patrol && patrolPx !== undefined ? getPatrolSolid(this.approach, patrolPx) : (hostSnapshot.boss?.rope ?? null);
     const auth = hostSnapshot.creatures.find((c) => c.id === this.creatureId);
     if (!auth) return;
 

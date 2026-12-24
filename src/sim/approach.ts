@@ -1,4 +1,4 @@
-/** The way to a boss: casts and beats, the current of the Rift, glimmers, still water, and the door of the den. */
+/** The way to a boss: casts and beats, the current of the Rift, glimmers, and the door of the den. */
 import { APPROACH_CONFIG, ELITE_CONFIG, ESCORT_CONFIG, SIM_CONFIG } from "../config.ts";
 import { ApproachEar, type EarBlow } from "./approachEar.ts";
 import { getHazardExit, isOnSeabedHazard } from "./arenaHazards.ts";
@@ -7,6 +7,8 @@ import { getBossSpec } from "./bosses/tiers.ts";
 import { isPlanted } from "./escortRules.ts";
 import { APPROACH_BUILDS, buildApproachPlan, type MortarSpec } from "./levels/approach.ts";
 import { NavGrid, getDepth, getWallCircles, getWaterDepth, isWallBetween } from "./levels/geometry.ts";
+import { getPatrolSolid, getRoom, getStretch, keepInBasin } from "./levels/patrol.ts";
+import { findCrossing, findNearestOnLine } from "./ropeLine.ts";
 import type { ApproachKey, ApproachPlan, Capsule, PlannedSpawn } from "./levels/types.ts";
 import { getTellTicks } from "./moveTiming.ts";
 import { applyImpulseAtWorldPoint, createArenaToyEntity, getBaseMaxHp, isCarried } from "./physics.ts";
@@ -40,9 +42,16 @@ export class ApproachRuntime {
   private bursts: Array<Shell & { id: number }> = [];
   private takenGlimmers: string[];
   private prizes: PrizeClaim[] = [];
-  private mendingTicks = new Map<number, number>();
   private trailCooldowns = new Map<number, number>();
   private hasPursuer = false;
+  /** The body of a boss on its round: solid for everyone. */
+  patrolBody: ReturnType<typeof getPatrolSolid> | null = null;
+  private patrolPx = 0;
+  private isPatrolAwake = false;
+  private patrolCooldowns = new Map<number, number>();
+  /** How long each hunter has leaned on the body, until someone is told to dash. */
+  private leanTicks = new Map<number, number>();
+  private isDashHinted = false;
 
   constructor(sim: ArenaSimulation, plan: ApproachPlan, claimed: readonly string[]) {
     this.plan = plan;
@@ -55,6 +64,10 @@ export class ApproachRuntime {
     this.mortarTicks = spec?.firstTicks ?? 0;
     const ear = APPROACH_BUILDS[sim.mapId]?.ear;
     if (ear) this.ear = new ApproachEar(sim, ear, plan);
+    if (plan.patrol) {
+      this.patrolPx = plan.patrol.startPx;
+      this.patrolBody = getPatrolSolid(plan, this.patrolPx);
+    }
   }
 
   static create(sim: ArenaSimulation, key: ApproachKey, claimed: readonly string[]): ApproachRuntime | null {
@@ -69,6 +82,17 @@ export class ApproachRuntime {
       if (spawn.beat === 1 || planted) this.place(sim, spawn, spawn);
       else this.waiting.push(spawn);
     }
+  }
+
+  /** Whether rock, or a body that swims through, lies between two points. */
+  isBlocked(a: { x: number; y: number }, b: { x: number; y: number }): boolean {
+    return isWallBetween(this.plan.walls, a.x, a.y, b.x, b.y) || this.isBodyBetween(a, b);
+  }
+
+  /** Whether the body of a boss on its round lies between two points. */
+  isBodyBetween(a: { x: number; y: number }, b: { x: number; y: number }): boolean {
+    const body = this.patrolBody;
+    return Boolean(body && findCrossing(body.points, 0, a.x, a.y, Math.atan2(b.y - a.y, b.x - a.x), Math.hypot(b.x - a.x, b.y - a.y)));
   }
 
   getWallToys(): Array<{ x: number; y: number; radius: number }> {
@@ -173,8 +197,8 @@ export class ApproachRuntime {
     this.stepBursts(sim, hunters);
     this.stepTrails(sim, hunters);
     this.stepCurrent(sim, hunters);
+    this.stepPatrol(sim, hunters);
     this.stepGlimmers(sim, hunters);
-    this.stepStillWater(sim, hunters);
     // The den closes once everybody who can swim is inside
     const line = sim.arenaRadius - 70;
     if (hunters.length > 0 && hunters.every((c) => Math.hypot(c.x, c.y) < line)) sim.closeDen();
@@ -186,7 +210,7 @@ export class ApproachRuntime {
 
   private stepBeats(sim: ArenaSimulation, hunters: readonly CreatureEntity[]): void {
     if (this.waiting.length === 0 && this.rising.length === 0) return;
-    const { still, burrows } = this.plan;
+    const { still, burrows, patrol } = this.plan;
     const first = [...sim.minorRuntimes.values()].filter((rt) => rt.spawn && !rt.spawn.optional && MINOR_ENEMY_SPECS[rt.kind].moveSpeed > 0);
     if (this.ticksSinceContact < 0) {
       if (first.some((rt) => rt.isAwake)) this.ticksSinceContact = 0;
@@ -210,6 +234,8 @@ export class ApproachRuntime {
       this.waiting = this.waiting.filter((spawn) => {
         const open = burrows.filter(
           (b) =>
+            // Nobody comes up on the wrong side of a boss on its round
+            (!patrol || getRoom(patrol, b.x, b.y) === getRoom(patrol, spawn.x, spawn.y)) &&
             hunters.every((h) => Math.hypot(h.x - b.x, h.y - b.y) > ESCORT_CONFIG.burrowClearRadius) &&
             !this.rising.some((r) => r.x === b.x && r.y === b.y)
         );
@@ -327,12 +353,12 @@ export class ApproachRuntime {
       sim.emitCue("BLISTER_EXPLODE", s.x, s.y, 1.1, hit.radius, "#ea580c");
       for (const h of hunters) {
         if (Math.hypot(h.x - s.x, h.y - s.y) > hit.radius + h.coreRadius * 0.45) continue;
-        if (h.iframeTicks > 0) continue;
+        if (h.iframeTicks > 0 || this.isBodyBetween(s, h)) continue;
         this.hurtHunter(sim, h, hit.damageFrac, s.x, s.y, hit.knockback, true);
       }
       const packs = new Set<number>();
       for (const c of [...sim.creatures]) {
-        if (!c.minorEnemyKind || !c.alive || isPlanted(c)) continue;
+        if (!c.minorEnemyKind || !c.alive || isPlanted(c) || this.isBodyBetween(s, c)) continue;
         if (Math.hypot(c.x - s.x, c.y - s.y) > hit.radius + c.coreRadius * 0.5) continue;
         // A Linked pack shares its health, so one blast hurts it once
         const packId = c.escort?.packId;
@@ -424,6 +450,90 @@ export class ApproachRuntime {
     applyImpulseAtWorldPoint(h, side * h.totalMass * 46, 0, h.x, h.y);
   }
 
+  /** The boss on its round. It wakes when a hunter swims in, and then nothing stops it. */
+  private stepPatrol(sim: ArenaSimulation, hunters: readonly CreatureEntity[]): void {
+    const { patrol } = this.plan;
+    if (!patrol) return;
+    if (!this.isPatrolAwake) {
+      if (!hunters.some((h) => getDepth(patrol.basin, h.x, h.y) > 0)) return;
+      this.isPatrolAwake = true;
+      const flank = { x: patrol.way[0], y: patrol.way[1] };
+      sim.emitCue("BOSS_TELL", flank.x, flank.y, 1.4, undefined, sim.getActiveBossSpec().color, "IT MOVES!");
+    }
+    const { patrolWarnPx, patrolDamageFrac, patrolDamageToEscorts, patrolShoveSpeed, patrolHitCooldownTicks } = APPROACH_CONFIG;
+    this.patrolPx = (this.patrolPx + patrol.speed * SIM_CONFIG.dt) % patrol.roundPx;
+    this.patrolBody = getPatrolSolid(this.plan, this.patrolPx);
+    this.hintDash(sim, hunters, this.patrolBody);
+    const [x, y, neckX, neckY] = this.patrolBody.points;
+    const isOut = getDepth(patrol.basin, x, y) > 0;
+
+    const ahead = getStretch(patrol, this.patrolPx, this.patrolPx + patrolWarnPx);
+    const lit = keepInBasin(patrol, ahead);
+    if (lit.length >= 4) {
+      let hidden = 0;
+      while (hidden * 2 < ahead.length && getDepth(patrol.basin, ahead[hidden * 2], ahead[hidden * 2 + 1]) <= 0) hidden++;
+      sim.telegraphs.push({
+        id: "patrol",
+        bossCreatureId: 0,
+        moveId: "patrol",
+        moveName: "",
+        answer: "MOVE_OUT",
+        parryable: false,
+        stage: "TELL",
+        progress: 1 - hidden / (ahead.length / 2),
+        shape: "STRIP",
+        points: lit,
+        width: patrol.halfWidth * 2 + 20,
+        x: lit[0],
+        y: lit[1],
+        angle: 0,
+        radius: patrol.halfWidth,
+      });
+    }
+
+    for (const [id, ticks] of this.patrolCooldowns) {
+      if (ticks > 1) this.patrolCooldowns.set(id, ticks - 1);
+      else this.patrolCooldowns.delete(id);
+    }
+    if (!isOut) return;
+    const [dirX, dirY] = [x - neckX, y - neckY];
+    for (const c of [...sim.creatures]) {
+      const canHit = c.isPlayer ? hunters.includes(c) && c.iframeTicks <= 0 && c.vaultTicks <= 0 : Boolean(c.minorEnemyKind) && !isPlanted(c);
+      if (!c.alive || !canHit || this.patrolCooldowns.has(c.id)) continue;
+      const [dx, dy] = [c.x - x, c.y - y];
+      // Only what is in front of it. Its neck pushes, but does not bite
+      if (dx * dirX + dy * dirY < 0 || Math.hypot(dx, dy) > patrol.headRadius + c.coreRadius * 0.6) continue;
+      this.patrolCooldowns.set(c.id, patrolHitCooldownTicks);
+      // Thrown to the side it stands on, out of the way
+      const side = dirX * dy - dirY * dx >= 0 ? 1 : -1;
+      const len = Math.hypot(dirX, dirY) || 1;
+      const from = { x: c.x + (dirY / len) * side * 30, y: c.y - (dirX / len) * side * 30 };
+      if (c.isPlayer) {
+        this.hurtHunter(sim, c, patrolDamageFrac, from.x, from.y, patrolShoveSpeed);
+        continue;
+      }
+      const push = (c.totalMass * patrolShoveSpeed) / 30;
+      applyImpulseAtWorldPoint(c, (c.x - from.x) * push, (c.y - from.y) * push, c.x, c.y);
+      sim.emitCue("BOSS_MOVE_HIT", c.x, c.y, 0.9, c.coreRadius + 24, "#ea580c", undefined, undefined, c.id);
+      sim.hurtEscort(c, patrolDamageToEscorts, from.x, from.y);
+    }
+  }
+
+  /** Whoever leans on the body for a while is told once that it can be crossed. */
+  private hintDash(sim: ArenaSimulation, hunters: readonly CreatureEntity[], body: { points: number[]; halfWidth: number }): void {
+    if (this.isDashHinted) return;
+    for (const h of hunters) {
+      if (h.vaultTicks > 0) this.isDashHinted = true;
+      const near = findNearestOnLine(body.points, h.x, h.y);
+      const isLeaning = near !== null && near.distance < body.halfWidth + h.coreRadius + 6;
+      const ticks = isLeaning ? (this.leanTicks.get(h.id) ?? 0) + 1 : 0;
+      this.leanTicks.set(h.id, ticks);
+      if (ticks < APPROACH_CONFIG.patrolHintTicks || this.isDashHinted) continue;
+      this.isDashHinted = true;
+      sim.emitCue("CALLOUT", h.x, h.y - 60, 1, undefined, "#7dd3fc", h.coreBodyPlan === "BASTION" ? "STEP OVER IT!" : "DASH OVER IT!", undefined, h.id);
+    }
+  }
+
   private stepGlimmers(sim: ArenaSimulation, hunters: readonly CreatureEntity[]): void {
     for (const g of this.plan.glimmers) {
       if (this.takenGlimmers.includes(g.id)) continue;
@@ -433,25 +543,7 @@ export class ApproachRuntime {
     }
   }
 
-  private stepStillWater(sim: ArenaSimulation, hunters: readonly CreatureEntity[]): void {
-    const { still } = this.plan;
-    const total = this.getHealTicks();
-    for (const h of hunters) {
-      const done = this.mendingTicks.get(h.id) ?? 0;
-      if (done >= total || Math.hypot(h.x - still.x, h.y - still.y) > still.r) continue;
-      this.mendingTicks.set(h.id, done + 1);
-      // Closes the same share of the gap each tick, so it ends full wherever it began
-      sim.healCreature(h, (h.maxHp - h.hp) / (total - done));
-      if (done + 1 === total) sim.emitCue("PLAYER_REVIVED", h.x, h.y, 0.8, 90, "#34d399", "MENDED", h.id, h.id);
-    }
-  }
-
-  private getHealTicks(): number {
-    return this.plan.key.start === "ENTRY" ? APPROACH_CONFIG.healTicks : APPROACH_CONFIG.healTicksOnKnownGround;
-  }
-
   getView(): ApproachView {
-    const total = this.getHealTicks();
     return {
       key: this.plan.key,
       hearing: this.ear?.getView() ?? null,
@@ -459,7 +551,7 @@ export class ApproachRuntime {
       burrows: this.rising.map((r) => ({ x: r.x, y: r.y, frac: 1 - r.ticks / ESCORT_CONFIG.burrowWarnTicks })),
       takenGlimmers: [...this.takenGlimmers],
       prizes: this.prizes.map((p) => ({ ...p })),
-      mending: Object.fromEntries([...this.mendingTicks].map(([id, t]) => [id, t / total])),
+      ...(this.plan.patrol ? { patrolPx: Math.round(this.patrolPx) } : {}),
     };
   }
 }

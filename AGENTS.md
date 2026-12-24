@@ -45,8 +45,9 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 
 1. **The layout block in the level file is the source of truth.** Run its checker, then `node scripts/gen-level-layouts.mjs`. Never edit `src/sim/levels/layouts.ts` by hand.
 2. **Where things live.** Plans in `src/sim/levels/approach.ts`, the running ground in `src/sim/approach.ts`, affixes and armor in `src/sim/escortRules.ts`, art in `src/render/approachStage.ts`. A boss that listens on the way (`ear` in `APPROACH_BUILDS`) is `src/sim/approachEar.ts`; `makeNoise` and `ringBell` reach it too.
-3. **Prizes** (elites, glimmers) pay at once and stay paid until the boss of that hunt dies. The draw depends only on the kill count, so restarting never rerolls it.
-4. Tests about a boss fight pass `skipApproach: true`. Rules of the approach are checked in `src/verify/approachChecks.ts`; `npx tsx scripts/approach-report.mts` shows how bots do.
+3. **A boss that swims through its own level** is `patrol` in the layout and `src/sim/levels/patrol.ts`. Its body blocks like a wall: ask `approach.isBlocked` for hits and sight, `isBodyBetween` for the body alone.
+4. **Prizes** (elites, glimmers) pay at once and stay paid until the boss of that hunt dies. The draw depends only on the kill count, so restarting never rerolls it.
+5. Tests about a boss fight pass `skipApproach: true`. Rules of the approach are checked in `src/verify/approachChecks.ts`; `npx tsx scripts/approach-report.mts` shows how bots do.
 
 ---
 

@@ -1,9 +1,6 @@
 /** Bosses outside their own fight: a shadow behind a gate, a trophy on its hook, a carcass. */
-import { getBossSpec } from "../sim/bosses/tiers.ts";
-import { ArenaSimulation } from "../sim/engine.ts";
-import { createStarterBlueprint } from "../sim/loadout.ts";
 import type { HuntBossId } from "../sim/materials.ts";
-import type { BossRuntimeState, CreatureEntity } from "../sim/types.ts";
+import { getBossModel } from "./bossModel.ts";
 import { drawBossBody, drawBossUnderlay } from "./canvasRenderer.ts";
 
 const SIZE_PX = 480;
@@ -32,25 +29,7 @@ interface Layer {
   alpha: number;
 }
 
-const models = new Map<HuntBossId, { boss: CreatureEntity; state: BossRuntimeState }>();
 const layers = new Map<string, Layer>();
-
-function getModel(bossId: HuntBossId): { boss: CreatureEntity; state: BossRuntimeState } {
-  let model = models.get(bossId);
-  if (!model) {
-    const sim = new ArenaSimulation({
-      seed: 7,
-      bossId,
-      mapId: getBossSpec(bossId, "NORMAL").mapId,
-      skipApproach: true,
-      playerBlueprint: createStarterBlueprint(),
-      autoCycleBossMoves: false,
-    });
-    model = { boss: sim.getBoss()!, state: sim.getBossState()! };
-    models.set(bossId, model);
-  }
-  return model;
-}
 
 function getLayer(key: string): Layer {
   let layer = layers.get(key);
@@ -72,7 +51,7 @@ export function getBossPortrait(bossId: HuntBossId, key: string, shade: Shade, t
   layer.drawnAt = timeSec;
   layer.alpha = shade.alpha;
   const { ctx } = layer;
-  const { boss, state } = getModel(bossId);
+  const { boss, state } = getBossModel(bossId);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = "source-over";
   ctx.globalAlpha = 1;

@@ -9,7 +9,7 @@
 | Part | What it is | What belongs there |
 |---|---|---|
 | **The den** | A small cave you swim in between hunts | Trophies, the dummy, a visiting friend, the way down |
-| **The descent** | The water below the den. Deeper is harder | Choosing a boss and a difficulty |
+| **The descent** | Below the den, one shaft for each boss. Deeper is harder | Choosing a boss and a difficulty |
 | **The body** | The camera dives into your own creature | Organs, crafting, Essence, skills |
 | **The carcass** | What is left of a boss after the kill | Rewards |
 
@@ -36,7 +36,7 @@ What the right column has in common: the thing **is** the choice, it does not co
 Take the first step that works. Going further down needs a reason, written in the feature card.
 
 1. **Nowhere.** Can the game do it by itself, or can we drop the choice? Collecting, sorting and confirming are not decisions. (Loot from a boss is the exception, see [The carcass](#the-carcass).)
-2. **In the moment.** Put it where the player already is when it matters: at the carcass, at the gate, in the still water after a death. No trip, no menu.
+2. **In the moment.** Put it where the player already is when it matters: at the carcass, at the gate, in the calm water after a death. No trip, no menu.
 3. **On the body.** It changes what you are or can do. The body view opens anywhere safe, so it never costs a walk.
 4. **In the den.** It is about the world, a friend or a memory, and it is fun to touch even with nothing to gain.
 5. **A plain panel.** Only for the [exceptions](#what-stays-a-plain-panel).
@@ -85,8 +85,8 @@ The game teaches inspect as **F: details**, at a gate until it is used once, and
 ### Speed
 
 14. **The fiftieth time counts more than the first.** Everything is quick by default and theatrical once. The first time may take 4s, after that 1s, and any input skips it.
-15. **No trip without a shortcut.** Everything in the den is within 2s of swimming, and the whole den fits on one screen. What you need after every hunt also works from where you are.
-16. **Never take the controls away** for more than 1s, except the first time.
+15. **No trip without a shortcut.** Everything in the chamber is within 2s of swimming. The chamber fits on one screen, and so do all boss dens together. What you need after every hunt also works from where you are.
+16. **Never take the controls away** for more than 1s, except the first time. (Today that is [the first growth](#card-the-first-growth).)
 
 | Action | Time limit |
 |---|---|
@@ -142,13 +142,51 @@ Health is a plain bar in a fixed place. The first version drew it as curved line
 - Names of moves are not shown. The pose and the floor say it. Numbers and keys are in inspect.
 - **Defeat** takes you back to the gate you came through, within 3s and without a screen in between.
 
+## The den
+
+A chamber with the dummy, the conch and the trophies. Under it a hall, and from the hall one shaft goes down for each boss, in the order you meet them.
+
+- **A boss's three hunts lie under each other in its own shaft.** Hard is the next mouth down, Nightmare the one below it, and the water gets darker. You swim deeper into the same den.
+- **A shaft goes one mouth deeper each time you beat its boss.** What you have not reached is rock, so a new player sees five shallow dens and not fifteen gates. A mouth you can see but not enter is overgrown.
+- **Light and specks come out of every hunt that is open and not won yet.** That is the answer to "where next?".
+- The current carries you down and along the hall, never back up.
+- Below the chamber the camera steps back until all five dens fit.
+- The name of a hunt stands over its shaft, where it covers no other mouth. The key stands beside you.
+
+### Card: stacked boss dens
+
+- **Sentence:** "I want to go deeper into the crab's den, because I beat what lives at the top."
+- **Where:** in the den (step 4), in place of the one long shaft with fifteen gates.
+- **Verb:** dash through.
+- **Glance:** each shaft's color, its depth, sleeping eyes, more and longer teeth on harder mouths. **Near:** name, tier, modifier. **Inspect:** what the modifier does, what its parts give.
+- **States:** open and not won (light, specks), won (dark, eyes blink), overgrown (roots), not found (rock).
+- **First / fiftieth time:** about 5s / 2 to 5s from the chamber, measured in `denChecks.ts`. After a defeat you wake at the mouth.
+- **Keyboard, gamepad:** swimming and one dash.
+- **Friend:** both wait at the same mouth, as before. The host's den counts.
+- **As a button it would lose:** seeing how deep you have come in each den.
+- **Score by the author, before play:** 2, 2, 2, 2, 2, 2, 2, 1 = 15 of 16.
+
+### Card: the wall
+
+- **Sentence:** "I want to get out of here, because there is something behind that crack."
+- **Where:** in the moment (step 2): in the neck that everyone has to pass on the first visit.
+- **Verb:** strike. Three strikes break it, from any side, with either class. Holding the button is one strike.
+- **Glance:** a cracked row of stones, more and brighter cracks with every strike. **Near:** the strike key and "break through".
+- **States:** whole (one crack), cracked (shakes, sounds), gone (rubble, open water).
+- **First / fiftieth time:** about 3s / never. It is there until it was broken once, and only for a player who has hunted nothing.
+- **Keyboard, gamepad:** the strike button. The key shown is the one of the device in use.
+- **Friend:** everyone has their own wall. A guest who is new breaks theirs too.
+- **As a button it would lose:** learning by doing, before anything can hurt you.
+- **Score by the author, before play:** 2, 2, 2, 2, 2, 2, 1, 0 = 13 of 16. Many games open with a wall to break. That is why it works.
+
 ## The carcass
 
 **You cannot leave the boss's den before the loot is collected.** Tearing it out is the reward, so it is the one thing we do not automate.
 
 - One strike empties one part. A crab takes three: both claws and the shell. No weapon and no luck makes it longer.
 - Stone teeth close the way out. They draw back when the last piece reaches you, and the current home starts.
-- Swimming into the teeth too early makes the pieces that are left swell. That is the whole explanation: no text.
+- Swimming into the teeth too early makes the pieces that are left swell. No text explains it.
+- **The first carcass ever says what to do:** the strike key and "break the body open for its parts", then how many are left, until it is empty. Later ones only say "Strike".
 - The body view opens before everything is collected, with what you have so far.
 - In co-op the way out opens for each hunter on their own, once their own loot is collected. Nobody waits for the other: the teeth you see are yours, and whoever is done can swim home first.
 - What you earn is decided and saved at the kill. Quitting or losing the connection at the carcass costs nothing.
@@ -212,6 +250,23 @@ The one place for everything you own and everything you can become. `Tab` opens 
 - **As a button it would lose:** seeing the shape you are about to become next to the one you are.
 - **Three versions looked at:** a row of all four forms (a list on an object); two buds, as before (there is one choice left, not two); one bud (chosen).
 - **Score by the author, before play:** 2, 2, 2, 2, 2, 2, 2, 1 = 15 of 16. Question 8 gets 1: other games show the next form too. Eleven organs only grow larger until they get their own outlines, so question 7 holds fully for four.
+
+### Card: the first growth
+
+- **Sentence:** "I want to be stronger, because I just won something and do not know what it is for."
+- **Where:** in the moment (step 2): after the first kill ever, once the last piece is out of the carcass, the body view opens by itself. If the game was closed there, it opens in the den.
+- **Three steps, one line each:** hold on the bud to grow your weapon, strike your body to look inside, hold on a gland to spend Essence. Then the key that closes the view, and that the same key opens it again outside a fight. You are free.
+- **It cannot be skipped, and only the thing it is about reacts.** Leaving is refused with a thud. Pausing still works. This bends rule 16, once, on the designer's request.
+- **What stays a choice:** which gland.
+- **Verb:** hold and strike, as always.
+- **Glance:** a ring closes in on what to use. **Near:** as always.
+- **It can always be done:** the first crab kill pays the pieces for one step of the starting weapon and at least enough Essence for one level (`ECONOMY_CONFIG.essenceFirstBossMin`). Checked in `economyChecks.ts`.
+- **First / fiftieth time:** about 8s / never.
+- **Undo:** the gland, as always. The weapon has only this one next form.
+- **Keyboard, gamepad:** the thing it is about is already in focus, so one button is enough.
+- **Friend:** goes on at their own carcass. Nobody waits.
+- **As a button it would lose:** doing it with your own hands on your own body.
+- **Score by the author, before play:** 2, 2, 2, 2, 2, 2, 2, 1 = 15 of 16.
 
 ### Inside
 
@@ -393,10 +448,10 @@ All of the above is built. The five hub tabs, the title screen, the result scree
 | Pause panel and combat guide | `src/ui/PausePanel.tsx`, `src/ui/CombatGuide.tsx` |
 | A friend in the den and in the hunt | `src/ui/useCoopRoom.ts` |
 
-`src/verify/denChecks.ts` measures the way from the den to every hunt against its time limit.
+`src/verify/denChecks.ts` measures the way from the den to every hunt against its time limit, and checks the wall.
 
 Still open:
 
-- The whole-game score has not been taken. It needs players.
+- The whole-game score has not been taken. It needs players. The wall, the first growth and the stacked dens were only played by a script.
 - The gamepad was only tested with a simulated one.
 - The example in this document, loadout presets, is not a feature.

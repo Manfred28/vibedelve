@@ -7,7 +7,7 @@ import {
 import { wrapAngleRad } from "./angles.ts";
 import { findNearestOnLine } from "./ropeLine.ts";
 import type { Whirlpool } from "./maps.ts";
-import { pullIntoWater } from "./levels/geometry.ts";
+import { getWaterDepth, pullIntoWater } from "./levels/geometry.ts";
 import type { Capsule, PlannedCarry } from "./levels/types.ts";
 import { getGuardParams } from "./guard.ts";
 import { findOrganNode, getStepIndex, hasStep } from "./organSteps.ts";
@@ -503,10 +503,16 @@ function launchBurst(
 
 /**
  * The body of a rope boss is solid for a swimming hunter. A dash into it carries them over, and so does
- * being squeezed between it and the rim.
+ * being squeezed between it and the rim. In an approach the body slides past the rim, so there only a dash does:
+ * else the corners would be a free way over.
  */
-function resolveRopeContact(body: CreatureEntity, rope: { points: readonly number[]; halfWidth: number }, arenaRadius: number): void {
-  if (!body.isPlayer || body.downed || body.lungeActive || body.vaultTicks > 0) return;
+function resolveRopeContact(
+  body: CreatureEntity,
+  rope: NonNullable<PhysicsStepOptions["rope"]>,
+  arenaRadius: number,
+  water: readonly Capsule[] | undefined
+): void {
+  if (body.immovable || (!body.isPlayer && !rope.stopsEscorts) || body.downed || body.lungeActive || body.vaultTicks > 0) return;
   const hit = findNearestOnLine(rope.points, body.x, body.y);
   const minDist = rope.halfWidth + body.coreRadius;
   if (!hit || hit.distance >= minDist) return;
@@ -514,7 +520,8 @@ function resolveRopeContact(body: CreatureEntity, rope: { points: readonly numbe
   const d = Math.hypot(nx, ny);
   [nx, ny] = d > 1e-4 ? [nx / d, ny / d] : [-hit.dirY, hit.dirX];
 
-  const isInArena = (x: number, y: number): boolean => Math.hypot(x, y) <= arenaRadius - body.coreRadius;
+  const isInArena = (x: number, y: number): boolean =>
+    water ? getWaterDepth(water, x, y) >= body.coreRadius : Math.hypot(x, y) <= arenaRadius - body.coreRadius;
   const clear = minDist + SIM_CONFIG.vaultClearPx;
   const landing = { x: hit.x - nx * clear, y: hit.y - ny * clear };
   const isDashingIn = body.dashActiveTicks > 0 && body.dashDirX * nx + body.dashDirY * ny < -0.15;
@@ -522,8 +529,8 @@ function resolveRopeContact(body: CreatureEntity, rope: { points: readonly numbe
     landing.x += body.dashDirX * SIM_CONFIG.vaultCarryPx;
     landing.y += body.dashDirY * SIM_CONFIG.vaultCarryPx;
   }
-  const isSqueezed = !isInArena(hit.x + nx * minDist, hit.y + ny * minDist);
-  if ((isDashingIn || isSqueezed) && isInArena(landing.x, landing.y)) {
+  const isSqueezed = !water && !isInArena(hit.x + nx * minDist, hit.y + ny * minDist);
+  if (body.isPlayer && (isDashingIn || isSqueezed) && isInArena(landing.x, landing.y)) {
     const [dx, dy] = [landing.x - body.x, landing.y - body.y];
     const px = Math.max(1, Math.hypot(dx, dy));
     launchBurst(body, { x: dx / px, y: dy / px }, px, SIM_CONFIG.vaultTicks);
@@ -1618,7 +1625,8 @@ export function stepPhysicsSubsteps(params: {
     if (options?.rope) {
       for (const c of creatures) {
         if (!c.alive) continue;
-        resolveRopeContact(c, options.rope, arenaRadius);
+        resolveRopeContact(c, options.rope, arenaRadius, approach?.water);
+        if (approach) enforceWaterContainment(c, approach.water);
         syncOrganWorldTransforms(c);
       }
     }

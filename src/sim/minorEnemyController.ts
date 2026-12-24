@@ -5,7 +5,7 @@ import { pointOverlapsLine } from "./bossHits.ts";
 import { ringBell } from "./bossHearing.ts";
 import { findArmor, isPlanted, noteEscortParried } from "./escortRules.ts";
 import { evaluateGuard, getGuardParams } from "./guard.ts";
-import { getWaterDepth, isWallBetween } from "./levels/geometry.ts";
+import { getWaterDepth } from "./levels/geometry.ts";
 import type { PlannedSpawn } from "./levels/types.ts";
 import { getTellTicks } from "./moveTiming.ts";
 import { findFacingPart } from "./organs.ts";
@@ -122,7 +122,7 @@ function hasAttackToken(sim: ArenaSimulation, move: BossMoveSpec): boolean {
 }
 
 function hasClearLine(sim: ArenaSimulation, a: { x: number; y: number }, b: { x: number; y: number }): boolean {
-  return !sim.approach || !isWallBetween(sim.approach.plan.walls, a.x, a.y, b.x, b.y);
+  return !sim.approach?.isBlocked(a, b);
 }
 
 /** Whether an escort may go after a hunter there: it never leaves its own ground. */
@@ -135,7 +135,8 @@ function findTarget(sim: ArenaSimulation, enemy: CreatureEntity, hunters: readon
   let bestDist = Infinity;
   for (const p of hunters) {
     if (!isInGround(sim, p)) continue;
-    const d = Math.hypot(p.x - enemy.x, p.y - enemy.y);
+    // Whoever is behind the body of a boss on its round cannot be reached, so anyone else comes first
+    const d = Math.hypot(p.x - enemy.x, p.y - enemy.y) + (sim.approach?.isBodyBetween(enemy, p) ? 10_000 : 0);
     if (d < bestDist) {
       bestDist = d;
       best = p;

@@ -21,6 +21,7 @@ export const TUTORIAL_SHOT_IDS = [
   "angler",
   "cantor",
   "wyrm",
+  "patrol",
   "arena",
   "abilities",
   "crafting",
@@ -198,6 +199,24 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
     );
     play(sim, particles, 16);
     draw(ctx, sim, particles, { x: p.x + 90, y: p.y, zoom: 1.35 });
+  },
+
+  // The Wyrm on its round, about to run down a Scuttler, with the hunter beside its flank
+  patrol(ctx) {
+    const sim = new ArenaSimulation({
+      seed: 7110,
+      bossId: "GYRE_WYRM",
+      playerBlueprint: createStarterBlueprint("LANCER"),
+      approachKey: { index: 0, start: "ENTRY" },
+    });
+    const particles = new ParticlePool();
+    const { patrol } = getApproachPlan("GYRE_EYE", "NORMAL", { index: 0, start: "ENTRY", duo: false })!;
+    const p = sim.getPlayer();
+    p.x = patrol!.way[0] - 150;
+    p.y = -60;
+    const crab = sim.spawnMinor("REEF_SCUTTLER", { x: patrol!.way[0] + 380, y: -60 }, 60);
+    play(sim, particles, 900, () => aimAt(crab.x, crab.y), (s) => s.tick > 60 && (s.approach!.patrolPx! + 180) % patrol!.roundPx < 12);
+    draw(ctx, sim, particles, { x: (patrol!.basin.x1 + patrol!.basin.x2) / 2, y: 0, zoom: 0.5 });
   },
 
   // A Bastion parrying while a Lancer flanks

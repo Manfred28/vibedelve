@@ -566,3 +566,9 @@ Steps replace Rank, item level and Apex. Bosses were not touched. Solo bots, 160
 - **Weapon reach** (bug): a long thrust went through the boss and hit parts on its far side. The first surface along the reach now takes the hit.
 - **Silence pays** (`hearingChecks.ts`) runs on 48 seeds instead of 12, with the same 5% limit. Single fights differ by about 25s.
 - **The crush belongs into a topple.** Used in every opening it made Bastion slower than Form II against the Nightmare Wyrm (217 against 177s), because most openings end before the arms are open. Only on toppled bosses it takes 164s. The bot now does that; the rule is unchanged.
+
+## First visit and the den
+
+- **First crab kill** pays at least 300 Essence (`essenceFirstBossMin`, new). It paid 115 to 190, and the cheapest level costs 300. Now the first kill always buys one level and one step of the starting weapon, which is what the first growth teaches.
+- **Healing before the boss** (`healTicks` 240, `healTicksOnKnownGround` 60) → removed, and the den no longer fills everyone up as it closes. Bots arrive with 6 to 40% of their health lost (6 draws each), and a Lancer at the Nightmare crab with 82% lost, which needs a look. `sim:balance` starts at the den with full health, so it does not see this.
+- **Den to inside a hunt:** at most 5.0s (Bastion, crab on Nightmare), most between 2 and 4.5s. The limit stays 5s.

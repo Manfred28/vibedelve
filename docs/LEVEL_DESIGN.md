@@ -2,7 +2,7 @@
 
 **Status:** the grounds are built, the meetings with the boss are not. See [What the code does today](#what-the-code-does-today). This is the contract for everything between "Hunt" and the boss's first attack: spaces, waves, and the scene with the boss. `BOSS_DESIGN.md` covers the fight itself and wins where the two disagree.
 
-- Levels: [`carapace-trench.md`](levels/carapace-trench.md) (the reference), [`siphon-caldera.md`](levels/siphon-caldera.md), [`voltaic-rift.md`](levels/voltaic-rift.md), [`drowned-belfry.md`](levels/drowned-belfry.md).
+- Levels: [`carapace-trench.md`](levels/carapace-trench.md) (the reference), [`siphon-caldera.md`](levels/siphon-caldera.md), [`voltaic-rift.md`](levels/voltaic-rift.md), [`drowned-belfry.md`](levels/drowned-belfry.md), [`gyre-eye.md`](levels/gyre-eye.md).
 - Escort enemies: [`ENEMIES.md`](ENEMIES.md). Past versions and scores: [`ITERATIONS.md`](levels/ITERATIONS.md).
 - `python3 .claude/skills/level-design/scripts/level_tool.py docs/levels/<level>.md` checks a layout; add `--png` to draw it.
 
@@ -18,8 +18,9 @@ It has two ingredients, a **ground** to cross (a wave of escorts, or something e
 | Siphon Caldera | **Siege:** the boss fires at you from the first seconds, through the wave and until you stand beside it | Storming a gun | How do you get around a gun that keeps firing? | Be where its fire has just been. First along a wall of fire, then around the gun itself |
 | Voltaic Rift | **Pursuit:** no wave at all. A current carries you down a shaft full of wreckage with the boss behind you, then you turn and face it | Being hunted | How do you fight something that will not hold still? | You cannot hold still either. What does hold still is a trap, until it is the boss that does |
 | Drowned Belfry | **Eavesdropper:** the boss is out of sight and strikes wherever it hears you, through the whole wave | Being overheard | When do you make a sound? | The last sound is what gets hit. Strike, be gone, and leave somebody else there |
+| Eye of the Gyre | **A waking:** the wall across the wave's ground is the boss, asleep, and it starts to slide. The meeting is in the same place | Climbing over something that has not noticed you | Where is the rest of it? | The only wall is its body. Cross it, and mind where the head will be |
 
-Each ends in still water: once the boss has left, one full heal and a look into the den. Then the den closes behind you.
+Each ends in still water: once the boss has left, a calm look into the den. Then the den closes behind you. Nothing heals there or as it closes: what the way cost you is missing in the fight.
 
 A new boss gets a new structure, or a good reason to share one.
 
@@ -58,11 +59,11 @@ The rules, all of them:
 |---|---|
 | The boss travels from one place to another | The clock stands still |
 | Two hunters far apart | The first to cross a line starts what the line starts, for both |
-| A hunter in still water before the boss has left | No heal. The boss cannot see them, and nothing done from there wounds it |
+| A hunter in still water before the boss has left | The boss cannot see them, and nothing done from there wounds it |
 | The boss has no target | It holds its facing and its rhythm |
 | How it fights here | Its aim locks at 30% of a tell and it turns again when recovery begins. Between two attacks it rests as long as in the den, unless the level says otherwise |
 | A boss would appear on top of a hunter | 0.7s of warning, then a push of 200px without damage |
-| Known ground | The camera does not lead; still water takes 1s instead of 4s |
+| Known ground | The camera does not lead |
 
 **How a new player learns it:** a part that can be wounded right now shines. When you hit it, it cracks loudly and stays cracked, and its material shows for 2s. Nothing else needs explaining.
 
@@ -94,7 +95,7 @@ The choice of what to farm is made by playing, not on a sign: want Pincer Blades
 
 ### Elites and glimmers
 
-**The reason to stop and fight.** In the Trench, the Caldera and the Belfry, one enemy of the wave may be an elite: 40% of hunts on Normal, 50% on Hard, 60% on Nightmare. Never on the very first hunt of a level, always on the second.
+**The reason to stop and fight.** In every level with a wave, one enemy of it may be an elite: 40% of hunts on Normal, 50% on Hard, 60% on Nightmare. Never on the very first hunt of a level, always on the second.
 
 - It has twice the health and one **affix** that changes how you fight it (`ENEMIES.md`). Its tells and damage stay the same.
 - It always pays **1 part material of this level's boss**, a random part of the tier you hunt on, **and 1 shard**.
@@ -108,7 +109,7 @@ In the Rift the same reward floats by as **glimmers**. This is the one exception
 
 Each hunt draws from its seed: one of three **casts**, one of three **moods** of the boss (40 / 30 / 30%), and whether the ground is mirrored. The meeting and the den are never mirrored. `mirror` in the layout names the axis; everything on the ground flips with it, hazards and tier events included.
 
-- That is nine different starts, each in two mirrorings (in the Caldera the sweep starts at one wall or the other instead). No cast or mood comes twice in a row.
+- That is nine different starts, each in two mirrorings (in the Caldera the sweep starts at one wall or the other instead). No cast or mood comes twice in a row, and the first three hunts show each cast once.
 - A mood changes where the boss is and how it begins, so a different pair of wounds is the easy one. No mood gives a wound away.
 - **The mood lasts into the den:** it picks the boss's first move there, one it already has. So the first second of the fight is different too, and whoever read the mood can be ready for it.
 - The draw is fixed until the boss dies, so leaving and coming back changes nothing.
@@ -118,7 +119,7 @@ Each hunt draws from its seed: one of three **casts**, one of three **moods** of
 ### Retry and skip
 
 - A wipe at the boss restarts at still water, with your wounds kept. A wipe before it restarts at the entry, without the elite or glimmers you already have.
-- The approach has its own self-revive. The boss fight always starts with a fresh one and full health, as it is tuned.
+- The approach has its own self-revive. The boss fight starts with a fresh one, but with the health you arrive with. A friend who is down gets up hurt. After losing to the boss you start before the den at full health.
 - **Straight to the den**, no approach and no wound, is a testing setting in the pause panel. Players always take the way.
 
 ### Tiers
@@ -166,7 +167,7 @@ So the approach is the better choice whenever you want one particular part, and 
 
 ## What the code does today
 
-Built, for all four levels and tiers: the layouts, casts, beats, posts, burrows, tokens, elites with all five affixes, glimmers, known ground, still water, mirroring, restart at still water after losing to the boss, and "Straight to the den". The Caldera is under fire while you fight its wave. The Rift has its current, wreckage, cables and lures, with the Angler above you. In the Belfry the Cantor strikes at every sound (`src/sim/approachEar.ts`), and bells can be rung. The Wyrm has no level yet.
+Built, for all five levels and tiers: the layouts, casts, beats, posts, burrows, tokens, elites with all five affixes, glimmers, known ground, still water, mirroring, restart at still water after losing to the boss, and "Straight to the den". The Caldera is under fire while you fight its wave. The Rift has its current, wreckage, cables and lures, with the Angler above you. In the Belfry the Cantor strikes at every sound (`src/sim/approachEar.ts`), and bells can be rung. In the Eye of the Gyre the Wyrm swims its round: `patrol` in the layout, `src/sim/levels/patrol.ts` for its way and body, `stepPatrol` in `src/sim/approach.ts` for the rest. Any boss with a rope could have one.
 
 The numbers live in `src/sim/bosses/minorEnemies.ts` and in `ESCORT_CONFIG`, `ELITE_CONFIG` and `APPROACH_CONFIG` in `src/config.ts`. Layouts are generated from the level files: run `node scripts/gen-level-layouts.mjs` after changing a layout block. `npx tsx scripts/approach-report.mts` sends bots through every level and tier.
 

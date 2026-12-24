@@ -38,13 +38,13 @@ What is new at each stage. **A new boss, organ or system says here where it land
 
 | Stage | New to do | New to get | New to see | Pull to the next |
 |---|---|---|---|---|
-| Start | Two classes, a dash or a parry | Bone Spike and Jet Flagella, or Pincer Gauntlet and Chitin Plate | The den | The first gate |
+| Start | Two classes, a dash or a parry | Bone Spike and Jet Flagella, or Pincer Gauntlet and Chitin Plate | The den: a wall to strike open, then the crab's den lit up. After the kill, the first growth | The first gate |
 | **Crab, Normal** | Get past an armored front | Bumper Sac, Crusher Maul · first skill row | Molting den | Two organs |
 | Crab again | Modifiers, elites, three casts | The starting weapon Grown (the first kill pays for it) | Four forms of the crab | Materials |
 | **Siphon, Normal** | Strike while its gun is hot | Recoil Spitter, Piercing Lunge, Volatile Blister, Thorn Buckler | Crater with pylons | Four organs |
 | **Angler, Normal** | Give it something else to bite | Razor Fins, Grinder Maw, Voltaic Node · second skill row | Lights out | A boss that cannot see |
 | **Cantor, Normal** | Be quiet. On the way: ring bells, and let its blows hit others | Ink Cloak | Drowned Belfry | A boss that is a rope |
-| **Wyrm, Normal** | Tie it in a knot, then face two halves | Grapple · third skill row · Hard's Essence levels | Eye of the Gyre | Hard |
+| **Wyrm, Normal** | On the way: climb over a wall that is the boss. Then tie it in a knot, and face two halves | Grapple · third skill row · Hard's Essence levels | Eye of the Gyre | Hard |
 | **Hard** (five bosses) | Changed moves: molt, pools, live wire · Form II: thrust from outside, two bombs, a dash that bends | **Form II of every organ** · first skill modifier · Nightmare's Essence levels | Four organs in a new shape | Form III |
 | **Nightmare** (five bosses) | Set pieces: Shell Fortress, Eruption, Abyssal Maw, Ouroboros · Form III: chain, crush without a parry, overfill, one long curve | **Form III of every organ** · second skill modifier | The set pieces, four organs at full size | *Nothing* |
 | After | — | — | — | *Nothing* |

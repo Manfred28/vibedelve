@@ -4,6 +4,9 @@ import type { SlotBinding } from "../sim/types.ts";
 
 export type HintId = SlotBinding | "DASH" | "BODY" | "PULL_BACK" | "INSIDE" | "INSPECT";
 
+/** Lessons that are over for good. They are kept with the keys. */
+export type LessonId = "WALL" | "CARCASS" | "GROWTH";
+
 const STORAGE_KEY = "abyssal_hunter_keys_learned";
 
 function load(): Set<string> {
@@ -16,11 +19,11 @@ function load(): Set<string> {
 
 const learned = load();
 
-export function isLearned(id: HintId): boolean {
+export function isLearned(id: HintId | LessonId): boolean {
   return learned.has(id);
 }
 
-export function learn(id: HintId): void {
+export function learn(id: HintId | LessonId): void {
   if (learned.has(id)) return;
   learned.add(id);
   try {

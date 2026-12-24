@@ -36,7 +36,9 @@ import {
   computePlayerModifiers,
   createDefaultHunter,
   createDefaultProfile,
+  getGrowthLessons,
   isHuntUnlocked,
+  isNewPlayer,
   migratePlayerProfile,
   rebindHunter,
   sanitizePeerModifiers,
@@ -225,8 +227,15 @@ function checkCrafting(): void {
 /** The first kill pays for the first step, whatever broke: a new hunter always has something to do at home. */
 function checkFirstKill(): void {
   for (const [body, weapon] of [["LANCER", "BONE_SPIKE"], ["BASTION", "PINCER_GAUNTLET"]] as const) {
+    const profile = { ...createDefaultProfile(), activeBody: body };
+    assert(isNewPlayer(profile) && getGrowthLessons(profile).length === 0, `${body}: there is nothing to grow before the first kill`);
     for (let seed = 1; seed <= 50; seed++) {
       const home = applyHuntResult(createDefaultHunter(body), rollCrab({ seed, breaksByPart: {} }));
+      // The first growth (docs/UI_DESIGN.md) must always have both of its steps
+      const after = { ...profile, hunters: { ...profile.hunters, [body]: home } };
+      assert(!isNewPlayer(after) && isDeepStrictEqual(getGrowthLessons(after), ["WEAPON", "GLAND"]), `${body}: a first kill must pay for both lessons`);
+      const twice = { ...after, hunters: { ...after.hunters, [body]: { ...home, huntsCompleted: 2 } } };
+      assert(getGrowthLessons(twice).length === 0, `${body}: only the first kill has a lesson`);
       const grown = craftOrgan(home, weapon);
       assert(grown.organs[weapon]?.step === "GROWN", `${body}: a first kill without a broken part must grow the ${weapon}`);
       const worn = grown.blueprint.organs.find((o) => o.organId === weapon);

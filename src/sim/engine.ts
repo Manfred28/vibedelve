@@ -1,10 +1,10 @@
 import { createRope, getWhirlpool, stepRope, strikeRing } from "./bossRope.ts";
-import { getNearestHull, getPointOnLine } from "./ropeLine.ts";
+import { findNearestOnLine, getNearestHull, getPointOnLine } from "./ropeLine.ts";
 import { CORE_BODY_PLANS, ESCORT_CONFIG, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { ApproachRuntime } from "./approach.ts";
 import { copyHearingState, createHearingState, isLoudUse, makeNoise, ringBell, ringBellInReach } from "./bossHearing.ts";
 import { getEscortDamageMult, isPlanted, noteEscortDeath, syncPack } from "./escortRules.ts";
-import { getWaterDepth, pullIntoWater } from "./levels/geometry.ts";
+import { getWallCircles, getWaterDepth, pullIntoWater } from "./levels/geometry.ts";
 import type { ApproachKey, EliteAffix, PlannedSpawn } from "./levels/types.ts";
 import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
 import { getBossSpec, getCurrentBossSpec } from "./bosses/tiers.ts";
@@ -46,7 +46,7 @@ import {
 import { SeededPRNG } from "./prng.ts";
 import { burstOwnBlister, countBlisters, dischargeVoltaic, endDecoy, feedBlisters, interruptBoss, leaveDecoy, plantBlister, stepBlisters } from "./abilityEffects.ts";
 import { addRally, evaluateGuard, stepCreatureGuard, stepRally } from "./guard.ts";
-import { DEN_CONFIG, DenRuntime, type DenPlan } from "./den.ts";
+import { DEN_CONFIG, DenRuntime, getDenWall, type DenPlan } from "./den.ts";
 import { isSlotHeld } from "./loadout.ts";
 import { findOrganNode, getStepIndex, hasStep } from "./organSteps.ts";
 import {
@@ -126,7 +126,7 @@ export interface SimulationInitOptions {
   difficulty?: BossDifficulty;
   testDriveMode?: boolean;
   /** The hunters' own den instead of a hunt. `at` is where the hunter comes in. */
-  den?: { plan: DenPlan; at: { x: number; y: number } };
+  den?: { plan: DenPlan; at: { x: number; y: number }; isWalled?: boolean };
   /** Straight to the boss's den. */
   skipApproach?: boolean;
   /** Which draw of the approach this hunt plays. */
@@ -353,7 +353,7 @@ export class ArenaSimulation {
     const bossSpec = getBossSpec(this.bossId, this.difficulty);
     this.mapId = options.mapId ?? bossSpec.mapId;
     this.testDriveMode = Boolean(options.testDriveMode);
-    this.den = options.den ? new DenRuntime(options.den.plan) : null;
+    this.den = options.den ? new DenRuntime(options.den.plan, options.den.isWalled) : null;
     this.modifier = options.modifierId
       ? getModifierSpec(this.bossId, options.modifierId)
       : drawBossModifier(this.bossId, options.approachKey?.index ?? 0);
@@ -378,7 +378,8 @@ export class ArenaSimulation {
       !this.testDriveMode && !isCoop && !this.isTraining() ? SIM_CONFIG.soloSelfRevivesPerFight : 0;
 
     // Spawn player 1 hunter
-    const entry = options.den?.at ?? this.approach?.plan.start;
+    const denAt = options.den && (pullIntoWater(options.den.plan.water, options.den.at.x, options.den.at.y, 60) ?? options.den.at);
+    const entry = denAt ?? this.approach?.plan.start;
     const playerSpawnX = entry ? entry.x : this.testDriveMode ? 0 : -380;
     const playerSpawnY = entry ? entry.y + (isCoop ? 45 : 0) : this.testDriveMode ? 0 : isCoop ? 85 : 35;
     const player = createCreatureEntity({
@@ -418,6 +419,11 @@ export class ArenaSimulation {
     }
 
     if (!this.testDriveMode) {
+      if (this.den?.wallLeft) {
+        for (const wall of getWallCircles(getDenWall())) {
+          this.arenaToys.push(createArenaToyEntity({ id: this.nextEntityId++, kind: "WALL", ...wall }));
+        }
+      }
       const { rocks, pylons } = this.den ? { rocks: [], pylons: [] } : mapSpec;
       for (const rock of rocks) {
         this.arenaToys.push(
@@ -543,7 +549,7 @@ export class ArenaSimulation {
     noteEscortDeath(this, enemy);
   }
 
-  /** @internal The hunters are in the den: nothing followed them, and the fight starts fresh. */
+  /** @internal The hunters are in the den: nothing followed them. What the way cost them stays lost. */
   closeDen(): void {
     const isUnheard = this.approach?.ear?.hasLostThem;
     this.arenaToys = this.arenaToys.filter((t) => t.kind !== "WALL" && !this.approach?.isOwnBell(t));
@@ -555,8 +561,8 @@ export class ArenaSimulation {
     this.telegraphs = [];
     this.hazardCooldownByPlayerId.clear();
     for (const c of this.creatures) {
-      c.downed = false;
-      c.hp = c.maxHp;
+      // Nobody starts a fight on the ground
+      if (c.downed) this.getUp(c, 72, "REVIVED!");
       c.selfRevivesRemaining = this.getStartingSelfRevives();
     }
     this.emitCue("WAVE_CLEAR", this.creatures[0].x, this.creatures[0].y, 1.25, 160, "#34d399");
@@ -565,6 +571,16 @@ export class ArenaSimulation {
     // Whoever slips in without a sound finds it listening
     const hearing = this.getActiveBossSpec().hearing;
     if (isUnheard && hearing && this.bossState?.hearing) this.bossState.hearing.ticksSinceNoise = hearing.fadeTicks;
+  }
+
+  private crackDenWall(strikesLeft: number): void {
+    const { x1, x2, y1 } = getDenWall();
+    if (strikesLeft > 0) {
+      this.emitCue("REEF_BOUNCE", this.getPlayer().x, y1, 1.2, 70, "#8fb3c1");
+      return;
+    }
+    this.arenaToys = this.arenaToys.filter((t) => t.kind !== "WALL");
+    for (const x of [x1 * 0.6, 0, x2 * 0.6]) this.emitCue("CREATURE_KO", x, y1, 1.1, 80, "#8fb3c1");
   }
 
   private getStartingSelfRevives(): number {
@@ -1664,6 +1680,13 @@ export class ArenaSimulation {
         continue;
       }
 
+      const passing = this.approach?.patrolBody;
+      const flank = passing && findNearestOnLine(passing.points, p.x, p.y);
+      if (flank && flank.distance < passing.halfWidth + p.radius) {
+        if (p.kind === "GRAPPLE_HOOK" && owner?.alive && p.sourceNodeId) this.latchGrappleToFlank(owner, p.sourceNodeId, flank.x, flank.y);
+        continue;
+      }
+
       for (const toy of this.arenaToys) {
         if (toy.disabledTicks > 0) continue;
         const dx = p.x - toy.x;
@@ -2230,6 +2253,7 @@ export class ArenaSimulation {
       this.stepDownAndRevive(inputsByCreatureId);
     }
 
+    if (this.den?.strikeWall(this.getPlayer(), playerInput.firePrimary)) this.crackDenWall(this.den.wallLeft);
     const dummy = this.den && boss;
     if (this.den && dummy && this.bossState) {
       this.setBossAutoCycle(this.den.step(this.getPlayer(), dummy, this.bossState));
@@ -2311,7 +2335,7 @@ export class ArenaSimulation {
         currentLanes: this.den?.plan.lanes ?? (this.testDriveMode || this.approach ? undefined : mapSpec.currents),
         approach: this.den?.plan ?? this.approach?.plan,
         whirlpool: this.den || this.approach || this.testDriveMode ? undefined : getWhirlpool(mapSpec.whirlpool, this.bossState),
-        rope: boss?.alive ? this.bossState?.rope : null,
+        rope: this.approach?.patrolBody ?? (boss?.alive ? this.bossState?.rope : null),
       },
     });
 

@@ -217,6 +217,7 @@ Only what the last column above says. The rest of the den stays as it is.
 | Nightmare | 7.3 / 10.6 | 27% / 27% | 5% / 9% | 1.6 / 2.0 |
 
   Most blows hit nobody. A player who leaves enemies lying there should do much better; if not, the rule does not get across.
-- **Time as built,** without the Choir: 19 to 21s for Lancer bots, 27 to 36s for Bastion. All 36 of the last runs reached the den. Bastion on Nightmare arrives with about half its health gone, the most of any cell here.
+- **Time as built,** without the Choir: 17 to 18s for Lancer bots, 25 to 32s for Bastion, 12 crossings each, and all reached the den.
+- **What it costs,** and nothing heals it before the fight: Lancer 7%, 8% and 22% of its health on Normal, Hard and Nightmare, Bastion 17%, 26% and 64%. The last is too much.
 - **Weak points:** silence only avoids harm on the way, its reward comes in the den. The two outer aisles are one shape turned around. Without the Choir the tolling bell is the only peak.
 - **Still open:** no person has played it, and nobody has tested it with two.

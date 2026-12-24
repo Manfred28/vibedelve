@@ -2,7 +2,9 @@
 import { APPROACH_CONFIG } from "../config.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
 import { getDepth, getWaterDepth } from "../sim/levels/geometry.ts";
-import type { ApproachPlan, Capsule } from "../sim/levels/types.ts";
+import { getPatrolBody } from "../sim/levels/patrol.ts";
+import { findCrossing } from "../sim/ropeLine.ts";
+import type { ApproachPlan, Capsule, PlannedPatrol } from "../sim/levels/types.ts";
 import type { ApproachView, ArenaMapId, BossTelegraph, SeabedHazard } from "../sim/types.ts";
 
 /** The part of the world on screen. */
@@ -13,7 +15,6 @@ export interface WorldView {
   bottom: number;
 }
 
-const STILL_COLOR = "#34d399";
 const PARTICLE_GRID = 120;
 
 function hash(n: number): number {
@@ -37,8 +38,7 @@ export function drawApproachWater(
   ctx: CanvasRenderingContext2D,
   plan: ApproachPlan,
   mapId: ArenaMapId,
-  view: WorldView,
-  timeSec: number
+  view: WorldView
 ): void {
   const { palette, accentColor } = ARENA_MAPS[mapId];
   ctx.save();
@@ -69,31 +69,7 @@ export function drawApproachWater(
     }
   }
   ctx.globalAlpha = 1;
-  drawStillWater(ctx, plan, timeSec);
   ctx.restore();
-}
-
-function drawStillWater(ctx: CanvasRenderingContext2D, { still }: ApproachPlan, timeSec: number): void {
-  const glow = ctx.createRadialGradient(still.x, still.y, 10, still.x, still.y, still.r);
-  glow.addColorStop(0, "rgba(52, 211, 153, 0.26)");
-  glow.addColorStop(0.8, "rgba(52, 211, 153, 0.1)");
-  glow.addColorStop(1, "rgba(52, 211, 153, 0)");
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(still.x, still.y, still.r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = STILL_COLOR;
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 9; i++) {
-    const t = (timeSec * 0.16 + hash(i)) % 1;
-    const a = i * 2.4;
-    const d = still.r * 0.75 * Math.sqrt(hash(i + 20));
-    ctx.globalAlpha = 0.7 * Math.sin(t * Math.PI);
-    ctx.beginPath();
-    ctx.arc(still.x + Math.cos(a) * d, still.y + Math.sin(a) * d - t * 60, 3 + hash(i + 9) * 5, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
 }
 
 /** Pale streaks and bubbles that rush up past everyone. They run faster than the walls go by. */
@@ -137,6 +113,63 @@ export function drawCurrent(ctx: CanvasRenderingContext2D, plan: ApproachPlan, v
       ctx.lineTo(carry.x + dx + 24, y - 16);
       ctx.stroke();
     }
+  }
+  ctx.restore();
+}
+
+/** Everything drawn after this stays inside the basin: what is under the rock does not show. */
+export function clipToBasin(ctx: CanvasRenderingContext2D, { basin: b }: PlannedPatrol): void {
+  const a = Math.atan2(b.y2 - b.y1, b.x2 - b.x1);
+  ctx.beginPath();
+  ctx.arc(b.x1, b.y1, b.r + 14, a + Math.PI / 2, a - Math.PI / 2);
+  ctx.arc(b.x2, b.y2, b.r + 14, a - Math.PI / 2, a + Math.PI / 2);
+  ctx.closePath();
+  ctx.clip();
+}
+
+/** The groove a boss has worn into the floor on its round, and the holes it goes through. */
+export function drawPatrolGroove(ctx: CanvasRenderingContext2D, plan: ApproachPlan, mapId: ArenaMapId): void {
+  const { patrol } = plan;
+  if (!patrol) return;
+  const { palette } = ARENA_MAPS[mapId];
+  const { way, halfWidth } = patrol;
+  ctx.save();
+  clipToBasin(ctx, patrol);
+  ctx.beginPath();
+  for (let i = 0; i < way.length; i += 2) ctx.lineTo(way[i], way[i + 1]);
+  ctx.closePath();
+  for (const [color, width, alpha] of [
+    [palette.rockStroke, halfWidth * 2 + 26, 0.5],
+    [palette.outerVoid, halfWidth * 2 + 16, 0.75],
+    [palette.rockFill, halfWidth * 2 - 34, 0.55],
+  ] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.globalAlpha = alpha;
+    ctx.stroke();
+  }
+  // Scrapes across it, bent the way the scales lie
+  ctx.globalAlpha = 0.35;
+  ctx.strokeStyle = palette.rockStroke;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i < way.length; i += 2) {
+    const j = (i + 2) % way.length;
+    const a = Math.atan2(way[j + 1] - way[i + 1], way[j] - way[i]);
+    const [nx, ny] = [-Math.sin(a) * halfWidth * 0.8, Math.cos(a) * halfWidth * 0.8];
+    ctx.moveTo(way[i] + nx, way[i + 1] + ny);
+    ctx.quadraticCurveTo(way[i] + Math.cos(a) * 18, way[i + 1] + Math.sin(a) * 18, way[i] - nx, way[i + 1] - ny);
+  }
+  ctx.stroke();
+  // The holes, where the way leaves the basin
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = palette.outerVoid;
+  for (let i = 0; i < way.length; i += 2) {
+    const j = (i + 2) % way.length;
+    if (getDepth(patrol.basin, way[i], way[i + 1]) > 0 === getDepth(patrol.basin, way[j], way[j + 1]) > 0) continue;
+    ctx.beginPath();
+    ctx.ellipse((way[i] + way[j]) / 2, (way[i + 1] + way[j + 1]) / 2, halfWidth * 1.7, halfWidth * 0.8, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -277,33 +310,29 @@ export function drawApproachProps(
 }
 
 /** Limits drawing to what an attack can reach past the walls: rays from the attacker, stopped by the first wall. */
-export function clipByWalls(ctx: CanvasRenderingContext2D, plan: ApproachPlan, t: BossTelegraph): void {
-  if (t.shape === "TARGET_ZONE") return;
+export function clipByWalls(ctx: CanvasRenderingContext2D, plan: ApproachPlan, t: BossTelegraph, patrolPx?: number): void {
+  if (t.shape === "TARGET_ZONE" || t.shape === "STRIP") return;
   const reach = t.radius + (t.width ?? 0);
   const walls = plan.walls.filter((w) => getDepth(w, t.x, t.y) > -reach);
-  if (walls.length === 0) return;
+  const body = plan.patrol && patrolPx !== undefined ? getPatrolBody(plan.patrol, patrolPx) : null;
+  if (walls.length === 0 && !body) return;
   ctx.beginPath();
   for (let i = 0; i < 90; i++) {
     const a = (i / 90) * Math.PI * 2;
     const dx = Math.cos(a);
     const dy = Math.sin(a);
-    let d = 0;
+    const farthest = (body && findCrossing(body, 0, t.x, t.y, a, reach + 30)?.alongPx) ?? reach + 30;
+    let d = walls.length === 0 ? farthest : 0;
     // Each step goes as far as the nearest wall surely allows
-    while (d < reach + 30) {
+    while (d < farthest) {
       const gap = -getWaterDepth(walls, t.x + dx * d, t.y + dy * d);
       if (gap < 1.5) break;
-      d += gap;
+      d = Math.min(d + gap, farthest);
     }
     ctx.lineTo(t.x + dx * d, t.y + dy * d);
   }
   ctx.closePath();
   ctx.clip();
-}
-
-/** Where everyone should go next: the still water, then the den. */
-export function getNextGoal(plan: ApproachPlan, view: ApproachView, creatureId: number): { x: number; y: number; color: string } {
-  const isMended = (view.mending[creatureId] ?? 0) >= 1;
-  return isMended ? { x: 0, y: 0, color: "#f97316" } : { ...plan.still, color: STILL_COLOR };
 }
 
 export const CURRENT_CAMERA_LEAD_PX = APPROACH_CONFIG.pursuerAbovePx * 0.3;

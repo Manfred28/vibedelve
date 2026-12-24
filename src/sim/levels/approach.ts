@@ -4,8 +4,10 @@ import { MINOR_ENEMY_SPECS } from "../bosses/minorEnemies.ts";
 import { ARENA_MAPS } from "../maps.ts";
 import { SeededPRNG } from "../prng.ts";
 import type { ArenaMapId, BossDifficulty, MinorEnemyKind } from "../types.ts";
+import { getBossSpec } from "../bosses/tiers.ts";
 import { getWaterDepth } from "./geometry.ts";
 import { LEVEL_LAYOUTS } from "./layouts.ts";
+import { planPatrol } from "./patrol.ts";
 import type {
   ApproachKey,
   ApproachPlan,
@@ -125,6 +127,15 @@ export const APPROACH_BUILDS: Partial<Record<ArenaMapId, ApproachBuild>> = {
       bellFlipTicks: 120,
     },
   },
+  GYRE_EYE: {
+    name: "The Turning Wall",
+    moved: ["shelf", "l1", "basin"],
+    fixed: ["l3", "still", "l4"],
+    // The meeting will be in the basin itself, so nothing has to move
+    shift: [0, 0],
+    joins: [],
+    mirrorY: 0,
+  },
 };
 
 const ENEMY_KINDS: Record<LayoutEnemyKind, MinorEnemyKind> = {
@@ -149,12 +160,16 @@ function toCapsule(shape: { lane?: LaneTuple; circle?: CircleTuple }, dx = 0, dy
   return { x1: x1 + dx, y1: y1 + dy, x2: x2 + dx, y2: y2 + dy, r: width / 2 };
 }
 
-/** 0 on the first hunt, then never the same twice in a row. */
+/** 0 on the first hunt, then every other cast once, then never the same twice in a row. */
 export function getCastIndex(index: number, count: number, salt: number): number {
   let cast = 0;
+  const seen = new Set([0]);
   for (let i = 1; i <= index; i++) {
     const roll = new SeededPRNG((salt + i * 7919) >>> 0).next();
-    cast = (cast + 1 + Math.floor(roll * (count - 1))) % count;
+    const isFirstRound = i < count;
+    const others = Array.from({ length: count - 1 }, (_, k) => (cast + 1 + k) % count).filter((c) => !isFirstRound || !seen.has(c));
+    cast = others[Math.floor(roll * others.length)];
+    seen.add(cast);
   }
   return cast;
 }
@@ -166,13 +181,14 @@ function hasPrize(index: number, difficulty: BossDifficulty, prng: SeededPRNG): 
 }
 
 function planWave(
+  mapId: ArenaMapId,
   layout: LevelLayout,
   build: ApproachBuild,
   difficulty: BossDifficulty,
   key: ApproachKey,
   prng: SeededPRNG,
   salt: number
-): Pick<ApproachPlan, "castId" | "spawns" | "burrows" | "beat2Opposite" | "beat2AfterTicks" | "walls" | "bells"> {
+): Pick<ApproachPlan, "castId" | "spawns" | "burrows" | "beat2Opposite" | "beat2AfterTicks" | "walls" | "bells" | "patrol"> {
   const [groundId, casts] = Object.entries(layout.casts!)[0] as [string, readonly LayoutCast[]];
   const cast = casts[getCastIndex(key.index, casts.length, salt)];
   const isMirrored = build.mirrorY !== undefined && key.index > 0 && prng.next() < 0.5;
@@ -220,9 +236,15 @@ function planWave(
   if (plugAt) {
     spawns.push({ id: `${cast.id}:plug`, kind: "SHELL_PLUG", ...plugAt, beat: 1, face: Math.PI, hold: true, optional: true });
   }
+  const boss = getBossSpec(ARENA_MAPS[mapId].bossId, difficulty);
+  const basin = layout.patrol && layout.water.find((w) => w.id === layout.patrol!.into);
+  const startPx = layout.patrol?.head_at[key.index === 0 ? 0 : prng.int(0, layout.patrol.head_at.length - 1)] ?? 0;
   return {
     castId: cast.id,
     spawns,
+    ...(layout.patrol && basin && boss.rope
+      ? { patrol: planPatrol(layout.patrol, toCapsule(basin), boss.rope, boss.coreRadius, TIER_INDEX[difficulty], isMirrored, startPx) }
+      : {}),
     burrows: (layout.burrows?.[groundId] ?? []).map(place),
     beat2Opposite: cast.beat2_side === "opposite",
     beat2AfterTicks: Math.round((cast.beat2_after_sec ?? 9) * 60),
@@ -349,7 +371,7 @@ export function buildApproachPlan(mapId: ArenaMapId, difficulty: BossDifficulty,
   const { knownStart, ...content } = layout.chase
     ? planDescent(layout, build, difficulty, key, prng)
     : {
-        ...planWave(layout, build, difficulty, key, prng, salt),
+        ...planWave(mapId, layout, build, difficulty, key, prng, salt),
         knownStart: [layout.known_start[0] + dx, layout.known_start[1] + dy] as Point,
       };
   const [startX, startY] = key.start === "KNOWN" ? knownStart : [layout.start[0] + dx, layout.start[1] + dy];
@@ -367,4 +389,10 @@ export function getApproachPlan(mapId: ArenaMapId, difficulty: BossDifficulty, k
     lastPlan = buildApproachPlan(mapId, difficulty, key);
   }
   return lastPlan;
+}
+
+/** Where a hunter should go next: the calm water in front of the den, then the den. */
+export function getNextGoal({ still }: ApproachPlan, hunter: { x: number; y: number }): { x: number; y: number } {
+  const isPast = Math.hypot(hunter.x, hunter.y) < Math.hypot(still.x, still.y) + 60;
+  return isPast ? { x: 0, y: 0 } : still;
 }

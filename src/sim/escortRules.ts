@@ -2,7 +2,6 @@
 import { ELITE_CONFIG } from "../config.ts";
 import { makeNoise } from "./bossHearing.ts";
 import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
-import { isWallBetween } from "./levels/geometry.ts";
 import { wakeEscort } from "./minorEnemyController.ts";
 import { applyImpulseAtWorldPoint, wrapAngleRad } from "./physics.ts";
 import type { ArenaSimulation } from "./engine.ts";
@@ -37,8 +36,7 @@ export function getEscortDamageMult(
   if (!rt) return 1;
   const spec = MINOR_ENEMY_SPECS[rt.kind];
   if (attacker?.isPlayer) {
-    const walls = sim.approach?.plan.walls;
-    if (walls && !spec.isPursuer && isWallBetween(walls, attacker.x, attacker.y, target.x, target.y)) return 0;
+    if (!spec.isPursuer && sim.approach?.isBlocked(attacker, target)) return 0;
   }
   const isOpen = rt.openTicks > 0 || rt.flipTicks > 0;
   if (spec.lure && !isOpen && rt.stage === "IDLE") {

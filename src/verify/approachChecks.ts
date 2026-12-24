@@ -1,5 +1,5 @@
 /** Contract checks for the way to a boss: plans, escorts, elites, the barrage, the current, and prizes. */
-import { APPROACH_CONFIG, ELITE_CONFIG, ESCORT_CONFIG } from "../config.ts";
+import { APPROACH_CONFIG, ELITE_CONFIG, ESCORT_CONFIG, SIM_CONFIG } from "../config.ts";
 import { GuestSelfPredictor } from "../net/guestPredictor.ts";
 import { SnapshotPacker, SnapshotUnpacker } from "../net/snapshotCodec.ts";
 import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
@@ -9,11 +9,15 @@ import { makeNoise, ringBell } from "../sim/bossHearing.ts";
 import { noteEscortParried } from "../sim/escortRules.ts";
 import { APPROACH_BUILDS, buildApproachPlan } from "../sim/levels/approach.ts";
 import { NavGrid, getDepth, getWaterDepth } from "../sim/levels/geometry.ts";
-import type { ApproachKey, ApproachPlan, EliteAffix, PlannedSpawn } from "../sim/levels/types.ts";
+import { LEVEL_LAYOUTS } from "../sim/levels/layouts.ts";
+import { getPatrolBody } from "../sim/levels/patrol.ts";
+import type { ApproachKey, ApproachPlan, EliteAffix, PlannedPatrol, PlannedSpawn } from "../sim/levels/types.ts";
+import { getBossSpec } from "../sim/bosses/tiers.ts";
 import { createStarterBlueprint } from "../sim/loadout.ts";
 import type { HuntBossId } from "../sim/materials.ts";
 import { applyHuntResult, applyPrize, createDefaultHunter, getApproachKey } from "../sim/progression.ts";
-import type { ArenaMapId, ArenaToyEntity, BossDifficulty, CreatureEntity, MinorEnemyKind } from "../sim/types.ts";
+import { findNearestOnLine } from "../sim/ropeLine.ts";
+import type { ArenaMapId, ArenaToyEntity, BossDifficulty, CreatureEntity, MinorEnemyKind, ProjectileEntity, TetherConstraint } from "../sim/types.ts";
 import { runApproachTrial } from "./approachBot.ts";
 import { assert, makeInput, runCheck } from "./harness.ts";
 
@@ -22,6 +26,7 @@ const HUNTS: ReadonlyArray<[HuntBossId, ArenaMapId]> = [
   ["SIEGE_SIPHON", "SIPHON_CALDERA"],
   ["ABYSSAL_ANGLER", "ANGLER_RIFT"],
   ["HOLLOW_CANTOR", "DROWNED_BELFRY"],
+  ["GYRE_WYRM", "GYRE_EYE"],
 ];
 const TIERS: readonly BossDifficulty[] = ["NORMAL", "HARD", "NIGHTMARE"];
 const CORE = { kind: "CORE", organIndex: null, organId: null } as const;
@@ -309,21 +314,26 @@ function checkPlaces(): void {
     });
   });
 
-  runCheck("Still water fills everyone up once, and the den closes with nothing left outside", () => {
+  runCheck("Nothing mends before the fight, and the den closes with nothing left outside", () => {
     const sim = stage({ approachKey: { index: 0, start: "STILL" } });
     const p = sim.getPlayer();
     p.hp = 20;
-    runTicks(sim, APPROACH_CONFIG.healTicks + 5);
-    assert(p.hp === p.maxHp, `healed to ${p.hp}/${p.maxHp}`);
-    p.hp = 20;
-    runTicks(sim, 60);
-    assert(p.hp === 20, "still water healed twice");
+    runTicks(sim, 5 * SIM_CONFIG.tickRate);
+    assert(p.hp === 20, `mended to ${p.hp} outside the den`);
     p.x = 0;
     p.y = 0;
     runTicks(sim, 1);
     const snap = sim.getSnapshot();
     assert(snap.runPhase === "BOSS" && snap.approach === null && snap.boss !== null, "the den did not close");
+    assert(p.hp === 20, `the den mended to ${p.hp}`);
     assert(!snap.creatures.some((c) => c.minorEnemyKind) && !snap.arenaToys.some((t) => t.kind === "WALL"), "something followed");
+
+    const duo = stage({ allyBlueprint: createStarterBlueprint("BASTION"), approachKey: { index: 0, start: "STILL" } });
+    const [first, second] = duo.getPlayers();
+    Object.assign(second, { downed: true, hp: 0 });
+    Object.assign(first, { x: 0, y: 0 });
+    runTicks(duo, 1);
+    assert(duo.getRunPhase() === "BOSS" && !second.downed && second.hp > 0 && second.hp < second.maxHp, "a downed friend must get up hurt");
   });
 
   runCheck("Approach: bots of both classes, alone and together, reach every den on every tier", () => {
@@ -337,6 +347,171 @@ function checkPlaces(): void {
           assert(r.isFinite && r.maxOutsidePx <= 1, `${label}: ${r.maxOutsidePx.toFixed(0)}px outside the water`);
         }
       }
+    }
+  });
+}
+
+/** An empty basin with the hunter beside the first flank, and the boss on its round already. */
+function stageAtFlank(body: "LANCER" | "BASTION", ticks: number): { sim: ArenaSimulation; patrol: PlannedPatrol; p: CreatureEntity; flankX: number } {
+  const sim = stage({ bossId: "GYRE_WYRM", playerBlueprint: createStarterBlueprint(body) });
+  const patrol = buildApproachPlan(sim.mapId, "NORMAL", { index: 0, start: "ENTRY", duo: false })!.patrol!;
+  const p = sim.getPlayer();
+  const flankX = patrol.way[0];
+  p.x = flankX - 230;
+  p.y = 0;
+  runTicks(sim, ticks);
+  return { sim, patrol, p, flankX };
+}
+
+function checkPatrol(): void {
+  runCheck("Eye of the Gyre: the boss on its round is as long as in its fight, and nobody is posted in its way", () => {
+    const rope = getBossSpec("GYRE_WYRM", "NORMAL").rope!;
+    const { length, half_width } = LEVEL_LAYOUTS.GYRE_EYE!.patrol!;
+    assert(length === rope.lengthPx && half_width === rope.halfWidthPx, `layout says ${length} × ${half_width}, boss is ${rope.lengthPx} × ${rope.halfWidthPx}`);
+    eachPlan((plan, label) => {
+      if (!plan.patrol) return;
+      const way = [...plan.patrol.way, plan.patrol.way[0], plan.patrol.way[1]];
+      for (const at of [...plan.spawns, ...plan.burrows, plan.start]) {
+        assert(findNearestOnLine(way, at.x, at.y)!.distance > plan.patrol.halfWidth + 40, `${label}: ${at.x}, ${at.y} is in the groove`);
+      }
+      const openSec = (plan.patrol.roundPx - plan.patrol.lengthPx) / plan.patrol.speed;
+      assert(openSec > 2, `${label}: only ${openSec.toFixed(1)}s behind the tail`);
+    });
+  });
+
+  runCheck("Eye of the Gyre: it sleeps until a hunter swims in, and lies across the way", () => {
+    const sim = stage({ bossId: "GYRE_WYRM" });
+    const patrol = buildApproachPlan(sim.mapId, "NORMAL", { index: 0, start: "ENTRY", duo: false })!.patrol!;
+    runTicks(sim, 120);
+    assert(sim.getSnapshot().approach!.patrolPx === patrol.startPx, "it moves before anyone is there");
+    for (const headPx of LEVEL_LAYOUTS.GYRE_EYE!.patrol!.head_at) {
+      const body = getPatrolBody(patrol, headPx);
+      for (let i = 0; i < patrol.way.length; i += 2) {
+        const [x, y] = [patrol.way[i], patrol.way[i + 1]];
+        if (x > patrol.way[0] + 200 || getDepth(patrol.basin, x, y) < 0) continue;
+        assert(findNearestOnLine(body, x, y)!.distance < 5, `head at ${headPx}: the ridge has a hole at ${Math.round(x)}, ${Math.round(y)}`);
+      }
+    }
+    sim.getPlayer().x = patrol.way[0] - 200;
+    sim.getPlayer().y = 0;
+    runTicks(sim, 30);
+    assert(sim.getSnapshot().approach!.patrolPx! > patrol.startPx + 100, "it does not wake");
+  });
+
+  runCheck("Eye of the Gyre: its body stops a swimmer, a dash or step goes over it unhurt, and behind the tail the way is free", () => {
+    for (const body of ["LANCER", "BASTION"] as const) {
+      const { sim, p, flankX } = stageAtFlank(body, 5);
+      for (let t = 0; t < 60; t++) sim.step(makeInput({ moveX: 1 }));
+      assert(p.x < flankX, `${body} swam through the body`);
+      for (let t = 0; t < 30; t++) sim.step(makeInput({ moveX: t < 12 ? 1 : 0, dash: t < 3 }));
+      assert(p.x > flankX + 45, `${body} did not get over it: ${Math.round(p.x - flankX)}px`);
+      assert(p.hp === p.maxHp, `${body} was hurt on the way over`);
+
+      const wait = stageAtFlank(body, 5);
+      let ticks = 0;
+      while (wait.p.x < wait.flankX + 90 && ticks < 600) {
+        // Whoever leans on a flank slides along it, so this one waits for the tail
+        const isFree = !wait.sim.approach!.isBlocked(wait.p, { x: wait.flankX + 120, y: wait.p.y });
+        for (const c of [...wait.sim.creatures]) if (c.minorEnemyKind && c.alive) wait.sim.killEscort(c);
+        wait.sim.step(makeInput({ moveX: isFree ? 1 : 0 }));
+        ticks++;
+      }
+      // Until the tail is through, and 2s to swim across
+      const opensAt = ((wait.patrol.lengthPx - wait.patrol.startPx) / wait.patrol.speed) * 60;
+      assert(ticks < opensAt + 120 && wait.p.hp === wait.p.maxHp, `${body} waited ${(ticks / 60).toFixed(1)}s for the tail, ${Math.round(wait.p.hp)} health left`);
+    }
+  });
+
+  runCheck("Eye of the Gyre: the groove warns for at least 0.6s, then the head hits hunters and escorts once a pass", () => {
+    const { sim, p, flankX } = stageAtFlank("LANCER", 5);
+    // Wait until the tail is through, then stand in the groove
+    const isClear = (): boolean => !sim.approach!.isBlocked({ x: flankX - 200, y: 0 }, { x: flankX + 200, y: 0 });
+    for (let t = 0; t < 600 && !isClear(); t++) sim.step(makeInput({}));
+    p.x = flankX;
+    p.y = 0;
+    const crab = put(sim, "REEF_SCUTTLER", 0, 130);
+    let warned = 0;
+    let hits = 0;
+    let last = p.hp;
+    for (let t = 0; t < 400; t++) {
+      if (hits === 0) {
+        p.vx = p.vy = 0;
+        if (sim.telegraphs.some((tg) => tg.id === "patrol" && findNearestOnLine(tg.points!, p.x, p.y)!.distance < 45)) warned++;
+      }
+      // The second beat still rises. Only the head may bite here
+      for (const c of [...sim.creatures]) if (c.minorEnemyKind && c.id !== crab.id && c.alive) sim.killEscort(c);
+      const rt = sim.minorRuntimes.get(crab.id);
+      if (rt) rt.stageTicksRemaining = 999;
+      sim.step(makeInput({}));
+      if (p.hp < last) hits++;
+      last = p.hp;
+    }
+    assert(hits === 1, `the head hit ${hits} times`);
+    assert(warned >= 36, `warned for ${warned} ticks`);
+    assert(crab.hp <= crab.maxHp - APPROACH_CONFIG.patrolDamageToEscorts || !crab.alive, "the head spares escorts");
+  });
+
+  runCheck("Eye of the Gyre: escorts cannot cross the body, and no hit passes it", () => {
+    const { sim, p, flankX } = stageAtFlank("LANCER", 5);
+    const crab = put(sim, "REEF_SCUTTLER", 340, 0);
+    assert(sim.applyDamage(crab, 10, CORE, p.x, p.y, p) === 0, "a hit went through the body");
+    sim.minorRuntimes.get(crab.id)!.stageTicksRemaining = 1;
+    let crossed = false;
+    runTicks(sim, 90, () => (crossed ||= crab.x < flankX));
+    assert(!crossed, "an escort swam through the body");
+  });
+
+  runCheck("Eye of the Gyre: the corners between the body and the rim are no free way over", () => {
+    for (const body of ["LANCER", "BASTION"] as const) {
+      for (const side of [-1, 1]) {
+        const { sim, p } = stageAtFlank(body, 5);
+        let vaulted = false;
+        for (let t = 0; t < 180; t++) {
+          // Only the wall may act on them here
+          for (const c of [...sim.creatures]) if (c.minorEnemyKind && c.alive) sim.killEscort(c);
+          sim.step(makeInput({ moveX: 0.6, moveY: side }));
+          vaulted ||= p.vaultTicks > 0;
+        }
+        assert(!vaulted, `${body} was carried over without a dash`);
+        assert(Number.isFinite(p.x) && Number.isFinite(p.y), `${body} is nowhere`);
+      }
+    }
+  });
+
+  runCheck("Eye of the Gyre: a hook catches the flank and pulls the hunter over it, not the escort behind", () => {
+    const { sim, p, flankX } = stageAtFlank("LANCER", 5);
+    const crab = put(sim, "REEF_SCUTTLER", 340, 0);
+    const inner = sim as unknown as { projectiles: ProjectileEntity[]; tethers: TetherConstraint[] };
+    inner.projectiles.push({
+      id: sim.nextEntityId++, kind: "GRAPPLE_HOOK", ownerCreatureId: p.id, sourceNodeId: "none",
+      x: p.x + 60, y: p.y, vx: 1200, vy: 0, radius: 8, damage: 10, knockback: 0, ticksRemaining: 60,
+    });
+    const hp = crab.hp;
+    let isHooked = false;
+    runTicks(sim, 40, () => (isHooked ||= inner.tethers.some((t) => t.anchorKind === "FLANK")));
+    assert(isHooked, "the hook went through the flank");
+    assert(crab.hp === hp, "the hook hurt an escort behind the flank");
+    assert(p.x > flankX, "the pull did not carry the hunter over");
+  });
+
+  runCheck("Eye of the Gyre: an escort leaves a hunter behind the body for one it can reach", () => {
+    const sim = stage({ bossId: "GYRE_WYRM", allyBlueprint: createStarterBlueprint("BASTION") });
+    const [near, reachable] = sim.creatures.filter((c) => c.isPlayer);
+    const flankX = buildApproachPlan(sim.mapId, "NORMAL", { index: 0, start: "ENTRY", duo: true })!.patrol!.way[0];
+    Object.assign(near, { x: flankX - 110, y: 0 });
+    Object.assign(reachable, { x: flankX + 500, y: 0 });
+    const crab = put(sim, "REEF_SCUTTLER", 240, 0);
+    sim.minorRuntimes.get(crab.id)!.stageTicksRemaining = 1;
+    let closest = Infinity;
+    runTicks(sim, 90, () => (closest = Math.min(closest, Math.hypot(crab.x - reachable.x, crab.y - reachable.y))));
+    assert(closest < 200, `it stayed ${Math.round(closest)}px from the hunter it could reach`);
+  });
+
+  runCheck("Every way: the first hunts on a tier show every cast once", () => {
+    for (const [, mapId] of HUNTS) {
+      const count = Object.values(LEVEL_LAYOUTS[mapId]?.casts ?? {})[0]?.length ?? 0;
+      const seen = Array.from({ length: count }, (_, index) => buildApproachPlan(mapId, "NORMAL", { index, start: "ENTRY", duo: false })!.castId);
+      assert(new Set(seen).size === count, `${mapId}: ${seen.join(", ")}`);
     }
   });
 }
@@ -609,5 +784,6 @@ export function runApproachChecks(): void {
   checkEscorts();
   checkElites();
   checkPlaces();
+  checkPatrol();
   checkRewardsAndNet();
 }

@@ -30,6 +30,8 @@ export interface BodyHints {
   pullBack: string | null;
   /** The key for numbers and rules. It stays visible here: this is where they matter most. */
   details: string;
+  strike: string;
+  close: string;
 }
 
 export function drawBodyView(
@@ -48,7 +50,33 @@ export function drawBodyView(
   ctx.fillRect(0, 0, width, height);
   if (view.depth < 1) drawOutside(ctx, view, origin, isInspecting, hints);
   if (view.depth > 0) drawInside(ctx, view, isInspecting, hints.details);
+  if (view.shown > 0.8) drawLesson(ctx, view, hints);
   ctx.restore();
+}
+
+/** The first growth: one line that says what to do, and a ring that closes in on where. */
+function drawLesson(ctx: CanvasRenderingContext2D, view: BodyView, hints: BodyHints): void {
+  const { width, height, unit: u, time, lesson, hunter } = view;
+  const weapon = hunter.blueprint.organs.find((o) => ORGAN_SPECS[o.organId].slot === "WEAPON")?.organId;
+  const text = {
+    WEAPON: `Hold ${hints.strike}: grow your ${weapon ? ORGAN_SPECS[weapon].name : "weapon"}`,
+    DIVE: `${hints.strike}: look inside your body`,
+    GLAND: `Hold ${hints.strike} on a gland: spend Essence on it`,
+  };
+  if (lesson.length > 0) say(ctx, text[lesson[0]], width / 2, 44 * u + 8, { size: 26, weight: 700 });
+  else if (view.isLessonOver) {
+    say(ctx, `${hints.close}: swim on`, width / 2, 44 * u + 8, { size: 26, weight: 700 });
+    say(ctx, `Press ${hints.close} again outside a fight to come back here`, width / 2, 44 * u + 38, { size: 18 });
+  }
+  if (lesson.length === 0 || view.isHolding) return;
+  const closing = (time * 0.8) % 1;
+  for (const t of view.getThings()) {
+    if (!view.isLessonTarget(t)) continue;
+    ctx.save();
+    ctx.globalAlpha = Math.sin(closing * Math.PI) * 0.8;
+    strokeRing(ctx, t.x, t.y, (155 - closing * 65) * u, 0, TAU, 4);
+    ctx.restore();
+  }
 }
 
 function drawOutside(
@@ -81,7 +109,7 @@ function drawOutside(
     drawOrgan(ctx, view, t, start, focused === t, hasBuds);
   }
 
-  if (alpha > 0.9 && !focused) {
+  if (alpha > 0.9 && !focused && view.lesson.length === 0) {
     const bob = Math.sin(time * 3) * 3;
     if (hints.inside && pulled < 0.05 && view.hasInsideNews()) say(ctx, hints.inside, width / 2, height / 2 + 6 + bob, { size: 20 });
     else if (hints.pullBack) say(ctx, hints.pullBack, width / 2, height - 34 * u - 8 + bob, { size: 18 });

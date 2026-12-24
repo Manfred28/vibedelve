@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { soundEngine } from "./audio/soundEngine.ts";
-import { DEN_CONFIG, createDenPlan, getGateId, type DenGate } from "./sim/den.ts";
+import { DEN_CONFIG, createDenPlan, getGateEntry, getGateId, type DenGate } from "./sim/den.ts";
 import { rollHuntRewards, rollPrize } from "./sim/economy.ts";
 import type { HuntBossId } from "./sim/materials.ts";
 import {
@@ -11,6 +11,7 @@ import {
   computePlayerModifiers,
   getActiveHunter,
   getApproachKey,
+  isNewPlayer,
   loadPlayerProfile,
   savePlayerProfile,
 } from "./sim/progression.ts";
@@ -34,8 +35,6 @@ const CONTROL_SCHEME_KEY = "abyssal_hunter_control_scheme";
 const HOLD_TOGGLE_KEY = "abyssal_hunter_hold_toggle";
 const SKIP_WAY_KEY = "abyssal_hunter_skip_way";
 const NAME_KEY = "abyssal_hunter_name";
-/** How far in front of a gate a lost hunt lets you out. */
-const GATE_ENTRY_PX = 150;
 
 interface Den {
   kind: "DEN";
@@ -151,8 +150,7 @@ export function App() {
 
   const swimToGate = useCallback(
     (bossId: HuntBossId, difficulty: BossDifficulty) => {
-      const gate = createDenPlan(0).gates.find((g) => g.id === getGateId(bossId, difficulty))!;
-      swimHome({ x: gate.x - gate.side * GATE_ENTRY_PX, y: gate.y });
+      swimHome(getGateEntry(getGateId(bossId, difficulty)));
     },
     [swimHome]
   );
@@ -326,6 +324,7 @@ export function App() {
           openedGateId={place.openedGateId}
           returnGateId={returnGateId}
           isFirstVisit={place.isFirstVisit}
+          isNew={isNewPlayer(profile)}
           room={room && { ...room, friend }}
           note={coop.note}
           friendRef={coop.friendRef}
