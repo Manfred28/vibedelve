@@ -94,6 +94,8 @@ const HUNGRY_STRINGS: readonly BossStringSpec[] = [
 
 /** It does not stop for its food either: it circles on while it winds up. */
 const HUNGRY_MOVES = { angler_snap: { prowls: true } } as const;
+/** Every attack on a hunter ends in a Snap here, so a parry of one pays less. The lamp is what pays. */
+const LAMPLESS_MOVES = { angler_snap: { prowls: true, riposteMult: 0.25 } } as const;
 
 export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   id: "ABYSSAL_ANGLER",
@@ -421,9 +423,9 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       id: "loose_lamp",
       name: "Loose Lamp",
       hint: "Its lamp falls off. Swim into it to knock it away, best behind a post. It heals if it gets it back.",
-      hpMult: { NORMAL: 1.1, HARD: 0.95, NIGHTMARE: 0.95 },
+      hpMult: { NORMAL: 1.1, HARD: 1.05, NIGHTMARE: 0.95 },
       starts: { afterTicks: 600, againAfterTicks: 1320 },
-      form: { ticks: 780, startLabel: "ITS LAMP FALLS OFF!", endLabel: "THE LAMP GOES OUT", changes: { stringShare: 1, strings: HUNGRY_STRINGS, moveChanges: HUNGRY_MOVES } },
+      form: { ticks: 780, startLabel: "ITS LAMP FALLS OFF!", endLabel: "THE LAMP GOES OUT", changes: { stringShare: 1, strings: HUNGRY_STRINGS, moveChanges: LAMPLESS_MOVES } },
       dropsPart: { id: "angler_voltaic_lure", kickPx: 260, feedsFrac: 0.04 },
     },
     {
