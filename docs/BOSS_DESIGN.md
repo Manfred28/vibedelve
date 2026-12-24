@@ -234,6 +234,6 @@ These are the minimum. How good a boss is, and how to have it rated, is in [`BOS
 | Nightmare at Entry gear, 50% wins or more | Met on all three bosses | — |
 | Starting gear loses on Nightmare | The crab holds. A perfect bot does not beat the Angler within the time a geared fight takes | Tuning after the playtest |
 | A second phase changes the moves or the answer | The Siphon's strings and recoil change. The Angler puts the lights out and ambushes. The crab (before its molt on Hard) only adds a ring wave and speed | Proposed: drop phase 2 |
-| Modifiers on every boss | Only the crab has them | After the crab's are playtested |
+| Modifiers on every boss | The crab and the Siphon have them | After the Siphon's are playtested |
 
 Tests enforce the [design review](#design-review) limits, the timing minimums, the single answer, break and regrow behavior, determinism, and zero NaN or out-of-bounds (`npm run sim:contract`).

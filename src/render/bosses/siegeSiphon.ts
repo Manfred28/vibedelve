@@ -47,6 +47,8 @@ const POSES: Record<string, SiphonPose> = {
   siphon_siege_shot: { ...REST, lean: -14, stretch: 0.88, widen: 0.96, gun: 1.6, gunWidth: 1.95, legs: 1.35 },
   // Low and braced to one side: only the battery reaches forward
   siphon_suppressing_volley: { ...REST, lean: -8, stretch: 0.94, widen: 1.02, gun: 0.05, gunWidth: 0.8, battery: 2.3, legs: 1.45 },
+  // Pressed flat into the ground, legs spread wide, the clamp driven in behind them
+  siphon_sweep: { ...REST, stretch: 0.9, widen: 1.1, gun: 0, gunWidth: 0.7, battery: 2.6, clamp: 1.7, legs: 2.1 },
   // Four mortar tubes stand up out of its back
   siphon_siege_barrage: { ...REST, lean: 8, stretch: 0.94, gun: 0.1, gunWidth: 0.8, tubes: 1, legs: 0.85 },
   // It pulls everything in and swells far past its own shell
@@ -405,12 +407,85 @@ function drawClamp(ctx: Ctx, br: number, reach: number, crowded: number, isHit: 
   ctx.stroke();
 }
 
+/** Iron spikes it has driven into the ground around it. */
+function drawAnchors(ctx: Ctx, r: number, timeSec: number): void {
+  ctx.lineCap = "round";
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU + TAU / 16;
+    ctx.save();
+    ctx.rotate(a);
+    for (const [color, width] of [[IRON_EDGE, 20], ["#14b8a6", 11]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.85, 0);
+      ctx.lineTo(r * 1.42, 0);
+      ctx.moveTo(r * 1.42, -13);
+      ctx.lineTo(r * 1.42, 13);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // Sand still settling where they went in
+    const t = (timeSec * 0.7 + i / 8) % 1;
+    dot(ctx, Math.cos(a) * r * (1.5 + t * 0.2), Math.sin(a) * r * (1.5 + t * 0.2), 7 + t * 9, `rgba(168, 162, 158, ${(0.35 * (1 - t)).toFixed(2)})`);
+  }
+}
+
+/** The big gun glows white and arcs, even while it only waits. */
+function drawOverchargedGun(ctx: Ctx, r: number, gun: number, timeSec: number): void {
+  const end = r * (1 + Math.max(0.3, gun));
+  const pulse = 0.75 + Math.sin(timeSec * 16) * 0.25;
+  dot(ctx, end, 0, 34 * pulse, "rgba(251, 146, 60, 0.4)");
+  dot(ctx, end, 0, 17 * pulse, HOT);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const seed = Math.floor(timeSec * 14) * 2.7 + i * 5.1;
+    const side = i % 2 ? 1 : -1;
+    ctx.moveTo(r * 0.5, side * 24);
+    ctx.lineTo(r * 0.8, side * (34 + Math.sin(seed) * 14));
+    ctx.lineTo(r * 1.08, side * (28 + Math.cos(seed * 1.7) * 14));
+    ctx.lineTo(end, side * 12);
+  }
+  for (const [color, width] of [["#7c2d12", 7], [HOT, 3]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+}
+
+/** Loose shells piled on its back, too many to be any good. */
+function drawLooseShells(ctx: Ctx, r: number): void {
+  for (const [x, y, a] of [[-0.5, -0.42, 0.5], [-0.42, 0.02, -0.3], [-0.5, 0.44, 0.9], [-0.14, -0.62, -0.7], [-0.12, 0.62, 0.2]]) {
+    ctx.save();
+    ctx.translate(x * r, y * r);
+    ctx.rotate(a);
+    ctx.fillStyle = "#a8a29e";
+    ctx.strokeStyle = IRON_EDGE;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-20, -11);
+    ctx.lineTo(8, -11);
+    ctx.quadraticCurveTo(27, -7, 29, 0);
+    ctx.quadraticCurveTo(27, 7, 8, 11);
+    ctx.lineTo(-20, 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#7c2d12";
+    ctx.fillRect(-14, -11, 9, 22);
+    ctx.restore();
+  }
+}
+
 /** Boss 2: Siege Siphon, a walking gun with an intake at its back that it has to open to cool down. */
 export function drawSiegeSiphonBoss(ctx: Ctx, boss: CreatureEntity, bossState: BossRuntimeState | null, timeSec: number): void {
   const r = boss.coreRadius;
   const stage = bossState?.stage ?? "IDLE";
   const isTell = stage === "TELL";
   const isActive = stage === "ACTIVE";
+  const form = bossState?.modifier?.isActive ? bossState.modifier.id : null;
   const isCrashed = bossState !== null && isCrashedOpen(bossState);
   const isDown = stage === "STAGGERED" || isCrashed;
   const elapsed = bossState ? bossState.stageTotalTicks - bossState.stageTicksRemaining : 0;
@@ -456,7 +531,8 @@ export function drawSiegeSiphonBoss(ctx: Ctx, boss: CreatureEntity, bossState: B
   else if (!open && isTell && isVolley) open = Math.max(0, progress - 0.6) * 0.5;
   const battery = bossState?.breakables.find((b) => b.id === "siphon_mortar_battery");
 
-  drawLegs(ctx, r, mix("legs"), isActive || isDown ? 0 : (boss.x + boss.y) * 0.07);
+  if (form === "dug_in") drawAnchors(ctx, r, timeSec);
+  drawLegs(ctx, r, form === "dug_in" ? 2.1 : mix("legs"), isActive || isDown || form === "dug_in" ? 0 : (boss.x + boss.y) * 0.07);
   ctx.save();
   ctx.translate(pose.lean * k, 0);
   ctx.scale(mix("stretch") + shiver, mix("widen") - shiver);
@@ -465,6 +541,8 @@ export function drawSiegeSiphonBoss(ctx: Ctx, boss: CreatureEntity, bossState: B
   drawHull(ctx, r, boss.hitFlashTicks > 0 ? "HIT" : isDown ? "DOWN" : "WHOLE", heat);
   drawIntake(ctx, r, (bossState?.rearWeakArcRad ?? 1.88) * 0.5, open, Boolean(battery?.broken), timeSec);
   if (bossState?.phase === 2) drawTornMount(ctx, r, timeSec);
+  if (form === "duds") drawLooseShells(ctx, r);
+  if (form === "overcharge" && !isDown) drawOverchargedGun(ctx, r, gun, timeSec);
   if (isTell || isActive) pose.draw?.(ctx, r, isTell ? progress : 1, timeSec);
   const cracked = isCrashed ? 60 : (bossState?.shellCrackedTicks ?? 0);
   if (cracked > 0) drawShellCracks(ctx, r, Math.min(1, cracked / 30), timeSec);

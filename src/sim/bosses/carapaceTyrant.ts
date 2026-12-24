@@ -500,6 +500,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
         ticks: 900,
         startLabel: "IT DIVES! ELITES!",
         endLabel: "IT SURFACES",
+        crashLabel: "DUG OUT!", // Baited into something hard, it comes up stunned
         changes: {
           guard: null,
           submergedDamageMult: 0.65,

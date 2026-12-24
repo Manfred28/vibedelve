@@ -22,7 +22,7 @@ Every scan checks whether these moved. "Signal" is what to look at.
 | Danger | Signal | Today | Our answer |
 |---|---|---|---|
 | **Nothing new after Normal** | Empty cells in the cadence map | **Half open.** Every organ can be had by the end of Normal, but Hard and Nightmare each bring a form of it | `organ-art`: eleven organs only grow so far |
-| **The tenth kill is the first again** | What differs between two hunts of the same boss | **Open.** Three casts and elites on the way, but only the crab has modifiers | `boss-modifiers` |
+| **The tenth kill is the first again** | What differs between two hunts of the same boss | **Half open.** Three casts and elites on the way, but only the crab and the Siphon have modifiers | `boss-modifiers` |
 | **No end goal** | What a player who beat everything still wants | **Open.** Endgame was left out on purpose in V2 | `end-goal`. Not urgent |
 | **Upgrades nobody notices** | Can you tell two creatures apart by looks? Does the next fight feel different? | **Half open.** Four organs change their outline with every step, the other eleven only their size | `organ-art` |
 | **The way is something to swim past** | Reasons to fight an ordinary escort | **Open.** Only elites and glimmers pay | `escort-reward`, `escort-depth` |
@@ -42,6 +42,7 @@ What is new at each stage. **A new boss, organ or system says here where it land
 | **Crab, Normal** | Get past an armored front | Bumper Sac, Crusher Maul · first skill row | Molting den | Two organs |
 | Crab again | Modifiers, elites, three casts | The starting weapon Grown (the first kill pays for it) | Four forms of the crab | Materials |
 | **Siphon, Normal** | Strike while its gun is hot | Recoil Spitter, Piercing Lunge, Volatile Blister, Thorn Buckler | Crater with pylons | Four organs |
+| Siphon again | Modifiers: an overcharged gun, a dug-in one that sweeps, duds | Its organs Grown | Three forms of the Siphon | Materials |
 | **Angler, Normal** | Give it something else to bite | Razor Fins, Grinder Maw, Voltaic Node · second skill row | Lights out | A boss that cannot see |
 | **Cantor, Normal** | Be quiet. On the way: ring bells, and let its blows hit others | Ink Cloak | Drowned Belfry | A boss that is a rope |
 | **Wyrm, Normal** | On the way: climb over a wall that is the boss. Then tie it in a knot, and face two halves | Grapple · third skill row · Hard's Essence levels | Eye of the Gyre | Hard |

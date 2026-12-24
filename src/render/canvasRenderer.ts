@@ -362,6 +362,8 @@ export function renderArenaSnapshot(
     drawRecoilPath(ctx, thrown, recoilPath, timeSec);
     const rammed = snapshot.arenaToys.find((toy) => toy.id === recoilPath.pylonId);
     if (rammed) drawCaughtMark(ctx, rammed.x, rammed.y, rammed.radius, timeSec);
+    const dud = snapshot.boss!.seabedHazards.find((h) => h.id === recoilPath.dudId);
+    if (dud) drawCaughtMark(ctx, dud.x1, dud.y1, dud.width / 2, timeSec);
   }
 
   // 6. Boss Ground Telegraphs (strictly ABOVE water/ink/smears and BELOW creatures so never occluded!)
@@ -833,6 +835,7 @@ const HAZARD_FILLS: Record<SeabedHazardKind, string> = {
   URCHIN: "rgba(127, 18, 77, 0.5)",
   THERMAL: "rgba(52, 24, 44, 0.88)",
   LIVE_WIRE: "rgba(67, 56, 202, 0.45)",
+  DUD: "rgba(41, 20, 12, 0.7)",
 };
 
 /**
@@ -857,6 +860,33 @@ function arcTeeth(r: number, from: number, to: number, side: 1 | -1): Array<{ x:
     const a = from + ((k + 0.5) / n) * (to - from);
     return { x: Math.cos(a) * r, y: Math.sin(a) * r, nx: side * Math.cos(a), ny: side * Math.sin(a) };
   });
+}
+
+/** A shell stuck in the seabed, its fuse still glowing. */
+function drawDud(ctx: CanvasRenderingContext2D, half: number, seed: number, timeSec: number): void {
+  const [length, width] = [half * 0.62, half * 0.36];
+  ctx.save();
+  ctx.rotate(seed * 1.7);
+  ctx.beginPath();
+  ctx.moveTo(-length, -width);
+  ctx.lineTo(length * 0.35, -width);
+  ctx.quadraticCurveTo(length * 1.1, -width * 0.6, length * 1.25, 0);
+  ctx.quadraticCurveTo(length * 1.1, width * 0.6, length * 0.35, width);
+  ctx.lineTo(-length, width);
+  ctx.closePath();
+  ctx.fillStyle = "#a8a29e";
+  ctx.fill();
+  ctx.strokeStyle = "#0c0a09";
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.fillStyle = "#7c2d12";
+  ctx.fillRect(-length * 0.7, -width, length * 0.35, width * 2);
+  const glow = 0.5 + 0.5 * Math.sin(timeSec * 7 + seed);
+  ctx.fillStyle = `rgba(251, 146, 60, ${(0.45 + 0.55 * glow).toFixed(2)})`;
+  ctx.beginPath();
+  ctx.arc(-length, 0, 5 + glow * 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 /** Damaging strips and pools. They grow while arming and fade in their last second. */
@@ -894,6 +924,8 @@ function drawSeabedHazards(ctx: CanvasRenderingContext2D, hazards: readonly Seab
         const y = (((k * 37) % 10) / 10 - 0.45) * h.width * 0.55;
         drawUrchin(ctx, ((k + 0.5) / count) * len, y, (11 + (k % 3) * 2) * grow, timeSec * 0.35 + k);
       }
+    } else if (h.kind === "DUD") {
+      drawDud(ctx, half, h.id, timeSec);
     } else if (h.kind === "THERMAL") {
       // Cracked crust over the heat, and bubbles rising through it
       ctx.strokeStyle = "rgba(251, 146, 60, 0.75)";

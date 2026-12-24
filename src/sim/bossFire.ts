@@ -29,10 +29,12 @@ export function stepVolley(
   const isBroken = isGunBroken(sim, volley);
   if (elapsedTicks === 0) sim.isBossVolleySputtering = isBroken;
   if (isBroken && !sim.isBossVolleySputtering) return false;
+  const err = wrapAngleRad(Math.atan2(target.y - boss.y, target.x - boss.x) - sim.bossLockedAngle);
+  if (elapsedTicks === 0) sim.bossSweepSide = volley.sweeps ? (err < 0 ? -1 : 1) : 0;
   const { x, y } = getMuzzle(sim, boss, volley);
   const maxTurn = volley.turnRadPerSec * SIM_CONFIG.dt;
-  const err = wrapAngleRad(Math.atan2(target.y - boss.y, target.x - boss.x) - sim.bossLockedAngle);
-  sim.bossLockedAngle = wrapAngleRad(sim.bossLockedAngle + Math.max(-maxTurn, Math.min(maxTurn, err)));
+  const turn = sim.bossSweepSide !== 0 ? sim.bossSweepSide * maxTurn : Math.max(-maxTurn, Math.min(maxTurn, err));
+  sim.bossLockedAngle = wrapAngleRad(sim.bossLockedAngle + turn);
 
   if (volley.recoilPxPerSec) {
     const back = sim.bossLockedAngle + Math.PI;

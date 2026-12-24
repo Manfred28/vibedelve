@@ -143,6 +143,104 @@ function checkCastShell(): void {
   }
 }
 
+/** A shot fired by hand from the middle of nowhere in particular, with the hunter held on one side. */
+function shootFrom(sim: ArenaSimulation, x: number, y: number): void {
+  const boss = sim.getBoss()!;
+  const p = sim.getPlayer();
+  [boss.x, boss.y] = [x, y];
+  sim.triggerBossMove("siphon_siege_shot");
+  for (let t = 0; t < 200 && !sim.getBossState()!.burrowCrashRecovery; t++) {
+    [p.x, p.y, p.hp] = [boss.x + 260, boss.y, p.maxHp];
+    sim.step(makeInput());
+  }
+}
+
+function checkOvercharge(): void {
+  const spec = getModifierSpec("SIEGE_SIPHON", "overcharge")!;
+  const plain = BOSS_SPECS.SIEGE_SIPHON.moves.find((m) => m.recoil)!.recoil!.px;
+  const sim = fight("SIEGE_SIPHON", spec.id);
+  enterForm(sim, spec);
+  assert(sim.getActiveBossSpec().moves.find((m) => m.recoil)!.recoil!.px >= plain * 1.9, "An overcharged shot must throw it about twice as far");
+  // A pylon farther back than a plain shot reaches
+  const pylon = sim.arenaToys.find((toy) => toy.kind === "ANCHOR_PYLON" && toy.x < 0)!;
+  for (const toy of sim.arenaToys) toy.disabledTicks = toy === pylon ? 0 : toy.disabledTicks;
+  shootFrom(sim, pylon.x + pylon.radius + 70 + plain + 80, pylon.y);
+  assert(sim.getBossState()!.burrowCrashRecovery && pylon.disabledTicks > 0, "It must reach a pylon that a plain shot does not");
+  runUntil(sim, 5, () => false);
+  assert(!sim.getBossState()!.modifier!.isActive, "Ramming a pylon must burst the gun and end the form");
+}
+
+function checkSweep(): void {
+  const spec = getModifierSpec("SIEGE_SIPHON", "dug_in")!;
+  const clampId = spec.form.endsWithPart!.id;
+  const clampOf = (sim: ArenaSimulation) => sim.getBossState()!.breakables.find((b) => b.id === clampId)!;
+  const start = (): ArenaSimulation => {
+    const sim = fight("SIEGE_SIPHON", spec.id);
+    enterForm(sim, spec);
+    runUntil(sim, 300, () => sim.getBossState()!.activeMoveId === "siphon_sweep" && sim.getBossState()!.stage === "ACTIVE");
+    return sim;
+  };
+  // Behind the gun, turning with it: never hit, with the intake open all the way
+  for (const [isBehind, side] of [[true, 1], [false, 1]] as const) {
+    const sim = start();
+    const [boss, p] = [sim.getBoss()!, sim.getPlayer()];
+    sim.arenaToys = []; // Bolts bounce off pylons
+    const from = { x: boss.x, y: boss.y };
+    let [turned, last, hits] = [0, sim.bossLockedAngle, 0];
+    const spot = sim.bossLockedAngle;
+    while (sim.getBossState()!.stage === "ACTIVE") {
+      const at = isBehind ? sim.bossLockedAngle + Math.PI : spot + side * 0.4;
+      [p.x, p.y, p.hp] = [boss.x + Math.cos(at) * 190, boss.y + Math.sin(at) * 190, p.maxHp];
+      sim.step(makeInput());
+      if (p.hp < p.maxHp) hits++;
+      turned += Math.abs(Math.atan2(Math.sin(sim.bossLockedAngle - last), Math.cos(sim.bossLockedAngle - last)));
+      last = sim.bossLockedAngle;
+    }
+    assert(turned > Math.PI * 2, `It must sweep all the way round, got ${turned.toFixed(1)} rad`);
+    assert(isBehind ? hits === 0 : hits >= 2, `${isBehind ? "Staying behind" : "Standing still"} got ${hits} hits`);
+    assert(Math.hypot(boss.x - from.x, boss.y - from.y) < 2, "Dug in, it must not move");
+  }
+  const torn = start();
+  torn.applyDamageToBossBreakable(torn.getBoss()!, clampOf(torn), clampOf(torn).maxHp * 4, torn.getPlayer());
+  assert(!torn.getBossState()!.modifier!.isActive, "Breaking the clamp must end the form");
+  assert(torn.getBossState()!.burrowCrashRecovery || torn.getBossState()!.stage === "STAGGERED", "Breaking the clamp must leave it stunned");
+  // Without a clamp it cannot dig in
+  const early = fight("SIEGE_SIPHON", spec.id);
+  early.step(makeInput());
+  Object.assign(clampOf(early), { broken: true, regrowTicksRemaining: 99999 });
+  runUntil(early, spec.starts.afterTicks! + 600, () => early.getBossState()!.modifier!.isActive);
+  assert(!early.getBossState()!.modifier!.isActive, "It cannot dig in with a broken clamp");
+}
+
+function checkDuds(): void {
+  const spec = getModifierSpec("SIEGE_SIPHON", "duds")!;
+  const lay = (): ArenaSimulation => {
+    const sim = fight("SIEGE_SIPHON", spec.id, "HARD");
+    enterForm(sim, spec);
+    const listDuds = () => sim.getBossState()!.seabedHazards;
+    runUntil(sim, 1500, () => listDuds().length >= 3 && listDuds().every((h) => h.armTicks <= 0));
+    assert(listDuds().length >= 3 && listDuds().every((h) => h.kind === "DUD"), "A barrage must leave duds, on Hard as well, and no pools");
+    return sim;
+  };
+  const thrown = lay();
+  const dud = thrown.getBossState()!.seabedHazards[0];
+  thrown.arenaToys = [];
+  thrown.getBossState()!.seabedHazards = [Object.assign(dud, { x1: -100, x2: -100, y1: 0, y2: 0, ticksRemaining: 900 })];
+  shootFrom(thrown, 80, 0);
+  assert(thrown.getBossState()!.burrowCrashRecovery, "Its own recoil must blow it up on a dud");
+  assert(!thrown.getBossState()!.seabedHazards.includes(dud), "A dud bursts once");
+  const touched = lay();
+  const p = touched.getPlayer();
+  const mine = touched.getBossState()!.seabedHazards[0];
+  const hp = p.hp;
+  touched.hazardCooldownByPlayerId.clear();
+  for (let t = 0; t < 40 && touched.getBossState()!.seabedHazards.includes(mine); t++) {
+    [p.x, p.y, p.iframeTicks] = [mine.x1, mine.y1, 0];
+    touched.step(makeInput());
+  }
+  assert(p.hp < hp && !touched.getBossState()!.seabedHazards.includes(mine), "Touching a dud must set it off");
+}
+
 function checkElitesPayNothing(): void {
   for (const { bossId, spec } of ALL.filter(({ spec }) => spec.elites)) {
     const sim = fight(bossId, spec.id);
@@ -188,6 +286,9 @@ export function runModifierChecks(): void {
   runCheck("Modifiers: forms start no earlier than written, end, and come back", checkFormsStartAndEnd);
   runCheck("Modifiers: breaking what a boss carries opens it, or topples it in the throw", checkCarriedPart);
   runCheck("Modifiers: a cast-off shell is worn again, or broken for good", checkCastShell);
+  runCheck("Modifiers: an overcharged gun throws the Siphon twice as far and bursts on a pylon", checkOvercharge);
+  runCheck("Modifiers: a dug-in Siphon sweeps all the way round, and breaking its clamp ends it", checkSweep);
+  runCheck("Modifiers: duds go off under whoever touches them or is thrown onto them", checkDuds);
   runCheck("Modifiers: killing the elites a boss calls ends its form, and pays nothing", checkElitesPayNothing);
   runCheck("Modifiers: same seed, same fight, and nobody leaves the arena", checkDeterministicAndSafe);
 }

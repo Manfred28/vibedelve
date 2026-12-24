@@ -709,6 +709,7 @@ function buildBossTelegraphs(
         width: move.width,
         length: move.radius,
         isFiringLane: true,
+        ...(move.volley.sweeps && stage === "ACTIVE" && sim.bossSweepSide !== 0 ? { sweepSide: sim.bossSweepSide } : {}),
       },
     ];
   }

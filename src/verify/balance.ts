@@ -66,6 +66,8 @@ const TUNED_TIERS: ReadonlyArray<{
   gear: GearLevel;
   /** Set when a boss has been rebuilt to keep moving. The others are measured only. */
   maxStillShare?: number;
+  /** Share a parked Bastion may win with a modifier, where the designer allowed more than usual. */
+  maxParkedShare?: number;
   /** It attacks so rarely that ten fights hold too few picks to measure a share. */
   picksRarely?: boolean;
 }> = [
@@ -73,8 +75,8 @@ const TUNED_TIERS: ReadonlyArray<{
   { bossId: "CARAPACE_TYRANT", difficulty: "HARD", gear: "EXPECTED", maxStillShare: 0.78 },
   { bossId: "CARAPACE_TYRANT", difficulty: "NIGHTMARE", gear: "EXPECTED", maxStillShare: 0.8 },
   { bossId: "SIEGE_SIPHON", difficulty: "NORMAL", gear: "EXPECTED" },
-  { bossId: "SIEGE_SIPHON", difficulty: "HARD", gear: "EXPECTED" },
-  { bossId: "SIEGE_SIPHON", difficulty: "NIGHTMARE", gear: "EXPECTED" },
+  { bossId: "SIEGE_SIPHON", difficulty: "HARD", gear: "EXPECTED", maxParkedShare: 0.3 },
+  { bossId: "SIEGE_SIPHON", difficulty: "NIGHTMARE", gear: "EXPECTED", maxParkedShare: 0.3 },
   { bossId: "ABYSSAL_ANGLER", difficulty: "NORMAL", gear: "EXPECTED", maxStillShare: 0.78 },
   { bossId: "ABYSSAL_ANGLER", difficulty: "HARD", gear: "EXPECTED", maxStillShare: 0.78 },
   { bossId: "ABYSSAL_ANGLER", difficulty: "NIGHTMARE", gear: "EXPECTED", maxStillShare: 0.78 },
@@ -145,7 +147,7 @@ function buildCells(): Cell[] {
     });
   }
   // A modifier must not make a hunt longer, harder or a parry exercise
-  for (const { bossId, difficulty, gear, maxStillShare } of TUNED_TIERS) {
+  for (const { bossId, difficulty, gear, maxStillShare, maxParkedShare } of TUNED_TIERS) {
     const base = { bossId, difficulty, gear, mode: "SOLO" as const, maxSec: MAX_FIGHT_SEC[difficulty], realisticDelayTicks: REALISTIC_DELAY_TICKS };
     for (const mod of BOSS_SPECS[bossId].modifiers ?? []) {
       const choices: ShellChoice[] = mod.castsShell ? ["SHELL", "BOSS"] : ["SHELL"];
@@ -175,7 +177,7 @@ function buildCells(): Cell[] {
         label: `${difficulty} +${mod.id} BASTION parked`,
         params: { ...base, body: "BASTION", parked: true, modifierId: mod.id },
         seeds: MANY_SEEDS,
-        gate: { maxWins: MANY_SEEDS.length * MAX_PARKED_WIN_SHARE[difficulty] },
+        gate: { maxWins: Math.round(MANY_SEEDS.length * (maxParkedShare ?? MAX_PARKED_WIN_SHARE[difficulty])) },
       });
     }
   }

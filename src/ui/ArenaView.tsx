@@ -27,7 +27,7 @@ import type {
   PrizeClaim,
   SimSnapshot,
 } from "../sim/types.ts";
-import { isLearned, learn } from "./hints.ts";
+import { getMetId, isLearned, learn } from "./hints.ts";
 import { useWaterView, type WaterViewProps } from "./useWaterView.ts";
 
 /** From going down for good to the dark. */
@@ -86,6 +86,8 @@ interface ArenaViewProps extends WaterViewProps {
   onGoHome: (end: HuntEnd) => void;
   /** A fight from the test panel: straight into the den, and no carcass. */
   isTest: boolean;
+  /** Set by a test fight. Otherwise the kill count draws the modifier. */
+  modifierId?: string;
   /** What is earned but still sits in the carcass. */
   pendingRef: React.RefObject<(() => MaterialStock) | null>;
 }
@@ -176,7 +178,7 @@ export const ArenaView: React.FC<ArenaViewProps> = (props) => {
   );
 
   useEffect(() => {
-    const { bossId, difficulty, runSeed, approach, blueprint, modifiers, coopSession, isTest, bodyView, pendingRef } = propsRef.current;
+    const { bossId, difficulty, runSeed, approach, blueprint, modifiers, coopSession, isTest, modifierId, bodyView, pendingRef } = propsRef.current;
     const { cameraRef, inputRef } = view;
     let sim: ArenaSimulation | null = null;
     let feed: GuestFeed | null = null;
@@ -197,6 +199,7 @@ export const ArenaView: React.FC<ArenaViewProps> = (props) => {
         autoCycleBossMoves: true,
         approachKey: approach.key,
         skipApproach: isTest,
+        modifierId,
         claimedPrizes: approach.claimedPrizes,
       });
       localId = sim.getPlayer().id;
@@ -221,6 +224,7 @@ export const ArenaView: React.FC<ArenaViewProps> = (props) => {
     let boss: CreatureEntity | null = null;
 
     const takeIn = (snap: SimSnapshot): void => {
+      if (!isTest && snap.runPhase === "BOSS") learn(getMetId(bossId, difficulty));
       particles.ingestSnapshot(snap, localId);
       for (const cue of snap.cues) {
         readout.noteCue(cue);

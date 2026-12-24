@@ -331,6 +331,8 @@ export interface BossVolleySpec {
   damageFrac: number;
   /** Firing drives the boss backwards, away from where it aims. */
   recoilPxPerSec?: number;
+  /** Keeps turning at full rate toward the side its target was on at the first shot, whatever the target does then. */
+  sweeps?: boolean;
 }
 
 /** A charge that only ends early when its vent breaks. See `bossFortress.ts`. */
@@ -345,7 +347,7 @@ export interface BossFortressSpec {
   adds?: { kind: MinorEnemyKind; count: number };
 }
 
-export type SeabedHazardKind = "URCHIN" | "THERMAL" | "LIVE_WIRE";
+export type SeabedHazardKind = "URCHIN" | "THERMAL" | "LIVE_WIRE" | "DUD";
 
 /** A damaging strip of seabed, or a round pool of diameter `width` when both ends are the same point. */
 export interface SeabedHazard {
@@ -570,6 +572,10 @@ export interface BossModifierSpec {
     changes: Omit<BossTierPatch, "phase2">;
     /** This move ends the form. Without one it simply ends between two attacks. */
     endMoveId?: string;
+    /** Running into something hard ends it at once, with this label. An empty one leaves it to the crash. */
+    crashLabel?: string;
+    /** Breaking this part of the boss ends the form and stuns it. While the part is broken, the form cannot start. */
+    endsWithPart?: { id: string; stunTicks: number; stagger: number; label: string };
   };
   /** Moves that only a boss with this modifier has. */
   moves?: readonly BossMoveSpec[];
@@ -577,6 +583,8 @@ export interface BossModifierSpec {
   carries?: BossBreakableSpec;
   /** It leaves its shell behind. While the shell is broken the form never ends. */
   castsShell?: { kind: MinorEnemyKind; hpFrac: number; coopHpMult: number; slipPx: number };
+  /** What a boss suffers whose own recoil throws it onto one of the duds it left (`pools` of kind DUD). */
+  duds?: { stunTicks: number; stagger: number; label: string };
   /** Elites that come up when the form starts. Killing them all ends it. They pay nothing, so they have less health than those on the way. */
   elites?: { kind: MinorEnemyKind; count: number; hpMult: number; affixes: readonly EliteAffix[] };
 }
@@ -926,6 +934,7 @@ export interface BossTelegraph {
   caughtPylonId?: number;    // The lane ends at this pylon, which the boss will hit instead
   landsInTicks?: number;     // For shells that land one by one: when this one does
   isFiringLane?: boolean;    // The lane itself is harmless; bolts fly along it
+  sweepSide?: -1 | 1;        // The lane keeps turning this way, whatever its target does
   isBurrowTrail?: boolean;   // True for Carapace Tyrant submerged dirt trail
   /** Nothing can cancel this attack. */
   unstoppable?: boolean;
@@ -947,6 +956,8 @@ export interface BossRecoilPath {
   x: number;
   y: number;
   pylonId?: number;
+  /** The unexploded shell it will land on. */
+  dudId?: number;
 }
 
 /** Ink Cloak's double: the boss attacks it instead of a hunter. */

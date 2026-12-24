@@ -92,7 +92,7 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 
 1. **Unobscured, Colorblind-Safe Telegraphs:** Floor telegraphs must always render above water, ink clouds, and ambient particles, using both Okabe-Ito-safe colors and distinct shape/pattern cues (border dash, fill progress, directional chevrons). What stays on the floor and hurts uses `HAZARD_EDGE_COLOR` and teeth, never the look of a warning.
 2. **Keep the Illustrated Combat Guide Updated:** Whenever changing core combat mechanics, boss telegraphs, dash variants, or arenas:
-   - Update `src/ui/CombatGuide.tsx` so rules and numbers derive from `SIM_CONFIG` / boss configs.
+   - Update `src/ui/CombatGuide.tsx` so rules and numbers derive from `SIM_CONFIG` / boss configs. Nothing about a boss goes on a general page: use `boss`, `tiers` and `ways` there, so that it stays hidden until the player has met it (`src/ui/knownBosses.ts`).
    - Update the scenes in `src/ui/TutorialShotStage.tsx`, which the guide draws live, and look at them: `?tutorialShot=<scene>`, or all at once with `python3 scripts/capture-tutorial-shots.py`.
 3. **UI outside a boss's attacks follows [`docs/UI_DESIGN.md`](docs/UI_DESIGN.md)** (built; what is still open is listed at its end). No menus you walk to: objects never open panels. A new feature gets a feature card and a score there before code. The den's layout is `src/sim/den.ts`, checked in `src/verify/denChecks.ts`; its art is `src/render/denStage.ts`. The body view is `src/ui/body/`.
 

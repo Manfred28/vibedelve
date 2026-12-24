@@ -205,8 +205,8 @@ function planBossFight(
   const move = spec.moves.find((m) => m.id === bs.activeMoveId);
   if (spec.pylonCrash && move?.recoil && bs.stage === "TELL") {
     const reach = boss.coreRadius + move.recoil.px;
-    for (const toy of snap.arenaToys) {
-      if (toy.kind !== "ANCHOR_PYLON" || toy.disabledTicks > 0) continue;
+    const duds = bs.seabedHazards.filter((h) => h.kind === "DUD").map((h) => ({ x: h.x1, y: h.y1, radius: h.width / 4 }));
+    for (const toy of [...duds, ...snap.arenaToys.filter((t) => t.kind === "ANCHOR_PYLON" && t.disabledTicks <= 0)]) {
       const angle = Math.atan2(boss.y - toy.y, boss.x - toy.x);
       const isNear = Math.hypot(boss.x - toy.x, boss.y - toy.y) < reach + toy.radius;
       if (isNear && Math.abs(wrapAngleRad(angle - bearing)) < 1.3) return { ...body, style: "FLANK", angle };

@@ -523,6 +523,25 @@ function drawFiringLane(ctx: CanvasRenderingContext2D, t: BossTelegraph, style: 
   ctx.lineCap = "round";
   for (let x = (timeSec * (isTell ? 120 : 320)) % 90; x < length - 20; x += 90) drawChevron(ctx, x, 0, 0, half * 0.3);
   ctx.restore();
+  // Where the lane is going next
+  if (t.sweepSide) {
+    const [r, to] = [250, t.angle + t.sweepSide * 0.85];
+    ctx.strokeStyle = rgba(style.color, 0.85);
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, t.angle + t.sweepSide * 0.3, to, t.sweepSide < 0);
+    ctx.stroke();
+    ctx.save();
+    ctx.rotate(to);
+    ctx.translate(r, 0);
+    ctx.rotate((t.sweepSide * Math.PI) / 2);
+    ctx.beginPath();
+    ctx.moveTo(-16, -16);
+    ctx.lineTo(4, 0);
+    ctx.lineTo(-16, 16);
+    ctx.stroke();
+    ctx.restore();
+  }
   // How much of the volley is left
   if (!isTell) {
     ctx.strokeStyle = "#ffffff";

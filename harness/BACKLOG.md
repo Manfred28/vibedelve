@@ -2,7 +2,7 @@
 
 Everything we noticed and did not do. Rules: [`core/HARNESS.md`](core/HARNESS.md#5-the-backlog). Done means deleted.
 
-Weak points of a single boss stay in its file: [Siphon](../docs/bosses/siege-siphon.md#12-weak-points), [Angler](../docs/bosses/abyssal-angler.md#12-weak-points), [Cantor](../docs/bosses/hollow-cantor.md#13-weak-points), [Wyrm](../docs/bosses/gyre-wyrm.md#14-measured-and-weak-points).
+Weak points of a single boss stay in its file: [Siphon](../docs/bosses/siege-siphon.md#13-weak-points), [Angler](../docs/bosses/abyssal-angler.md#12-weak-points), [Cantor](../docs/bosses/hollow-cantor.md#13-weak-points), [Wyrm](../docs/bosses/gyre-wyrm.md#14-measured-and-weak-points).
 
 Nothing here is agreed. **Passed over** counts the scans that looked at an item and did not choose it.
 
@@ -13,7 +13,7 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | `organ-art` | Eleven organs only grow with their steps: Recoil Spitter, Razor Fins, Crusher Maul, Grinder Maw, Piercing Lunge, Grapple, Chitin Plate, Thorn Buckler, Bumper Sac, Voltaic Node, Ink Cloak. Each needs an outline per form, as in `src/render/organForms.ts` | Extend | The designer has seen the first four in the game | 0 |
 | `feeding` | Feed a boss Essence to open its next tier, and bosses that grow with it. Agreed: `PROGRESSION_DESIGN`, sections 2 and 3 | Extend | Now: stats and steps are built | 2 |
 | `bastion-feel` | Bastion "feels not great to play". Its weapons were redone since. Its basics (step, guard, speed) never had their own workshop | Fix | The designer has tried the new weapons | 0 |
-| `boss-modifiers` | Modifiers for the other bosses. Without them every repeat hunt is the same | Extend | The crab's modifiers were played and liked | 0 |
+| `boss-modifiers` | Modifiers for the Angler, the Cantor and the Wyrm. Without them every repeat hunt of theirs is the same | Extend | The Siphon's three were played and liked | 0 |
 | `escort-depth` | Ordinary escorts are very basic: one move each. Elites help, but not a lot | Extend | Work on any level, or `escort-reward` | 0 |
 | `escort-reward` | Escorts drop a little Essence, no organs or materials. If someone farms them by restarting, let them, as long as it is not the best way | Extend | With `escort-depth`. A reward alone does not make them interesting | 0 |
 | `boss-meetings` | You meet the boss on the way and can wound it. Designed in `LEVEL_DESIGN.md`, never built. It was meant to be the reason the way matters | Extend | `escort-depth` is discussed: they answer the same question | 0 |
@@ -28,7 +28,6 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | Name | What and why | Kind | Wakes when | Passed over |
 |---|---|---|---|---|
 | `bastion-wyrm-organ` | No Bastion organ comes from the Wyrm, so its Normal kill gives a Bastion nothing to build | Extend | Work on any organ | 0 |
-| `guide-spoils` | The guide has 14 pages and gives away all five bosses, with Hard and Nightmare, before you met one. Show a boss's page once you met it, its harder tiers once you reach them. Its longest pages also push Next out of a 760px high window: check | Cut | Proposed 2026-12-24 | 0 |
 | `plain-grown` | Many first steps only read "hits 15% harder", and the first upgrade should hook you. Agreed as it is, so only with new evidence | Extend | With `organ-art` | 0 |
 | `silence-pays` | On the way to the Cantor, silence only keeps you safe. In the den it also opens the boss. Idea: the first hit on an enemy that lies still counts more if you were quiet before it | Extend | The Belfry was played | 0 |
 | `dash-loaded-spike` | Loading every thrust with a dash is by far the strongest way to play the Spike: a bot that does it beats the Nightmare Siphon in 42 to 50s. Older than the steps, but the chain adds to it | Fix | Short Nightmare fights bother someone | 0 |
@@ -68,4 +67,4 @@ Only the designer wakes these.
 | 2026-12-23 | Empty cells (cadence map) | First fill, no proposals made | — |
 | 2026-12-23 | Walk the loop | `class-stats`, `organ-upgrades`, `loss-teaches` as an attack replayed at the gate | `class-stats` and `organ-upgrades` |
 | 2026-12-24 | Compare with the vision | The Siphon's recoil path (first in the order of its file), `feeding` with shorter harder tiers, `healed-wrong` | The recoil path |
-| 2026-12-24 | Fresh player | `guide-spoils` (a cut), `boss-modifiers` for the Siphon, `wager` | — |
+| 2026-12-24 | Fresh player | `guide-spoils` (a cut), `boss-modifiers` for the Siphon, `wager` | The guide and the Siphon |

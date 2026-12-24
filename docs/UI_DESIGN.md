@@ -332,8 +332,8 @@ Some things are used rarely, need exact input, or are needed when something is w
 - Audio, controls and accessibility settings
 - Typing a room code or a name, and connection problems
 - The pause choices
-- The full combat guide
-- Test fights: any boss on any tier in expected gear (`src/ui/TestPanel.tsx`). A tool for testing the game, not a part of it: it opens from the pause panel in the den, saves nothing and pays nothing
+- The full combat guide. It gives nothing away: a boss gets its page once you have met it, what a harder tier adds shows once you have met it there, and a way is explained once it is open. In a fight it opens on the boss at hand
+- Test fights: any boss on any tier in expected gear, with or without one of its modifiers (`src/ui/TestPanel.tsx`). A tool for testing the game, not a part of it: it opens from the pause panel in the den, saves nothing and pays nothing
 
 Adding to this list is a design decision. "It was quicker to build" is not a reason. A plain panel is still limited: one level deep, no tabs, closes with the key that opened it.
 

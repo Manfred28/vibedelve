@@ -36,6 +36,9 @@ const BARRAGE_STRING: BossStringSpec = {
   beats: [{ moveId: "siphon_siege_barrage", pauseTicks: 18 }, VOLLEY_BEAT, SHOT],
 };
 
+/** Dug in, it sprays all the way round instead of following anyone. */
+const SWEEP: BossVolleySpec = { ...VOLLEY, everyTicks: 9, turnRadPerSec: 48 * DEG, recoilPxPerSec: undefined, sweeps: true };
+
 /**
  * Boss 2: Siege Siphon. Design: docs/bosses/siege-siphon.md.
  * - The intake at its rear only opens while its gun is hot: get round the gun while it fires.
@@ -277,6 +280,104 @@ export const SIEGE_SIPHON_SPEC: BossSpec = {
     HARD: ["RECOIL_SPITTER", "CRUSHER_MAUL", "PIERCING_LUNGE", "GRAPPLE", "THORN_BUCKLER"],
     NIGHTMARE: ["RECOIL_SPITTER", "CRUSHER_MAUL", "PIERCING_LUNGE", "GRAPPLE", "THORN_BUCKLER"],
   },
+  modifiers: [
+    {
+      id: "overcharge",
+      name: "Overcharge",
+      hint: "Its shots throw it twice as far. Steer it into a pylon, and the gun bursts.",
+      hpMult: { NORMAL: 0.95, HARD: 0.95, NIGHTMARE: 0.88 },
+      starts: { onToppleBelowHpFrac: 1, afterTicks: 900, againAfterTicks: 1500 },
+      form: {
+        ticks: 900,
+        startLabel: "ITS GUN OVERCHARGES!",
+        endLabel: "THE GUN COOLS",
+        crashLabel: "",
+        changes: {
+          pylonCrash: { stunTicks: 200, stagger: 70, sinkTicks: 900, label: "THE GUN BURSTS! STUNNED!" },
+          stringShare: 1,
+          strings: [{ id: "overcharged_shots", name: "Shot, Barrage, Shot", withinPx: 2000, beats: [{ ...SHOT, pauseTicks: 40 }, { moveId: "siphon_siege_barrage", pauseTicks: 18 }, SHOT] }],
+          moveChanges: {
+            siphon_siege_shot: { recoil: { px: 440, ticks: 28 }, parryCracksShellTicks: 140 }, // On every tier
+            siphon_siege_barrage: { sideRequirement: "FRONT" }, // Getting behind it still ends the string
+          },
+        },
+      },
+    },
+    {
+      id: "dug_in",
+      name: "Dug In",
+      hint: "It clamps down and sweeps its gun in a circle. Stay behind the gun, or break the clamp.",
+      hpMult: { NORMAL: 1.4, HARD: 1.3, NIGHTMARE: 1.26 },
+      starts: { afterTicks: 780, againAfterTicks: 1500 },
+      form: {
+        ticks: 620, // One sweep, unless something cuts it short
+        startLabel: "IT DIGS IN!",
+        endLabel: "IT MOVES AGAIN",
+        endsWithPart: { id: "siphon_anchor_clamp", stunTicks: 150, stagger: 40, label: "TORN LOOSE! STUNNED!" },
+        changes: {
+          prowl: undefined,
+          strings: [],
+          withoutMoves: [
+            "siphon_siege_barrage",
+            "siphon_blister_pop",
+            "siphon_pylon_relocate",
+            "siphon_suppressing_volley",
+            "siphon_siege_shot",
+            "siphon_thermal_stack",
+            "siphon_caldera_eruption",
+          ],
+          moveChanges: { siphon_sweep: { weight: 1 } },
+        },
+      },
+      moves: [
+        {
+          id: "siphon_sweep",
+          name: "Full Sweep",
+          answer: "GET_BEHIND",
+          parryable: true,
+          rangeBand: "ANY",
+          weight: 0, // Only while it is dug in
+          cooldownTicks: 0,
+          tellTicks: 66,
+          hardTellTicks: 60,
+          nightmareTellTicks: 56,
+          activeTicks: 465, // Once round and a little more
+          recoveryTicks: 84,
+          trackFrac: 0.6, // Then it turns the way its target has gone
+          opensWeakPoint: "ACTIVE",
+          shape: "LINE",
+          radius: 760,
+          width: 92,
+          damageFrac: SWEEP.damageFrac,
+          knockbackSpeed: 160,
+          staggerOnPerfectParry: 0,
+          tiedBreakableId: "siphon_mortar_battery",
+          volley: SWEEP,
+        },
+      ],
+    },
+    {
+      id: "duds",
+      name: "Duds",
+      hint: "Its shells do not burst. Bait a Siege Shot that throws it back onto one.",
+      hpMult: { NORMAL: 0.95, HARD: 1, NIGHTMARE: 0.95 },
+      starts: { afterTicks: 600, againAfterTicks: 1200 },
+      form: {
+        ticks: 960,
+        startLabel: "ITS SHELLS ARE DUDS!",
+        endLabel: "FRESH SHELLS",
+        changes: {
+          stringShare: 1,
+          strings: [{ id: "duds_shot", name: "Barrage, Shot", withinPx: 2000, beats: [{ moveId: "siphon_siege_barrage", pauseTicks: 18 }, SHOT] }],
+          moveChanges: {
+            siphon_siege_barrage: { pools: { kind: "DUD", ticks: 900, armTicks: 40, radiusFrac: 0.45 } },
+            siphon_siege_shot: { parryCracksShellTicks: 140 }, // More shots than usual, so each one sent back opens it for less
+          },
+        },
+      },
+      duds: { stunTicks: 140, stagger: 45, label: "BLOWN UP! STUNNED!" },
+    },
+  ],
   tiers: {
     // Phase 2, on every tier: the gun comes loose
     NORMAL: {

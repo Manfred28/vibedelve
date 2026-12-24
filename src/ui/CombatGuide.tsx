@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { APPROACH_CONFIG, CLASS_STATS, CORE_BODY_PLANS, ECONOMY_CONFIG, ELITE_CONFIG, ESSENCE_STATS, ORGAN_SPECS, SIM_CONFIG, STEP_NAMES } from "../config.ts";
 import { ABYSSAL_ANGLER_SPEC } from "../sim/bosses/abyssalAngler.ts";
 import { CARAPACE_TYRANT_SPEC } from "../sim/bosses/carapaceTyrant.ts";
@@ -8,7 +8,8 @@ import { HOLLOW_CANTOR_SPEC } from "../sim/bosses/hollowCantor.ts";
 import { SIEGE_SIPHON_SPEC } from "../sim/bosses/siegeSiphon.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
 import { ORGAN_STEPS, getStepPower } from "../sim/organSteps.ts";
-import type { BossSpec, CoreBodyPlanId } from "../sim/types.ts";
+import type { BossDifficulty, BossId, BossSpec, CoreBodyPlanId } from "../sim/types.ts";
+import type { KnownBosses } from "./knownBosses.ts";
 import { TutorialShotCanvas, type TutorialShotId } from "./TutorialShotStage.tsx";
 
 const sec = (ticks: number, digits = 0): string => (ticks / SIM_CONFIG.tickRate).toFixed(digits);
@@ -26,7 +27,7 @@ const getMove = (spec: BossSpec, id: string) => spec.moves.find((m) => m.id === 
 
 const { LANCER, BASTION } = CORE_BODY_PLANS;
 const GUARD = BASTION.guard!;
-const CRAB_MODIFIERS = (CARAPACE_TYRANT_SPEC.modifiers ?? []).map((m) => `${m.name}: ${m.hint}`).join(" ");
+const listModifiers = (spec: BossSpec): string => (spec.modifiers ?? []).map((m) => `${m.name}: ${m.hint}`).join(" ");
 const CRAB_GUARD = CARAPACE_TYRANT_SPEC.guard!;
 const REGROW_SEC = sec(SIM_CONFIG.bossBreakableRegrowTicks);
 const CRAB_SPINES = getBossSpec("CARAPACE_TYRANT", "HARD", 2).spines!;
@@ -60,7 +61,15 @@ interface GuideEntry {
   summary: string;
   lookFor: string;
   howToUse: string;
-  stats: string;
+  stats?: string;
+  /** Hidden until a hunter has met this boss. */
+  boss?: BossId;
+  /** Hidden until this boss has died once. */
+  isAfterKill?: boolean;
+  /** What a harder tier adds. Hidden until a hunter has met the boss there. */
+  tiers?: Partial<Record<BossDifficulty, string>>;
+  /** What the way to a boss asks for, shown once that way is open. */
+  ways?: ReadonlyArray<readonly [BossId, string]>;
 }
 
 const GUIDE_ENTRIES: GuideEntry[] = [
@@ -94,7 +103,12 @@ const GUIDE_ENTRIES: GuideEntry[] = [
   {
     id: "approach",
     title: "The Way to the Boss",
-    summary: `You can fight or slip past what guards the way. Nothing heals you before the fight: the health you lose here is missing against the boss. Nothing follows you in. In the Rift, a current carries you down: steer sideways. Before the Wyrm, the wall across your way is its body: dash over it, or wait for the tail. Stay out of the lit groove, where its head hits for ${pct(APPROACH_CONFIG.patrolDamageFrac)}. In the Belfry, every hit, dash and ability is heard, and a blow comes up where you made the sound: strike and leave. Enemies on that spot lie still until you hit them, so let the blow have them. A rung bell draws it instead.`,
+    summary: `You can fight or slip past what guards the way. Nothing heals you before the fight: the health you lose here is missing against the boss. Nothing follows you in.`,
+    ways: [
+      ["ABYSSAL_ANGLER", "In the Rift, a current carries you down: steer sideways."],
+      ["HOLLOW_CANTOR", "In the Belfry, every hit, dash and ability is heard, and a blow comes up where you made the sound: strike and leave. Enemies on that spot lie still until you hit them, so let the blow have them. A rung bell draws it instead."],
+      ["GYRE_WYRM", `Before the Wyrm, the wall across your way is its body: dash over it, or wait for the tail. Stay out of the lit groove, where its head hits for ${pct(APPROACH_CONFIG.patrolDamageFrac)}.`],
+    ],
     lookFor: `A named health bar is an elite. Plated: hit its back. Volatile: leave the circle when it dies. Splitting: two small ones come out. Relentless: it attacks twice, then rests longer. Linked: ${ELITE_CONFIG.linkedCount} share one health bar.`,
     howToUse:
       "Elites and glimmers always pay materials, and you keep them even if you die later. Hanging lamps swing. A light that does not swing is a trap.",
@@ -105,56 +119,86 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     title: "Weak Points, Parts and Stagger",
     summary: `The front of a boss is armored and its rear is soft. Hits on the rear, broken parts, perfect parries and heavy weapons fill the Topple bar under its health. When it is full the boss topples for ${sec(SIM_CONFIG.bossStaggerToppleTicks, 1)}s and takes far more damage. Every topple makes the next one harder to reach.`,
     lookFor: "The bright arc at the rear, the rings around breakable parts, and a boss lying on its back.",
-    howToUse: `Breaking a part takes one of the boss's attacks away until it regrows after ${REGROW_SEC}s. Plant a Volatile Blister as an opening starts.`,
+    howToUse: `Breaking a part takes one of the boss's attacks away until it regrows after ${REGROW_SEC}s. Plant a Volatile Blister as an opening starts. Every boss gets a page of its own here once you have met it.`,
     stats: `Rear up to ${BEST_REAR_MULT}x damage · Topple up to ${BEST_TOPPLE_MULT}x`,
   },
   {
     id: "guard",
+    boss: "CARAPACE_TYRANT",
     title: "Carapace Tyrant: Get Past the Guard",
     summary: `The small claw raises a guard between attacks. Hits on it do almost nothing, but they fill its meter, and a full meter opens the front for ${sec(CRAB_GUARD.openTicks)}s at ${CRAB_GUARD.openDamageMult}x damage. The other way is around: the rear is soft, but stay there for ${TAIL_DWELL_SEC}s and the tail comes down. It circles for your side. Unless you parry it perfectly, Claw Sweep carries it past you with its back turned.`,
     lookFor: "The pale arc across its front. It fills with the meter.",
     howToUse: `Up close it attacks in fixed strings: ${CRAB_STRINGS}. Learn them by how they start, and riposte after the last hit. The hammer is held high before it falls and costs ${pct(HAMMER_DAMAGE * getBossDamageMult("CARAPACE_TYRANT", "NORMAL"))} of your health on Normal, so wait for it. Breaking a claw takes its hits out of the strings. Burrow Charge aims at you until its lane shows: lead it onto a rock or the rim, then sidestep, and the crash stuns it.`,
-    stats: `Hard: it hits back at the guard, and grabs, which no parry stops. Late in the fight, enough damage to its rear makes purple spines grow there for ${sec(CRAB_SPINES.ticks)}s: striking them costs you ${pct(CRAB_SPINES.damageFrac * getBossDamageMult("CARAPACE_TYRANT", "HARD"))} of your health, shots are safe · Nightmare: break the vent in Shell Fortress within ${FORTRESS_SEC}s`,
+    tiers: {
+      HARD: `Hard: it hits back at the guard, and grabs, which no parry stops. Late in the fight, enough damage to its rear makes purple spines grow there for ${sec(CRAB_SPINES.ticks)}s: striking them costs you ${pct(CRAB_SPINES.damageFrac * getBossDamageMult("CARAPACE_TYRANT", "HARD"))} of your health, shots are safe`,
+      NIGHTMARE: `Nightmare: break the vent in Shell Fortress within ${FORTRESS_SEC}s`,
+    },
   },
   {
     id: "modifiers",
+    boss: "CARAPACE_TYRANT",
+    isAfterKill: true,
     title: "Carapace Tyrant: Something New Every Hunt",
     summary: "The first kill is always the plain fight. After that, every hunt changes one thing, the same on all tiers. The gate tells you which one is next, and it stays the same until you win.",
     lookFor: "Its name at the gate. Hold F there, or in the fight, to read what it does.",
-    howToUse: CRAB_MODIFIERS,
+    howToUse: listModifiers(CARAPACE_TYRANT_SPEC),
     stats: `Broken shell: it stays soft until it dies · Diving crab: stunned by rocks and the rim`,
   },
   {
     id: "siphon",
+    boss: "SIEGE_SIPHON",
     title: "Siege Siphon: Get Behind the Gun",
     summary: `The intake at its back is shut, and only opens while its guns are hot. A volley lasts ${VOLLEY_SEC}s and turns slowly, so circle it and strike from behind while it is still firing. After a Siege Shot the intake stays open for a moment too.`,
     lookFor: "Doors that stand off its back and blue light behind them: go there now. The big gun running out means a Siege Shot. Arrows behind it show where that shot will throw it, and turn green when it will hit a pylon. The ring on its green clamp fills up before it jumps away.",
     howToUse: `Its shots throw it backwards, away from you. While it still aims, swim until the arrows end at a pylon: it rams the pylon and lies stunned. Bastion can send the Siege Shot back: a perfect parry leaves every side soft for ${CRACK_SEC}s. Breaking the Mortar Battery jams the intake open, breaking the clamp keeps it from leaving. Both regrow.`,
-    stats: `Hard: barrages leave hot pools · Nightmare: reach the calm ring around it within ${ERUPTION_SEC}s`,
+    tiers: { HARD: "Hard: barrages leave hot pools", NIGHTMARE: `Nightmare: reach the calm ring around it within ${ERUPTION_SEC}s` },
+  },
+  {
+    id: "siphonModifiers",
+    boss: "SIEGE_SIPHON",
+    isAfterKill: true,
+    title: "Siege Siphon: Something New Every Hunt",
+    summary: "After its first death the Siphon changes one thing every hunt as well, the same on all tiers. The gate tells you which one is next.",
+    lookFor: "A gun glowing white, spikes driven into the ground, or loose shells piled on its back.",
+    howToUse: listModifiers(SIEGE_SIPHON_SPEC),
   },
   {
     id: "angler",
+    boss: "ABYSSAL_ANGLER",
     title: "Abyssal Angler: Give It Something Else to Bite",
     summary: `Its only soft spot is its mouth, and it only opens it to eat. After a missed Maw Lunge it hangs open for ${GAPE_SEC}s before it snaps, and wide open after the last bite. Its harpoon drags you to it.`,
-    lookFor: `Glowing gills and pale blue light between its jaws mean soft. Bared teeth alone do not. Green marks around a lamp post mean it will bite that instead of you. Stay in front of a shut mouth for ${HUNGER_SEC}s and it swallows you, which heals it by ${pct(ANGLER_GULP.feedsBossFrac!)}, or ${GULP_HEAL_HARD} above Normal.`,
+    lookFor: `Glowing gills and pale blue light between its jaws mean soft. Bared teeth alone do not. Green marks around a lamp post mean it will bite that instead of you. Stay in front of a shut mouth for ${HUNGER_SEC}s and it swallows you, which heals it by ${pct(ANGLER_GULP.feedsBossFrac!)}.`,
     howToUse: `Stand behind a lamp post when it lunges or throws its harpoon: its teeth stick for ${STUCK_SEC}s, open from every side. Break its lamp and it flies off the way you hit it. The Angler lunges after it and chokes for ${CHOKE_SEC}s, and with a post on the way its teeth stick there first. With a perfect parry of the last bite Bastion turns its open jaws aside: step round to them. When the lamp swells, swim in under its chin.`,
-    stats: `Below ${pct(ABYSSAL_ANGLER_SPEC.phase2HpFrac)}: lights out, and it ambushes from the dark · Below ${pct(ABYSSAL_ANGLER_SPEC.finale!.atHpFrac)}: its last hunt, and the final swallow leaves it wide open · Hard: lunges leave a live wire · Nightmare: Abyssal Maw pulls you in for ${MAW_SEC}s. Swim out, parry, or break its Lure`,
+    stats: `Below ${pct(ABYSSAL_ANGLER_SPEC.phase2HpFrac)}: lights out, and it ambushes from the dark · Below ${pct(ABYSSAL_ANGLER_SPEC.finale!.atHpFrac)}: its last hunt, and the final swallow leaves it wide open`,
+    tiers: {
+      HARD: `Hard: lunges leave a live wire, and swallowing you heals it by ${GULP_HEAL_HARD}`,
+      NIGHTMARE: `Nightmare: Abyssal Maw pulls you in for ${MAW_SEC}s. Swim out, parry, or break its Lure`,
+    },
   },
   {
     id: "cantor",
+    boss: "HOLLOW_CANTOR",
     title: "Hollow Cantor: Be Quiet",
     summary: `The fourth boss of each tier. It is blind and attacks the pale figure: the last place it heard you, not where you are. Every hit, dash, parry and ability moves the figure to you, and so does swimming right next to it. Swimming farther off, guarding and charging a weapon are silent. So hit it, then swim away and let it strike the figure. A dash is heard where it starts.`,
     lookFor: `Its two fans. Folded, they cover its ears and hits do almost nothing. The ring around the figure runs out in ${sec(HEARING.fadeTicks, 1)}s of silence. Then they spread and its ears glow blue: strike from behind. They close ${sec(HEARING.closeTicks, 1)}s after your first hit.`,
     howToUse: `Strike a bell to send it there. When it hits the bell, the bell cracks and it is deaf for ${sec(HEARING.deafTicks)}s, with its ears open. Bastion deafens it by parrying the last attack of a series, then walks behind it. Do not stay on one spot, or it uses attacks you cannot parry. The big bell of phase 2 swings before it tolls: while it does, open ears stay open.`,
-    stats: `Hard: Toll leaves water that rings for ${RINGING_SEC}s and gives you away · Nightmare: get behind a bell within ${REQUIEM_SEC}s when it sings`,
+    tiers: {
+      HARD: `Hard: Toll leaves water that rings for ${RINGING_SEC}s and gives you away`,
+      NIGHTMARE: `Nightmare: get behind a bell within ${REQUIEM_SEC}s when it sings`,
+    },
   },
   {
     id: "wyrm",
+    boss: "GYRE_WYRM",
     title: "Gyre Wyrm: Tie It in a Knot",
     summary: `The fifth and last boss of each tier. Its long body follows its head and is solid: swimming stops at it, a dash or a step carries you over. Hits on it do almost nothing. Make it lunge into its own body, and it lies in a knot for ${sec(ROPE.knot.ticks)}s, soft all over.`,
     lookFor: `A spread hood means a Lunge. It first slides around you to find a clear line, then stands still. A white cross on its body means that the Lunge will get caught there. Blue scales mean soft.`,
     howToUse: `Wait beside its body. When it stands still, dash over the body, so that it lies between you and the head. Bastion can also throw the head: it goes where your cursor is after a perfect parry of the Lunge, so aim at its body. When it circles you and the loop turns red, get out over any side within ${sec(CRUSH.activeTicks, 1)}s. It is then left in a loose knot. A partner outside can beat the loop open. After a knot under half health it tears in two: the blind back half drifts around the middle, and a Lunge into it ties a knot as well.`,
-    stats: `Breaking the Rattle ends Tail Cracks, but shortens its body by ${GYRE_WYRM_SPEC.breakables.find((b) => b.shortensRopePx)!.shortensRopePx}px · Hard: spines drive you away from its body, and the whirlpool turns around at half health · Nightmare: in Ouroboros, break the joint of its two halves within ${COIL_SEC}s or get out of the circle, or it heals`,
+    stats: `Breaking the Rattle ends Tail Cracks, but shortens its body by ${GYRE_WYRM_SPEC.breakables.find((b) => b.shortensRopePx)!.shortensRopePx}px`,
+    tiers: {
+      HARD: "Hard: spines drive you away from its body, and the whirlpool turns around at half health",
+      NIGHTMARE: `Nightmare: in Ouroboros, break the joint of its two halves within ${COIL_SEC}s or get out of the circle, or it heals`,
+    },
   },
   {
     id: "arena",
@@ -183,26 +227,32 @@ const GUIDE_ENTRIES: GuideEntry[] = [
   },
 ];
 
-/** Page after page, one level deep. The pause panel opens it, and Esc closes it. */
-export const CombatGuide: React.FC = () => {
-  const [page, setPage] = useState(0);
-  const entry = GUIDE_ENTRIES[page];
-  const turn = (by: number): void => setPage((p) => (p + by + GUIDE_ENTRIES.length) % GUIDE_ENTRIES.length);
+/** Page after page, one level deep. The pause panel opens it, and Esc closes it. Bosses nobody has met yet stay a surprise. */
+export const CombatGuide: React.FC<{ known: KnownBosses; facing: BossId | null }> = ({ known, facing }) => {
+  const pages = useMemo(() => GUIDE_ENTRIES.filter(({ boss, isAfterKill }) => !boss || (isAfterKill ? known.isBeaten(boss) : known.hasMet(boss, "NORMAL"))), [known]);
+  // In a fight it opens on the boss at hand
+  const [page, setPage] = useState(() => Math.max(0, pages.findIndex((p) => p.boss === facing)));
+  const entry = pages[page];
+  const turn = (by: number): void => setPage((p) => (p + by + pages.length) % pages.length);
+  const tierLines = (["HARD", "NIGHTMARE"] as const).filter((tier) => entry.boss && known.hasMet(entry.boss, tier)).map((tier) => entry.tiers?.[tier]);
+  const facts = [entry.stats, ...tierLines].filter(Boolean).join(" · ");
+  const ways = (entry.ways ?? []).filter(([boss]) => known.isOpen(boss)).map(([, text]) => text);
 
   return (
     <div className="flex flex-col gap-4">
-      <TutorialShotCanvas scene={entry.id} className="w-full aspect-video rounded-xl object-cover block bg-[#050c14]" />
+      <TutorialShotCanvas scene={entry.id} className="w-full aspect-video max-h-[36vh] rounded-xl object-cover block bg-[#050c14]" />
       <h2 className="font-display font-bold text-2xl">{entry.title}</h2>
-      <p>{entry.summary}</p>
+      <p>{[entry.summary, ...ways].join(" ")}</p>
       <p>{entry.lookFor}</p>
       <p>{entry.howToUse}</p>
-      <p className="text-[#a9c8d4]">{entry.stats}</p>
-      <div className="flex items-center justify-between gap-3">
+      {facts && <p className="text-[#a9c8d4]">{facts}</p>}
+      {/* Always in reach, however long the page is */}
+      <div className="sticky -bottom-6 -mx-6 -mb-6 px-6 py-4 bg-[#071926] flex items-center justify-between gap-3">
         <button className="px-4 py-2.5 rounded-lg cursor-pointer bg-[#0d2433] hover:bg-[#143448]" onClick={() => turn(-1)}>
           Back
         </button>
         <span className="tabular-nums">
-          {page + 1} of {GUIDE_ENTRIES.length}
+          {page + 1} of {pages.length}
         </span>
         <button
           autoFocus

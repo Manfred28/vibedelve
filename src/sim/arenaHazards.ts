@@ -31,6 +31,7 @@ const HAZARD_LABELS: Record<SeabedHazardKind, string> = {
   URCHIN: "URCHIN TRENCH!",
   THERMAL: "THERMAL POOL!",
   LIVE_WIRE: "LIVE WIRE!",
+  DUD: "UNEXPLODED SHELL!",
 };
 
 export function isOnSeabedHazard(h: SeabedHazard, x: number, y: number, margin: number): boolean {
@@ -165,6 +166,11 @@ export function stepArenaHazards(sim: ArenaSimulation): void {
     if (hazard) {
       const exit = getHazardExit(hazard, c.x, c.y);
       hurtByHazard(sim, c, c.x - exit.x * 30, c.y - exit.y * 30, exit.x, exit.y, HAZARD_LABELS[hazard.kind]);
+      if (hazard.kind === "DUD") {
+        bs!.seabedHazards = bs!.seabedHazards.filter((h) => h !== hazard);
+        armed.splice(armed.indexOf(hazard), 1);
+        sim.emitCue("BLISTER_EXPLODE", hazard.x1, hazard.y1, 1.1, 120, "#fb923c");
+      }
     }
   }
 }

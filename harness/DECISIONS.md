@@ -74,6 +74,8 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 | 2026-12-23 | The next hunt | Light and specks come out of it | A line of text or an arrow | With five dens side by side, a new player did not see which one was open |
 | 2026-12-23 | The way to the Wyrm | The boss itself is the wall: asleep, solid, on a round you cross by dash, or behind its tail | A maze or a wave like the others | Its question is "where is the rest of it?", and nobody told you before that you can dash over it |
 | 2026-12-23 | The way to the Wyrm | Nothing you do there hurts it. What it costs you is missing in the fight, as on every way | Damage or a wound | Wounds belong to the meetings, which no level has yet |
+| 2026-12-24 | Guide | Meeting a boss opens its page for both hunters, and in a fight the guide opens on it. A test fight shows its boss only while it lasts | Opening pages with the gate | The fight should ask its question first, but whoever is stuck finds the answer at once |
+| 2026-12-24 | Siphon's modifiers | All three turn on its recoil: thrown farther, not at all, or onto its own duds | A shield to carry and elites, like the crab's | Repeats of two bosses should not repeat each other |
 | 2026-12-24 | Every way | The first three hunts on a tier show each wave once | Pure chance | The Wyrm's third wave came only on the tenth hunt. The Siphon's third now comes on the third hunt instead of the sixth |
 
 ## Said no to
@@ -100,7 +102,7 @@ Exceptions of a single boss are under "Deviations" in its file. Here are those t
 |---|---|---|---|
 | Harder tiers hit at least as hard (expected, not written down) | Crab, Siphon, Angler and Wyrm still hit a little harder on Normal than on Hard (×1.15 to ×1.35, was ×1.4 to ×1.75) | Short fights in which mistakes still count | Normal still feels too punishing |
 | Parrying from one spot must not win | Every boss on Normal: a perfect-parry bot may win up to 90% there | Slower wind-ups and softer hits for a first meeting | People, not bots, win Normal by standing still |
-| Parrying from one spot wins at most 20% above Normal | Siphon: 10 of 40 on Hard, 12 of 40 on Nightmare | Shorter fights without harder hits. The bot parries far better than most people | People win it by standing still |
+| Parrying from one spot wins at most 20% above Normal | Siphon: 10 of 40 on Hard, 12 of 40 on Nightmare, and up to 12 of 40 with a modifier | Shorter fights without harder hits. The bot parries far better than most people | People win it by standing still |
 | Save migrations | Saves older than version 11 start over, agreed by the designer | Separate hunters without converting ten old formats | Never again: from version 11 on, saves are migrated |
 | Materials need a kill | Elites and glimmers pay at once | A reason to stop on the way | — |
 

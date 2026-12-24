@@ -690,7 +690,7 @@ export function drawLampPost(ctx: CanvasRenderingContext2D, toy: ArenaToyEntity,
 export function drawRecoilPath(ctx: CanvasRenderingContext2D, boss: { x: number; y: number; coreRadius: number }, path: BossRecoilPath, timeSec: number): void {
   const [dx, dy] = [path.x - boss.x, path.y - boss.y];
   const length = Math.hypot(dx, dy);
-  const isRam = path.pylonId !== undefined;
+  const isRam = path.pylonId !== undefined || path.dudId !== undefined;
   const r = boss.coreRadius;
   ctx.save();
   ctx.translate(boss.x, boss.y);

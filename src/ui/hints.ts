@@ -1,11 +1,18 @@
 /** Keys are shown beside the thing they work on until they have been used once, ever. */
 import { BINDING_LABELS, type InputDevice } from "./slotLabels.ts";
-import type { SlotBinding } from "../sim/types.ts";
+import type { BossDifficulty, BossId, SlotBinding } from "../sim/types.ts";
 
 export type HintId = SlotBinding | "DASH" | "BODY" | "PULL_BACK" | "INSIDE" | "INSPECT";
 
 /** Lessons that are over for good. They are kept with the keys. */
 export type LessonId = "WALL" | "CARCASS" | "GROWTH";
+
+/** Bosses the player has stood before, kept in the same place. */
+export type MetId = `MET:${BossId}:${BossDifficulty}`;
+
+export function getMetId(bossId: BossId, difficulty: BossDifficulty): MetId {
+  return `MET:${bossId}:${difficulty}`;
+}
 
 const STORAGE_KEY = "abyssal_hunter_keys_learned";
 
@@ -19,11 +26,11 @@ function load(): Set<string> {
 
 const learned = load();
 
-export function isLearned(id: HintId | LessonId): boolean {
+export function isLearned(id: HintId | LessonId | MetId): boolean {
   return learned.has(id);
 }
 
-export function learn(id: HintId | LessonId): void {
+export function learn(id: HintId | LessonId | MetId): void {
   if (learned.has(id)) return;
   learned.add(id);
   try {

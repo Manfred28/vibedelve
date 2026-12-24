@@ -8,7 +8,7 @@ import { getWallCircles, getWaterDepth, pullIntoWater } from "./levels/geometry.
 import type { ApproachKey, EliteAffix, PlannedSpawn } from "./levels/types.ts";
 import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
 import { getBossSpec, getCurrentBossSpec } from "./bosses/tiers.ts";
-import { createModifierState, drawBossModifier, getModifierSpec, noteCarriedPartBroken } from "./bossModifiers.ts";
+import { createModifierState, drawBossModifier, getModifierSpec, noteFormPartBroken } from "./bossModifiers.ts";
 import { stepArenaHazards } from "./arenaHazards.ts";
 import { getRecoilPath } from "./bossRecoil.ts";
 import { noteRearDamage, prickAttacker } from "./bossSpines.ts";
@@ -270,6 +270,7 @@ export class ArenaSimulation {
   /** @internal */ bossBarrageZones: BarrageZone[] = [];
   /** @internal Ticks since the current move began. Times the shells of a barrage that lands one by one. */ bossMoveAge = 0;
   /** @internal */ isBossVolleySputtering = false;
+  /** @internal Which way a sweeping volley turns, 0 for one that follows its target. */ bossSweepSide: -1 | 0 | 1 = 0;
   /** @internal */ bossMoveCursor = 0;
   /** @internal */ bossLastMoveId: string | null = null;
   /** @internal */ bossConsecutiveMoveCount = 0;
@@ -992,7 +993,7 @@ export class ArenaSimulation {
       if (this.bossState.stage === "TELL" && move?.interruptPartId === breakable.id) {
         this.applyBossStagger(boss, this.bossState.maxStagger, breakable.worldX, breakable.worldY);
       }
-      noteCarriedPartBroken(this, boss, breakable.id, attacker);
+      noteFormPartBroken(this, boss, breakable.id, attacker);
     }
   }
 

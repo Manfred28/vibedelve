@@ -25,6 +25,7 @@ import {
 } from "./ui/ArenaView.tsx";
 import { BodyView } from "./ui/body/bodyView.ts";
 import { CombatGuide } from "./ui/CombatGuide.tsx";
+import { getKnownBosses } from "./ui/knownBosses.ts";
 import { DenView, type DenPosition } from "./ui/DenView.tsx";
 import type { TestFight, TestResult } from "./ui/TestPanel.tsx";
 import { Panel, PausePanel, steerPanel, type GameSettings } from "./ui/PausePanel.tsx";
@@ -60,6 +61,8 @@ interface Hunt {
   session: CoopHuntSession | null;
   /** A test fight: this hunter fights instead of the player's own, and nothing is saved. */
   testHunter?: HunterProfile;
+  /** Only in a test fight. */
+  modifierId?: string;
 }
 
 function readStored(key: string): string | null {
@@ -256,7 +259,7 @@ export function App() {
     changeProfile((p) => changeHunter(p, hunt.body, (h) => applyPrize(h, claim)));
   };
 
-  const startTestFight = ({ bossId, difficulty, hunter: testHunter }: TestFight): void => {
+  const startTestFight = ({ bossId, difficulty, hunter: testHunter, modifierId }: TestFight): void => {
     startHunt({
       bossId,
       difficulty,
@@ -265,6 +268,7 @@ export function App() {
       approach: { key: { index: 0, start: "STILL" }, claimedPrizes: [] },
       session: null,
       testHunter,
+      modifierId,
     });
   };
 
@@ -272,8 +276,8 @@ export function App() {
   const handleRunComplete = (hunt: Hunt, payload: RunCompletePayload): readonly MaterialGain[] => {
     isHuntOverRef.current = true;
     if (hunt.testHunter) {
-      const { bossId, difficulty, body } = hunt;
-      setLastTest({ bossId, difficulty, body, victory: payload.victory, durationSec: payload.durationSec });
+      const { bossId, difficulty, body, modifierId } = hunt;
+      setLastTest({ bossId, difficulty, body, modifierId, victory: payload.victory, durationSec: payload.durationSec });
       return [];
     }
     const cur = profileRef.current.hunters[hunt.body];
@@ -375,6 +379,7 @@ export function App() {
           blueprint={testHunter?.blueprint ?? blueprint}
           modifiers={testModifiers ?? modifiers}
           isTest={testHunter !== undefined}
+          modifierId={place.modifierId}
           bossId={place.bossId}
           difficulty={place.difficulty}
           runSeed={place.seed}
@@ -389,7 +394,10 @@ export function App() {
       {panel && (
         <Panel key={panel} panelRef={panelRef} isWide={panel !== "PAUSE"} onClose={() => setPanel(null)}>
           {panel === "GUIDE" ? (
-            <CombatGuide />
+            <CombatGuide
+              known={getKnownBosses(profile, place.kind === "HUNT" && place.testHunter ? place : undefined)}
+              facing={place.kind === "HUNT" ? place.bossId : null}
+            />
           ) : panel === "TEST" ? (
             <Suspense fallback={null}>
               <TestPanel startBody={profile.activeBody} last={lastTest} onFight={startTestFight} />

@@ -16,6 +16,7 @@ export const TUTORIAL_SHOT_IDS = [
   "approach",
   "guard",
   "modifiers",
+  "siphonModifiers",
   "stagger",
   "siphon",
   "angler",
@@ -165,6 +166,29 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
       return snap.telegraphs.some((tg) => tg.stage === "TELL" && tg.progress > 0.3);
     });
     draw(ctx, sim, particles, { x: (boss.x + shell.x) / 2, y: (boss.y + shell.y) / 2, zoom: 1.15 });
+  },
+
+  // The dug-in Siphon sweeps round, with the hunter ahead of its gun
+  siphonModifiers(ctx) {
+    const sim = new ArenaSimulation({
+      seed: 7112,
+      playerBlueprint: createStarterBlueprint("LANCER"),
+      bossId: "SIEGE_SIPHON",
+      skipApproach: true,
+      modifierId: "dug_in",
+    });
+    const particles = new ParticlePool();
+    const p = sim.getPlayer();
+    const boss = sim.getBoss()!;
+    play(sim, particles, 2400, () => aimAt(boss.x, boss.y), (snap) => {
+      p.hp = p.maxHp;
+      return snap.telegraphs.some((tg) => tg.moveId === "siphon_sweep" && tg.stage === "ACTIVE" && tg.progress > 0.25);
+    });
+    const at = boss.angle + Math.PI * 0.85;
+    p.x = boss.x + Math.cos(at) * 185;
+    p.y = boss.y + Math.sin(at) * 185;
+    play(sim, particles, 4, () => aimAt(boss.x, boss.y));
+    draw(ctx, sim, particles, { x: boss.x + 40, y: boss.y, zoom: 1.05 });
   },
 
   // A Linked pack closing in at the wall

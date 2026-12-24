@@ -120,7 +120,36 @@ None may be mandatory. On Normal only the starting organs, Bumper Sac and Crushe
 
 - **The recoil path shows before the floor marker.** `markerTicks` would hide it until the aim is locked, when it is too late to steer. It gives away no more than the gun, which already points the other way.
 
-## 11. Targets
+## 11. Modifiers
+
+The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). The first kill has none. After that every hunt has one, the same on all tiers. All three turn on the one thing only this boss has: its own recoil.
+
+| | Overcharge | Dug In | Duds |
+|---|---|---|---|
+| In short | Its shots throw it twice as far (440px) | It cannot be thrown at all: it clamps down and sweeps its gun once round | Its shells do not burst. Its recoil can throw it onto them |
+| Starts | Every time it gets up from a topple, or after 15s; again after 25s | After 13s, then 25s after the last one, but only while its clamp is whole | After 10s, then 20s after the last one |
+| Lasts | 15s, or until it rams a pylon | One sweep, about 10s, or until the clamp breaks | 16s. The duds lie there for 15s each |
+| Health, Normal / Hard / Nightmare | ×0.95 / 0.95 / 0.88 | ×1.4 / 1.3 / 1.26 | ×0.95 / 1 / 0.95 |
+| Looks | White light in the gun, arcs along it | Eight iron spikes in the ground, legs spread wide | Loose shells piled on its back |
+| Lancer | Steer it into a pylon, or dash after it | Outrun the gun, then strike the open intake all the way round | Go round it, so that it stands between you and a dud |
+| Bastion | Send the shells back, or steer it | Parry the gun as it passes, step in behind it, or break the clamp | As Lancer |
+
+- **Overcharge.** The attacks are Shot, Barrage, Shot. Ramming a pylon bursts the gun: stunned for 3.3s instead of 2s, more stagger, and the form is over.
+- **Dug In.** Full Sweep turns at 48°/s, always to the side its target was on when it fired first. An arrow on the floor shows which. The intake is open the whole time, which is why the boss has more health. Breaking the clamp tears it loose: stunned for 2.5s. A clamp that was broken before keeps it from digging in, so that break pays twice.
+- **Duds.** The attacks are Barrage, Shot. Shells still hit where they land, but stay lying there. A dud goes off under a hunter who touches it, and under the Siphon when its recoil throws it there: stunned for 2.3s. It walks over them unharmed, because its legs step over. The recoil path turns green and marks the dud. On harder tiers duds take the place of the hot pools.
+- **A returned shell** cracks the hull for 2.3s on every tier in Overcharge and Duds, because there are more shots to return.
+
+Fight length in seconds, realistic bots, Normal / Hard / Nightmare, tuning seeds. Without a modifier: Lancer 74 / 82 / 80, Bastion 88 / 100 / 150.
+
+| | Lancer | Bastion | A parked Bastion wins, of 40 |
+|---|---|---|---|
+| Overcharge | 97 / 79 / 76 | 78 / 106 / 145 | 13 / 8 / 10 |
+| Dug In | 77 / 85 / 72 | 80 / 103 / 149 | 5 / 1 / 5 |
+| Duds | 73 / 85 / 76 | 81 / 109 / 141 | 14 / 11 / 10 |
+
+- **No person has played them yet.** Bots steer toward pylons and duds only when they fight from the front.
+
+## 12. Targets
 
 The tier targets in `BOSS_DESIGN.md` apply unchanged. Measured with realistic bots, ten fights each, solo at Expected gear. Boss-phase seconds and wins, tuning then holdout:
 
@@ -134,7 +163,7 @@ Hard and Nightmare after the retune to 90 and 110s, 20 tuning fights and 10 hold
 
 These are bots. They say nothing about whether it is fun, or whether people discover the pylons.
 
-## 12. Weak points
+## 13. Weak points
 
 Found by the two reviewers of the second version ([`RATINGS.md`](RATINGS.md)), weakest line first. None is fixed unless it says so.
 
@@ -152,7 +181,7 @@ Found by the two reviewers of the second version ([`RATINGS.md`](RATINGS.md)), w
 
 **Order:** the opening of phase 2 first, then the battery.
 
-## 13. Risks and tuning history
+## 14. Risks and tuning history
 
 - **People may not notice that the intake was shut.** If so, make the closed doors spark when hit.
 - A volley must stay outrunnable. `checkVolley` in `src/verify/bossPatternChecks.ts` fails if circling no longer beats the aim. `checkShutter`, `checkRecoil` and `checkShells` hold the other rules.

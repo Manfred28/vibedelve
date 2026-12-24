@@ -602,3 +602,12 @@ The designer asked for about 90s on Hard and 110s on Nightmare (was 120 to 150s 
 - **Tried and dropped on the Nightmare Siphon:** a cracked hull at 1.2 to 1.4 times damage and larger ripostes. Bastion came down to 101 to 126s, but a parked one won 7 to 10 of 12. An intake at 1.2 with 1.3 times damage let a Lancer in entry gear win 1 of 10 instead of 7; now 5.
 - **Cantor, ripostes to the front** `0.6` → `1.1` on Hard and `1.2` on Nightmare. Bastion took 1.6 times as long as Lancer, now 1.4.
 - **Modifier cells** run 20 tuning seeds instead of 10. Submerged won 5 of 10 on Nightmare there and 81% of 112 fresh fights.
+
+## The Siphon's modifiers
+
+Realistic bots in expected gear, 20 tuning seeds, 40 for the parked Bastion. The final numbers are in the boss file.
+
+- **Dug In, health** `1` → `1.4 / 1.3 / 1.26`, and one sweep `540` → `465` ticks. With the intake open that long, Lancer won in 51 to 61s.
+- **Overcharge** was three Siege Shots in a row. A Bastion that parries from one spot won 27 of 40 on Hard. Now Shot, Barrage, Shot, and a returned shell cracks the hull for `140` ticks on every tier instead of `240` from Hard on: 8 of 40.
+- **Duds** was Barrage, Shot, Shot: 14 of 40 on Hard and Nightmare. With Pop, Shot beside it 21 of 40 on Nightmare. Now Barrage, Shot and the shorter crack: 11 and 10.
+- **Gate for a parked Bastion** with a modifier: `20%` → `30%` for the Siphon on Hard and Nightmare. Without one it wins 10 and 12 of 40, which the designer accepted.

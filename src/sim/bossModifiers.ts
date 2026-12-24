@@ -3,6 +3,7 @@ import { ELITE_CONFIG, SIM_CONFIG } from "../config.ts";
 import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
 import { BOSS_SPECS } from "./bosses/registry.ts";
 import { startBossMove } from "./bossController.ts";
+import { stunBoss } from "./bossBait.ts";
 import { slideBoss } from "./bossMovement.ts";
 import type { ArenaSimulation } from "./engine.ts";
 import { SeededPRNG } from "./prng.ts";
@@ -152,6 +153,8 @@ function endForm(sim: ArenaSimulation, boss: CreatureEntity, state: BossModifier
 function isDue(sim: ArenaSimulation, boss: CreatureEntity, state: BossModifierState, spec: BossModifierSpec, justToppled: boolean): boolean {
   const { afterTicks, againAfterTicks, onToppleBelowHpFrac, atHpFrac } = spec.starts;
   if (state.timesStarted > 0 && againAfterTicks === undefined) return false;
+  const needed = spec.form.endsWithPart?.id;
+  if (needed && sim.bossState!.breakables.some((b) => b.id === needed && b.broken)) return false;
   const hpFrac = boss.hp / boss.maxHp;
   if (justToppled && onToppleBelowHpFrac !== undefined && hpFrac <= onToppleBelowHpFrac) return true;
   if (atHpFrac !== undefined && hpFrac <= atHpFrac) return true;
@@ -182,9 +185,8 @@ export function stepBossModifier(sim: ArenaSimulation, boss: CreatureEntity): bo
     return true;
   }
   if (spec.carries) state.throwAt = bs.activeMoveId === spec.form.endMoveId ? { x: sim.bossLockedTargetX, y: sim.bossLockedTargetY } : undefined;
-  // Baited into something hard: it comes up stunned
-  if (sim.getActiveBossSpec().submergedDamageMult !== undefined && bs.burrowCrashRecovery) {
-    endForm(sim, boss, state, spec, "DUG OUT!");
+  if (spec.form.crashLabel !== undefined && bs.burrowCrashRecovery) {
+    endForm(sim, boss, state, spec, spec.form.crashLabel);
     return false;
   }
   if (spec.castsShell && !state.isForGood && !getCastShell(sim)) {
@@ -211,11 +213,18 @@ export function noteBossMoveLanded(sim: ArenaSimulation, boss: CreatureEntity, m
   if (state?.isActive && !state.isForGood && spec?.form.endMoveId === moveId) endForm(sim, boss, state, spec);
 }
 
-/** Breaking what the boss carries takes its guard down with it. */
-export function noteCarriedPartBroken(sim: ArenaSimulation, boss: CreatureEntity, partId: string, by?: CreatureEntity): void {
+/** Some forms hang on a part: what the boss carries takes its guard down with it, other parts leave it stunned. */
+export function noteFormPartBroken(sim: ArenaSimulation, boss: CreatureEntity, partId: string, by?: CreatureEntity): void {
   const state = sim.bossState?.modifier;
   const spec = getModifierSpec(sim.bossId, state?.id);
-  if (!state?.isActive || spec?.carries?.id !== partId) return;
+  if (!state?.isActive || !spec) return;
+  const { endsWithPart } = spec.form;
+  if (endsWithPart?.id === partId) {
+    endForm(sim, boss, state, spec, "");
+    if (sim.bossState!.stage !== "STAGGERED") stunBoss(sim, boss, endsWithPart.stunTicks, endsWithPart.stagger, endsWithPart.label);
+    return;
+  }
+  if (spec.carries?.id !== partId) return;
   endForm(sim, boss, state, spec, "");
   if (sim.bossState!.stage !== "STAGGERED") sim.openBossGuard(boss, by);
 }
