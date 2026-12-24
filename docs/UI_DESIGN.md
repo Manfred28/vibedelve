@@ -333,6 +333,7 @@ Some things are used rarely, need exact input, or are needed when something is w
 - Typing a room code or a name, and connection problems
 - The pause choices
 - The full combat guide
+- Test fights: any boss on any tier in expected gear (`src/ui/TestPanel.tsx`). A tool for testing the game, not a part of it: it opens from the pause panel in the den, saves nothing and pays nothing
 
 Adding to this list is a design decision. "It was quicker to build" is not a reason. A plain panel is still limited: one level deep, no tabs, closes with the key that opened it.
 
@@ -445,7 +446,7 @@ All of the above is built. The five hub tabs, the title screen, the result scree
 | Body view, all three depths | `src/ui/body/` |
 | Keyboard, mouse, gamepad and holds | `src/ui/useGameInput.ts`, `src/ui/gamepad.ts` |
 | Keys shown until used once | `src/ui/hints.ts` |
-| Pause panel and combat guide | `src/ui/PausePanel.tsx`, `src/ui/CombatGuide.tsx` |
+| Pause panel, combat guide, test fights | `src/ui/PausePanel.tsx`, `src/ui/CombatGuide.tsx`, `src/ui/TestPanel.tsx` |
 | A friend in the den and in the hunt | `src/ui/useCoopRoom.ts` |
 
 `src/verify/denChecks.ts` measures the way from the den to every hunt against its time limit, and checks the wall.

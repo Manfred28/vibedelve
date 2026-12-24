@@ -32,6 +32,8 @@ import { useWaterView, type WaterViewProps } from "./useWaterView.ts";
 
 /** From going down for good to the dark. */
 const DEFEAT_SEC = 1;
+/** A won test fight goes home by itself after this. */
+const TEST_WON_SEC = 2;
 const PLACE_NAME_SEC = 2.6;
 /** A friend whose host has gone home stops being drawn after this. */
 const FRIEND_GONE_MS = 1500;
@@ -82,6 +84,8 @@ interface ArenaViewProps extends WaterViewProps {
   /** An elite or a glimmer paid out. */
   onPrize: (prize: PrizeClaim) => void;
   onGoHome: (end: HuntEnd) => void;
+  /** A fight from the test panel: straight into the den, and no carcass. */
+  isTest: boolean;
   /** What is earned but still sits in the carcass. */
   pendingRef: React.RefObject<(() => MaterialStock) | null>;
 }
@@ -172,7 +176,7 @@ export const ArenaView: React.FC<ArenaViewProps> = (props) => {
   );
 
   useEffect(() => {
-    const { bossId, difficulty, runSeed, approach, blueprint, modifiers, coopSession, bodyView, pendingRef } = propsRef.current;
+    const { bossId, difficulty, runSeed, approach, blueprint, modifiers, coopSession, isTest, bodyView, pendingRef } = propsRef.current;
     const { cameraRef, inputRef } = view;
     let sim: ArenaSimulation | null = null;
     let feed: GuestFeed | null = null;
@@ -192,6 +196,7 @@ export const ArenaView: React.FC<ArenaViewProps> = (props) => {
         difficulty,
         autoCycleBossMoves: true,
         approachKey: approach.key,
+        skipApproach: isTest,
         claimedPrizes: approach.claimedPrizes,
       });
       localId = sim.getPlayer().id;
@@ -210,7 +215,7 @@ export const ArenaView: React.FC<ArenaViewProps> = (props) => {
     let sentPhase: SimSnapshot["runPhase"] | null = null;
     let isCameraPlaced = false;
     let hasEnded = false;
-    let defeatedFor = 0;
+    let endedFor = 0;
     let wasStriking = false;
     let wornBlueprint = blueprint;
     let boss: CreatureEntity | null = null;
@@ -257,7 +262,7 @@ export const ArenaView: React.FC<ArenaViewProps> = (props) => {
         durationSec: snap.tick / SIM_CONFIG.tickRate,
         breaksByPart: Object.fromEntries((snap.boss?.breakables ?? []).map((b) => [b.id, b.timesBroken])),
       });
-      if (!victory) return;
+      if (!victory || isTest) return;
       const carcass = new Carcass(bossId, placeCarcass(boss ?? { x: 0, y: 0, angle: 0 }, snap.arenaRadius), gains);
       carcassRef.current = carcass;
       pendingRef.current = () => carcass.getPending();
@@ -330,8 +335,8 @@ export const ArenaView: React.FC<ArenaViewProps> = (props) => {
       if (!isPaused) {
         readout.update(snap, localId, dt, () => soundEngine.play("HEARTBEAT"));
         if (carcass) stepCarcass(carcass, me, dt);
-        else if (hasEnded && (defeatedFor += dt) > DEFEAT_SEC) {
-          view.leave(() => propsRef.current.onGoHome({ victory: false, reachedBoss: snap.boss !== null }));
+        else if (hasEnded && (endedFor += dt) > (snap.runPhase === "VICTORY" ? TEST_WON_SEC : DEFEAT_SEC)) {
+          view.leave(() => propsRef.current.onGoHome({ victory: snap.runPhase === "VICTORY", reachedBoss: snap.boss !== null }));
         }
       }
 

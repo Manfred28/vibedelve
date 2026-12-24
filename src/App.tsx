@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { soundEngine } from "./audio/soundEngine.ts";
 import { DEN_CONFIG, createDenPlan, getGateEntry, getGateId, type DenGate } from "./sim/den.ts";
 import { rollHuntRewards, rollPrize } from "./sim/economy.ts";
@@ -15,7 +15,7 @@ import {
   loadPlayerProfile,
   savePlayerProfile,
 } from "./sim/progression.ts";
-import type { BossDifficulty, ControlScheme, CoreBodyPlanId, MaterialGain, MaterialStock, PlayerProfile, PrizeClaim } from "./sim/types.ts";
+import type { BossDifficulty, ControlScheme, CoreBodyPlanId, HunterProfile, MaterialGain, MaterialStock, PlayerProfile, PrizeClaim } from "./sim/types.ts";
 import {
   ArenaView,
   type ApproachSetup,
@@ -26,10 +26,14 @@ import {
 import { BodyView } from "./ui/body/bodyView.ts";
 import { CombatGuide } from "./ui/CombatGuide.tsx";
 import { DenView, type DenPosition } from "./ui/DenView.tsx";
+import type { TestFight, TestResult } from "./ui/TestPanel.tsx";
 import { Panel, PausePanel, steerPanel, type GameSettings } from "./ui/PausePanel.tsx";
 import { useCoopRoom } from "./ui/useCoopRoom.ts";
 import type { UiCommand } from "./ui/useGameInput.ts";
 import type { WaterViewProps } from "./ui/useWaterView.ts";
+
+/** Brings the gear profiles of the balance bots along, so it only loads when it is opened. */
+const TestPanel = lazy(async () => ({ default: (await import("./ui/TestPanel.tsx")).TestPanel }));
 
 const CONTROL_SCHEME_KEY = "abyssal_hunter_control_scheme";
 const HOLD_TOGGLE_KEY = "abyssal_hunter_hold_toggle";
@@ -54,6 +58,8 @@ interface Hunt {
   seed: number;
   approach: ApproachSetup;
   session: CoopHuntSession | null;
+  /** A test fight: this hunter fights instead of the player's own, and nothing is saved. */
+  testHunter?: HunterProfile;
 }
 
 function readStored(key: string): string | null {
@@ -100,7 +106,8 @@ export function App() {
   placeRef.current = place;
   /** The gate whose next dash leads this hunter straight back to its boss. */
   const [returnGate, setReturnGate] = useState<{ id: string; body: CoreBodyPlanId } | null>(null);
-  const [panel, setPanel] = useState<"PAUSE" | "GUIDE" | null>(null);
+  const [panel, setPanel] = useState<"PAUSE" | "GUIDE" | "TEST" | null>(null);
+  const [lastTest, setLastTest] = useState<TestResult | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [settings, setSettings] = useState<GameSettings>(() => ({
     controlScheme: loadControlScheme(),
@@ -140,6 +147,8 @@ export function App() {
   const hunter = getActiveHunter(profile);
   const { blueprint } = hunter;
   const modifiers = useMemo(() => computePlayerModifiers(hunter), [hunter]);
+  const testHunter = place.kind === "HUNT" ? place.testHunter : undefined;
+  const testModifiers = useMemo(() => testHunter && computePlayerModifiers(testHunter), [testHunter]);
   const returnGateId = returnGate?.body === hunter.body ? returnGate.id : null;
   const build = useMemo(() => ({ blueprint, modifiers }), [blueprint, modifiers]);
 
@@ -247,9 +256,26 @@ export function App() {
     changeProfile((p) => changeHunter(p, hunt.body, (h) => applyPrize(h, claim)));
   };
 
+  const startTestFight = ({ bossId, difficulty, hunter: testHunter }: TestFight): void => {
+    startHunt({
+      bossId,
+      difficulty,
+      body: testHunter.body,
+      seed: Math.floor(Date.now() % 1000000) + 1337,
+      approach: { key: { index: 0, start: "STILL" }, claimedPrizes: [] },
+      session: null,
+      testHunter,
+    });
+  };
+
   const openedByKillRef = useRef<string | null>(null);
   const handleRunComplete = (hunt: Hunt, payload: RunCompletePayload): readonly MaterialGain[] => {
     isHuntOverRef.current = true;
+    if (hunt.testHunter) {
+      const { bossId, difficulty, body } = hunt;
+      setLastTest({ bossId, difficulty, body, victory: payload.victory, durationSec: payload.durationSec });
+      return [];
+    }
     const cur = profileRef.current.hunters[hunt.body];
     const result = rollHuntRewards({
       seed: (hunt.seed ^ hashStringSeed(coop.localPeerIdRef.current) ^ (cur.huntsCompleted * 2654435761)) >>> 0,
@@ -266,6 +292,11 @@ export function App() {
   };
 
   const handleGoHome = (hunt: Hunt, end: HuntEnd): void => {
+    if (hunt.testHunter) {
+      swimHome(DEN_CONFIG.home);
+      setPanel("TEST");
+      return;
+    }
     if (end.victory) {
       setReturnGate(null);
       // Another hunter's gates did not change
@@ -280,7 +311,8 @@ export function App() {
   const handleLeaveHunt = (): void => {
     if (place.kind !== "HUNT") return;
     if (place.session?.role === "HOST" && !isHuntOverRef.current) place.session.net.sendControl({ type: "returnToLobby" });
-    swimToGate(place.bossId, place.difficulty);
+    if (place.testHunter) swimHome(DEN_CONFIG.home);
+    else swimToGate(place.bossId, place.difficulty);
   };
 
   const handleChangeVolume = (next: number): void => {
@@ -340,8 +372,9 @@ export function App() {
           key={place.key}
           {...water}
           approach={place.approach}
-          blueprint={blueprint}
-          modifiers={modifiers}
+          blueprint={testHunter?.blueprint ?? blueprint}
+          modifiers={testModifiers ?? modifiers}
+          isTest={testHunter !== undefined}
           bossId={place.bossId}
           difficulty={place.difficulty}
           runSeed={place.seed}
@@ -354,9 +387,13 @@ export function App() {
       )}
 
       {panel && (
-        <Panel key={panel} panelRef={panelRef} isWide={panel === "GUIDE"} onClose={() => setPanel(null)}>
+        <Panel key={panel} panelRef={panelRef} isWide={panel !== "PAUSE"} onClose={() => setPanel(null)}>
           {panel === "GUIDE" ? (
             <CombatGuide />
+          ) : panel === "TEST" ? (
+            <Suspense fallback={null}>
+              <TestPanel startBody={profile.activeBody} last={lastTest} onFight={startTestFight} />
+            </Suspense>
           ) : (
             <PausePanel
               isInHunt={place.kind === "HUNT"}
@@ -376,6 +413,7 @@ export function App() {
               }}
               onLeaveRoom={() => coop.leaveRoom()}
               onOpenGuide={() => setPanel("GUIDE")}
+              onOpenTest={() => setPanel("TEST")}
               onLeaveHunt={handleLeaveHunt}
               onClose={() => setPanel(null)}
             />

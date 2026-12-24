@@ -23,6 +23,7 @@ interface PausePanelProps {
   onJoinRoom: (code: string) => void;
   onLeaveRoom: () => void;
   onOpenGuide: () => void;
+  onOpenTest: () => void;
   onLeaveHunt: () => void;
   onClose: () => void;
 }
@@ -121,6 +122,11 @@ export const PausePanel: React.FC<PausePanelProps> = (props) => {
             onClick={() => props.onChangeSettings({ isWaySkipped: !settings.isWaySkipped })}
           >
             {`Testing: skip the way to the boss, ${settings.isWaySkipped ? "on" : "off"}`}
+          </button>
+        )}
+        {!isInHunt && !room && (
+          <button className={BUTTON} onClick={props.onOpenTest}>
+            Testing: fight any boss in expected gear
           </button>
         )}
       </div>
