@@ -18,8 +18,9 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | `escort-reward` | Escorts drop a little Essence, no organs or materials. If someone farms them by restarting, let them, as long as it is not the best way | Extend | With `escort-depth`. A reward alone does not make them interesting | 0 |
 | `boss-meetings` | You meet the boss on the way and can wound it. Designed in `LEVEL_DESIGN.md`, never built. It was meant to be the reason the way matters | Extend | `escort-depth` is discussed: they answer the same question | 0 |
 | `end-goal` | Nothing to want after Nightmare | Wild | Nightmare is played | 0 |
-| `loss-teaches` | A loss teaches nothing: it pays a little Essence and puts you back at the gate. The game does not record what beat you. Idea: the sleeping boss behind the gate performs that attack, and you can answer it there without risk | Fix | Someone new plays | 0 |
+| `loss-teaches` | A loss teaches nothing: it pays a little Essence and puts you back at the gate. The game does not record what beat you. Idea: the sleeping boss behind the gate performs that attack, and you can answer it there without risk | Fix | Someone new plays | 1 |
 | `two-endings` | From Hard on, a known phrase ends in one of two ways, by where the hunter stands. Never by chance | Wild | Known phrases feel like routine | 0 |
+| `healed-wrong` | The part you broke most in your last kill has healed wrong in the next hunt: swollen, tougher, and its attack is different. The other part is weaker for it. Works for every boss, so repeats differ by what you did. The save only counts kills today, so it needs a migration | Wild | The crab's modifiers were played, liked or not | 0 |
 
 ## Smaller things
 
@@ -62,3 +63,4 @@ Only the designer wakes these.
 |---|---|---|---|
 | 2026-12-23 | Empty cells (cadence map) | First fill, no proposals made | — |
 | 2026-12-23 | Walk the loop | `class-stats`, `organ-upgrades`, `loss-teaches` as an attack replayed at the gate | `class-stats` and `organ-upgrades` |
+| 2026-12-24 | Compare with the vision | The Siphon's recoil path (first in the order of its file), `feeding` with shorter harder tiers, `healed-wrong` | Open |
