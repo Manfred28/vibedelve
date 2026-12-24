@@ -130,7 +130,7 @@ The tier targets in `BOSS_DESIGN.md` apply unchanged. Measured with realistic bo
 | Hard | 20 and 10 wins, 82s and 74s | 20 and 10 wins, 100s and 112s |
 | Nightmare | 20 and 10 wins, 80s and 74s | 20 and 10 wins, 150s and 139s |
 
-Hard and Nightmare after the retune to 90 and 110s, 20 tuning fights and 10 holdout ones. Two things are over their limits there: Bastion takes 1.9 times as long as Lancer on Nightmare (2.1 before), and a Bastion that parries from one spot wins 10 of 40 on Hard and 12 of 40 on Nightmare (1 and 8 before).
+Hard and Nightmare after the retune to 90 and 110s, 20 tuning fights and 10 holdout ones. Two things are over their usual limits there: Bastion takes 1.9 times as long as Lancer on Nightmare (2.1 before), and a Bastion that parries from one spot wins 10 of 40 on Hard and 12 of 40 on Nightmare (1 and 8 before). The designer accepted the second.
 
 These are bots. They say nothing about whether it is fun, or whether people discover the pylons.
 

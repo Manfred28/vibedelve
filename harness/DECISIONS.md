@@ -35,6 +35,7 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-24 | First visit | "instructions to break bosses dead body", and after upgrading say that `Tab` opens the view again |
 | 2026-12-24 | Fight length above Normal | "Hard target lenght is closer to 90 seconds, and nightmare is 110 ish" |
 | 2026-12-24 | Crab's spines on Hard | They look "like somrthing that should also dmg the player if they hit it. I think thats not a bad idea, but then maybe the state should be temporary (triggered when a dmg threshhold is donr through weak point)" |
+| 2026-12-24 | Standing still against the Siphon | A perfect-parry bot that wins about 1 in 4 on Hard and Nightmare is fine, "likely much lower for casual profile" |
 | 2026-12-24 | Testing | "a test mode where each boss/each difficulty can be fought with what we consider the expected lvl of gear" |
 
 ## Decided while you were away
@@ -99,6 +100,7 @@ Exceptions of a single boss are under "Deviations" in its file. Here are those t
 |---|---|---|---|
 | Harder tiers hit at least as hard (expected, not written down) | Crab, Siphon, Angler and Wyrm still hit a little harder on Normal than on Hard (×1.15 to ×1.35, was ×1.4 to ×1.75) | Short fights in which mistakes still count | Normal still feels too punishing |
 | Parrying from one spot must not win | Every boss on Normal: a perfect-parry bot may win up to 90% there | Slower wind-ups and softer hits for a first meeting | People, not bots, win Normal by standing still |
+| Parrying from one spot wins at most 20% above Normal | Siphon: 10 of 40 on Hard, 12 of 40 on Nightmare | Shorter fights without harder hits. The bot parries far better than most people | People win it by standing still |
 | Save migrations | Saves older than version 11 start over, agreed by the designer | Separate hunters without converting ten old formats | Never again: from version 11 on, saves are migrated |
 | Materials need a kill | Elites and glimmers pay at once | A reason to stop on the way | — |
 

@@ -43,7 +43,6 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | `hard-entry-gear` | Bastion struggles on Hard in entry gear, more than Lancer | Fix | With `bastion-feel` | 0 |
 | `weak-builds` | In V2's first tuning, Thorn Buckler lost on Nightmare against crab and Siphon, and Grapple with Ink Cloak against the Angler. Bosses and weapons changed since: measure again | Fix | An organ or a boss is tuned | 0 |
 | `nightmare-class-gap` | Siphon on Nightmare takes Bastion about 145s, Lancer about 78s. A softer cracked hull closes the gap, but then standing still wins | Fix | With `bastion-feel` | 0 |
-| `siphon-parked` | Standing still and parrying wins about 1 in 4 fights against the Siphon on Hard and Nightmare. The limit is 1 in 5, and it is not enforced for the Siphon. Answer with movement, not damage | Fix | The Siphon is touched | 0 |
 | `spines-for-bastion` | The crab's spines almost never come out for a Bastion, who fights the front. Fine, or should its phase 2 ask something too? | Extend | Someone played the Hard crab as Bastion | 0 |
 | `ability-looks` | Abilities you do not own are nearly the same disc | Fix | With `organ-art` | 0 |
 | `elite-looks` | An elite is a normal escort with a mark | Fix | With `escort-depth` | 0 |
