@@ -11,7 +11,7 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | Name | What and why | Kind | Wakes when | Passed over |
 |---|---|---|---|---|
 | `organ-art` | Eleven organs only grow with their steps: Recoil Spitter, Razor Fins, Crusher Maul, Grinder Maw, Piercing Lunge, Grapple, Chitin Plate, Thorn Buckler, Bumper Sac, Voltaic Node, Ink Cloak. Each needs an outline per form, as in `src/render/organForms.ts` | Extend | The designer has seen the first four in the game | 0 |
-| `feeding` | Feed a boss Essence to open its next tier, and bosses that grow with it. Agreed: `PROGRESSION_DESIGN`, sections 2 and 3 | Extend | Now: stats and steps are built | 1 |
+| `feeding` | Feed a boss Essence to open its next tier, and bosses that grow with it. Agreed: `PROGRESSION_DESIGN`, sections 2 and 3 | Extend | Now: stats and steps are built | 2 |
 | `bastion-feel` | Bastion "feels not great to play". Its weapons were redone since. Its basics (step, guard, speed) never had their own workshop | Fix | The designer has tried the new weapons | 0 |
 | `boss-modifiers` | Modifiers for the other bosses. Without them every repeat hunt is the same | Extend | The crab's modifiers were played and liked | 0 |
 | `escort-depth` | Ordinary escorts are very basic: one move each. Elites help, but not a lot | Extend | Work on any level, or `escort-reward` | 0 |
@@ -20,13 +20,16 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | `end-goal` | Nothing to want after Nightmare | Wild | Nightmare is played | 0 |
 | `loss-teaches` | A loss teaches nothing: it pays a little Essence and puts you back at the gate. The game does not record what beat you. Idea: the sleeping boss behind the gate performs that attack, and you can answer it there without risk | Fix | Someone new plays | 1 |
 | `two-endings` | From Hard on, a known phrase ends in one of two ways, by where the hunter stands. Never by chance | Wild | Known phrases feel like routine | 0 |
-| `healed-wrong` | The part you broke most in your last kill has healed wrong in the next hunt: swollen, tougher, and its attack is different. The other part is weaker for it. Works for every boss, so repeats differ by what you did. The save only counts kills today, so it needs a migration | Wild | The crab's modifiers were played, liked or not | 1 |
+| `healed-wrong` | The part you broke most in your last kill has healed wrong in the next hunt: swollen, tougher, and its attack is different. The other part is weaker for it. Works for every boss, so repeats differ by what you did. The save only counts kills today, so it needs a migration | Wild | The crab's modifiers were played, liked or not | 2 |
+| `wager` | On a boss you have beaten, choose before the fight what makes it harder: strike it awake at its gate, once per wager. Winning leaves a mark on your creature. A goal you pick yourself, also after Nightmare. Would answer `end-goal` | Wild | Proposed 2026-12-24 | 0 |
 
 ## Smaller things
 
 | Name | What and why | Kind | Wakes when | Passed over |
 |---|---|---|---|---|
 | `bastion-wyrm-organ` | No Bastion organ comes from the Wyrm, so its Normal kill gives a Bastion nothing to build | Extend | Work on any organ | 0 |
+| `guide-spoils` | The guide has 14 pages and gives away all five bosses, with Hard and Nightmare, before you met one. Show a boss's page once you met it, its harder tiers once you reach them. Its longest pages also push Next out of a 760px high window: check | Cut | Proposed 2026-12-24 | 0 |
+| `plain-grown` | Many first steps only read "hits 15% harder", and the first upgrade should hook you. Agreed as it is, so only with new evidence | Extend | With `organ-art` | 0 |
 | `silence-pays` | On the way to the Cantor, silence only keeps you safe. In the den it also opens the boss. Idea: the first hit on an enemy that lies still counts more if you were quiet before it | Extend | The Belfry was played | 0 |
 | `dash-loaded-spike` | Loading every thrust with a dash is by far the strongest way to play the Spike: a bot that does it beats the Nightmare Siphon in 42 to 50s. Older than the steps, but the chain adds to it | Fix | Short Nightmare fights bother someone | 0 |
 | `weak-crush` | The Gauntlet's crush without a parry is worth about one heavy jab at Form III. Stronger, it lets a parked Bastion win Nightmare | Fix | The Gauntlet is touched | 0 |
@@ -65,3 +68,4 @@ Only the designer wakes these.
 | 2026-12-23 | Empty cells (cadence map) | First fill, no proposals made | — |
 | 2026-12-23 | Walk the loop | `class-stats`, `organ-upgrades`, `loss-teaches` as an attack replayed at the gate | `class-stats` and `organ-upgrades` |
 | 2026-12-24 | Compare with the vision | The Siphon's recoil path (first in the order of its file), `feeding` with shorter harder tiers, `healed-wrong` | The recoil path |
+| 2026-12-24 | Fresh player | `guide-spoils` (a cut), `boss-modifiers` for the Siphon, `wager` | — |
