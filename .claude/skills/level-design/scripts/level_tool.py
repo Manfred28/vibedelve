@@ -160,6 +160,9 @@ def check(level):
         for b in circles[i + 1:]:
             gap = math.hypot(a[1] - b[1], a[2] - b[2]) - a[3] - b[3]
             if 0 < gap < MIN_GAP: fails.append(f"{a[0]}–{b[0]}: gap {gap:.0f}px, needs {MIN_GAP} or none")
+        for b in (o for o in solids if "lane" in o):
+            gap = -depth_in(b, a[1], a[2]) - a[3]
+            if 0 < gap < MIN_GAP: fails.append(f"{a[0]}–{b['id']}: gap {gap:.0f}px, needs {MIN_GAP} or none")
     for h in level.get("hazards", []):
         if h["kind"] in ("current", "sweep"): continue  # They move or push; crossing them is the point
         for name, pts in level["paths"].items():
@@ -230,6 +233,13 @@ def check(level):
         d = math.dist(r["from"], r["to"]); lo, hi = r.get("min", 0), r.get("max", 1e9)
         print(f"Reach: {r['what']}: {d:.0f}px (allowed {lo}-{hi if hi < 1e9 else 'any'})")
         if not lo <= d <= hi: fails.append(f"reach {r['what']}: {d:.0f}px")
+    # Bells call a blow: every cast needs somebody beside one, on known ground as well
+    if level.get("bells"):
+        for gid, casts in level["casts"].items():
+            for cast in casts:
+                for key in ("spawns", "known"):
+                    if not any(s["kind"] != "KNOT" and s.get("beat", 1) == 1 and math.dist(s["at"], b["circle"][:2]) <= level["bell_reach"] for s in cast[key] for b in level["bells"]):
+                        fails.append(f"{gid}/{cast['id']}: {key}: nobody within {level['bell_reach']}px of a bell")
     for gid, casts in level.get("casts", {}).items():
         need = level.get("near_in_every_cast", {}).get(gid)
         burrows = level.get("burrows", {}).get(gid, [])
@@ -398,6 +408,7 @@ if __name__ == "__main__":
     m = re.search(r"```json layout\n(.*?)```", open(a.file).read(), re.S)
     if not m: sys.exit("no ```json layout``` block")
     level = json.loads(m.group(1))
+    level["solid"] = level.get("solid", []) + level.get("bells", [])  # Bells are solid too
     if a.png: draw(level, a.png, a.zoom, a.cast)
     problems = check(level)
     print("\nLAYOUT OK" if not problems else "\nPROBLEMS:\n  " + "\n  ".join(dict.fromkeys(problems)))

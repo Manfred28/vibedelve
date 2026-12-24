@@ -324,6 +324,11 @@ export function drawMinorEnemy(ctx: CanvasRenderingContext2D, enemy: CreatureEnt
 
   ctx.save();
   ctx.rotate(enemy.angle);
+  if (enemy.escort?.isHushed) {
+    // It ducks
+    ctx.scale(0.84, 0.84);
+    ctx.globalAlpha *= 0.65;
+  }
   BODIES[kind]?.(ctx, r, spec, enemy.hitFlashTicks > 0 ? "#ffffff" : spec.color, timeSec, enemy);
   drawAffix(ctx, enemy, r, timeSec);
   ctx.restore();

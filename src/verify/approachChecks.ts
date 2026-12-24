@@ -5,6 +5,7 @@ import { SnapshotPacker, SnapshotUnpacker } from "../net/snapshotCodec.ts";
 import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
 import { rollPrize } from "../sim/economy.ts";
 import { ArenaSimulation, type SimulationInitOptions } from "../sim/engine.ts";
+import { makeNoise, ringBell } from "../sim/bossHearing.ts";
 import { noteEscortParried } from "../sim/escortRules.ts";
 import { APPROACH_BUILDS, buildApproachPlan } from "../sim/levels/approach.ts";
 import { NavGrid, getDepth, getWaterDepth } from "../sim/levels/geometry.ts";
@@ -12,7 +13,7 @@ import type { ApproachKey, ApproachPlan, EliteAffix, PlannedSpawn } from "../sim
 import { createStarterBlueprint } from "../sim/loadout.ts";
 import type { HuntBossId } from "../sim/materials.ts";
 import { applyHuntResult, applyPrize, createDefaultHunter, getApproachKey } from "../sim/progression.ts";
-import type { ArenaMapId, BossDifficulty, CreatureEntity, MinorEnemyKind } from "../sim/types.ts";
+import type { ArenaMapId, ArenaToyEntity, BossDifficulty, CreatureEntity, MinorEnemyKind } from "../sim/types.ts";
 import { runApproachTrial } from "./approachBot.ts";
 import { assert, makeInput, runCheck } from "./harness.ts";
 
@@ -20,6 +21,7 @@ const HUNTS: ReadonlyArray<[HuntBossId, ArenaMapId]> = [
   ["CARAPACE_TYRANT", "CARAPACE_TRENCH"],
   ["SIEGE_SIPHON", "SIPHON_CALDERA"],
   ["ABYSSAL_ANGLER", "ANGLER_RIFT"],
+  ["HOLLOW_CANTOR", "DROWNED_BELFRY"],
 ];
 const TIERS: readonly BossDifficulty[] = ["NORMAL", "HARD", "NIGHTMARE"];
 const CORE = { kind: "CORE", organIndex: null, organId: null } as const;
@@ -403,7 +405,138 @@ function checkRewardsAndNet(): void {
   });
 }
 
+/** Alone in the nave of the Cloister, right of its bell. */
+function enterCloister(difficulty: BossDifficulty = "NORMAL"): { sim: ArenaSimulation; p: CreatureEntity; bell: ArenaToyEntity } {
+  const sim = stage({ bossId: "HOLLOW_CANTOR", difficulty, playerBlueprint: createStarterBlueprint("LANCER") });
+  // Nor does the second beat come
+  (sim.approach as unknown as { waiting: PlannedSpawn[] }).waiting = [];
+  const bell = sim.arenaToys.find((t) => t.kind === "BELL" && sim.approach!.isOwnBell(t) && t.y === 60)!;
+  const p = sim.getPlayer();
+  p.x = bell.x + 330;
+  p.y = bell.y;
+  return { sim, p, bell };
+}
+
+function checkBelfry(): void {
+  const getBlow = (sim: ArenaSimulation) => sim.telegraphs.find((t) => t.moveId === "ear");
+
+  runCheck("Belfry: a silent swimmer is never struck, and nothing outside the Cloister is", () => {
+    const { sim, p } = enterCloister();
+    for (let t = 0; t < 400; t++) {
+      sim.step(makeInput({ moveX: Math.cos(t / 30) }));
+      assert(!getBlow(sim), `struck a silent swimmer at ${t}`);
+    }
+    makeNoise(sim, sim.approach!.plan.still);
+    runTicks(sim, 5);
+    assert(!getBlow(sim), "it struck still water");
+    makeNoise(sim, p);
+    runTicks(sim, 2);
+    assert(getBlow(sim), "it did not hear a hunter");
+  });
+
+  runCheck("Belfry: one sound, one blow, where the sound was. Who left is spared, and escorts lie still for it", () => {
+    for (const difficulty of TIERS) {
+      const { sim, p } = enterCloister(difficulty);
+      const crab = put(sim, "REEF_SCUTTLER", -90, 0);
+      sim.minorRuntimes.get(crab.id)!.stageTicksRemaining = 30;
+      const at = { x: p.x, y: p.y };
+      makeNoise(sim, at);
+      sim.step(makeInput({}));
+      p.x += 260;
+      const hp = p.hp;
+      const escortHp = crab.hp;
+      let blows = 0;
+      let warned = 0;
+      let was = false;
+      runTicks(sim, 420, () => {
+        const zone = getBlow(sim);
+        if (zone) assert(zone.x === at.x && zone.y === at.y, `${difficulty}: the blow moved`);
+        if (zone && blows === 0) warned++;
+        if (was && !zone) {
+          blows++;
+          assert(p.hp === hp, `${difficulty}: hit a hunter who had left`);
+          assert(crab.hp <= escortHp - 80 || !crab.alive, `${difficulty}: the Scuttler got away`);
+          sim.killEscort(crab);
+        }
+        was = Boolean(zone);
+      });
+      assert(blows === 1, `${difficulty}: ${blows} blows for one sound`);
+      assert(warned >= 70, `${difficulty}: only ${warned} ticks of warning`);
+    }
+  });
+
+  runCheck("Belfry: a hit wakes an escort that lies still", () => {
+    const { sim, p } = enterCloister();
+    const crab = put(sim, "REEF_SCUTTLER", -90, 0);
+    makeNoise(sim, p);
+    runTicks(sim, 2);
+    assert(crab.escort!.isHushed, "it does not lie still");
+    sim.applyDamage(crab, 1, CORE, p.x, p.y, p);
+    runTicks(sim, 1);
+    assert(!crab.escort!.isHushed, "it still lies there after a hit");
+  });
+
+  runCheck("Belfry: a bell drowns out other sounds, throws who is beside it, cracks, and a thrown escort rings it too", () => {
+    const { sim, p, bell } = enterCloister();
+    const crab = put(sim, "REEF_SCUTTLER", bell.x + 130 - p.x, 0);
+    crab.hp = crab.maxHp = 500;
+    ringBell(sim, bell);
+    makeNoise(sim, p);
+    runTicks(sim, 2);
+    const zone = getBlow(sim)!;
+    assert(zone.x === bell.x && zone.radius > 130, "the bell was not answered at once");
+    for (let t = 0; t < 200 && getBlow(sim); t++) sim.step(makeInput({}));
+    assert(sim.minorRuntimes.get(crab.id)!.flipTicks > 60, "the Scuttler still stands");
+    assert(sim.getSnapshot().approach!.hearing!.bells.some((b) => b.muteTicks > 0), "the bell is whole");
+    runTicks(sim, 200);
+    ringBell(sim, bell);
+    runTicks(sim, 3);
+    assert(getBlow(sim)?.x !== bell.x, "a cracked bell rang");
+
+    const thrown = enterCloister();
+    thrown.p.x = thrown.bell.x + 210;
+    noteEscortParried(thrown.sim, put(thrown.sim, "REEF_SCUTTLER", -80, 0), thrown.p);
+    runTicks(thrown.sim, 40);
+    assert(getBlow(thrown.sim)?.x === thrown.bell.x, "a thrown Scuttler did not ring the bell");
+  });
+
+  runCheck("Belfry: weapons ring bells, hits are loud, and a dash is heard where it starts", () => {
+    const { sim, p, bell } = enterCloister();
+    p.x = bell.x + bell.radius + p.coreRadius + 40;
+    p.angle = Math.PI;
+    for (let t = 0; t < 40; t++) sim.step(makeInput({ firePrimary: t % 12 < 6, aimWorldX: bell.x, aimWorldY: bell.y, hasAimTarget: true }));
+    assert(getBlow(sim)?.x === bell.x, "the thrust did not ring the bell");
+    const loud = enterCloister();
+    loud.sim.applyDamage(put(loud.sim, "REEF_SCUTTLER", 90, 0), 5, CORE, loud.p.x, loud.p.y, loud.p);
+    runTicks(loud.sim, 2);
+    assert(getBlow(loud.sim), "a hit was silent");
+    const dash = enterCloister();
+    const from = dash.p.x;
+    dash.sim.step(makeInput({ moveX: 1, dash: true }));
+    runTicks(dash.sim, 20);
+    const zone = getBlow(dash.sim);
+    assert(zone && Math.abs(zone.x - from) < 20 && dash.p.x - from > 100, "a dash is not heard where it starts");
+  });
+
+  runCheck("Belfry: only the den's bells hang in the den, and whoever slips in silently finds the Cantor listening", () => {
+    for (const isLoud of [false, true]) {
+      const { sim, p } = enterCloister();
+      runTicks(sim, 90);
+      if (isLoud) makeNoise(sim, p);
+      p.x = 0;
+      p.y = 300;
+      runTicks(sim, 1);
+      const { arenaToys, boss } = sim.getSnapshot();
+      assert(arenaToys.filter((t) => t.kind === "BELL").length === 3 && boss!.hearing!.bells.length === 3, "bells of the way hang in the den");
+      let hasListened = false;
+      runTicks(sim, 60, () => (hasListened ||= sim.bossState!.hearing!.isListening));
+      assert(hasListened === !isLoud, `loud: ${isLoud}, listening: ${hasListened}`);
+    }
+  });
+}
+
 export function runApproachChecks(): void {
+  checkBelfry();
   checkPlans();
   checkEscorts();
   checkElites();

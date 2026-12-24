@@ -44,7 +44,7 @@ Follow these guidelines whenever adding or modifying **bosses**, **minor enemies
 [`docs/LEVEL_DESIGN.md`](docs/LEVEL_DESIGN.md) is the contract for the approach to a boss, [`docs/ENEMIES.md`](docs/ENEMIES.md) for escorts. "What the code does today" there lists what is not built yet: mainly the meetings with the boss and wounds. Each level has `docs/levels/<level>.md`; [`carapace-trench.md`](docs/levels/carapace-trench.md) is the reference. Use the `level-design` skill to add or change one.
 
 1. **The layout block in the level file is the source of truth.** Run its checker, then `node scripts/gen-level-layouts.mjs`. Never edit `src/sim/levels/layouts.ts` by hand.
-2. **Where things live.** Plans in `src/sim/levels/approach.ts`, the running ground in `src/sim/approach.ts`, affixes and armor in `src/sim/escortRules.ts`, art in `src/render/approachStage.ts`.
+2. **Where things live.** Plans in `src/sim/levels/approach.ts`, the running ground in `src/sim/approach.ts`, affixes and armor in `src/sim/escortRules.ts`, art in `src/render/approachStage.ts`. A boss that listens on the way (`ear` in `APPROACH_BUILDS`) is `src/sim/approachEar.ts`; `makeNoise` and `ringBell` reach it too.
 3. **Prizes** (elites, glimmers) pay at once and stay paid until the boss of that hunt dies. The draw depends only on the kill count, so restarting never rerolls it.
 4. Tests about a boss fight pass `skipApproach: true`. Rules of the approach are checked in `src/verify/approachChecks.ts`; `npx tsx scripts/approach-report.mts` shows how bots do.
 

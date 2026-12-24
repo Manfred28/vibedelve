@@ -857,6 +857,8 @@ export interface EscortView {
   armoredById?: number;
   /** Plates down, flipped or mouth shut: hit it now. */
   isOpen?: boolean;
+  /** Lying still until a blow has landed or a hunter hits it. */
+  isHushed?: boolean;
   /** A lure that has not snapped yet: only its light shows. */
   isHidden?: boolean;
 }
@@ -870,6 +872,8 @@ export interface PrizeClaim {
 /** The part of an approach that changes. Its geometry comes from `getApproachPlan(key)`. */
 export interface ApproachView {
   key: ApproachKey;
+  /** What a boss that listens from afar has heard, and the bells on the way. */
+  hearing: BossHearingState | null;
   hazards: SeabedHazard[];
   /** Where enemies are about to come up. */
   burrows: Array<{ x: number; y: number; frac: number }>;

@@ -53,6 +53,7 @@ export interface LevelLayout {
   known_start: Point;
   water: ReadonlyArray<LayoutShape & { id: string; name?: string; [key: string]: unknown }>;
   solid: ReadonlyArray<LayoutShape & { id: string; in_the_way?: boolean }>;
+  bells?: ReadonlyArray<{ id: string; circle: CircleTuple }>;
   casts?: Readonly<Record<string, readonly LayoutCast[]>>;
   burrows?: Readonly<Record<string, readonly Point[]>>;
   chase?: {
@@ -130,6 +131,8 @@ export interface ApproachPlan {
   /** Where escorts fight. They never leave it. */
   ground: readonly Capsule[];
   walls: readonly Capsule[];
+  /** The walls among them that ring. */
+  bells: readonly Capsule[];
   start: { x: number; y: number };
   still: { x: number; y: number; r: number };
   spawns: readonly PlannedSpawn[];

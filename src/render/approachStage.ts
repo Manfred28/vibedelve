@@ -143,19 +143,21 @@ export function drawCurrent(ctx: CanvasRenderingContext2D, plan: ApproachPlan, v
 
 export function drawApproachWalls(ctx: CanvasRenderingContext2D, plan: ApproachPlan, mapId: ArenaMapId): void {
   const { palette, accentColor } = ARENA_MAPS[mapId];
+  // Bells are drawn as bells
+  const walls = plan.walls.filter((w) => !plan.bells.includes(w));
   ctx.save();
   ctx.strokeStyle = "rgba(1, 4, 8, 0.7)";
-  strokeCapsules(ctx, plan.walls.map((w) => ({ ...w, y1: w.y1 + 8, y2: w.y2 + 8 })), 6);
+  strokeCapsules(ctx, walls.map((w) => ({ ...w, y1: w.y1 + 8, y2: w.y2 + 8 })), 6);
   ctx.strokeStyle = palette.rockStroke;
-  strokeCapsules(ctx, plan.walls, 0);
+  strokeCapsules(ctx, walls, 0);
   ctx.strokeStyle = palette.rockFill;
-  strokeCapsules(ctx, plan.walls, -4);
+  strokeCapsules(ctx, walls, -4);
   ctx.strokeStyle = palette.rockStroke;
   ctx.globalAlpha = 0.4;
-  strokeCapsules(ctx, plan.walls.map((w) => ({ ...w, y1: w.y1 - w.r * 0.25, y2: w.y2 - w.r * 0.25 })), -4 - 0.45 * 40);
+  strokeCapsules(ctx, walls.map((w) => ({ ...w, y1: w.y1 - w.r * 0.25, y2: w.y2 - w.r * 0.25 })), -4 - 0.45 * 40);
   ctx.globalAlpha = 1;
   // Growths along the ridge
-  for (const w of plan.walls) {
+  for (const w of walls) {
     const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
     const count = Math.max(3, Math.round((len + w.r * 2) / 46));
     for (let i = 0; i < count; i++) {

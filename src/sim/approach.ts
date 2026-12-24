@@ -1,5 +1,6 @@
 /** The way to a boss: casts and beats, the current of the Rift, glimmers, still water, and the door of the den. */
 import { APPROACH_CONFIG, ELITE_CONFIG, ESCORT_CONFIG, SIM_CONFIG } from "../config.ts";
+import { ApproachEar, type EarBlow } from "./approachEar.ts";
 import { getHazardExit, isOnSeabedHazard } from "./arenaHazards.ts";
 import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
 import { getBossSpec } from "./bosses/tiers.ts";
@@ -8,9 +9,9 @@ import { APPROACH_BUILDS, buildApproachPlan, type MortarSpec } from "./levels/ap
 import { NavGrid, getDepth, getWallCircles, getWaterDepth, isWallBetween } from "./levels/geometry.ts";
 import type { ApproachKey, ApproachPlan, Capsule, PlannedSpawn } from "./levels/types.ts";
 import { getTellTicks } from "./moveTiming.ts";
-import { applyImpulseAtWorldPoint, getBaseMaxHp, isCarried } from "./physics.ts";
+import { applyImpulseAtWorldPoint, createArenaToyEntity, getBaseMaxHp, isCarried } from "./physics.ts";
 import type { ArenaSimulation } from "./engine.ts";
-import type { ApproachView, BossMoveSpec, CreatureEntity, PrizeClaim, SeabedHazard } from "./types.ts";
+import type { ApproachView, ArenaToyEntity, BossMoveSpec, CreatureEntity, PrizeClaim, SeabedHazard } from "./types.ts";
 
 interface Shell {
   x: number;
@@ -24,6 +25,9 @@ export class ApproachRuntime {
   readonly nav: NavGrid;
   /** Shells of the barrage that is falling now. */
   barrage: Shell[] = [];
+  /** A boss that listens from out of sight. */
+  readonly ear?: ApproachEar;
+  private readonly bellIds = new Set<number>();
   private readonly mortar?: { spec: MortarSpec; move: BossMoveSpec };
   private readonly claimed: ReadonlySet<string>;
   private ticksSinceContact = -1;
@@ -47,6 +51,8 @@ export class ApproachRuntime {
     const move = spec && getBossSpec(sim.bossId, sim.difficulty).moves.find((m) => m.id === spec.moveId);
     if (spec && move) this.mortar = { spec, move };
     this.mortarTicks = spec?.firstTicks ?? 0;
+    const ear = APPROACH_BUILDS[sim.mapId]?.ear;
+    if (ear) this.ear = new ApproachEar(sim, ear, plan);
   }
 
   static create(sim: ArenaSimulation, key: ApproachKey, claimed: readonly string[]): ApproachRuntime | null {
@@ -64,7 +70,26 @@ export class ApproachRuntime {
   }
 
   getWallToys(): Array<{ x: number; y: number; radius: number }> {
-    return this.plan.walls.flatMap(getWallCircles);
+    return this.plan.walls.filter((w) => !this.plan.bells.includes(w)).flatMap(getWallCircles);
+  }
+
+  /** Bells are solid like walls, but they are toys, because they ring and crack. */
+  hangBells(sim: ArenaSimulation): void {
+    for (const b of this.plan.bells) {
+      const toy = createArenaToyEntity({ id: sim.nextEntityId++, kind: "BELL", x: b.x1, y: b.y1, radius: b.r });
+      sim.arenaToys.push(toy);
+      this.bellIds.add(toy.id);
+      this.ear?.addBell(toy);
+    }
+  }
+
+  isOwnBell(toy: ArenaToyEntity): boolean {
+    return this.bellIds.has(toy.id);
+  }
+
+  /** Whether the place itself still has a zone on the floor once an attack that winds up now, for `tellTicks`, lands. */
+  hasZoneInAir(tellTicks: number): boolean {
+    return this.barrage.length > 0 || (this.ear?.blow?.ticks ?? 0) > tellTicks;
   }
 
   /** Brings in one enemy, or the whole pack when it is Linked. */
@@ -142,6 +167,7 @@ export class ApproachRuntime {
     const hunters = sim.creatures.filter((c) => c.isPlayer && c.alive && !c.downed);
     this.stepBeats(sim, hunters);
     this.stepMortar(sim, hunters);
+    this.stepEar(sim, hunters);
     this.stepBursts(sim, hunters);
     this.stepTrails(sim, hunters);
     this.stepCurrent(sim, hunters);
@@ -237,6 +263,23 @@ export class ApproachRuntime {
       knockback: move.knockbackSpeed,
       escortDamage: spec.escortDamage,
     });
+  }
+
+  /** The blow of a boss that listens. What hears and chooses is in approachEar.ts. */
+  private stepEar(sim: ArenaSimulation, hunters: readonly CreatureEntity[]): void {
+    const { ear } = this;
+    if (!ear) return;
+    ear.step(sim);
+    if (!ear.blow) return;
+    const blow: EarBlow = ear.blow;
+    const left = this.stepShells(sim, hunters, [blow], {
+      idPrefix: "ear",
+      radius: blow.radius,
+      damageFrac: ear.spec.damageFrac,
+      knockback: ear.knockback,
+      escortDamage: ear.spec.escortDamage,
+    });
+    if (left.length === 0) ear.land(sim, blow, hunters);
   }
 
   private stepBursts(sim: ArenaSimulation, hunters: readonly CreatureEntity[]): void {
@@ -399,6 +442,7 @@ export class ApproachRuntime {
     const total = this.getHealTicks();
     return {
       key: this.plan.key,
+      hearing: this.ear?.getView() ?? null,
       hazards: this.hazards.map((h) => ({ ...h })),
       burrows: this.rising.map((r) => ({ x: r.x, y: r.y, frac: 1 - r.ticks / ESCORT_CONFIG.burrowWarnTicks })),
       takenGlimmers: [...this.takenGlimmers],

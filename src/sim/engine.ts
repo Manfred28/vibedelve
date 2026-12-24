@@ -454,6 +454,7 @@ export class ArenaSimulation {
         for (const wall of this.approach.getWallToys()) {
           this.arenaToys.push(createArenaToyEntity({ id: this.nextEntityId++, kind: "WALL", ...wall }));
         }
+        this.approach.hangBells(this);
         this.approach.begin(this);
         this.waveBannerLabel = this.approach.plan.name.toUpperCase();
         this.waveBannerTicks = 130;
@@ -544,10 +545,11 @@ export class ArenaSimulation {
 
   /** @internal The hunters are in the den: nothing followed them, and the fight starts fresh. */
   closeDen(): void {
+    const isUnheard = this.approach?.ear?.hasLostThem;
+    this.arenaToys = this.arenaToys.filter((t) => t.kind !== "WALL" && !this.approach?.isOwnBell(t));
     this.approach = null;
     this.creatures = this.creatures.filter((c) => c.isPlayer);
     this.minorRuntimes.clear();
-    this.arenaToys = this.arenaToys.filter((t) => t.kind !== "WALL");
     this.projectiles = [];
     this.tethers = [];
     this.telegraphs = [];
@@ -560,6 +562,9 @@ export class ArenaSimulation {
     this.emitCue("WAVE_CLEAR", this.creatures[0].x, this.creatures[0].y, 1.25, 160, "#34d399");
     this.runPhase = "BOSS";
     this.spawnBoss(this.getActiveBossSpec());
+    // Whoever slips in without a sound finds it listening
+    const hearing = this.getActiveBossSpec().hearing;
+    if (isUnheard && hearing && this.bossState?.hearing) this.bossState.hearing.ticksSinceNoise = hearing.fadeTicks;
   }
 
   private getStartingSelfRevives(): number {
@@ -725,7 +730,7 @@ export class ArenaSimulation {
       interruptImmuneTicks: 0,
       armorWornTicks: 0,
       decoy: null,
-      hearing: spec.hearing ? createHearingState(this) : null,
+      hearing: spec.hearing ? createHearingState(this.getPlayer(), this.arenaToys.filter((t) => t.kind === "BELL")) : null,
       rope: null,
       bait: null,
       darkFrac: 0,
@@ -1243,8 +1248,8 @@ export class ArenaSimulation {
       }
     }
 
-    if (target.isBoss && attacker?.isPlayer) makeNoise(this, attacker);
-    else if (target.isPlayer && attacker?.isBoss) makeNoise(this, target);
+    if (attacker?.isPlayer && !target.isPlayer) makeNoise(this, attacker);
+    else if (target.isPlayer && attacker && !attacker.isPlayer) makeNoise(this, target);
     if (target.isBoss && effectiveStagger > 0) {
       this.applyBossStagger(target, effectiveStagger, sourceX, sourceY);
     }

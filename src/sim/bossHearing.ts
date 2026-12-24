@@ -22,7 +22,7 @@ import type { ArenaSimulation } from "./engine.ts";
 export const EARS_UNFOLD_TICKS = 15;
 /** A rung bell drowns out everything else for this long, so that the next attack goes there. It swings for longer. */
 const BELL_HOLD_TICKS = 120;
-const BELL_SWING_TICKS = 150;
+export const BELL_SWING_TICKS = 150;
 /** A weapon rings a bell within this gap and angle in front of it. */
 const BELL_REACH_PX = 90;
 const BELL_ARC_RAD = 0.8;
@@ -36,19 +36,18 @@ const CLOSED_PAUSE_TICKS = 24;
 /** The Great Bell starts to swing this long before it tolls. */
 export const TOLL_WARNING_TICKS = 90;
 
-const BELL_COLOR = "#e7d3a1";
-const HEARD_COLOR = "#e7eef0";
+export const BELL_COLOR = "#e7d3a1";
+export const HEARD_COLOR = "#e7eef0";
 /** The mark says "HEARD" when a sound moves it this far after this long without one. More often would be noise itself. */
 const HEARD_JUMP_PX = 100;
 const HEARD_QUIET_TICKS = 25;
 /** A blow lands on an echo when every hunter is at least this far from where it hit. */
 const ECHO_GAP_PX = 110;
 
-export function createHearingState(sim: ArenaSimulation): BossHearingState {
-  const hunter = sim.getPlayer();
+export function createHearingState(at: { x: number; y: number }, bells: readonly ArenaToyEntity[]): BossHearingState {
   return {
-    x: hunter.x,
-    y: hunter.y,
+    x: at.x,
+    y: at.y,
     ticksSinceNoise: 0,
     holdTicks: 0,
     stuckToId: null,
@@ -59,7 +58,7 @@ export function createHearingState(sim: ArenaSimulation): BossHearingState {
     closingTicks: 0,
     deafTicks: 0,
     deafCooldownTicks: 0,
-    bells: sim.arenaToys.filter((t) => t.kind === "BELL").map((t) => ({ toyId: t.id, muteTicks: 0, ringTicks: 0 })),
+    bells: bells.map((t) => ({ toyId: t.id, muteTicks: 0, ringTicks: 0 })),
     greatBell: null,
     ringing: [],
     openers: [],
@@ -88,6 +87,7 @@ export function areEarsOpen(bs: BossRuntimeState): boolean {
 
 /** A sound. A deaf boss misses it, and so does one that has a bell in its ears. */
 export function makeNoise(sim: ArenaSimulation, at: { x: number; y: number }): void {
+  sim.approach?.ear?.hear(at);
   const h = sim.bossState?.hearing;
   if (!h || h.deafTicks > 0 || h.holdTicks > 0 || h.stuckTicks > 0 || sim.bossState!.decoy) return;
   const isNews = h.ticksSinceNoise >= HEARD_QUIET_TICKS && Math.hypot(at.x - h.x, at.y - h.y) >= HEARD_JUMP_PX;
@@ -169,6 +169,7 @@ export function getWholeBells(sim: ArenaSimulation): ArenaToyEntity[] {
 
 /** A hunter's strike, shot or dash makes a bell the loudest thing there is. */
 export function ringBell(sim: ArenaSimulation, toy: ArenaToyEntity): void {
+  sim.approach?.ear?.ringBell(sim, toy);
   const h = sim.bossState?.hearing;
   const bell = h?.bells.find((b) => b.toyId === toy.id);
   if (!h || !bell || bell.muteTicks > 0 || bell.ringTicks > 0) return;
@@ -184,12 +185,22 @@ export function ringBell(sim: ArenaSimulation, toy: ArenaToyEntity): void {
 
 /** A weapon swung or fired at a bell in reach. */
 export function ringBellInReach(sim: ArenaSimulation, hunter: CreatureEntity): void {
-  if (!sim.bossState?.hearing) return;
+  if (!sim.bossState?.hearing && !sim.approach?.ear) return;
   for (const toy of sim.arenaToys) {
     if (toy.kind !== "BELL") continue;
     const gap = Math.hypot(toy.x - hunter.x, toy.y - hunter.y) - toy.radius - hunter.coreRadius;
     const off = wrapAngleRad(Math.atan2(toy.y - hunter.y, toy.x - hunter.x) - hunter.angle);
     if (gap <= BELL_REACH_PX && Math.abs(off) <= BELL_ARC_RAD) ringBell(sim, toy);
+  }
+}
+
+/** Whoever dashes into a bell rings it. */
+export function ringDashedBells(sim: ArenaSimulation): void {
+  for (const p of sim.getPlayers()) {
+    if (p.dashActiveTicks <= 0) continue;
+    for (const toy of sim.arenaToys) {
+      if (toy.kind === "BELL" && Math.hypot(toy.x - p.x, toy.y - p.y) <= toy.radius + p.boundingRadius + 10) ringBell(sim, toy);
+    }
   }
 }
 
@@ -313,12 +324,7 @@ export function stepHearing(sim: ArenaSimulation, boss: CreatureEntity): void {
   const spec = getSpec(sim);
   stepBells(sim, h, spec, boss);
   stepRinging(sim, h);
-  for (const p of sim.getPlayers()) {
-    if (p.dashActiveTicks <= 0) continue;
-    for (const toy of sim.arenaToys) {
-      if (toy.kind === "BELL" && Math.hypot(toy.x - p.x, toy.y - p.y) <= toy.radius + p.boundingRadius + 10) ringBell(sim, toy);
-    }
-  }
+  ringDashedBells(sim);
   if (h.deafCooldownTicks > 0) h.deafCooldownTicks--;
   // The blow that deafened it still lands first
   if (h.deafTicks > 0 && bs.stage !== "ACTIVE" && !isTolling(h) && --h.deafTicks === 0) {

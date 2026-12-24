@@ -1,4 +1,4 @@
-import { getCurrentBossSpec } from "../sim/bosses/tiers.ts";
+import { getBossSpec, getCurrentBossSpec } from "../sim/bosses/tiers.ts";
 import { drawGyreWyrmBody, drawGyreWyrmBoss } from "./bosses/gyreWyrm.ts";
 import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { getWhirlpool } from "../sim/bossRope.ts";
@@ -9,6 +9,7 @@ import { getMaulSlamArea } from "../sim/organs.ts";
 import { findOrganNode } from "../sim/organSteps.ts";
 import type {
   ArenaToyEntity,
+  BossHearingState,
   BossRuntimeState,
   CreatureEntity,
   ElectricArcVisual,
@@ -315,6 +316,7 @@ export function renderArenaSnapshot(
       ctx.clip();
       if (mapSpec.scenery === "MOLTING_DEN") drawDenFloor(ctx, snapshot.arenaRadius, timeSec);
       else if (mapSpec.scenery === "RIFT") drawRiftFloor(ctx, snapshot.arenaRadius);
+      else if (mapSpec.scenery === "BELFRY") drawBelfryFloor(ctx, snapshot.arenaRadius, timeSec);
       else if (mapSpec.whirlpool) drawGyreFloor(ctx, snapshot.arenaRadius, getWhirlpool(mapSpec.whirlpool, snapshot.boss)!, timeSec);
       else drawCalderaFloor(ctx, snapshot.arenaRadius, timeSec);
       ctx.restore();
@@ -323,6 +325,7 @@ export function renderArenaSnapshot(
     drawApproachWalls(ctx, plan, snapshot.mapId);
     drawSeabedHazards(ctx, [...getCableHazards(plan), ...approach.hazards], timeSec);
     drawApproachProps(ctx, plan, approach, snapshot.mapId, timeSec);
+    if (approach.hearing) drawOverheard(ctx, snapshot, approach.hearing, timeSec);
     drawEscortStrands(ctx, snapshot.creatures, timeSec);
   } else {
     drawAbyssalStage(ctx, snapshot, timeSec, isTestDrive);
@@ -1003,7 +1006,7 @@ function drawArenaToys(
   mapSpec: ArenaMapSpec | undefined
 ): void {
   const toys = snapshot.arenaToys;
-  const hearing = snapshot.boss?.hearing ?? null;
+  const hearing = snapshot.boss?.hearing ?? snapshot.approach?.hearing ?? null;
   for (let i = 0; i < toys.length; i++) {
     const toy = toys[i];
     if (toy.kind === "WALL") continue;
@@ -2911,6 +2914,13 @@ function drawOffscreenPointers(
     if (approach && !c.isPlayer && (c.immovable || Math.hypot(c.x - camera.x, c.y - camera.y) > 900)) continue;
     drawChevron(c.x, c.y, c.isBoss ? "#f97316" : c.color, false, Boolean(c.isBoss));
   }
+}
+
+/** The figure of the fight, already on the way there: where the boss last heard someone. A rung bell shows it itself. */
+function drawOverheard(ctx: CanvasRenderingContext2D, snapshot: SimSnapshot, hearing: BossHearingState, timeSec: number): void {
+  const { fadeTicks } = getBossSpec(ARENA_MAPS[snapshot.mapId].bossId, snapshot.difficulty).hearing!;
+  const isBell = snapshot.arenaToys.some((t) => t.kind === "BELL" && t.x === hearing.x && t.y === hearing.y);
+  if (hearing.ticksSinceNoise < fadeTicks && !isBell) drawHeardFigure(ctx, hearing, fadeTicks, timeSec);
 }
 
 function hexToRgb(hex: string): string {

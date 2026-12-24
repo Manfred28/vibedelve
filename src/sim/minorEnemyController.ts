@@ -2,6 +2,7 @@
 import { APPROACH_CONFIG, ELITE_CONFIG, ESCORT_CONFIG, SIM_CONFIG } from "../config.ts";
 import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
 import { pointOverlapsLine } from "./bossHits.ts";
+import { ringBell } from "./bossHearing.ts";
 import { findArmor, isPlanted, noteEscortParried } from "./escortRules.ts";
 import { evaluateGuard, getGuardParams } from "./guard.ts";
 import { getWaterDepth, isWallBetween } from "./levels/geometry.ts";
@@ -45,6 +46,8 @@ export interface MinorEnemyRuntime {
   openTicks: number;
   /** On its back: does nothing. */
   flipTicks: number;
+  /** Lying still while a blow swells under it. A hit wakes it. */
+  hushTicks: number;
   /** Relentless: this attack is already the second one. */
   isRepeat: boolean;
   /** A lure that was hit snaps at once. */
@@ -77,6 +80,7 @@ export function createMinorRuntime(creatureId: number, kind: MinorEnemyKind, idl
     damageMult: 1,
     openTicks: 0,
     flipTicks: 0,
+    hushTicks: 0,
     isRepeat: false,
     isTriggered: false,
     moveCursor: 0,
@@ -93,7 +97,7 @@ function hasAttackToken(sim: ArenaSimulation, move: BossMoveSpec): boolean {
   const cfg = ESCORT_CONFIG;
   const extra = sim.getPlayerCount() > 1 ? cfg.coopExtraTokens : 0;
   let busy = 0;
-  let zones = sim.approach?.barrage.length ? 1 : 0;
+  let zones = sim.approach?.hasZoneInAir(getTellTicks(move, sim.difficulty)) ? 1 : 0;
   for (const rt of sim.minorRuntimes.values()) {
     const spec = MINOR_ENEMY_SPECS[rt.kind];
     if (!rt.activeMove || spec.lure || (rt.stage !== "TELL" && rt.stage !== "ACTIVE")) continue;
@@ -478,6 +482,15 @@ function stepAttack(sim: ArenaSimulation, rt: MinorEnemyRuntime, enemy: Creature
       : ESCORT_CONFIG.restTicks;
 }
 
+/** An escort thrown into a bell rings it. */
+function strikeBell(sim: ArenaSimulation, thrown: CreatureEntity): void {
+  if (!sim.approach?.ear || Math.hypot(thrown.vx, thrown.vy) < 90) return;
+  const bell = sim.arenaToys.find(
+    (t) => t.kind === "BELL" && Math.hypot(t.x - thrown.x, t.y - thrown.y) <= t.radius + thrown.coreRadius + 14
+  );
+  if (bell) ringBell(sim, bell);
+}
+
 /** An escort thrown into a Knot breaks it. */
 function crushKnot(sim: ArenaSimulation, thrown: CreatureEntity): void {
   if (Math.hypot(thrown.vx, thrown.vy) < 90) return;
@@ -499,18 +512,21 @@ export function stepMinorEnemiesAI(sim: ArenaSimulation): void {
     rt.swimX = 0;
     rt.swimY = 0;
     if (rt.openTicks > 0) rt.openTicks--;
+    if (rt.hushTicks > 0) rt.hushTicks--;
     if (enemy.dashActiveTicks > 0) enemy.dashActiveTicks--;
     const target = findTarget(sim, enemy, hunters);
     if (rt.flipTicks > 0) {
       rt.flipTicks--;
       crushKnot(sim, enemy);
+      strikeBell(sim, enemy);
     } else if (rt.activeMove) {
       stepAttack(sim, rt, enemy, rt.activeMove, target, hunters);
-    } else if (hunters.length > 0) {
+    } else if (hunters.length > 0 && rt.hushTicks <= 0) {
       stepIdle(sim, rt, enemy, target);
     }
     if (!enemy.alive || !enemy.escort) continue;
     const spec = MINOR_ENEMY_SPECS[rt.kind];
+    enemy.escort.isHushed = rt.hushTicks > 0 && rt.flipTicks <= 0 && !rt.activeMove;
     enemy.escort.isOpen = rt.openTicks > 0 || rt.flipTicks > 0;
     enemy.escort.isHidden = Boolean(spec.lure) && rt.stage === "IDLE" && !enemy.escort.isOpen;
     enemy.escort.armoredById = findArmor(sim, enemy)?.id;

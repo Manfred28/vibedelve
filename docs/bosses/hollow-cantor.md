@@ -143,7 +143,7 @@ None is mandatory.
 - **It never targets a hunter.** The threat table does not apply. A challenge counts as noise like anything else.
 - **Getting behind it does not end a string** unless it hears you there. Every other boss stops.
 - **It is part of the line** since phase 18: the Wyrm waits for it, and it counts for opening the next Essence levels. It has no skill row.
-- **No approach yet.** The gate leads straight to the den. The Nave is not designed.
+- **It is heard before it is met.** On the way ([`drowned-belfry.md`](../levels/drowned-belfry.md)) it strikes through the floor at every sound. Whoever then enters the den silently finds it listening.
 - **No modifiers yet.** Repeat hunts are the same.
 
 ## 12. Targets

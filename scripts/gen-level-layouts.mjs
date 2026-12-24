@@ -1,8 +1,8 @@
 /** Copies the layout block of every level file in docs/levels into src/sim/levels/layouts.ts. */
 import { readFileSync, writeFileSync } from "node:fs";
 
-const LEVELS = ["carapace-trench", "siphon-caldera", "voltaic-rift"];
-const FIELDS = ["start", "known_start", "water", "solid", "casts", "burrows", "chase"];
+const LEVELS = ["carapace-trench", "siphon-caldera", "voltaic-rift", "drowned-belfry"];
+const FIELDS = ["start", "known_start", "water", "solid", "bells", "casts", "burrows", "chase"];
 
 let out = `/** GENERATED from docs/levels/*.md by scripts/gen-level-layouts.mjs. Edit the docs, then run it again. */
 import type { ArenaMapId } from "../types.ts";

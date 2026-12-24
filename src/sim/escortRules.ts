@@ -46,6 +46,7 @@ export function getEscortDamageMult(
     return 0;
   }
   wakeEscort(rt);
+  if (attacker) rt.hushTicks = 0;
   let mult = findArmor(sim, target) ? (MINOR_ENEMY_SPECS.BARNACLE_KNOT.armorAura?.damageMult ?? 1) : 1;
   if (spec.lure && rt.openTicks > 0) mult *= spec.lure.openDamageMult;
   if (!attacker) return mult;

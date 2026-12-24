@@ -35,6 +35,20 @@ export interface MortarSpec {
   staggerTicks: number;
 }
 
+/** A boss out of sight that strikes where it hears a hunter. The move is one of that boss's own. */
+export interface EarSpec {
+  moveId: string;
+  damageFrac: number;
+  escortDamage: number;
+  /** After a blow, before it answers another sound. A bell is answered at once. */
+  restTicks: Record<BossDifficulty, number>;
+  /** A blow called to a bell reaches further and throws escorts onto their backs. */
+  bellRadius: number;
+  /** Escorts this close to a bell wake when it rings. */
+  bellWakeRadius: number;
+  bellFlipTicks: number;
+}
+
 /**
  * How a layout is played today. The meetings with the bosses are not built yet, so the ground is moved
  * up to the still water before the den, and `joins` close the gap.
@@ -49,6 +63,7 @@ interface ApproachBuild {
   /** The ground may be flipped along this line. */
   mirrorY?: number;
   mortar?: MortarSpec;
+  ear?: EarSpec;
   /** An enemy that hunts from behind while the current carries everyone. */
   pursuer?: MinorEnemyKind;
 }
@@ -88,6 +103,24 @@ export const APPROACH_BUILDS: Partial<Record<ArenaMapId, ApproachBuild>> = {
     shift: [0, 1100],
     joins: [[-2050, -1000, -1130, -60, 260]],
     pursuer: "ANGLER_SHADE",
+  },
+  DROWNED_BELFRY: {
+    name: "The Cloister",
+    moved: ["porch", "l1", "cloister"],
+    fixed: ["still", "l4"],
+    shift: [-1300, 0],
+    joins: [[2200, 60, 1160, 60, 260]],
+    mirrorY: 60,
+    ear: {
+      moveId: "cantor_toll",
+      // Dulled by the floor it comes through: in the den it costs twice as much
+      damageFrac: 0.2,
+      escortDamage: 90,
+      restTicks: { NORMAL: 90, HARD: 60, NIGHTMARE: 45 },
+      bellRadius: 200,
+      bellWakeRadius: 300,
+      bellFlipTicks: 120,
+    },
   },
 };
 
@@ -136,7 +169,7 @@ function planWave(
   key: ApproachKey,
   prng: SeededPRNG,
   salt: number
-): Pick<ApproachPlan, "castId" | "spawns" | "burrows" | "beat2Opposite" | "beat2AfterTicks" | "walls"> {
+): Pick<ApproachPlan, "castId" | "spawns" | "burrows" | "beat2Opposite" | "beat2AfterTicks" | "walls" | "bells"> {
   const [groundId, casts] = Object.entries(layout.casts!)[0] as [string, readonly LayoutCast[]];
   const cast = casts[getCastIndex(key.index, casts.length, salt)];
   const isMirrored = build.mirrorY !== undefined && key.index > 0 && prng.next() < 0.5;
@@ -156,7 +189,7 @@ function planWave(
   ];
   const spawns = listed.map((s, i): PlannedSpawn => {
     const at = place(s.at);
-    const face = s.face ? place(s.face) : { x: at.x - 100, y: at.y };
+    const face = s.face ? place(s.face) : { x: at.x + Math.sign(layout.start[0]) * 100, y: at.y };
     const kind = ENEMY_KINDS[s.kind];
     const affixes = MINOR_ENEMY_SPECS[kind].eliteAffixes ?? [];
     return {
@@ -172,10 +205,13 @@ function planWave(
   });
 
   const inGround = build.moved.map((id) => toCapsule(layout.water.find((w) => w.id === id)!));
-  const walls = layout.solid
-    .map((s) => toCapsule(s))
-    .filter((w) => Math.max(getWaterDepth(inGround, w.x1, w.y1), getWaterDepth(inGround, w.x2, w.y2)) > 0)
-    .map((w) => ({ x1: w.x1 + dx, y1: flipY(w.y1), x2: w.x2 + dx, y2: flipY(w.y2), r: w.r }));
+  const placeSolids = (shapes: LevelLayout["solid"]): Capsule[] =>
+    shapes
+      .map((s) => toCapsule(s))
+      .filter((w) => Math.max(getWaterDepth(inGround, w.x1, w.y1), getWaterDepth(inGround, w.x2, w.y2)) > 0)
+      .map((w) => ({ x1: w.x1 + dx, y1: flipY(w.y1), x2: w.x2 + dx, y2: flipY(w.y2), r: w.r }));
+  const bells = placeSolids(layout.bells ?? []);
+  const walls = [...placeSolids(layout.solid), ...bells];
 
   const plugAt = layout.water.some((w) => w.id === "broken_wall") ? place([-3960, -1045]) : null;
   if (plugAt) {
@@ -188,6 +224,7 @@ function planWave(
     beat2Opposite: cast.beat2_side === "opposite",
     beat2AfterTicks: Math.round((cast.beat2_after_sec ?? 9) * 60),
     walls,
+    bells,
   };
 }
 
@@ -295,6 +332,7 @@ export function buildApproachPlan(mapId: ArenaMapId, difficulty: BossDifficulty,
     burrows: [],
     beat2Opposite: false,
     beat2AfterTicks: 540,
+    bells: [],
     cables: [],
     lamps: [],
     glimmers: [],

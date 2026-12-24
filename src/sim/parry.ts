@@ -97,6 +97,7 @@ export function resolvePerfectParry(
   const stats = sim.matchStats.get(target.id);
   if (stats) stats.perfectParries++;
   sim.hitStopTicks = Math.max(sim.hitStopTicks, 3);
+  if (!attacker.isBoss) makeNoise(sim, target);
   const at = popupPoint(target, attacker);
   sim.emitCue(
     "PARRY_PERFECT",
@@ -190,8 +191,8 @@ export function announceGoodParry(
   if (attacker.isBoss) {
     sim.applyBossStagger(attacker, stagger, target.x, target.y);
     if (move && isPayingBeat(sim)) deafen(sim, attacker, "DEAFENED!", "GOOD_PARRY");
-    makeNoise(sim, target);
   }
+  makeNoise(sim, target);
   const at = popupPoint(target, attacker);
   sim.emitCue(
     "PARRY_GOOD",
