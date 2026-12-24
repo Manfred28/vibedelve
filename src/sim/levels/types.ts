@@ -146,6 +146,8 @@ export interface ApproachPlan {
   carry?: PlannedCarry;
   /** Where a hidden boss can throw a barrage. */
   mortarArea: readonly Capsule[];
+  /** Where a hidden boss listens. */
+  earArea: readonly Capsule[];
   /** The pursuer comes once a hunter has sunk past here. */
   pursuerFromY: number;
 }

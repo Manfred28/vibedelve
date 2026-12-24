@@ -92,6 +92,16 @@ function isZoneAttack(move: BossMoveSpec): boolean {
   return move.shape === "TARGET_ZONE" || move.shape === "RING";
 }
 
+/** Whether as many floor attacks as the tier allows will still land within `ticks`. */
+export function hasZoneLandingWithin(sim: ArenaSimulation, ticks: number): boolean {
+  let zones = 0;
+  for (const rt of sim.minorRuntimes.values()) {
+    if (!rt.activeMove || !isZoneAttack(rt.activeMove)) continue;
+    if (rt.stage === "ACTIVE" || (rt.stage === "TELL" && rt.stageTicksRemaining < ticks)) zones++;
+  }
+  return zones >= ESCORT_CONFIG.zoneTokens[sim.difficulty];
+}
+
 /** Whether one more enemy may wind up now. */
 function hasAttackToken(sim: ArenaSimulation, move: BossMoveSpec): boolean {
   const cfg = ESCORT_CONFIG;

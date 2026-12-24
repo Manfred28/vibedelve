@@ -26,6 +26,7 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | Name | What and why | Kind | Wakes when | Passed over |
 |---|---|---|---|---|
 | `bastion-wyrm-organ` | No Bastion organ comes from the Wyrm, so its Normal kill gives a Bastion nothing to build | Extend | Work on any organ | 0 |
+| `silence-pays` | On the way to the Cantor, silence only keeps you safe. In the den it also opens the boss. Idea: the first hit on an enemy that lies still counts more if you were quiet before it | Extend | The Belfry was played | 0 |
 | `dash-loaded-spike` | Loading every thrust with a dash is by far the strongest way to play the Spike: a bot that does it beats the Nightmare Siphon in 42 to 50s. Older than the steps, but the chain adds to it | Fix | Short Nightmare fights bother someone | 0 |
 | `weak-crush` | The Gauntlet's crush without a parry is worth about one heavy jab at Form III. Stronger, it lets a parked Bastion win Nightmare | Fix | The Gauntlet is touched | 0 |
 | `crab-phase-two` | On Normal the crab's second phase only adds a wave and speed. Change moves, or drop the phase | Cut | The crab is touched | 0 |

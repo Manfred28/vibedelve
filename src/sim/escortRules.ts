@@ -1,5 +1,6 @@
 /** What escorts take, how elites change it, and what happens when one is parried or dies. */
 import { ELITE_CONFIG } from "../config.ts";
+import { makeNoise } from "./bossHearing.ts";
 import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
 import { isWallBetween } from "./levels/geometry.ts";
 import { wakeEscort } from "./minorEnemyController.ts";
@@ -54,6 +55,7 @@ export function getEscortDamageMult(
   const isBehind = isFrom(target, sourceX, sourceY, target.angle + Math.PI, ELITE_CONFIG.platedRearArcRad);
   if (target.escort?.affix === "PLATED" && !isOpen && !isBehind) {
     sim.emitCue("SHELL_DEFLECT", sourceX, sourceY, 0.8, undefined, "#e2e8f0", "HIT ITS BACK", target.id, attacker.id);
+    if (attacker.isPlayer) makeNoise(sim, attacker);
     return 0;
   }
   if (spec.front) {

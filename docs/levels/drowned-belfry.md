@@ -24,48 +24,52 @@ A hall of 2000 × 1000, swum from the right. Two arcades split it lengthwise int
 | The north aisle | 280px, 210px at its bell | A long lane without a way out. Its arch comes late, and its bell hangs across from that | Lancer: strike along the lane and leave by it |
 | The south aisle | The same | Its arch and its bell come early, side by side. After them a long lane | Either. Whoever fights here has two ways to leave |
 
-**What it hears.** The rules of the fight, with nothing added (`hollow-cantor.md`, section 4):
+**What it hears.** The same ear as in the fight (`hollow-cantor.md`, section 4), but what follows a sound is simpler: one blow, and it never stops to listen.
 
 | Loud | Where it is heard |
 |---|---|
-| Hitting an escort, a parry, an ability, being hit by an escort | Where you are |
+| Hitting an escort or its plates, a parry, an ability, being hit by an escort | Where you are |
 | A dash or a step | Where it starts |
 | A bell | At the bell, and nothing drowns it out |
 
-Quiet: swimming, guarding, charging, swinging at nothing. Outside the Cloister it hears nothing.
+Quiet: swimming, guarding, charging, swinging at nothing. It strikes at nothing outside the Cloister.
 
 **What it does.** One blow at a time, its Toll, come up through the floor:
 
 1. It locks where it last heard something and swells for 1.75s on Normal (1.33s on Hard, 1.25s on Nightmare). Later noise moves the figure, not the blow.
 2. **Escorts under a swelling floor lie still until it lands. A hit wakes them.** One in the middle of its attack finishes that first. So strike, then let go: whoever goes on hitting gets up again and follows you out.
-3. It lands in a circle of 130px: 20% to hunters, 90 damage to escorts. Walls do not stop it, because it comes from below. It cannot be parried here; a dash or step passes it. Planted enemies are immune, and a Knot armors against it.
+3. It lands in a circle of 130px: 20% to hunters, 90 damage to escorts. Walls do not stop it, because it comes from below. **It cannot be parried:** in the den the drum is in front of you and its Toll is yellow, here it comes from below and is orange. A dash or step passes it. Planted enemies are immune, and a Knot armors against it.
 4. Then it rests 1.5s (1.0s, 0.75s). After that it answers a sound no older than 1.25s (3.1s, 3.7s, as in the fight). Whoever goes quiet after a blow on Normal is forgotten.
 
 **A bell** is answered at once, without the rest, and is never forgotten. A blow on a bell reaches 200px and **throws every escort in it onto its back for 2s**, armored or not. Then the bell is cracked for this visit. Three bells, three such blows.
+
+**The peak:** when the second beat comes, the whole bell nearest to a hunter tolls by itself, once. It is the only blow nobody called. It wakes and throws whoever is beside it, and shows a new player what a bell does. Known ground has no second beat, so there it never happens.
 
 | | |
 |---|---|
 | What rings it | A weapon in reach, a bolt, a hook, a dash, or an escort thrown into it by a parry. Often by accident: that is how a new player finds out |
 | Who wakes | Every escort within 300px. Those within 200px lie still again as the floor swells |
 | Rung while the floor already swells | That blow lands first, the bell is next |
-| Two bells rung | The first is struck. The second only swings, and stays whole |
+| Two bells rung | Struck one after the other |
+| A weapon that is not ready | Pressing it beside a bell still rings it, as in the den |
 | An ordinary blow on a bell | Nothing. In the den it would crack, here only a rung one does |
 | After a wipe | All three are whole |
 
-**Into the den.** Whoever swims in without a sound for 1.25s (3.1s, 3.7s) finds the Cantor listening, its fans open. Whoever comes in loud is its first mark. That is the whole boss fight in one line, before it has started.
+**Into the den.** Whoever swims in without a sound for 1.25s (3.1s, 3.7s) finds the Cantor listening, its fans open. Whoever comes in loud is its first mark. Simply swimming in through the Still Water is long enough to be silent; dashing in is not. That is the whole boss fight in one line, before it has started.
 
-**Why it is not the Caldera's barrage.** That one falls by the clock, wherever you are. This one does nothing at all to a silent swimmer, and it goes where the player sends it.
+**Why it is not the Caldera's barrage.** That one falls by the clock, wherever you are. This one only follows a sound, and it goes where the player sends it.
 
 ## 3. Casts
 
 | Cast | Beat 1 | Beat 2 | Asks |
 |---|---|---|---|
-| The sexton (first visit) | A Scuttler behind the bell in the nave, another in the south arch, a Tick beside the north bell | Three Ticks, on the other side of the arcades | You are loud where you strike. Whom do you leave lying there? Then a swarm, and one sound is enough for all of it |
+| The sexton (first visit) | A Scuttler behind the bell in the nave, another in the south arch, a Tick beside the north bell | Three Ticks, at the end of the hall where you are not | You are loud where you strike. Whom do you leave lying there? Then a swarm, and one sound is enough for all of it |
 | Tied together | A Knot sits in the north arch and armors two Scuttlers, one in the aisle and one in the nave. Each stands beside a bell | A Spitter at the far end | Break the Knot, loudly, between its guards? Or ring one guard's bell, then strike it on its back? The Spitter ends the waiting |
-| Loud water | A Spark Eel between the south arch and its bell, two Ticks behind it | A second Eel, up the nave | The way through its ring is a dash, and a dash is loud where it starts. So where do you dash from? |
+| Loud water | A Spark Eel between the south arch and its bell with a Tick behind it, and a Tick in front of the nave bell | A second Eel, up the nave | The way through its ring is a dash, and a dash is loud where it starts. So where do you dash from? |
 
 - The arcades stop hits and the Eel's ring, never the blow.
-- A blow is a zone like any other: on Normal no ring and no lob may land while the floor still swells. One that winds up late enough opens right after the blow.
+- A blow is a zone like any other: on Normal no ring and no lob lands while the floor swells. The blow waits for one that has begun, and does not forget the sound meanwhile. Only a rung bell waits for nobody.
+- A Linked pack shares its health, so a blow hurts it once, not once for each.
 
 **Elites:** the sexton, the armored one in the north aisle, the first Eel. The blow counts as damage from the place, so plates do not stop it.
 
@@ -83,8 +87,8 @@ A round hall, 1000px across, with two bells. The Cantor is not there. **It rises
 
 | Way | A wound is | Lancer | Bastion | Two hunters | Until its first stage change |
 |---|---|---|---|---|---|
-| Slip past → Tail Clapper | A hit on the open ear pits, from behind, while it listens | Quiet for 1.5s, then 250px in 0.5s: about 5s | The same, 0.8s for the way: about 6s | One is loud, then stops. The other already waits behind it | Toll recovers 0.5s slower |
-| Stand up to it → Throat Drum | A perfect parry of Snap or Toll, or a hit on the drum while a Toll winds up | Strike the drum, leave before the Toll lands: 3s, and 42% if late | One parry on the mark: 3s, the same risk | Bastion is the noise, Lancer hits the drum | A Sounding marks for 2s instead of 4s |
+| Slip past → Tail Clapper | A hit on the open ear pits, from behind, while it listens | Quiet for 1.3s (Hard 3.1s, Nightmare 3.7s), then 250px in 0.5s: about 5s (7s, 7.5s) | The same, 0.8s for the way: about 6s (8s, 8.5s) | One is loud, then stops. The other already waits behind it | Toll recovers 0.5s slower |
+| Stand up to it → Throat Drum | A perfect parry of Snap or Toll, or a hit on the drum while a Toll winds up | Strike the drum, leave before the Toll lands: 3s, and 53% if late (63% above Normal) | One parry on the mark: 3s, the same risk | Bastion is the noise, Lancer hits the drum | A Sounding marks for 2s instead of 4s |
 | Use the place → Shell | Its own attack hits a bell | Ring it, 1s. The Cantor comes in 2 to 3s: about 6s | The same | One rings, the other gets behind it | The first bell in the den deafens it even if it was just deaf |
 
 The bell also deafens it, but that opening has paid. After the second wound it sinks, and every bell of the den answers once.
@@ -186,7 +190,7 @@ Only what the last column above says. The rest of the den stays as it is.
    "duo": [{"kind": "SCUTTLER", "at": [4230, 300], "face": [4500, 60]}, {"kind": "TICK", "at": [3150, 60], "beat": 2}],
    "nightmare": [{"kind": "SCUTTLER", "at": [3280, -180], "beat": 2}]},
   {"id": "loud-water",
-   "spawns": [{"kind": "EEL", "at": [4180, 420], "elite": true}, {"kind": "TICK", "at": [4040, 340]}, {"kind": "TICK", "at": [4020, 420]}, {"kind": "EEL", "at": [3420, 60], "beat": 2}],
+   "spawns": [{"kind": "EEL", "at": [4180, 420], "elite": true}, {"kind": "TICK", "at": [4150, 60]}, {"kind": "TICK", "at": [4040, 340]}, {"kind": "EEL", "at": [3420, 60], "beat": 2}],
    "known": [{"kind": "EEL", "at": [4180, 420], "elite": true}, {"kind": "TICK", "at": [4040, 340]}, {"kind": "TICK", "at": [4020, 420]}],
    "duo": [{"kind": "EEL", "at": [3860, -300]}, {"kind": "TICK", "at": [3280, -180], "beat": 2}],
    "nightmare": [{"kind": "KNOT", "at": [4100, 480]}]}
@@ -203,13 +207,16 @@ Only what the last column above says. The rest of the den stays as it is.
 
 ## 10. Risks and measurements
 
-- **Nobody notices the bells.** The nave cannot be fought in without ringing one. If players still never ring one on purpose, make the bell's blow larger before adding a word of text.
+- **Nobody notices the bells.** One tolls by itself in every full wave, and most crossings ring one by accident. If players still never ring one on purpose, make the bell's blow larger before adding a word of text.
 - **It feels like punishment for fighting.** The blow has to help more often than it hurts. With bots that know nothing of it, 24 crossings per cell:
 
 | | Blows a crossing | Hit an escort | Hit the hunter | Bells struck |
 |---|---|---|---|---|
-| Normal, Lancer / Bastion | 4.8 / 6.3 | 23% / 38% | 10% / 7% | 1.0 / 1.3 |
-| Hard | 5.4 / 7.8 | 18% / 22% | 2% / 14% | 0.7 / 1.1 |
-| Nightmare | 6.8 / 8.8 | 29% / 29% | 2% / 14% | 1.0 / 1.1 |
+| Normal, Lancer / Bastion | 4.3 / 6.0 | 38% / 39% | 7% / 3% | 1.5 / 2.0 |
+| Hard | 5.9 / 7.9 | 25% / 21% | 1% / 9% | 1.6 / 1.8 |
+| Nightmare | 7.3 / 10.6 | 27% / 27% | 5% / 9% | 1.6 / 2.0 |
 
-- **Still open:** no person has played it.
+  Most blows hit nobody. A player who leaves enemies lying there should do much better; if not, the rule does not get across.
+- **Time as built,** without the Choir: 19 to 21s for Lancer bots, 27 to 36s for Bastion. All 36 of the last runs reached the den. Bastion on Nightmare arrives with about half its health gone, the most of any cell here.
+- **Weak points:** silence only avoids harm on the way, its reward comes in the den. The two outer aisles are one shape turned around. Without the Choir the tolling bell is the only peak.
+- **Still open:** no person has played it, and nobody has tested it with two.

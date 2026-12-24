@@ -426,9 +426,12 @@ function checkBelfry(): void {
       sim.step(makeInput({ moveX: Math.cos(t / 30) }));
       assert(!getBlow(sim), `struck a silent swimmer at ${t}`);
     }
-    makeNoise(sim, sim.approach!.plan.still);
-    runTicks(sim, 5);
-    assert(!getBlow(sim), "it struck still water");
+    const { still, start } = sim.approach!.plan;
+    for (const at of [still, start]) {
+      makeNoise(sim, at);
+      runTicks(sim, 5);
+      assert(!getBlow(sim), "it struck outside the Cloister");
+    }
     makeNoise(sim, p);
     runTicks(sim, 2);
     assert(getBlow(sim), "it did not hear a hunter");
@@ -498,6 +501,71 @@ function checkBelfry(): void {
     noteEscortParried(thrown.sim, put(thrown.sim, "REEF_SCUTTLER", -80, 0), thrown.p);
     runTicks(thrown.sim, 40);
     assert(getBlow(thrown.sim)?.x === thrown.bell.x, "a thrown Scuttler did not ring the bell");
+  });
+
+  runCheck("Belfry: a blow waits for a ring that has begun, and two rung bells are struck in turn", () => {
+    const { sim, p } = enterCloister();
+    const eel = put(sim, "SPARK_EEL", 150, 0);
+    eel.hp = eel.maxHp = 5000;
+    sim.minorRuntimes.get(eel.id)!.stageTicksRemaining = 1;
+    const ring = () => sim.minorRuntimes.get(eel.id)!;
+    for (let t = 0; t < 300 && ring().stage !== "TELL"; t++) sim.step(makeInput({}));
+    assert(ring().stage === "TELL", "the Eel never wound up");
+    makeNoise(sim, p);
+    for (let t = 0; t < 200 && ring().stage !== "RECOVERY" && ring().stage !== "IDLE"; t++) {
+      sim.step(makeInput({}));
+      assert(!getBlow(sim) || (ring().stage !== "TELL" && ring().stage !== "ACTIVE"), "floor and ring at once");
+    }
+    runTicks(sim, 3);
+    assert(getBlow(sim), "it forgot the sound while it waited");
+
+    const two = enterCloister();
+    const bells = two.sim.arenaToys.filter((t) => t.kind === "BELL" && two.sim.approach!.isOwnBell(t));
+    ringBell(two.sim, bells[0]);
+    runTicks(two.sim, 10);
+    ringBell(two.sim, bells[1]);
+    const struck = new Set<number>();
+    runTicks(two.sim, 260, () => struck.add(getBlow(two.sim)?.y ?? NaN));
+    assert(struck.has(bells[0].y) && struck.has(bells[1].y), "a rung bell was never struck");
+  });
+
+  runCheck("Belfry: a blow hurts a Linked pack once, plates ring out, and one bell tolls for the second beat", () => {
+    const { sim, p } = enterCloister();
+    const pack = [-60, -90, -120].map((dx) => put(sim, "REEF_SCUTTLER", dx, 0));
+    for (const c of pack) {
+      c.escort!.packId = 77;
+      c.hp = c.maxHp = 300;
+    }
+    makeNoise(sim, p);
+    runTicks(sim, 2);
+    for (let t = 0; t < 200 && getBlow(sim); t++) {
+      for (const c of pack) sim.minorRuntimes.get(c.id)!.hushTicks = 5;
+      sim.step(makeInput({}));
+    }
+    assert(pack.every((c) => c.alive && c.hp === 210), `the pack has ${pack.map((c) => c.hp).join(", ")} of 300`);
+
+    const plates = enterCloister();
+    const crab = put(plates.sim, "REEF_SCUTTLER", -90, 0);
+    crab.escort!.affix = "PLATED";
+    crab.angle = 0;
+    assert(plates.sim.applyDamage(crab, 5, CORE, plates.p.x, plates.p.y, plates.p) === 0, "plates let a hit through");
+    runTicks(plates.sim, 2);
+    assert(getBlow(plates.sim), "a hit on plates was silent");
+
+    const full = stage({ bossId: "HOLLOW_CANTOR", playerBlueprint: createStarterBlueprint("LANCER") });
+    const hunter = full.getPlayer();
+    const nave = full.arenaToys.find((t) => t.kind === "BELL" && full.approach!.isOwnBell(t) && t.y === 60)!;
+    hunter.x = nave.x + 260;
+    hunter.y = nave.y;
+    for (const c of [...full.creatures]) if (c.minorEnemyKind) full.killEscort(c);
+    let tolls = 0;
+    let was = false;
+    runTicks(full, 240, () => {
+      const isTolling = getBlow(full)?.x === nave.x;
+      if (isTolling && !was) tolls++;
+      was = isTolling;
+    });
+    assert(tolls === 1, `${tolls} bells tolled for the second beat`);
   });
 
   runCheck("Belfry: weapons ring bells, hits are loud, and a dash is heard where it starts", () => {

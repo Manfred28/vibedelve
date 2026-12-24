@@ -42,6 +42,10 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 | 2026-12-23 | Essence stats, Agility | Costs a quarter less than Cadence | The same price, as agreed | It is worth about half as much to the bots, who may undervalue speed |
 | 2026-12-23 | Essence stats, Bulwark | 5 points a level | 4, as agreed | Closer to what a level of Cadence is worth |
 | 2026-12-23 | Glands | One ring per tier, cut into its levels. A strike takes the whole stat back | A ring per level, taken back one by one | Six thin rings are hard to count, and respec is free |
+| 2026-12-24 | Belfry, the Cantor's blow | 20% damage and no parry, half its strength in the den | The full Toll, parryable | It comes from an enemy you cannot see, many times in a row |
+| 2026-12-24 | Belfry, escorts | They lie still under a blow until you hit them | Escorts that follow you out | Otherwise the blow almost never hits them, and noise is only a punishment |
+| 2026-12-24 | Belfry, den | Swim in silently and the Cantor starts by listening, open to a hit | The same start for everyone | The way should change the fight it leads to |
+| 2026-12-24 | Belfry, bells | One tolls by itself when the second beat comes | Waiting for the player to find out | Shows what a bell does without text |
 | 2026-12-23 | Hollow Cantor, Requiem | Waits until a bell is whole | Dropping the Great Bell on whoever stands there | Nobody gets hit by something they cannot see coming |
 | 2026-12-23 | Gauntlet, Form III | A crush without a parry has 30% of the damage, not through armor, after holding 1s, and leaves you 0.75s without a guard | 45%, as designed | At 45% standing still won up to 74% on Nightmare |
 | 2026-12-23 | Gauntlet, Form II | The third jab pulls you 25px | 70px, as Rank 2 did | At 70px standing still won 45% against the Nightmare crab, at 25px 7% |

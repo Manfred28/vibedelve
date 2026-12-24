@@ -32,6 +32,8 @@ export class ApproachRuntime {
   private readonly claimed: ReadonlySet<string>;
   private ticksSinceContact = -1;
   private mortarTicks: number;
+  /** Whether a bell has tolled for the second beat. */
+  private hasTolled = false;
   private waiting: PlannedSpawn[] = [];
   private rising: Array<{ spawn: PlannedSpawn; x: number; y: number; ticks: number }> = [];
   private hazards: SeabedHazard[] = [];
@@ -198,6 +200,10 @@ export class ApproachRuntime {
     );
     const isDue = first.length <= 1 || hasPassed || this.ticksSinceContact >= this.plan.beat2AfterTicks;
     if (this.waiting.length > 0 && isDue && hunters.some((h) => this.isInGround(h))) {
+      if (this.ear && !this.hasTolled) {
+        this.hasTolled = true;
+        this.ear.tollNearest(sim, hunters.find((h) => this.isInGround(h))!);
+      }
       const midX = this.plan.walls.reduce((sum, w) => sum + w.x1, 0) / Math.max(1, this.plan.walls.length);
       const huntersLeft = hunters.filter((h) => h.x < midX).length;
       const wantLeft = huntersLeft <= hunters.length / 2;
@@ -324,9 +330,15 @@ export class ApproachRuntime {
         if (h.iframeTicks > 0) continue;
         this.hurtHunter(sim, h, hit.damageFrac, s.x, s.y, hit.knockback, true);
       }
+      const packs = new Set<number>();
       for (const c of [...sim.creatures]) {
         if (!c.minorEnemyKind || !c.alive || isPlanted(c)) continue;
-        if (Math.hypot(c.x - s.x, c.y - s.y) <= hit.radius + c.coreRadius * 0.5) sim.hurtEscort(c, hit.escortDamage, s.x, s.y);
+        if (Math.hypot(c.x - s.x, c.y - s.y) > hit.radius + c.coreRadius * 0.5) continue;
+        // A Linked pack shares its health, so one blast hurts it once
+        const packId = c.escort?.packId;
+        if (packId !== undefined && packs.has(packId)) continue;
+        if (packId !== undefined) packs.add(packId);
+        sim.hurtEscort(c, hit.escortDamage, s.x, s.y);
       }
       return false;
     });

@@ -5,7 +5,7 @@
 import { getBossSpec } from "./bosses/tiers.ts";
 import { BELL_COLOR, BELL_SWING_TICKS, HEARD_COLOR, copyHearingState, createHearingState, ringDashedBells } from "./bossHearing.ts";
 import { flipEscort, isPlanted } from "./escortRules.ts";
-import { wakeEscort } from "./minorEnemyController.ts";
+import { hasZoneLandingWithin, wakeEscort } from "./minorEnemyController.ts";
 import type { EarSpec } from "./levels/approach.ts";
 import { getWaterDepth } from "./levels/geometry.ts";
 import type { ApproachPlan } from "./levels/types.ts";
@@ -37,7 +37,8 @@ export class ApproachEar {
   private quietTicks = 0;
   /** Heard since the last blow locked on. */
   private hasNews = false;
-  private rungBellId: number | null = null;
+  /** Rung bells that still wait for their blow, in order. */
+  private readonly rung: ArenaToyEntity[] = [];
 
   constructor(
     sim: ArenaSimulation,
@@ -69,13 +70,24 @@ export class ApproachEar {
   /** It strikes at nothing outside its ground. */
   hear(at: { x: number; y: number }): void {
     this.quietTicks = 0;
-    if (getWaterDepth(this.plan.ground, at.x, at.y) <= 0) return;
+    if (getWaterDepth(this.plan.earArea, at.x, at.y) <= 0) return;
     this.hasNews = true;
     // A rung bell drowns out everything else until it has been struck
-    if (this.rungBellId !== null) return;
+    if (this.rung.length === 0) this.setMark(at);
+  }
+
+  private setMark(at: { x: number; y: number }): void {
     this.state.x = at.x;
     this.state.y = at.y;
     this.state.ticksSinceNoise = 0;
+  }
+
+  /** The place answers once by itself: the nearest whole bell tolls. */
+  tollNearest(sim: ArenaSimulation, to: { x: number; y: number }): void {
+    const whole = sim.arenaToys.filter((t) => this.state.bells.some((b) => b.toyId === t.id && b.muteTicks <= 0 && b.ringTicks <= 0));
+    const dist = (t: ArenaToyEntity): number => Math.hypot(t.x - to.x, t.y - to.y);
+    const nearest = whole.sort((a, b) => dist(a) - dist(b))[0];
+    if (nearest) this.ringBell(sim, nearest);
   }
 
   ringBell(sim: ArenaSimulation, toy: ArenaToyEntity): void {
@@ -89,11 +101,9 @@ export class ApproachEar {
       const rt = sim.minorRuntimes.get(c.id);
       if (rt && c.alive && Math.hypot(c.x - toy.x, c.y - toy.y) <= this.spec.bellWakeRadius) wakeEscort(rt);
     }
-    if (this.rungBellId !== null || this.blow?.bellId === toy.id) return;
-    this.rungBellId = toy.id;
-    this.state.x = toy.x;
-    this.state.y = toy.y;
-    this.state.ticksSinceNoise = 0;
+    if (this.rung.includes(toy) || this.blow?.bellId === toy.id) return;
+    this.rung.push(toy);
+    this.setMark(this.rung[0]);
   }
 
   /** Timers, and the next blow once it has rested and heard something. */
@@ -101,22 +111,32 @@ export class ApproachEar {
     this.quietTicks++;
     ringDashedBells(sim);
     for (const b of this.state.bells) if (b.ringTicks > 0) b.ringTicks--;
-    if (this.rungBellId === null) this.state.ticksSinceNoise++;
-    if (this.blow) return;
+    if (this.blow) {
+      if (this.rung.length === 0) this.state.ticksSinceNoise++;
+      return;
+    }
     if (this.restTicks > 0) this.restTicks--;
-    const isBell = this.rungBellId !== null;
-    if (!isBell && (this.restTicks > 0 || !this.hasNews || this.state.ticksSinceNoise >= this.fadeTicks)) return;
+    const bell = this.rung[0];
+    const isBell = bell !== undefined;
     const total = getTellTicks(this.move, sim.difficulty);
+    if (!isBell) {
+      const canStrike = this.restTicks <= 0 && this.hasNews && this.state.ticksSinceNoise + 1 < this.fadeTicks;
+      // It lets a ring or lob land first, and does not forget meanwhile. A bell waits for nobody
+      if (canStrike && hasZoneLandingWithin(sim, total)) return;
+      this.state.ticksSinceNoise++;
+      if (!canStrike) return;
+    }
     const { x, y } = this.state;
-    this.blow = { x, y, ticks: total, total, radius: isBell ? this.spec.bellRadius : this.move.radius, bellId: this.rungBellId };
-    this.rungBellId = null;
+    this.blow = { x, y, ticks: total, total, radius: isBell ? this.spec.bellRadius : this.move.radius, bellId: bell?.id ?? null };
+    this.rung.shift();
+    if (this.rung.length > 0) this.setMark(this.rung[0]);
     this.hasNews = false;
     sim.emitCue("BOSS_TELL", x, y, 0.8);
     if (!isBell) sim.emitCue("BOSS_LISTEN", x, y, 0.7, 90, HEARD_COLOR, "HEARD");
     // Whoever lives here knows what the swelling means: they lie still, unless a hunter hits them
     for (const c of sim.creatures) {
       const rt = sim.minorRuntimes.get(c.id);
-      if (rt && c.alive && !isPlanted(c) && Math.hypot(c.x - x, c.y - y) <= this.blow.radius) rt.hushTicks = total;
+      if (rt && c.alive && !isPlanted(c) && Math.hypot(c.x - x, c.y - y) <= this.blow.radius + c.coreRadius * 0.5) rt.hushTicks = total;
     }
   }
 
@@ -136,7 +156,7 @@ export class ApproachEar {
       }
       return;
     }
-    const escorts = sim.creatures.filter((c) => c.minorEnemyKind && c.alive);
+    const escorts = sim.creatures.filter((c) => c.minorEnemyKind && c.alive && !isPlanted(c));
     if ([...hunters, ...escorts].every((c) => !isInside(c, c.coreRadius + ECHO_GAP_PX))) {
       sim.emitCue("BOSS_LISTEN", blow.x, blow.y, 0.7, blow.radius, HEARD_COLOR, "ONLY AN ECHO");
     }

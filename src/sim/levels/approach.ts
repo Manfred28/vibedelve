@@ -38,6 +38,8 @@ export interface MortarSpec {
 /** A boss out of sight that strikes where it hears a hunter. The move is one of that boss's own. */
 export interface EarSpec {
   moveId: string;
+  /** Water it listens to. */
+  area: readonly string[];
   damageFrac: number;
   escortDamage: number;
   /** After a blow, before it answers another sound. A bell is answered at once. */
@@ -113,6 +115,7 @@ export const APPROACH_BUILDS: Partial<Record<ArenaMapId, ApproachBuild>> = {
     mirrorY: 60,
     ear: {
       moveId: "cantor_toll",
+      area: ["cloister"],
       // Dulled by the floor it comes through: in the den it costs twice as much
       damageFrac: 0.2,
       escortDamage: 90,
@@ -337,6 +340,7 @@ export function buildApproachPlan(mapId: ArenaMapId, difficulty: BossDifficulty,
     lamps: [],
     glimmers: [],
     mortarArea: (build.mortar?.area ?? []).map((id) => water(id, dx, dy)),
+    earArea: (build.ear?.area ?? []).map((id) => water(id, dx, dy)),
     pursuerFromY: 0,
   };
   if (key.start === "STILL") {

@@ -11,7 +11,7 @@ The contract is `docs/LEVEL_DESIGN.md`. Read it, `docs/ENEMIES.md`, the boss's f
 
 - Copy the boss's question from its file. Write: "The player learns to ___ because the place ___." If the second half would fit another boss, keep looking.
 - **Check the sentence against the boss file.** The place must rehearse the answer the fight wants, using moves the boss really has. The Caldera taught hiding for five versions while its boss asks for circling, and the Rift taught a feint its boss does not have. Neither could be repaired with details.
-- Choose how wave and boss share the minute. Taken: duel (wave, then the boss at a door), siege (the boss fires from the start), pursuit (the boss comes down behind you). Find another before you reuse one.
+- Choose how wave and boss share the minute. Taken: duel (wave, then the boss at a door), siege (the boss fires from the start), pursuit (the boss comes down behind you), eavesdropper (the boss strikes where it hears you). Find another before you reuse one.
 
 ## 2. Find the moment
 
