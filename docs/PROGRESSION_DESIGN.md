@@ -51,6 +51,17 @@ Every boss counts. *Today the whole ladder is one fixed line, `LINEAR_HUNT_STEPS
 
 **Why finishing the tier matters:** beating one boss on a harder tier gives better materials and more Essence. Without this rule, one hard kill would flatten every other boss. Within a tier some lead remains (+12% on organs of that boss's materials), which makes the feeding order a real choice.
 
+**Measured before building, 2026-12-24:** wins of an Average player who takes this boss **first** on the tier, with only the gear of the tier below (three kills per boss). In brackets: at its place in today's line. 24 fights each, so a difference under about 25 points means little.
+
+| | Crab | Siphon | Angler | Cantor | Wyrm |
+|---|---|---|---|---|---|
+| Hard, Lancer | 46% | 54% (67) | **8% (42)** | 96% (100) | 96% (100) |
+| Hard, Bastion | 96% | 63% (96) | 71% (100) | 46% (92) | 71% (100) |
+| Nightmare, Lancer | **8%** | 29% (96) | **8% (54)** | 88% (96) | 92% (100) |
+| Nightmare, Bastion | 54% | 63% (71) | 75% (92) | 83% (88) | 96% (100) |
+
+Every class and tier has a boss that can be beaten first. Today's line makes a Lancer start Nightmare with one of its two worst.
+
 ## 3. Feeding
 
 | To open | Price per boss | About |

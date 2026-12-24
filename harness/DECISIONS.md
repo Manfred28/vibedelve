@@ -96,6 +96,7 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 | A short way past the approach in the den | "not needed". It is a testing setting | — |
 | A second phase for every boss | A phase counts only if moves or answers change | — |
 | A farming wall | Skill decides | — |
+| `healed-wrong`: the part you broke most comes back changed in the next hunt | "drop healed wrong" (2026-12-24, no reason given; modifiers already make repeats differ) | — |
 
 ## Rules we bent
 

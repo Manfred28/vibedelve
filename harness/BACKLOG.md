@@ -20,7 +20,6 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | `end-goal` | Nothing to want after Nightmare | Wild | Nightmare is played | 0 |
 | `loss-teaches` | A loss teaches nothing: it pays a little Essence and puts you back at the gate. The game does not record what beat you. Idea: the sleeping boss behind the gate performs that attack, and you can answer it there without risk | Fix | Someone new plays | 1 |
 | `two-endings` | From Hard on, a known phrase ends in one of two ways, by where the hunter stands. Never by chance | Wild | Known phrases feel like routine | 0 |
-| `healed-wrong` | The part you broke most in your last kill has healed wrong in the next hunt: swollen, tougher, and its attack is different. The other part is weaker for it. Works for every boss, so repeats differ by what you did. The save only counts kills today, so it needs a migration | Wild | The crab's modifiers were played, liked or not | 3 |
 | `wager` | On a boss you have beaten, choose before the fight what makes it harder: strike it awake at its gate, once per wager. Winning leaves a mark on your creature. A goal you pick yourself, also after Nightmare. Would answer `end-goal` | Wild | Proposed 2026-12-24 | 1 |
 | `trespasser` | From Hard on, a boss you have already beaten breaks into another boss's den for one attack, shown early, and leaves. It hits everything in its way: the crab's charge can topple the Angler if you stand right. The only place where two bosses meet, and it makes use of what Normal taught. Fills the empty cell "new to do" on Hard. Risk: two questions at once | Wild | Proposed 2026-12-24 | 0 |
 
@@ -69,4 +68,4 @@ Only the designer wakes these.
 | 2026-12-23 | Walk the loop | `class-stats`, `organ-upgrades`, `loss-teaches` as an attack replayed at the gate | `class-stats` and `organ-upgrades` |
 | 2026-12-24 | Compare with the vision | The Siphon's recoil path (first in the order of its file), `feeding` with shorter harder tiers, `healed-wrong` | The recoil path |
 | 2026-12-24 | Fresh player | `guide-spoils` (a cut), `boss-modifiers` for the Siphon, `wager` | The guide and the Siphon |
-| 2026-12-24 | Empty cells (organs by boss and class, new things by tier) | `nightmare-trench-toll`, `bastion-wyrm-organ`, `trespasser`. Asked: keep or drop `feeding` and `healed-wrong` | — |
+| 2026-12-24 | Empty cells (organs by boss and class, new things by tier) | `nightmare-trench-toll`, `bastion-wyrm-organ`, `trespasser`. Asked: keep or drop `feeding` and `healed-wrong` | `feeding`. `healed-wrong` dropped |
