@@ -92,6 +92,9 @@ const HUNGRY_STRINGS: readonly BossStringSpec[] = [
   { id: "hungry_lunge", name: "Lunge, Snap", withinPx: 900, beats: [LUNGE, SNAP] },
 ];
 
+/** It does not stop for its food either: it circles on while it winds up. */
+const HUNGRY_MOVES = { angler_snap: { prowls: true } } as const;
+
 export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   id: "ABYSSAL_ANGLER",
   name: "Abyssal Angler",
@@ -418,9 +421,9 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       id: "loose_lamp",
       name: "Loose Lamp",
       hint: "Its lamp falls off. Swim into it to knock it away, best behind a post. It heals if it gets it back.",
-      hpMult: { NORMAL: 1, HARD: 0.95, NIGHTMARE: 0.95 },
+      hpMult: { NORMAL: 1.1, HARD: 0.95, NIGHTMARE: 0.95 },
       starts: { afterTicks: 600, againAfterTicks: 1320 },
-      form: { ticks: 780, startLabel: "ITS LAMP FALLS OFF!", endLabel: "THE LAMP GOES OUT", changes: { stringShare: 1, strings: HUNGRY_STRINGS } },
+      form: { ticks: 780, startLabel: "ITS LAMP FALLS OFF!", endLabel: "THE LAMP GOES OUT", changes: { stringShare: 1, strings: HUNGRY_STRINGS, moveChanges: HUNGRY_MOVES } },
       dropsPart: { id: "angler_voltaic_lure", kickPx: 260, feedsFrac: 0.04 },
     },
     {
@@ -438,6 +441,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
           inhales: { accel: 420, radiusPx: 420, arcRad: 110 * DEG },
           stringShare: 1,
           strings: HUNGRY_STRINGS,
+          moveChanges: HUNGRY_MOVES,
         },
       },
     },

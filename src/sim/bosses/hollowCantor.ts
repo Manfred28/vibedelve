@@ -253,20 +253,22 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
       id: "full_peal",
       name: "Full Peal",
       hint: "The bells ring by themselves, and it goes for them. It is deaf once it has struck one.",
-      hpMult: { NORMAL: 1.1, HARD: 1.2, NIGHTMARE: 1.05 },
+      hpMult: { NORMAL: 1.1, HARD: 1.15, NIGHTMARE: 1.15 },
       starts: { afterTicks: 540, againAfterTicks: 1500 },
       form: {
-        ticks: 960,
+        ticks: 900,
         startLabel: "THE BELLS RING BY THEMSELVES!",
         endLabel: "THE BELLS FALL SILENT",
         changes: {
           stringShare: 1,
-          strings: [...STRINGS.slice(1), BOOM_SNAP],
+          // No Sounding: the bells tell it where to go
+          strings: [STRINGS[1], BOOM_SNAP],
           prowl: { radiusPx: 220, speed: 330, turnRateRad: 2.6, phase2Mult: 1.15, recoveryMult: 0, reverseTicks: [140, 280] },
+          moveChanges: { cantor_boom: { damageFrac: 0.6 } },
           hearing: { bellMuteTicks: 600 },
         },
       },
-      peals: { everyTicks: 250, warnTicks: 90 },
+      peals: { everyTicks: 330, warnTicks: 90 },
     },
     {
       id: "dozing",
