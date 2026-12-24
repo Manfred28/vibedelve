@@ -205,7 +205,7 @@ The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). Unfed it has n
 | In short | Drops its guard and hardly pauses | Carries a rock as a shield, then throws it | Hunts from under the sand while elites attack | Leaves its shell and fights soft and fast |
 | Starts | Every time it gets up from a topple, or after 40s without one | After 12s, then 30s after the last one | Once, at 50% health | Once: at the first topple below 60% health, or by itself at 45% |
 | Lasts | 14s | 12s, or until the rock breaks | 15s, or until it crashes or both elites are dead | 20s, or for good if its shell breaks |
-| Health, Normal / Hard / Nightmare | ×1.04 | ×1 | ×0.85 / 0.94 / 0.78 | ×0.92 / 1 / 1 |
+| Health, Normal / Hard / Nightmare | ×1.04 | ×1 | ×0.85 / 0.94 / 0.78 | ×0.92 / 0.94 / 1 |
 | Lancer | Hit it from any side | Go around: the rock only covers the front | Kill the elites; bait it into a rock or the rim | Chase it, or break the shell |
 | Bastion | More attacks to parry, and no guard to open | Break the rock: the guard falls with it | Parry the elites; bait it into a rock or the rim | Hold the shell and parry it when it comes |
 

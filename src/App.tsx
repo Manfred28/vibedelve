@@ -269,9 +269,11 @@ export function App() {
 
   /** Changes the hunter in the den. Returns whether anything did change. */
   const changeActive = (change: (h: HunterProfile) => HunterProfile): boolean => {
-    const before = profileRef.current;
-    changeProfile((p) => changeHunter(p, p.activeBody, change));
-    return profileRef.current !== before;
+    const before = getActiveHunter(profileRef.current);
+    const after = change(before);
+    if (after === before) return false;
+    changeProfile((p) => changeHunter(p, before.body, () => after));
+    return true;
   };
 
   const handlePrize = (hunt: Hunt, prize: PrizeClaim): void => {

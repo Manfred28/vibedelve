@@ -91,7 +91,7 @@ A boss that was beaten on a tier can be fed there for its next hunt. These repla
 - **The part decides the form:** each breakable part brings out its own modifiers ([`BOSS_DESIGN.md`](BOSS_DESIGN.md#modifiers)). A part with two forms changes to the other one when a hunt with it is won.
 - A meal stays through defeats, can be swapped or taken back for free, and a win uses it up.
 - Two extra pieces melt down for half of what the meal cost, so feeding pays in materials, never in Essence.
-- Prices are in `ECONOMY_CONFIG` (`openPrice`, `mealPrice`, `mealMaterials`). A price for Nightmare there is all it takes to allow meals: the forms are tuned for it.
+- Prices are in `ECONOMY_CONFIG` (`openPrice`, `mealPrice`, `mealMaterials`). A price for Nightmare there allows meals, and makes the Nightmare forms count in `sim:balance` again. Three of its cells would need tuning first (`TUNING_LOG.md`, "Feeding").
 
 **The price is a light gate on purpose.** The real gate is being strong enough. Today an Average player who rushed wins 38% on the next tier, which is about right, but farming hardly helps: after eight kills of every boss a Lancer still wins only 72%.
 

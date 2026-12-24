@@ -622,3 +622,14 @@ Realistic bots in expected gear, 20 tuning seeds, 40 for the parked Bastion. The
 - **The holdout seeds were looked at more than once** while Full Peal was tuned, so they say less about it than about the others.
 - **Boom, Toll** and **Boom, Sounding, Snap** were tried there and broke the rules for strings: the first could end without a riposte, the second went on when flanked.
 - **Slack Jaw, Dozing, Bare Scales and Constrictor** kept their first values.
+
+## Feeding
+
+- **Prices:** 150 to open a hunt on Hard, 250 on Nightmare, as agreed. A first win with nothing broken pays 184 and 276, so one win always opens the next boss. A meal costs 40 on Normal and 65 on Hard for 2 extra materials, which melt for 20 and 32.
+- **Bots pay to open every hunt,** and buy no meals. In expected gear they therefore start Nightmare with one or two stat levels fewer than before, until about the Cantor. Five cells of `sim:balance` failed, each by little.
+- **Cast Off, health on Hard** `1` → `0.94`. Duo Bastion took 131s, 130 are allowed.
+- **Parked Bastion against a boss without a form,** Hard and Nightmare: 40 → 80 seeds. On the Nightmare Angler it won 10 of the first 40, but 20 of 160 fresh fights (30 of 160 with the old gear). The limit stays at 20%. Normal keeps its 40 seeds. With 80 the Normal Angler loses 73, one more than its loose limit of 90%: that fight sits on it, as it did before feeding.
+- **Forms on Nightmare only report now,** because nobody can meet them: Nightmare takes no meals. They count again as soon as it has a price in `ECONOMY_CONFIG.mealPrice`. To tune then:
+  - Overcharge, parked Bastion: 60 of 160, where 30% are allowed. It was 66 of 160 before feeding, so that gate had passed on lucky seeds.
+  - Loose Lamp, Bastion: 155s, the upper limit. It was 146s.
+  - Slack Jaw, duo Bastion: the Angler stands still for 78% of the fight, the limit.

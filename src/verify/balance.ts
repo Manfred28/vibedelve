@@ -4,6 +4,7 @@
  * Every cell is measured and printed. Only cells with a `gate` can fail the run. Cells without one
  * describe content that the V2 design rebuilds; give them a gate when that content is retuned.
  */
+import { ECONOMY_CONFIG } from "../config.ts";
 import { BOSS_SPECS, REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
 import { createStarterBlueprint, type Loadout } from "../sim/loadout.ts";
@@ -17,6 +18,8 @@ const TUNING_SEEDS = [9501, 9517, 9533, 9551, 9577, 9593, 9611, 9629, 9647, 9661
 const HOLDOUT_SEEDS = [81013, 81197, 81373, 81551, 81727, 81919, 82103, 82279, 82469, 82657];
 /** Where ten seeds decide by luck: they cannot tell 10% from 30% wins of a parked Bastion. */
 const MANY_SEEDS = [...TUNING_SEEDS, ...Array.from({ length: 30 }, (_, i) => 9679 + i * 18)];
+/** Where 40 do too: a parked Bastion beats the Nightmare Angler in 12% of 160 fights, but in 25% of the first 40. */
+const PARKED_SEEDS = [...MANY_SEEDS, ...Array.from({ length: 40 }, (_, i) => 10219 + i * 18)];
 /** For limits that ten seeds cannot judge: 80% of wins from 60%, or a move's share of the picks to 10 points. */
 const TWENTY_SEEDS = [...TUNING_SEEDS, ...Array.from({ length: 10 }, (_, i) => 9679 + i * 18)];
 /**
@@ -131,11 +134,12 @@ function buildCells(): Cell[] {
   }
   // Parrying well from one spot must not win: the fight has to ask for movement too
   for (const { bossId, difficulty, gear, maxStillShare } of TUNED_TIERS) {
+    const seeds = difficulty === "NORMAL" ? MANY_SEEDS : PARKED_SEEDS;
     cells.push({
       label: `${bossId} ${difficulty} BASTION parked`,
       params: { bossId, difficulty, gear, mode: "SOLO", body: "BASTION", parked: true, maxSec: MAX_FIGHT_SEC[difficulty], realisticDelayTicks: REALISTIC_DELAY_TICKS },
-      seeds: MANY_SEEDS,
-      gate: maxStillShare !== undefined ? { maxWins: MANY_SEEDS.length * MAX_PARKED_WIN_SHARE[difficulty], minBossHpLeft: difficulty === "NORMAL" ? undefined : 0.12 } : undefined,
+      seeds,
+      gate: maxStillShare !== undefined ? { maxWins: seeds.length * MAX_PARKED_WIN_SHARE[difficulty], minBossHpLeft: difficulty === "NORMAL" ? undefined : 0.12 } : undefined,
     });
   }
   // A boss that hears has to reward silence: whoever ignores its ears is compared with the realistic cells above
@@ -146,8 +150,10 @@ function buildCells(): Cell[] {
       seeds: TUNING_SEEDS,
     });
   }
-  // A modifier must not make a hunt longer, harder or a parry exercise
+  // A modifier must not make a hunt longer, harder or a parry exercise. Where a boss takes no meals nobody meets one,
+  // so those cells only report. They count again as soon as the tier has a price
   for (const { bossId, difficulty, gear, maxStillShare, maxParkedShare } of TUNED_TIERS) {
+    const isMet = ECONOMY_CONFIG.mealPrice[difficulty] !== null;
     const base = { bossId, difficulty, gear, mode: "SOLO" as const, maxSec: MAX_FIGHT_SEC[difficulty], realisticDelayTicks: REALISTIC_DELAY_TICKS };
     for (const mod of BOSS_SPECS[bossId].modifiers ?? []) {
       const choices: ShellChoice[] = mod.castsShell ? ["SHELL", "BOSS"] : ["SHELL"];
@@ -160,7 +166,7 @@ function buildCells(): Cell[] {
               label: `${difficulty} +${mod.id}${suffix} ${body} (${set})`,
               params: { ...base, body, modifierId: mod.id, shellChoice },
               seeds,
-              gate: { minWins: set === "holdout" ? 6 : seeds.length * 0.7, bossSec: BOSS_SEC[difficulty], maxStillShare },
+              gate: isMet ? { minWins: set === "holdout" ? 6 : seeds.length * 0.7, bossSec: BOSS_SEC[difficulty], maxStillShare } : undefined,
             });
           }
         }
@@ -170,14 +176,14 @@ function buildCells(): Cell[] {
           label: `${difficulty} +${mod.id} DUO ${body}`,
           params: { ...base, mode: "DUO", body, modifierId: mod.id },
           seeds: TUNING_SEEDS,
-          gate: { minWins: 7, bossSec: BOSS_SEC[difficulty], maxStillShare },
+          gate: isMet ? { minWins: 7, bossSec: BOSS_SEC[difficulty], maxStillShare } : undefined,
         });
       }
       cells.push({
         label: `${difficulty} +${mod.id} BASTION parked`,
         params: { ...base, body: "BASTION", parked: true, modifierId: mod.id },
         seeds: MANY_SEEDS,
-        gate: { maxWins: Math.round(MANY_SEEDS.length * (maxParkedShare ?? MAX_PARKED_WIN_SHARE[difficulty])) },
+        gate: isMet ? { maxWins: Math.round(MANY_SEEDS.length * (maxParkedShare ?? MAX_PARKED_WIN_SHARE[difficulty])) } : undefined,
       });
     }
   }

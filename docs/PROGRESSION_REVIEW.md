@@ -129,19 +129,23 @@ Measured on 2026-12-23 with `scripts/progression-rating.mts`: five bosses, the f
 
 The six shared stats before them scored 5.9 and 6.2, with S1 at 2.0 and 2.6.
 
-**Ladder: stale.** These numbers are from before the new stats. A rerun with them gave 5.2, but its Essence line now looks at the last hunt (the Wyrm on Nightmare) instead of the Angler, so the two totals cannot be compared. Measure again when feeding is built.
+**Ladder,** measured on 2026-12-24 with feeding built. The bots open hunts in the old order and buy no meals. "Before" is from 2026-12-23. The organ steps and shorter fights came in between, so not all of the gain is feeding's. Judged lines are open.
 
-| Line | Today | Score |
-|---|---|---|
-| L1 Rushed, Average wins | 48% | 10.0 |
-| L1 Rushed, Skilled wins | 80% | 9.0 |
-| L1 How much slower that is | 1.20x: 186s against 155s | 5.3 |
-| L1 Farmer, Casual wins | 66% | 9.4 |
-| L2 Kills per boss until Average wins 85% | Lancer more than 8, Bastion 6 | 2.0 |
-| L3 Levels owned when moving on | 100% | 3.0 |
-| L3 Essence that had a use | 63% | 5.1 |
-| L4 Fights shorter after ten kills a tier up | 21% | 6.8 |
-| **Ladder, measured** | | **5.3** |
+| Line | Before | Now | Score |
+|---|---|---|---|
+| L1 Rushed, Average wins | 48% | 43% | 10.0 |
+| L1 Rushed, Skilled wins | 80% | 71% | 7.7 |
+| L1 How much slower that is | 1.20x | 1.34x: 156s against 117s | 7.6 |
+| L1 Farmer, Casual wins | 66% | 81% | 10.0 |
+| L2 Kills per boss until Average wins 85% | More than 8 | Lancer 4, Bastion 3 | 8.0 |
+| L3 Levels owned when moving on | 100% | 96%, without meals | 4.2 |
+| L3 Essence that had a use | 63% | 97% | 9.7 |
+| L4 Fights shorter after ten kills a tier up | 21% | 20% | 7.0 |
+| **Ladder, measured** | **5.3** | **7.7** | |
+
+- **Lowest line:** a hunter who never buys a meal still owns nearly every level when it moves on. Watch in play whether meals use that up before raising prices.
+
+What the run before feeding showed:
 
 - **The gate exists, but farming does not open it.** An Average Lancer wins 43% after one kill per boss, 61% after three and only 79% after eight.
 - **This corrects an earlier reading** (first run). The realistic bot wins about 85% when rushed, which looked like no gate at all. It makes far fewer mistakes than a player.
@@ -168,3 +172,4 @@ The six shared stats before them scored 5.9 and 6.2, with S1 at 2.0 and 2.6.
 |---|---|---|---|---|
 | 2026-12-23 | Six shared stats, before | Lancer 5.9, Bastion 6.2 | – | – |
 | 2026-12-23 | Four stats per class, in levels | Lancer 8.8, Bastion 8.6 | Open | Open |
+| 2026-12-24 | Ladder with feeding | 7.7 (5.3 before) | Open | Open |
