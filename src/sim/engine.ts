@@ -548,7 +548,7 @@ export class ArenaSimulation {
     noteEscortDeath(this, enemy);
   }
 
-  /** @internal The hunters are in the den: nothing followed them, and the fight starts fresh. */
+  /** @internal The hunters are in the den: nothing followed them. What the way cost them stays lost. */
   closeDen(): void {
     this.approach = null;
     this.creatures = this.creatures.filter((c) => c.isPlayer);
@@ -559,8 +559,8 @@ export class ArenaSimulation {
     this.telegraphs = [];
     this.hazardCooldownByPlayerId.clear();
     for (const c of this.creatures) {
-      c.downed = false;
-      c.hp = c.maxHp;
+      // Nobody starts a fight on the ground
+      if (c.downed) this.getUp(c, 72, "REVIVED!");
       c.selfRevivesRemaining = this.getStartingSelfRevives();
     }
     this.emitCue("WAVE_CLEAR", this.creatures[0].x, this.creatures[0].y, 1.25, 160, "#34d399");

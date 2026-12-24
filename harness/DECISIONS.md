@@ -31,7 +31,7 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-23 | Difficulty | "we can ease the game difficulty a bit, particularly if its a result of upgrades". So an upgrade that shortens a fight is not taken back by a stronger boss |
 | 2026-12-23 | First visit | Leaving the first area should mean "breaking a wall by clicking lmb". After the first boss, guide players through upgrading and Essence: "non-skippable but very brief and clear" |
 | 2026-12-23 | Den | "too sprawling". Difficulties stacked under each other, "so that hard crab feels like going deeper into their den" |
-| 2026-12-23 | Way to the boss | No healing area before bosses, "except maybe on initial tutorial run" |
+| 2026-12-23 | Way to the boss | No healing area before bosses, "except maybe on initial tutorial run". Entering the den "shouldnt heal to full" either |
 
 ## Decided while you were away
 
@@ -55,7 +55,8 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 | 2026-12-23 | Apex traits | Hunger went to the Maw, Hush to the Cloak, Coil to the Grapple, all at Form III. Breaker and Pressurized are gone | Keeping them for every organ of a boss | They fit those three organs |
 | 2026-12-23 | Old saves | The form pays for building and levels. Grown counts as paid by Rank 2, the rare of Form III by Rank 3. The rest comes back | Paying back everything and keeping the form | Nothing is lost and nothing is paid twice |
 | 2026-12-23 | Body view | Long texts have a dark plate behind them | Text on the organ | Large organs made it unreadable |
-| 2026-12-23 | Healing before the boss | Gone everywhere, also on the first run | Keeping it for the first run | Entering the boss's den already gives full health, so it healed twice |
+| 2026-12-23 | Healing before the boss | Gone everywhere, also on the first run | Keeping it for the first run | One rule from the start |
+| 2026-12-24 | After losing to a boss | You start again before its den at full health | Coming back as hurt as you arrived | A retry should be about the boss |
 | 2026-12-23 | First crab kill | Pays at least 300 Essence | 115 to 190, as before | The first lesson needs one level to buy |
 | 2026-12-23 | Boss dens | A shaft only goes as deep as you have come | Showing all fifteen mouths from the start | Less to take in on the first visit, and beating a boss opens its floor |
 | 2026-12-23 | The next hunt | Light and specks come out of it | A line of text or an arrow | With five dens side by side, a new player did not see which one was open |

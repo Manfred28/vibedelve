@@ -570,5 +570,5 @@ Steps replace Rank, item level and Apex. Bosses were not touched. Solo bots, 160
 ## First visit and the den
 
 - **First crab kill** pays at least 300 Essence (`essenceFirstBossMin`, new). It paid 115 to 190, and the cheapest level costs 300. Now the first kill always buys one level and one step of the starting weapon, which is what the first growth teaches.
-- **Healing before the boss** (`healTicks` 240, `healTicksOnKnownGround` 60) → removed. The den already fills everyone up as it closes, so boss fights did not change.
+- **Healing before the boss** (`healTicks` 240, `healTicksOnKnownGround` 60) → removed, and the den no longer fills everyone up as it closes. Bots arrive with 6 to 40% of their health lost (6 draws each), and a Lancer at the Nightmare crab with 82% lost, which needs a look. `sim:balance` starts at the den with full health, so it does not see this.
 - **Den to inside a hunt:** at most 5.0s (Bastion, crab on Nightmare), most between 2 and 4.5s. The limit stays 5s.

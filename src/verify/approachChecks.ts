@@ -307,7 +307,7 @@ function checkPlaces(): void {
     });
   });
 
-  runCheck("Nothing mends on the way: the den does, and it closes with nothing left outside", () => {
+  runCheck("Nothing mends before the fight, and the den closes with nothing left outside", () => {
     const sim = stage({ approachKey: { index: 0, start: "STILL" } });
     const p = sim.getPlayer();
     p.hp = 20;
@@ -318,8 +318,15 @@ function checkPlaces(): void {
     runTicks(sim, 1);
     const snap = sim.getSnapshot();
     assert(snap.runPhase === "BOSS" && snap.approach === null && snap.boss !== null, "the den did not close");
-    assert(p.hp === p.maxHp, "the fight does not start at full health");
+    assert(p.hp === 20, `the den mended to ${p.hp}`);
     assert(!snap.creatures.some((c) => c.minorEnemyKind) && !snap.arenaToys.some((t) => t.kind === "WALL"), "something followed");
+
+    const duo = stage({ allyBlueprint: createStarterBlueprint("BASTION"), approachKey: { index: 0, start: "STILL" } });
+    const [first, second] = duo.getPlayers();
+    Object.assign(second, { downed: true, hp: 0 });
+    Object.assign(first, { x: 0, y: 0 });
+    runTicks(duo, 1);
+    assert(duo.getRunPhase() === "BOSS" && !second.downed && second.hp > 0 && second.hp < second.maxHp, "a downed friend must get up hurt");
   });
 
   runCheck("Approach: bots of both classes, alone and together, reach every den on every tier", () => {
