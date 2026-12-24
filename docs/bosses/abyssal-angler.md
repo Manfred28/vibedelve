@@ -126,6 +126,33 @@ None may be mandatory.
 | Stands still | At most 78% | 72–75% on Normal, 64–72% above |
 | Dies open, toppled or in its last Gulp | Most kills | 47 of 60 Normal fights |
 
+## Modifiers
+
+The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). The first kill has none. After that every hunt has one, the same on all tiers. There are two, so they take turns. Both turn on what only this boss has: it eats.
+
+| | Loose Lamp | Slack Jaw |
+|---|---|---|
+| In short | Its lamp falls off and it wants it back | It cannot shut its mouth |
+| Starts | After 10s, then 22s after the last one, but only while its lamp is whole | Every time it gets up from a topple, or after 12s; again after 25s |
+| Lasts | 13s, or until it has swallowed the lamp | 15s |
+| Health, Normal / Hard / Nightmare | ×1.1 / 1.05 / 0.95 | ×1.3 |
+| Looks | An empty stalk. The lamp lies on the floor with four arrows around it | Jaws wide apart, blue light in them, water running in |
+| Lancer | Dash to the lamp, knock it behind a post | Step into the mouth, strike, dash out before the Gulp |
+| Bastion | Stand so that a post is between lamp and boss, or guard it from the front | Wedge the jaws with a perfect parry, or break the Gulp |
+
+- **Loose Lamp.** It attacks a hunter first, then every other attack is a lunge at the lamp. Whoever swims into the lamp knocks it 260px on, the way they came. It stops at posts and at the rim. With a post in between, its teeth stick there; knocked away in time, the lunge misses and the jaws hang open. If it gets the lamp, the lamp grows back on, it heals 4% and is hungry at once. No Lure Flash meanwhile. The lamp coming off pays nothing, breaking it still does.
+- **Slack Jaw.** The throat takes full damage all the time, which is why it has more health. It drags in everyone within 420px in front of it.
+- **In both forms** its attacks are Gulp, Snap and Lunge, Snap, and it circles on while it winds up a Snap. With the lamp loose, a parried Snap pays half as much as usual on Normal and Hard, as it always does on Nightmare.
+
+Fight length in seconds, realistic bots, Normal / Hard / Nightmare, tuning seeds:
+
+| | Lancer | Bastion | A parked Bastion wins, of 40 |
+|---|---|---|---|
+| Loose Lamp | 59 / 106 / 96 | 69 / 122 / 145 | 35 / 4 / 6 |
+| Slack Jaw | 53 / 86 / 95 | 57 / 104 / 127 | 35 / 3 / 2 |
+
+**No person has played them yet.**
+
 ## 12. Weak points
 
 From the four reviewers of the last two rounds ([`RATINGS.md`](RATINGS.md)), most useful first. None is fixed.

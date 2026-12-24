@@ -156,7 +156,7 @@ Tells may shorten within the minimums, and numbers scale. Readability never drop
 A modifier is one announced change to a boss for one hunt, so the tenth kill does not play like the first. Data: `BossSpec.modifiers`. Shared code: `src/sim/bossModifiers.ts`.
 
 1. **Never on a first kill.** Until a boss has died once, on any tier, it fights without one. The first fight teaches the boss.
-2. **One per hunt, drawn from the kill count,** like elites. Every modifier comes up once before any repeats, and never twice in a row. Losing or restarting does not reroll it.
+2. **One per hunt, drawn from the kill count,** like elites. Every modifier comes up once before any repeats, and never twice in a row. Two of them take turns. Losing or restarting does not reroll it.
 3. **The same on every tier.** Harder tiers do not get a harder version. Only health scales, with the boss.
 4. **Announced.** The boss's gate names it before the hunt. Holding inspect, at the gate or in the fight, adds a short line on what to do.
 5. **It changes what the hunter does,** not only a number. It does not have to be big: dropping the guard is enough. A boss should have a mix of simple and involved ones.
@@ -234,6 +234,6 @@ These are the minimum. How good a boss is, and how to have it rated, is in [`BOS
 | Nightmare at Entry gear, 50% wins or more | Met on all three bosses | — |
 | Starting gear loses on Nightmare | The crab holds. A perfect bot does not beat the Angler within the time a geared fight takes | Tuning after the playtest |
 | A second phase changes the moves or the answer | The Siphon's strings and recoil change. The Angler puts the lights out and ambushes. The crab (before its molt on Hard) only adds a ring wave and speed | Proposed: drop phase 2 |
-| Modifiers on every boss | The crab and the Siphon have them | After the Siphon's are playtested |
+| Modifiers on every boss | Built: four, three, and two each for the Angler, the Cantor and the Wyrm | A third for those with two, once these are played |
 
 Tests enforce the [design review](#design-review) limits, the timing minimums, the single answer, break and regrow behavior, determinism, and zero NaN or out-of-bounds (`npm run sim:contract`).

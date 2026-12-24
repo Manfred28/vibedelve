@@ -76,6 +76,8 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 | 2026-12-23 | The way to the Wyrm | Nothing you do there hurts it. What it costs you is missing in the fight, as on every way | Damage or a wound | Wounds belong to the meetings, which no level has yet |
 | 2026-12-24 | Guide | Meeting a boss opens its page for both hunters, and in a fight the guide opens on it. A test fight shows its boss only while it lasts | Opening pages with the gate | The fight should ask its question first, but whoever is stuck finds the answer at once |
 | 2026-12-24 | Siphon's modifiers | All three turn on its recoil: thrown farther, not at all, or onto its own duds | A shield to carry and elites, like the crab's | Repeats of two bosses should not repeat each other |
+| 2026-12-24 | Changes for the last three bosses | "Lets do the other bosses", after being asked whether the crab's and the Siphon's make them want another hunt. Two each, and each from what only that boss does: eating, hearing, its body | Three each at once | Two take turns already, and a third is better chosen after these were played |
+| 2026-12-24 | Loose Lamp | Swallowing its own lamp heals the Angler | It chokes, as on a lamp you broke off | Then doing nothing was the best answer |
 | 2026-12-24 | Every way | The first three hunts on a tier show each wave once | Pure chance | The Wyrm's third wave came only on the tenth hunt. The Siphon's third now comes on the third hunt instead of the sixth |
 
 ## Said no to

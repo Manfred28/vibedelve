@@ -138,6 +138,31 @@ None is mandatory. **Grapple** crosses a flank on Hard and above. **Piercing Lun
 - **The boss has a body made of many points.** Every other boss is one circle. Section 13 says where that lives.
 - **One attack, the Ring, has no floor marker of its own.** The body is the marker.
 
+## Modifiers
+
+The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). The first kill has none. After that every hunt has one, the same on all tiers. There are two, so they take turns. Both turn on its long body.
+
+| | Bare Scales | Constrictor |
+|---|---|---|
+| In short | A stretch of its body is soft, and slides along it | It keeps wrapping around you |
+| Starts | After 8s, then 15s after the last one | Every time it gets up from a topple, or after 11s; again after 20s |
+| Lasts | 18s | 18s |
+| Health, Normal / Hard / Nightmare | ×1.25 | ×1.2 |
+| Looks | 440px of blue skin without scales | Orange edges on every scale |
+| Both classes | Follow the blue stretch along the body, or let it come to you | Get out late: the loop closes on nothing and ties a knot |
+
+- **Bare Scales** answers "killing it feels incredibly tedious" and "it only has 2 small parts": there is something to hit between two knots. The stretch goes from a quarter to four fifths of the way back, there and back in 15s, and takes weak point damage.
+- **Constrictor.** Every other attack is a Ring. One that closes on nobody holds it for 3s instead of 1.5s. A caught partner can still be beaten free.
+
+Fight length in seconds, realistic bots, Normal / Hard / Nightmare, tuning seeds:
+
+| | Lancer | Bastion | A parked Bastion wins, of 40 |
+|---|---|---|---|
+| Bare Scales | 53 / 79 / 93 | 60 / 94 / 132 | 5 / 1 / 0 |
+| Constrictor | 50 / 82 / 96 | 60 / 94 / 126 | 0 / 0 / 0 |
+
+**No person has played them yet.**
+
 ## 12. What the first test page showed
 
 A test page outside the game, with the numbers above. It has no organs, parts, topples or gear, and damage per second is a guess. So **the comparison between two ways to play means something, the seconds do not.** 20 seeds per row, not used for tuning.

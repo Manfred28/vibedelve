@@ -611,3 +611,14 @@ Realistic bots in expected gear, 20 tuning seeds, 40 for the parked Bastion. The
 - **Overcharge** was three Siege Shots in a row. A Bastion that parries from one spot won 27 of 40 on Hard. Now Shot, Barrage, Shot, and a returned shell cracks the hull for `140` ticks on every tier instead of `240` from Hard on: 8 of 40.
 - **Duds** was Barrage, Shot, Shot: 14 of 40 on Hard and Nightmare. With Pop, Shot beside it 21 of 40 on Nightmare. Now Barrage, Shot and the shorter crack: 11 and 10.
 - **Gate for a parked Bastion** with a modifier: `20%` → `30%` for the Siphon on Hard and Nightmare. Without one it wins 10 and 12 of 40, which the designer accepted.
+
+## Modifiers of the Angler, the Cantor and the Wyrm
+
+Realistic bots in expected gear, 20 tuning seeds, 40 for the parked Bastion. The final numbers are in the boss files.
+
+- **Loose Lamp** went through the most. A choke on the lamp paid a parked Bastion for nothing: 22 of 40 on Hard. Now swallowing it heals the boss instead (`6%` tried, `4%` kept). It used to swallow the lamp 0.9s after it fell, so nobody could save it; now it attacks a hunter first. Bites meant for the lamp pay no riposte. Form `1080` → `780` ticks: 14 → 7 of 40 on Hard, 8 → 4 on Nightmare. Circling Snaps brought Hard back to 10. The gain came from ripostes, so a Snap pays `0.5` → `0.25` meanwhile, and health on Hard went `0.95` → `1.05`: 21 → 10 of 160 fresh fights, against 12 without a modifier. The price is length: a Bastion takes about 120s on Hard, where 90 is the aim.
+- **Full Peal:** a parked Bastion won 22 of 40 on Hard, because the Cantor was deafened too often. A bell every `250` → `330` ticks, a longer wait between forms (`1200` → `1500`), form `1080` → `900`, wider circles, Boom at `0.45` → `0.6` and Boom, Snap instead of Snap, Snap, Toll. Sounding is out: it wasted most bells. More health alone did not stop the parked Bastion.
+- **Angler, both forms:** it stood still for up to 80% of a fight, 78% is allowed. Now it circles while it winds up a Snap.
+- **The holdout seeds were looked at more than once** while Full Peal was tuned, so they say less about it than about the others.
+- **Boom, Toll** and **Boom, Sounding, Snap** were tried there and broke the rules for strings: the first could end without a riposte, the second went on when flanked.
+- **Slack Jaw, Dozing, Bare Scales and Constrictor** kept their first values.

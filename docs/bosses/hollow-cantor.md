@@ -144,7 +144,32 @@ None is mandatory.
 - **Getting behind it does not end a string** unless it hears you there. Every other boss stops.
 - **It is part of the line** since phase 18: the Wyrm waits for it, and it counts for opening the next Essence levels. It has no skill row.
 - **It is heard before it is met.** On the way ([`drowned-belfry.md`](../levels/drowned-belfry.md)) it strikes through the floor at every sound. Whoever then enters the den silently finds it listening.
-- **No modifiers yet.** Repeat hunts are the same.
+
+## Modifiers
+
+The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). The first kill has none. After that every hunt has one, the same on all tiers. There are two, so they take turns. Both turn on its hearing.
+
+| | Full Peal | Dozing |
+|---|---|---|
+| In short | The bells ring by themselves, and it goes for them | It falls asleep |
+| Starts | After 9s, then 25s after the last one | After 10s, then 18s after the last one |
+| Lasts | 15s | 12s, or until something wakes it |
+| Health, Normal / Hard / Nightmare | ×1.1 / 1.15 / 1.15 | ×1.1 |
+| Looks | The next bell swings wider and wider for 1.5s, as the Great Bell does | Neck down, fans limp, ears open, Z rising from it, a dotted ring |
+| Lancer | Be behind it when it strikes the bell | Round it wide, charge the spike outside the ring, creep in, strike the ears |
+| Bastion | As Lancer, or parry what still comes for you | As Lancer: guarding and charging are silent |
+
+- **Full Peal.** A bell rings every 5 to 7s, never the same twice running. A bell that rings by itself startles it out of listening. When it strikes one, the bell cracks for 10s instead of 40, and it is deaf for as long as always. Its circling is wider and faster, and it uses only Toll, Clap and Boom, Snap. Boom hits for 60% of class health instead of 45% before the tier, and there is no Sounding, because the bells tell it where to go.
+- **Dozing.** Any noise wakes it, and so does swimming fast within the ring. It answers with a Boom at that spot. A blow to its ears while it sleeps stuns it for 3s with its ears open, and fills the Topple bar by 90. A blow anywhere else only wakes it. Left alone, it wakes by itself.
+
+Fight length in seconds, realistic bots, Normal / Hard / Nightmare, tuning seeds:
+
+| | Lancer | Bastion | A parked Bastion wins, of 40 |
+|---|---|---|---|
+| Full Peal | 44 / 80 / 76 | 83 / 111 / 153 | 22 / 5 / 4 |
+| Dozing | 49 / 100 / 94 | 77 / 110 / 116 | 13 / 3 / 2 |
+
+**No person has played them yet.**
 
 ## 12. Targets
 
@@ -171,7 +196,7 @@ From bots and from two blind reviewers. Judged lines are in [`RATINGS.md`](RATIN
 - **Bastion takes up to 60% longer than Lancer** on Hard and Nightmare, and in entry gear it needs 247s on Hard, and wins 8 of 10.
 - **The rule was not clear** to the designer: "doesn't really get it across". The signs in section 4 came after that and are untested. If they are not enough, change the rule and not the signs: whoever hits and moves on all the time still never has to be quiet.
 - **Bells are optional** (J4). Bots seldom use them.
-- **Repeat hunts are the same.** No modifiers yet.
+- **Its two modifiers are unplayed.** Is it clear that the ring around a sleeping Cantor is about speed, not about standing in it?
 
 ## 14. Design history
 
