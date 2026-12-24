@@ -185,7 +185,8 @@ A chamber with the dummy, the conch and the trophies. Under it a hall, and from 
 
 - One strike empties one part. A crab takes three: both claws and the shell. No weapon and no luck makes it longer.
 - Stone teeth close the way out. They draw back when the last piece reaches you, and the current home starts.
-- Swimming into the teeth too early makes the pieces that are left swell. That is the whole explanation: no text.
+- Swimming into the teeth too early makes the pieces that are left swell. No text explains it.
+- **The first carcass ever says what to do:** the strike key and "break the body open for its parts", then how many are left, until it is empty. Later ones only say "Strike".
 - The body view opens before everything is collected, with what you have so far.
 - In co-op the way out opens for each hunter on their own, once their own loot is collected. Nobody waits for the other: the teeth you see are yours, and whoever is done can swim home first.
 - What you earn is decided and saved at the kill. Quitting or losing the connection at the carcass costs nothing.
@@ -254,7 +255,7 @@ The one place for everything you own and everything you can become. `Tab` opens 
 
 - **Sentence:** "I want to be stronger, because I just won something and do not know what it is for."
 - **Where:** in the moment (step 2): after the first kill ever, once the last piece is out of the carcass, the body view opens by itself. If the game was closed there, it opens in the den.
-- **Three steps, one line each:** hold on the bud to grow your weapon, strike your body to look inside, hold on a gland to spend Essence. Then the key that closes the view, and you are free.
+- **Three steps, one line each:** hold on the bud to grow your weapon, strike your body to look inside, hold on a gland to spend Essence. Then the key that closes the view, and that the same key opens it again outside a fight. You are free.
 - **It cannot be skipped, and only the thing it is about reacts.** Leaving is refused with a thud. Pausing still works. This bends rule 16, once, on the designer's request.
 - **What stays a choice:** which gland.
 - **Verb:** hold and strike, as always.

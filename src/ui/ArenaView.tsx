@@ -27,6 +27,7 @@ import type {
   PrizeClaim,
   SimSnapshot,
 } from "../sim/types.ts";
+import { isLearned, learn } from "./hints.ts";
 import { useWaterView, type WaterViewProps } from "./useWaterView.ts";
 
 /** From going down for good to the dark. */
@@ -277,6 +278,7 @@ export const ArenaView: React.FC<ArenaViewProps> = (props) => {
           soundEngine.play(event === "OPENED" ? "WAVE_CLEAR" : "REEF_BOUNCE", 0.7);
         }
       }
+      if (carcass.isEmpty) learn("CARCASS");
       if (carcass.isOpen && !bodyView.isOpen && bodyView.isLessonDue()) bodyView.startLesson();
       if (carcass.isOpen && carcass.isAtExit(me) && !bodyView.isOpen) {
         view.leave(() => propsRef.current.onGoHome({ victory: true, reachedBoss: true }));
@@ -359,7 +361,8 @@ export const ArenaView: React.FC<ArenaViewProps> = (props) => {
         const scale = getEffectiveWorldScale(width, height, snap.arenaRadius, false, camera);
         const toScreen = (x: number, y: number): [number, number] => [width / 2 + (x - camera.x) * scale, height / 2 + (y - camera.y) * scale];
         if (carcass) drawCarcassWords(ctx, carcass, bodyView.isFresh && bodyView.hasNews() && !bodyView.isLessonDue() ? view.getKey("BODY") : null, me, toScreen);
-        else drawWayWords(ctx, snap, me, (now - start) / 1000, width, height, toScreen);
+        if (carcass && !isLearned("CARCASS")) drawCarcassLesson(ctx, carcass, view.getKey("LMB"), toScreen, width, height);
+        if (!carcass) drawWayWords(ctx, snap, me, (now - start) / 1000, width, height, toScreen);
       }
       view.endFrame(canvas, me, dt);
     };
@@ -382,9 +385,19 @@ type ToScreen = (x: number, y: number) => [number, number];
 
 function drawCarcassWords(ctx: CanvasRenderingContext2D, carcass: Carcass, bodyKey: string | null, me: CreatureEntity, toScreen: ToScreen): void {
   const { place } = carcass;
-  if (!carcass.hasBeenStruck) say(ctx, "Strike", ...toScreen(place.x, place.y - 190), { size: 20 });
+  if (!carcass.hasBeenStruck && isLearned("CARCASS")) say(ctx, "Strike", ...toScreen(place.x, place.y - 190), { size: 20 });
   else if (carcass.isOpen) say(ctx, "Home", ...toScreen(place.exit.x * 0.8, place.exit.y * 0.8), { size: 20 });
   if (bodyKey) say(ctx, bodyKey, ...toScreen(me.x, me.y - 90), { size: 19 });
+}
+
+/** The first carcass says what to do until it is empty. It stays in sight when the carcass does not. */
+function drawCarcassLesson(ctx: CanvasRenderingContext2D, carcass: Carcass, strikeKey: string, toScreen: ToScreen, width: number, height: number): void {
+  const { place, partsLeft } = carcass;
+  if (partsLeft === 0) return;
+  const [x, y] = toScreen(place.x, place.y - 190);
+  const text = carcass.hasBeenStruck ? `${strikeKey}: ${partsLeft} more to break open` : `${strikeKey}: break the body open for its parts`;
+  const half = Math.min(230, width / 2);
+  say(ctx, text, Math.max(half, Math.min(width - half, x)), Math.max(110, Math.min(height - 110, y)), { size: 24, weight: 700 });
 }
 
 function drawWayWords(

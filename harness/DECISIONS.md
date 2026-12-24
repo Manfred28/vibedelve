@@ -32,6 +32,7 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-23 | First visit | Leaving the first area should mean "breaking a wall by clicking lmb". After the first boss, guide players through upgrading and Essence: "non-skippable but very brief and clear" |
 | 2026-12-23 | Den | "too sprawling". Difficulties stacked under each other, "so that hard crab feels like going deeper into their den" |
 | 2026-12-23 | Way to the boss | No healing area before bosses, "except maybe on initial tutorial run". Entering the den "shouldnt heal to full" either |
+| 2026-12-24 | First visit | "instructions to break bosses dead body", and after upgrading say that `Tab` opens the view again |
 
 ## Decided while you were away
 

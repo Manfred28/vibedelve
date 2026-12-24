@@ -5,7 +5,7 @@ import type { SlotBinding } from "../sim/types.ts";
 export type HintId = SlotBinding | "DASH" | "BODY" | "PULL_BACK" | "INSIDE" | "INSPECT";
 
 /** Lessons that are over for good. They are kept with the keys. */
-export type LessonId = "WALL" | "GROWTH";
+export type LessonId = "WALL" | "CARCASS" | "GROWTH";
 
 const STORAGE_KEY = "abyssal_hunter_keys_learned";
 
