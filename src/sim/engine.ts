@@ -1,5 +1,5 @@
 import { createRope, getWhirlpool, stepRope, strikeRing } from "./bossRope.ts";
-import { getNearestHull, getPointOnLine } from "./ropeLine.ts";
+import { findNearestOnLine, getNearestHull, getPointOnLine } from "./ropeLine.ts";
 import { CORE_BODY_PLANS, ESCORT_CONFIG, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { ApproachRuntime } from "./approach.ts";
 import { copyHearingState, createHearingState, isLoudUse, makeNoise, ringBell, ringBellInReach } from "./bossHearing.ts";
@@ -1659,6 +1659,13 @@ export class ArenaSimulation {
         continue;
       }
 
+      const passing = this.approach?.patrolBody;
+      const flank = passing && findNearestOnLine(passing.points, p.x, p.y);
+      if (flank && flank.distance < passing.halfWidth + p.radius) {
+        if (p.kind === "GRAPPLE_HOOK" && owner?.alive && p.sourceNodeId) this.latchGrappleToFlank(owner, p.sourceNodeId, flank.x, flank.y);
+        continue;
+      }
+
       for (const toy of this.arenaToys) {
         if (toy.disabledTicks > 0) continue;
         const dx = p.x - toy.x;
@@ -2306,7 +2313,7 @@ export class ArenaSimulation {
         currentLanes: this.den?.plan.lanes ?? (this.testDriveMode || this.approach ? undefined : mapSpec.currents),
         approach: this.den?.plan ?? this.approach?.plan,
         whirlpool: this.den || this.approach || this.testDriveMode ? undefined : getWhirlpool(mapSpec.whirlpool, this.bossState),
-        rope: boss?.alive ? this.bossState?.rope : null,
+        rope: this.approach?.patrolBody ?? (boss?.alive ? this.bossState?.rope : null),
       },
     });
 

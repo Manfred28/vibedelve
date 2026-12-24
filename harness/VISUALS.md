@@ -41,7 +41,7 @@ First look by Claude in December 2026: the first moves on each boss sheet, three
 | Steps of the other eleven organs | **1** | Only larger, up to 1.75 times. `?organSheet=rest`. No outlines yet: `organ-art` |
 | **Arenas** | | |
 | Molting den, crater, Rift, Belfry, Gyre | 2 to 3 | Each has its own floor and its own objects |
-| The way to the boss | 2 | Plain walls and round rocks |
+| The way to the boss | 2 | Plain walls and round rocks. The Wyrm's has the boss itself in it |
 | **Den** | 2 | — |
 | **Effects** | | |
 | Black warning | 3 | — |

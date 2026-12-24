@@ -52,6 +52,9 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 | 2026-12-23 | Apex traits | Hunger went to the Maw, Hush to the Cloak, Coil to the Grapple, all at Form III. Breaker and Pressurized are gone | Keeping them for every organ of a boss | They fit those three organs |
 | 2026-12-23 | Old saves | The form pays for building and levels. Grown counts as paid by Rank 2, the rare of Form III by Rank 3. The rest comes back | Paying back everything and keeping the form | Nothing is lost and nothing is paid twice |
 | 2026-12-23 | Body view | Long texts have a dark plate behind them | Text on the organ | Large organs made it unreadable |
+| 2026-12-23 | The way to the Wyrm | The boss itself is the wall: asleep, solid, on a round you cross by dash, or behind its tail | A maze or a wave like the others | Its question is "where is the rest of it?", and nobody told you before that you can dash over it |
+| 2026-12-23 | The way to the Wyrm | Nothing you do there hurts it or changes the fight | Damage or a wound | Wounds belong to the meetings, which no level has yet |
+| 2026-12-24 | Every way | The first three hunts on a tier show each wave once | Pure chance | The Wyrm's third wave came only on the tenth hunt. The Siphon's third now comes on the third hunt instead of the sixth |
 
 ## Said no to
 

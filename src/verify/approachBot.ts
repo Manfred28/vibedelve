@@ -3,8 +3,10 @@ import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
 import { getApproachPlan } from "../sim/levels/approach.ts";
 import { NavGrid, getDepth, isWallBetween } from "../sim/levels/geometry.ts";
+import { getPatrolBody } from "../sim/levels/patrol.ts";
 import type { ApproachKey, ApproachPlan } from "../sim/levels/types.ts";
 import { isCarried } from "../sim/physics.ts";
+import { findCrossing, findNearestOnLine } from "../sim/ropeLine.ts";
 import { computePlayerModifiers } from "../sim/progression.ts";
 import type { BossDifficulty, BossTelegraph, ControlInput, CoreBodyPlanId, CreatureEntity, PrizeClaim, SimSnapshot } from "../sim/types.ts";
 import type { HuntBossId } from "../sim/materials.ts";
@@ -57,14 +59,18 @@ function getEscape(tg: BossTelegraph, p: Vec): Vec {
     const side = cross >= 0 ? 1 : -1;
     return { x: -Math.sin(tg.angle) * side, y: Math.cos(tg.angle) * side };
   }
-  const d = Math.hypot(p.x - tg.x, p.y - tg.y) || 1;
-  return { x: (p.x - tg.x) / d, y: (p.y - tg.y) / d };
+  const at = tg.shape === "STRIP" ? (findNearestOnLine(tg.points!, p.x, p.y) ?? tg) : tg;
+  const d = Math.hypot(p.x - at.x, p.y - at.y) || 1;
+  return { x: (p.x - at.x) / d, y: (p.y - at.y) / d };
 }
 
 function playTick(snap: SimSnapshot, plan: ApproachPlan, nav: NavGrid, p: CreatureEntity): ControlInput {
   const view = snap.approach!;
   const isBastion = p.coreBodyPlan === "BASTION";
   const inCurrent = isCarried(plan.carry, p);
+  const body = plan.patrol && view.patrolPx !== undefined ? getPatrolBody(plan.patrol, view.patrolPx) : null;
+  const isBehindBody = (x: number, y: number, reach = Infinity): boolean =>
+    body !== null && findCrossing(body, 0, p.x, p.y, Math.atan2(y - p.y, x - p.x), Math.min(reach, Math.hypot(x - p.x, y - p.y))) !== null;
   const threat = snap.telegraphs.find((tg) => tg.progress > 0.25 && isInTelegraph(p, tg, p.coreRadius * 0.6));
   const cloud = snap.telegraphs.length > 0 && threat;
   const left = threat ? Math.round((1 - threat.progress) * 44) : 99;
@@ -72,7 +78,7 @@ function playTick(snap: SimSnapshot, plan: ApproachPlan, nav: NavGrid, p: Creatu
     if (!c.minorEnemyKind || !c.alive || c.escort?.isHidden) return false;
     const spec = MINOR_ENEMY_SPECS[c.minorEnemyKind];
     const range = spec.isPursuer ? 260 : spec.moveSpeed === 0 ? 190 : 520;
-    return !spec.prop && Math.hypot(c.x - p.x, c.y - p.y) < range && !isWallBetween(plan.walls, p.x, p.y, c.x, c.y);
+    return !spec.prop && Math.hypot(c.x - p.x, c.y - p.y) < range && !isWallBetween(plan.walls, p.x, p.y, c.x, c.y) && !isBehindBody(c.x, c.y);
   });
   const target = enemies.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
   const dist = target ? Math.hypot(target.x - p.x, target.y - p.y) : Infinity;
@@ -102,12 +108,14 @@ function playTick(snap: SimSnapshot, plan: ApproachPlan, nav: NavGrid, p: Creatu
   const canParry = isBastion && threat?.parryable && left <= 6;
   const aim = threat && isBastion && threat.parryable && left <= 12 ? threat : (target ?? { x: p.x + move.x * 200, y: p.y + move.y * 200 });
   const wantsDash = Boolean(threat && !canParry && (!isBastion || !threat.parryable) && left <= 6 && p.dashCharges > 0 && p.dashActiveTicks <= 0);
+  // Over the body, once nothing on this side is left to fight
+  const crosses = !target && p.dashCharges > 0 && p.dashActiveTicks <= 0 && snap.tick % 4 === 0 && isBehindBody(p.x + move.x * 400, p.y + move.y * 400, 130);
   if (inCurrent && threat) move = { ...move, x: getEscape(threat, p).x || move.x };
   const attacks = Boolean(target && dist < 330 && snap.tick % 6 < 3);
   return makeInput({
     moveX: move.x,
     moveY: move.y,
-    dash: wantsDash,
+    dash: wantsDash || crosses,
     altFire: isBastion ? Boolean(canParry) : attacks && dist < 170,
     firePrimary: attacks,
     slotQ: isBastion && attacks && dist < 170,

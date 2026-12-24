@@ -8,7 +8,7 @@ import { runApproachTrial } from "../src/verify/approachBot.ts";
 
 const draws = Number(process.argv[2] ?? 6);
 const only = process.argv[3];
-const bosses = ["CARAPACE_TYRANT", "SIEGE_SIPHON", "ABYSSAL_ANGLER"] as const;
+const bosses = ["CARAPACE_TYRANT", "SIEGE_SIPHON", "ABYSSAL_ANGLER", "GYRE_WYRM"] as const;
 const tiers = ["NORMAL", "HARD", "NIGHTMARE"] as const;
 if (!only) {
   const cells = bosses.flatMap((b) => tiers.map((t) => `${b}:${t}`));

@@ -877,6 +877,8 @@ export interface ApproachView {
   prizes: PrizeClaim[];
   /** 0..1 per hunter. */
   mending: Record<number, number>;
+  /** How far along its round the head of a passing boss is. */
+  patrolPx?: number;
 }
 
 export interface BossTelegraph {
@@ -1334,7 +1336,7 @@ export interface PhysicsStepOptions {
   approach?: Pick<ApproachPlan, "water" | "carry">;
   whirlpool?: Whirlpool;
   /** The body of a rope boss, solid for hunters. */
-  rope?: Pick<BossRopeState, "points" | "halfWidth"> | null;
+  rope?: (Pick<BossRopeState, "points" | "halfWidth"> & { stopsEscorts?: boolean }) | null;
 }
 
 // ============================================================================

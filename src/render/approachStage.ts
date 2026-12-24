@@ -2,7 +2,9 @@
 import { APPROACH_CONFIG } from "../config.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
 import { getDepth, getWaterDepth } from "../sim/levels/geometry.ts";
-import type { ApproachPlan, Capsule } from "../sim/levels/types.ts";
+import { getPatrolBody } from "../sim/levels/patrol.ts";
+import { findCrossing } from "../sim/ropeLine.ts";
+import type { ApproachPlan, Capsule, PlannedPatrol } from "../sim/levels/types.ts";
 import type { ApproachView, ArenaMapId, BossTelegraph, SeabedHazard } from "../sim/types.ts";
 
 /** The part of the world on screen. */
@@ -141,6 +143,63 @@ export function drawCurrent(ctx: CanvasRenderingContext2D, plan: ApproachPlan, v
   ctx.restore();
 }
 
+/** Everything drawn after this stays inside the basin: what is under the rock does not show. */
+export function clipToBasin(ctx: CanvasRenderingContext2D, { basin: b }: PlannedPatrol): void {
+  const a = Math.atan2(b.y2 - b.y1, b.x2 - b.x1);
+  ctx.beginPath();
+  ctx.arc(b.x1, b.y1, b.r + 14, a + Math.PI / 2, a - Math.PI / 2);
+  ctx.arc(b.x2, b.y2, b.r + 14, a - Math.PI / 2, a + Math.PI / 2);
+  ctx.closePath();
+  ctx.clip();
+}
+
+/** The groove a boss has worn into the floor on its round, and the holes it goes through. */
+export function drawPatrolGroove(ctx: CanvasRenderingContext2D, plan: ApproachPlan, mapId: ArenaMapId): void {
+  const { patrol } = plan;
+  if (!patrol) return;
+  const { palette } = ARENA_MAPS[mapId];
+  const { way, halfWidth } = patrol;
+  ctx.save();
+  clipToBasin(ctx, patrol);
+  ctx.beginPath();
+  for (let i = 0; i < way.length; i += 2) ctx.lineTo(way[i], way[i + 1]);
+  ctx.closePath();
+  for (const [color, width, alpha] of [
+    [palette.rockStroke, halfWidth * 2 + 26, 0.5],
+    [palette.outerVoid, halfWidth * 2 + 16, 0.75],
+    [palette.rockFill, halfWidth * 2 - 34, 0.55],
+  ] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.globalAlpha = alpha;
+    ctx.stroke();
+  }
+  // Scrapes across it, bent the way the scales lie
+  ctx.globalAlpha = 0.35;
+  ctx.strokeStyle = palette.rockStroke;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i < way.length; i += 2) {
+    const j = (i + 2) % way.length;
+    const a = Math.atan2(way[j + 1] - way[i + 1], way[j] - way[i]);
+    const [nx, ny] = [-Math.sin(a) * halfWidth * 0.8, Math.cos(a) * halfWidth * 0.8];
+    ctx.moveTo(way[i] + nx, way[i + 1] + ny);
+    ctx.quadraticCurveTo(way[i] + Math.cos(a) * 18, way[i + 1] + Math.sin(a) * 18, way[i] - nx, way[i + 1] - ny);
+  }
+  ctx.stroke();
+  // The holes, where the way leaves the basin
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = palette.outerVoid;
+  for (let i = 0; i < way.length; i += 2) {
+    const j = (i + 2) % way.length;
+    if (getDepth(patrol.basin, way[i], way[i + 1]) > 0 === getDepth(patrol.basin, way[j], way[j + 1]) > 0) continue;
+    ctx.beginPath();
+    ctx.ellipse((way[i] + way[j]) / 2, (way[i + 1] + way[j + 1]) / 2, halfWidth * 1.7, halfWidth * 0.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function drawApproachWalls(ctx: CanvasRenderingContext2D, plan: ApproachPlan, mapId: ArenaMapId): void {
   const { palette, accentColor } = ARENA_MAPS[mapId];
   ctx.save();
@@ -275,22 +334,24 @@ export function drawApproachProps(
 }
 
 /** Limits drawing to what an attack can reach past the walls: rays from the attacker, stopped by the first wall. */
-export function clipByWalls(ctx: CanvasRenderingContext2D, plan: ApproachPlan, t: BossTelegraph): void {
-  if (t.shape === "TARGET_ZONE") return;
+export function clipByWalls(ctx: CanvasRenderingContext2D, plan: ApproachPlan, t: BossTelegraph, patrolPx?: number): void {
+  if (t.shape === "TARGET_ZONE" || t.shape === "STRIP") return;
   const reach = t.radius + (t.width ?? 0);
   const walls = plan.walls.filter((w) => getDepth(w, t.x, t.y) > -reach);
-  if (walls.length === 0) return;
+  const body = plan.patrol && patrolPx !== undefined ? getPatrolBody(plan.patrol, patrolPx) : null;
+  if (walls.length === 0 && !body) return;
   ctx.beginPath();
   for (let i = 0; i < 90; i++) {
     const a = (i / 90) * Math.PI * 2;
     const dx = Math.cos(a);
     const dy = Math.sin(a);
-    let d = 0;
+    const farthest = (body && findCrossing(body, 0, t.x, t.y, a, reach + 30)?.alongPx) ?? reach + 30;
+    let d = walls.length === 0 ? farthest : 0;
     // Each step goes as far as the nearest wall surely allows
-    while (d < reach + 30) {
+    while (d < farthest) {
       const gap = -getWaterDepth(walls, t.x + dx * d, t.y + dy * d);
       if (gap < 1.5) break;
-      d += gap;
+      d = Math.min(d + gap, farthest);
     }
     ctx.lineTo(t.x + dx * d, t.y + dy * d);
   }

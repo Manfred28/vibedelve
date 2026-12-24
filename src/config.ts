@@ -669,6 +669,14 @@ export const APPROACH_CONFIG = {
   pursuerFollowSpeed: 420,
   /** It stays away until the hunters have sunk this far. */
   pursuerArrivesAfterPx: 1000,
+  /** A boss on its round through a ground: what its head does, and how far ahead the floor warns of it. */
+  patrolDamageFrac: 0.12,
+  patrolDamageToEscorts: 60,
+  patrolWarnPx: 340,
+  patrolShoveSpeed: 420,
+  patrolHitCooldownTicks: 60,
+  /** Leaning on the body for this long tells a hunter to dash over it. */
+  patrolHintTicks: 90,
 } as const;
 
 /** These deal no damage of their own, so the power of a step does nothing for them. Their steps change something else. */

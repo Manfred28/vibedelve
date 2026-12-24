@@ -130,6 +130,12 @@ def sweep_run(g, solids, path, v, body, phase, blind=False, parries=0):
     return None
 
 
+def patrol_line(p):
+    """The closed way a boss swims through a ground, a point every few px."""
+    (cx, cy), n = p["center"], 720
+    return [(cx + p["rx"] * math.cos(2 * math.pi * i / n), cy + p["ry"] * math.sin(2 * math.pi * i / n)) for i in range(n)]
+
+
 def ride(ch, seg, body, steer=None, via=None):
     """Share of the starting points across the top of a stretch from which it can be steered clean. Worked out from the bottom up, all starts at once."""
     side = 10 * (ch["steer"] / ch["speed"] if steer is None else steer); lim = ch["width"] / 2 - body
@@ -225,6 +231,22 @@ def check(level):
             if blind < 0.25: fails.append(f"chase {seg['id']}: drifting blind hits only {blind:.0%}")
             if far < 0.5: fails.append(f"chase {seg['id']}: only {far:.0%} of the starts can fetch the glimmer clean")
             print(f"  {seg['id']:<16} clean from {ok:4.0%}, drifting blind hits {blind:4.0%}, glimmer clean from {far:4.0%}")
+    pt = level.get("patrol")
+    if pt:
+        line = patrol_line(pt); around = sum(math.dist(a, b) for a, b in zip(line, line[1:] + line[:1])); free = around - pt["length"]
+        near = lambda q: min(math.dist(q, a) for a in line)
+        for tier, v in zip(("Normal", "Hard", "Nightmare"), pt["tier_speed"]):
+            print(f"Patrol, {tier}: {around:.0f}px in {around / v:.1f}s; a spot is blocked for {pt['length'] / v:.1f}s and open for {free / v:.1f}s")
+            if free / v < 2: fails.append(f"patrol: only {free / v:.1f}s to get past on {tier}")
+        if pt["length"] / pt["tier_speed"][0] > 6: fails.append("patrol: more than 6s of waiting on Normal")
+        # It starts at the middle of the flank on the way in, and has to lie across all of that flank while it sleeps
+        half_flank = around / 2 * sum(1 for q in line if q[0] < pt["center"][0] and any(depth_in(w, *q) > 0 for w in level["water"] if w["id"] == pt["into"])) / sum(1 for q in line if q[0] < pt["center"][0]) / 2
+        for h in pt["head_at"]:
+            print(f"Patrol, head at {h}: the first flank opens {(pt['length'] - h) / pt['tier_speed'][0]:.1f}s after it wakes")
+            if h < half_flank or pt["length"] - h < half_flank: fails.append(f"patrol: with the head at {h} the first flank is open while it sleeps")
+        for gid, casts in level.get("casts", {}).items():
+            for q in level.get("burrows", {}).get(gid, []) + [s["at"] for c in casts for k in ("spawns", "known", "duo", "nightmare") for s in c.get(k, [])]:
+                if near(q) < pt["half_width"] + 45: fails.append(f"{gid}: {q} is on the way of the patrol")
     # Interactions the text promises: distances between named points
     for r in level.get("reach", []):
         d = math.dist(r["from"], r["to"]); lo, hi = r.get("min", 0), r.get("max", 1e9)
@@ -365,6 +387,8 @@ def draw(level, out, zoom=None, cast=0):
     for s in level["water"]: shape(s, s.get("fill", pal.get("water", "#0a2030")))
     for h in level.get("hazards", []) + level.get("shade", []): shape(h, {"urchin": "#6b2147", "heat": "#7a2e12", "live": "#3b3a8f", "current": "#12505a", "sweep": "#8a3b12", "shade": "#64748b"}.get(h["kind"], "#6b2147"))
     for s in level.get("solid", []): shape(s, pal.get("rock", "#475569"))
+    if level.get("patrol"):
+        q = [T(*p) for p in patrol_line(level["patrol"])]; d.line(q + q[:1], fill="#1d5a57", width=int(level["patrol"]["half_width"] * 2 * k))
     if not zoom:
         for name, pts in level["paths"].items(): d.line([T(*p) for p in pts], fill="#2f6f8a", width=2)
     ch = level.get("chase")

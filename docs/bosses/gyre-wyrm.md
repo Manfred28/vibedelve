@@ -1,6 +1,6 @@
 # Gyre Wyrm
 
-**Status:** built on every tier. Played once by the designer, on Lancer: not disliked, but "killing it feels incredibly tedious". Numbers come from bots (section 14). Structure follows [`carapace-tyrant.md`](carapace-tyrant.md). The fifth and last boss of each tier: the next tier waits for it. It teaches the third skill row and Grapple.
+**Status:** built on every tier. Played once by the designer, on Lancer: not disliked, but "killing it feels incredibly tedious". Numbers come from bots (section 14). Structure follows [`carapace-tyrant.md`](carapace-tyrant.md). The fifth and last boss of each tier: the next tier waits for it. It teaches the third skill row and Grapple. The way to it: [`gyre-eye.md`](../levels/gyre-eye.md).
 
 > **It is a rope with teeth. Make it lunge into its own body and it ties itself in a knot. But the same body closes around you.**
 

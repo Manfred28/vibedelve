@@ -48,6 +48,21 @@ export interface LayoutStretch {
   glimmer: Point;
 }
 
+/** The round a boss swims through a ground: an ellipse whose ends lie under the rock. */
+export interface LayoutPatrol {
+  /** The piece of water it swims through. */
+  into: string;
+  center: Point;
+  rx: number;
+  ry: number;
+  tier_speed: readonly number[];
+  /** How far along its way the head lies before it wakes. */
+  head_at: readonly number[];
+  /** For the layout checker. The game reads both from the boss, and a check compares them. */
+  length: number;
+  half_width: number;
+}
+
 export interface LevelLayout {
   start: Point;
   known_start: Point;
@@ -67,6 +82,7 @@ export interface LevelLayout {
     first_visit: readonly string[];
     segments: readonly LayoutStretch[];
   };
+  patrol?: LayoutPatrol;
 }
 
 /** Water is a union of capsules. A disc is a capsule whose ends are the same point. */
@@ -113,6 +129,19 @@ export interface PlannedCarry {
   steer: number;
 }
 
+/** A rope boss on its round: solid, harmless along its body, and its head runs down whatever is in the way. */
+export interface PlannedPatrol {
+  basin: Capsule;
+  /** The closed way, x and y in turn, in even steps. */
+  way: readonly number[];
+  roundPx: number;
+  lengthPx: number;
+  halfWidth: number;
+  headRadius: number;
+  speed: number;
+  startPx: number;
+}
+
 /** Which version of a level a hunt plays. Host and guest build the same plan from it. */
 export interface ApproachKey {
   /** Bosses of this kind beaten before. It picks the draw, so the draw stays until the boss dies. */
@@ -141,6 +170,7 @@ export interface ApproachPlan {
   lamps: ReadonlyArray<{ x: number; y: number }>;
   glimmers: readonly PlannedGlimmer[];
   carry?: PlannedCarry;
+  patrol?: PlannedPatrol;
   /** Where a hidden boss can throw a barrage. */
   mortarArea: readonly Capsule[];
   /** The pursuer comes once a hunter has sunk past here. */

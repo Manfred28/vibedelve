@@ -20,6 +20,8 @@ import type {
 import { drawAbyssalAnglerBoss, drawLooseLamp } from "./bosses/abyssalAngler.ts";
 import { drawCarapaceTyrantBoss } from "./bosses/carapaceTyrant.ts";
 import { getApproachPlan } from "../sim/levels/approach.ts";
+import { getPatrolBody } from "../sim/levels/patrol.ts";
+import { poseRopeBoss } from "./bossModel.ts";
 import { isCarried } from "../sim/physics.ts";
 import {
   CURRENT_CAMERA_LEAD_PX,
@@ -30,6 +32,8 @@ import {
   drawCurrent,
   getCableHazards,
   getNextGoal,
+  clipToBasin,
+  drawPatrolGroove,
 } from "./approachStage.ts";
 import { drawHollowCantorBoss } from "./bosses/hollowCantor.ts";
 import { drawBell, drawHeardFigure, drawRingingWater, drawSoundThread } from "./hearing.ts";
@@ -187,7 +191,7 @@ export function updateFollowCamera(
     const sizePenalty = Math.max(0, (player.boundingRadius - 55) * 0.0018);
     const speedPenalty = Math.min(0.11, (speed / SIM_CONFIG.maxSpeed) * 0.11);
     // Whoever fights a rope has to see where the rest of it lies
-    const ropePenalty = snapshot.boss?.rope ? 0.18 : 0;
+    const ropePenalty = snapshot.boss?.rope || plan?.patrol ? 0.18 : 0;
     targetZoom = Math.max(0.72, Math.min(1.0, 0.96 - sizePenalty - speedPenalty - ropePenalty));
   } else {
     // Follow centroid of living hunters after KO
@@ -320,6 +324,7 @@ export function renderArenaSnapshot(
       ctx.restore();
     }
     drawCurrent(ctx, plan, view, timeSec);
+    drawPatrolGroove(ctx, plan, snapshot.mapId);
     drawApproachWalls(ctx, plan, snapshot.mapId);
     drawSeabedHazards(ctx, [...getCableHazards(plan), ...approach.hazards], timeSec);
     drawApproachProps(ctx, plan, approach, snapshot.mapId, timeSec);
@@ -351,7 +356,7 @@ export function renderArenaSnapshot(
   if (snapshot.telegraphs && snapshot.telegraphs.length > 0) {
     for (const t of snapshot.telegraphs) {
       ctx.save();
-      if (plan) clipByWalls(ctx, plan, t);
+      if (plan) clipByWalls(ctx, plan, t, approach?.patrolPx);
       drawBossTelegraphs(ctx, [t], timeSec);
       ctx.restore();
       const caught = t.caughtPylonId !== undefined && snapshot.arenaToys.find((toy) => toy.id === t.caughtPylonId);
@@ -379,6 +384,17 @@ export function renderArenaSnapshot(
   if (bait) drawLooseLamp(ctx, bait, timeSec);
   const decoy = snapshot.boss?.decoy;
   if (decoy) drawInkDecoy(ctx, decoy, snapshot, timeSec, (hunter) => drawCreature(ctx, hunter, timeSec, true));
+
+  if (plan?.patrol && approach?.patrolPx !== undefined) {
+    const passing = poseRopeBoss(snapshot.bossId, getPatrolBody(plan.patrol, approach.patrolPx));
+    if (passing) {
+      ctx.save();
+      clipToBasin(ctx, plan.patrol);
+      drawBossUnderlay(ctx, passing.boss, passing.state, timeSec);
+      drawBossBody(ctx, passing.boss, passing.state, timeSec);
+      ctx.restore();
+    }
+  }
 
   const bossBelow = snapshot.creatures.find((c) => c.isBoss && c.alive);
   if (bossBelow) drawBossUnderlay(ctx, bossBelow, snapshot.boss, timeSec);
@@ -421,7 +437,7 @@ export function renderArenaSnapshot(
   // 7a. The parry shields of the warnings, then attackers whose hit can be parried right now
   for (const t of snapshot.telegraphs) {
     ctx.save();
-    if (plan) clipByWalls(ctx, plan, t);
+    if (plan) clipByWalls(ctx, plan, t, approach?.patrolPx);
     drawParryShields(ctx, t);
     ctx.restore();
   }

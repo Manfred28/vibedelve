@@ -20,3 +20,12 @@ Each version is scored by two reviewers who start fresh and never see earlier sc
 | 13 | 7.6 and 7.4 | A gun that sweeps, so you swim in the wake of its fire; lamps that teach a move the Angler really has; a crab inside its door. Held back by a side way that was empty and faster, a screen that rewarded standing still, and missing states in the Rift |
 | 14 | 7.2, encounter not scored | The last scored version. Held back by a chase of 3 seconds and an Angler that could act while it lay beached |
 | 15 | not scored | Rebuilt on the user's direction: elites with affixes that pay at once, nothing follows you to the boss, mortar fire over the Caldera's wave, and the Rift as a descent in a current with obstacles and glimmers instead of a wave |
+
+## Eye of the Gyre
+
+Scored on its own, after it was built. Not comparable line by line with the table above: the ground was played and measured, the meeting is on paper.
+
+| Version | Scores | What it was |
+|---|---|---|
+| 1 | 6.9 and 6.5 | The boss as a moving wall. Best line in both: identity (9 and 8). Held back by an empty near room, an Eel whose ring reached a third of its room, corners that carried you over for free, escorts that pressed against the wall, and a meeting with undefined states |
+| 2 | not scored | All of that changed, and the claim of a closed ring dropped: a body long enough to close it leaves too little time to get past on Nightmare |

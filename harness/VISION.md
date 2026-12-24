@@ -44,7 +44,7 @@ What is new at each stage. **A new boss, organ or system says here where it land
 | **Siphon, Normal** | Strike while its gun is hot | Recoil Spitter, Piercing Lunge, Volatile Blister, Thorn Buckler | Crater with pylons | Four organs |
 | **Angler, Normal** | Give it something else to bite | Razor Fins, Grinder Maw, Voltaic Node · second skill row | Lights out | A boss that cannot see |
 | **Cantor, Normal** | Be quiet | Ink Cloak | Drowned Belfry | A boss that is a rope |
-| **Wyrm, Normal** | Tie it in a knot, then face two halves | Grapple · third skill row · Hard's Essence levels | Eye of the Gyre | Hard |
+| **Wyrm, Normal** | On the way: climb over a wall that is the boss. Then tie it in a knot, and face two halves | Grapple · third skill row · Hard's Essence levels | Eye of the Gyre | Hard |
 | **Hard** (five bosses) | Changed moves: molt, pools, live wire · Form II: thrust from outside, two bombs, a dash that bends | **Form II of every organ** · first skill modifier · Nightmare's Essence levels | Four organs in a new shape | Form III |
 | **Nightmare** (five bosses) | Set pieces: Shell Fortress, Eruption, Abyssal Maw, Ouroboros · Form III: chain, crush without a parry, overfill, one long curve | **Form III of every organ** · second skill modifier | The set pieces, four organs at full size | *Nothing* |
 | After | — | — | — | *Nothing* |
