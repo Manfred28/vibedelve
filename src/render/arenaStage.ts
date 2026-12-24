@@ -9,7 +9,7 @@
  * where the Siphon's recoil has dragged it back and forth. Its pylons are iron posts driven into the rock.
  */
 import type { Whirlpool } from "../sim/maps.ts";
-import type { ArenaToyEntity } from "../sim/types.ts";
+import type { ArenaToyEntity, BossRecoilPath } from "../sim/types.ts";
 
 const TAU = Math.PI * 2;
 /** Direction from the middle to the shell's hinge: away from the light. */
@@ -681,6 +681,41 @@ export function drawLampPost(ctx: CanvasRenderingContext2D, toy: ArenaToyEntity,
     ctx.lineTo(-Math.cos(a) * r * 0.8, -Math.sin(a) * r * 0.8);
   }
   ctx.stroke();
+}
+
+/**
+ * Where a boss's own shot will throw it: chevrons along the way, and at the end the outline of its hull or the
+ * pylon it rams. No fill, border or warning color, because it is a chance and not an attack. Green means a ram.
+ */
+export function drawRecoilPath(ctx: CanvasRenderingContext2D, boss: { x: number; y: number; coreRadius: number }, path: BossRecoilPath, timeSec: number): void {
+  const [dx, dy] = [path.x - boss.x, path.y - boss.y];
+  const length = Math.hypot(dx, dy);
+  const isRam = path.pylonId !== undefined;
+  const r = boss.coreRadius;
+  ctx.save();
+  ctx.translate(boss.x, boss.y);
+  ctx.rotate(Math.atan2(dy, dx));
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  // They start at the hull's edge and drift the way it will be thrown
+  const gap = 38;
+  for (let at = r + ((timeSec * 60) % gap); at < length + r - 14; at += gap) {
+    ctx.moveTo(at - 12, -26);
+    ctx.lineTo(at + 6, 0);
+    ctx.lineTo(at - 12, 26);
+  }
+  if (!isRam) {
+    // The front half of the hull where it comes to rest
+    ctx.moveTo(length + Math.cos(-1.25) * r, Math.sin(-1.25) * r);
+    ctx.arc(length, 0, r, -1.25, 1.25);
+  }
+  for (const [color, width] of [["rgba(2, 6, 23, 0.8)", 9], [isRam ? "#5eead4" : "rgba(231, 229, 228, 0.9)", isRam ? 6 : 4.5]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /** Teeth marks around a pylon: the attack being aimed will end here. */

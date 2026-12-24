@@ -48,6 +48,7 @@ import {
   drawDenFloor,
   drawDenWall,
   drawIronPylon,
+  drawRecoilPath,
   drawLampPost,
   drawOldShell,
   drawRiftDark,
@@ -353,6 +354,15 @@ export function renderArenaSnapshot(
 
   // 5. Glowing Whip-Arc Motion Smears (behind creatures)
   particles.renderWhipTrails(ctx);
+
+  // Where its own shot will throw the boss, under every warning
+  const recoilPath = snapshot.boss?.recoilPath;
+  const thrown = recoilPath && snapshot.creatures.find((c) => c.isBoss && c.alive);
+  if (thrown) {
+    drawRecoilPath(ctx, thrown, recoilPath, timeSec);
+    const rammed = snapshot.arenaToys.find((toy) => toy.id === recoilPath.pylonId);
+    if (rammed) drawCaughtMark(ctx, rammed.x, rammed.y, rammed.radius, timeSec);
+  }
 
   // 6. Boss Ground Telegraphs (strictly ABOVE water/ink/smears and BELOW creatures so never occluded!)
   if (snapshot.telegraphs && snapshot.telegraphs.length > 0) {

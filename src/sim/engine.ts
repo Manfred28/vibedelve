@@ -10,6 +10,7 @@ import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
 import { getBossSpec, getCurrentBossSpec } from "./bosses/tiers.ts";
 import { createModifierState, drawBossModifier, getModifierSpec, noteCarriedPartBroken } from "./bossModifiers.ts";
 import { stepArenaHazards } from "./arenaHazards.ts";
+import { getRecoilPath } from "./bossRecoil.ts";
 import { getWeakPointAngle, isCrashedOpen, isWeakPointOpen } from "./bossWeakPoint.ts";
 import { dropBait } from "./bossBait.ts";
 import { closeFortressVents, getChargingFortress, hitFortressVent } from "./bossFortress.ts";
@@ -2412,6 +2413,7 @@ export class ArenaSimulation {
               ring: this.bossState.rope.ring && { ...this.bossState.rope.ring },
             },
             bait: this.bossState.bait && { ...this.bossState.bait },
+            recoilPath: getRecoilPath(this),
           }
         : null,
       implants: this.implants.map((b) => ({ ...b })),

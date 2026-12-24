@@ -127,8 +127,8 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     id: "siphon",
     title: "Siege Siphon: Get Behind the Gun",
     summary: `The intake at its back is shut, and only opens while its guns are hot. A volley lasts ${VOLLEY_SEC}s and turns slowly, so circle it and strike from behind while it is still firing. After a Siege Shot the intake stays open for a moment too.`,
-    lookFor: "Doors that stand off its back and blue light behind them: go there now. The big gun running out means a Siege Shot. The ring on its green clamp fills up before it jumps away.",
-    howToUse: `Its shots throw it backwards. With a pylon behind it, it rams the pylon and lies stunned. Bastion can send the Siege Shot back: a perfect parry leaves every side soft for ${CRACK_SEC}s. Breaking the Mortar Battery jams the intake open, breaking the clamp keeps it from leaving. Both regrow.`,
+    lookFor: "Doors that stand off its back and blue light behind them: go there now. The big gun running out means a Siege Shot. Arrows behind it show where that shot will throw it, and turn green when it will hit a pylon. The ring on its green clamp fills up before it jumps away.",
+    howToUse: `Its shots throw it backwards, away from you. While it still aims, swim until the arrows end at a pylon: it rams the pylon and lies stunned. Bastion can send the Siege Shot back: a perfect parry leaves every side soft for ${CRACK_SEC}s. Breaking the Mortar Battery jams the intake open, breaking the clamp keeps it from leaving. Both regrow.`,
     stats: `Hard: barrages leave hot pools · Nightmare: reach the calm ring around it within ${ERUPTION_SEC}s`,
   },
   {

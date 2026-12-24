@@ -572,3 +572,11 @@ Steps replace Rank, item level and Apex. Bosses were not touched. Solo bots, 160
 - **First crab kill** pays at least 300 Essence (`essenceFirstBossMin`, new). It paid 115 to 190, and the cheapest level costs 300. Now the first kill always buys one level and one step of the starting weapon, which is what the first growth teaches.
 - **Healing before the boss** (`healTicks` 240, `healTicksOnKnownGround` 60) → removed, and the den no longer fills everyone up as it closes. Bots arrive with 6 to 40% of their health lost (6 draws each), and a Lancer at the Nightmare crab with 82% lost, which needs a look. `sim:balance` starts at the den with full health, so it does not see this.
 - **Den to inside a hunt:** at most 5.0s (Bastion, crab on Nightmare), most between 2 and 4.5s. The limit stays 5s.
+
+## Siphon: the recoil path
+
+The floor now shows where a Siege Shot will throw it. No number changed. Realistic bots in expected gear, 30 fresh seeds per cell.
+
+- **Pylons in reach of a shot:** 54% (Lancer) and 31% (Bastion) on Normal, 51 and 33% on Nightmare.
+- **Tried and dropped:** every second pylon at 300px or 380px instead of 480. Bastion stays at 31 to 32%, Lancer gets 51% at 300 and 71% at 380.
+- **If every shot that can hit a pylon does,** a Normal fight lasts 59s for Lancer instead of 70, and 76s for Bastion instead of 80. That is still about the target, so its health stays.

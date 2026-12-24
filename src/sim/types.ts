@@ -931,6 +931,13 @@ export interface BossBait {
   totalTicks: number;
 }
 
+/** Where a boss's own shot will throw it, and the pylon it will ram there. */
+export interface BossRecoilPath {
+  x: number;
+  y: number;
+  pylonId?: number;
+}
+
 /** Ink Cloak's double: the boss attacks it instead of a hunter. */
 export interface InkDecoy {
   ownerId: number;
@@ -1016,6 +1023,8 @@ export interface BossRuntimeState {
   rope: BossRopeState | null;
   /** A part that was broken off and lies there for the boss to swallow. */
   bait: BossBait | null;
+  /** Only in snapshots, while it aims a shot that throws it back. */
+  recoilPath?: BossRecoilPath;
   /** How dark the arena is, 0–1. */
   darkFrac: number;
   /** Its last scene has started (`finale`). */

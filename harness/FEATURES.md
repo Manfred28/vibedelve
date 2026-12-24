@@ -29,7 +29,7 @@ Full history in [`RATINGS.md`](../docs/bosses/RATINGS.md). Normal tier only: **H
 | Boss | Total | Still valid? | Played in its current form |
 |---|---|---|---|
 | Carapace Tyrant | 7.3 to 7.7 | Mostly: 10% more health on Normal since. It is the example that is always scored alongside | Yes, on Normal, before the change above |
-| Siege Siphon | 8.0, about 7.8 after the merge | **Half stale:** measured again, not judged again | Yes, on Normal, before the change above |
+| Siege Siphon | 8.0, about 7.8 after the merge | **Half stale:** measured again, not judged again. The recoil shows its path since | Yes, on Normal, before the change above |
 | Abyssal Angler | 8.6 | Yes | Yes, on Normal, before the change above |
 | Hollow Cantor | 7.6 | **Half stale:** changed after its review, and less health since | Yes, on Normal, before the change above |
 | Gyre Wyrm | Idea 7.6 and 7.7 | **Build never rated.** It also tears in two now, which the idea did not have | Yes, on Normal with Lancer, before the change above |

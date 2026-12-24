@@ -3,24 +3,48 @@ import { SIM_CONFIG } from "../config.ts";
 import { ramPylon } from "./bossBait.ts";
 import { slideBoss } from "./bossMovement.ts";
 import type { ArenaSimulation } from "./engine.ts";
-import type { CreatureEntity } from "./types.ts";
+import type { ArenaToyEntity, BossRecoilPath, CreatureEntity } from "./types.ts";
+
+/** The standing pylon a body backs into, not one it scrapes past. */
+function findRammedPylon(sim: ArenaSimulation, body: CreatureEntity, dirX: number, dirY: number): ArenaToyEntity | undefined {
+  if (!sim.getActiveBossSpec().pylonCrash) return undefined;
+  return sim.arenaToys.find((toy) => {
+    if (toy.kind !== "ANCHOR_PYLON" || toy.disabledTicks > 0) return false;
+    const [dx, dy] = [toy.x - body.x, toy.y - body.y];
+    const dist = Math.hypot(dx, dy);
+    return dist <= body.coreRadius + toy.radius + 1.5 && (dx * dirX + dy * dirY) / Math.max(1, dist) > 0.45;
+  });
+}
 
 /** Drives the boss one tick along a direction that is not its own choice. Returns whether it rammed a pylon. */
 export function pushByRecoil(sim: ArenaSimulation, boss: CreatureEntity, dirX: number, dirY: number, px: number): boolean {
   const speed = px / SIM_CONFIG.dt;
   slideBoss(sim, boss, dirX * speed, dirY * speed);
-  if (!sim.getActiveBossSpec().pylonCrash || !sim.bossState) return false;
-  const pylon = sim.arenaToys.find((toy) => {
-    if (toy.kind !== "ANCHOR_PYLON" || toy.disabledTicks > 0) return false;
-    const [dx, dy] = [toy.x - boss.x, toy.y - boss.y];
-    const dist = Math.hypot(dx, dy);
-    // Only what it backs into, not what it scrapes past
-    return dist <= boss.coreRadius + toy.radius + 1.5 && (dx * dirX + dy * dirY) / Math.max(1, dist) > 0.45;
-  });
+  const pylon = findRammedPylon(sim, boss, dirX, dirY);
   if (!pylon) return false;
 
   ramPylon(sim, boss, pylon);
   return true;
+}
+
+/** Where the shot being aimed would throw the boss right now. It runs the same steps as the real recoil, so it cannot be wrong. */
+export function getRecoilPath(sim: ArenaSimulation): BossRecoilPath | undefined {
+  const bs = sim.bossState;
+  const boss = sim.getBoss();
+  if (!bs || !boss || (bs.stage !== "TELL" && bs.stage !== "ACTIVE")) return undefined;
+  const recoil = sim.getActiveBossSpec().moves.find((m) => m.id === bs.activeMoveId)?.recoil;
+  if (!recoil) return undefined;
+
+  const angle = sim.bossLockedAngle + Math.PI;
+  const [dirX, dirY] = [Math.cos(angle), Math.sin(angle)];
+  const speed = recoil.px / recoil.ticks / SIM_CONFIG.dt;
+  const ghost: CreatureEntity = { ...boss, organs: [] };
+  let pylon: ArenaToyEntity | undefined;
+  for (let t = 0; t < recoil.ticks && !pylon; t++) {
+    slideBoss(sim, ghost, dirX * speed, dirY * speed);
+    pylon = findRammedPylon(sim, ghost, dirX, dirY);
+  }
+  return { x: ghost.x, y: ghost.y, pylonId: pylon?.id };
 }
 
 /** Pylons that were hammered into the ground rise again. */

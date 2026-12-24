@@ -45,6 +45,7 @@ Which part to break first is the choice of the fight. The battery sits on the si
 
 - Pylons stop hunters and the Siphon alike. They can be hooked, and bolts bounce off them.
 - **Ram:** recoil that drives it into a pylon stuns it for 2s, adds stagger and hammers the pylon into the ground for 15s. A ring on the flat pylon shows when it rises again.
+- **The recoil shows** from the start of a Siege Shot's wind-up: pale chevrons behind it end in the outline of its hull. If a pylon stops it, they turn green and the pylon gets the same marks as a lamp post the Angler will bite. It aims at you for 60% of the wind-up, so you steer the path by where you stand. A volley shows none, because its aim keeps turning.
 - For the hunter, using them well is worth about a topple a fight. Nobody has to: they are never the only answer, and they always come back.
 - No pylon hides anyone for long: the barrage falls from above, and it can walk around.
 - Harder tiers add thermal pools, which close the short way in.
@@ -117,6 +118,8 @@ None may be mandatory. On Normal only the starting organs, Bumper Sac and Crushe
 - **The Nightmare check tests movement, not damage.** Gear still helps through Thrust, Dash Recovery and surviving a miss.
 - **A barrage marks later shells while earlier ones burst.** Each mark still shows for the whole wind-up, and all shells look the same.
 
+- **The recoil path shows before the floor marker.** `markerTicks` would hide it until the aim is locked, when it is too late to steer. It gives away no more than the gun, which already points the other way.
+
 ## 11. Targets
 
 The tier targets in `BOSS_DESIGN.md` apply unchanged. Measured with realistic bots, ten fights each, solo at Expected gear. Boss-phase seconds and wins, tuning then holdout:
@@ -139,13 +142,13 @@ Found by the two reviewers of the second version ([`RATINGS.md`](RATINGS.md)), w
 | J5 Arc | **Burst could skip phase 2.** One returned shell took it from 44% to 6% in about 2s. *Softened since:* a cracked hull takes 1× instead of 2.1× (`crackedDamageMult`). Not reviewed again | `parryCracksShellTicks`, `staggeredDamageMult` | Check that crack and topple no longer stack into a skip |
 | J2 Moves, 7.2 | **Barrage and Blister Pop are stock.** Any boss could own them. Neither touches intake, recoil or pylons on Normal | `siphon_siege_barrage`, `siphon_blister_pop` | The Pop vents through the intake, so whoever stays close is paid. Shells that land on a pylon hammer it down |
 | J2 Moves | **Perfectly parried bolts earn nothing** | `staggerOnPerfectParry: 0` on the volley | About six in a row jam the battery and end the volley with the intake open |
-| J4 Place, 7.6 | **The pylon ram looks like luck.** Nothing shows where the recoil goes, and from mid-arena one shot reaches no pylon | `pylonCrash`, pylons in `src/sim/maps.ts` | Draw the recoil path during the wind-up, light the pylon in it, move three pylons in to about 300px |
-| J4 Place | **It stands still for about two thirds of the fight**, and its walk is slow | `prowl` | Only worth it after the ram is a plan |
+| J4 Place, 7.6 | **The pylon ram looked like luck.** *Fixed since, not reviewed again:* the path shows and the pylon lights up. Still open: a pylon is in reach on about half of the shots against Lancer and a third against Bastion, and a volley shows no path | `getRecoilPath` | Moving three pylons in was tried and dropped: [`TUNING_LOG.md`](../TUNING_LOG.md). Better: give Bastion a way to bring it near one |
+| J4 Place | **It stands still for about two thirds of the fight**, and its walk is slow | `prowl` | The ram is a plan now, so this can be looked at |
 | J3 Readability, 7.7 | **Phase 2 barely shows**, and the dark red body sinks into the dark floor at play zoom | `drawTornMount` | Hang the gun visibly off its axis, brighten the rim of the hull |
 | J1 Question, 7.9 | **A broken battery switches the question off.** The intake stays open for 20s, a third of a Normal fight | `shutter.jamPartId` | Jam it for about 6s, then let it close 1s later after each gun move |
 | M3 Movement | **Parrying from one spot still wins** about every second Normal fight, for a bot with perfect timing | `parked` in `sim:balance` | An attack that punishes standing in front, not more damage |
 
-**Order:** the recoil path first (small, helps three lines), then the opening of phase 2, then the battery.
+**Order:** the opening of phase 2 first, then the battery.
 
 ## 13. Risks and tuning history
 

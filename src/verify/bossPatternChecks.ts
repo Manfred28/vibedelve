@@ -729,6 +729,38 @@ function checkRecoil(): void {
   assert(pylon.disabledTicks === 0, "The pylon must rise again");
 }
 
+/** While it aims, the floor shows where the shot will throw it. What it shows at the end has to come true. */
+function checkRecoilPath(): void {
+  const move = getBossSpec("SIEGE_SIPHON", "NORMAL").moves.find((m) => m.recoil)!;
+  let rams = 0;
+  for (let i = 0; i < 24; i++) {
+    const sim = fight("SIEGE_SIPHON", "NORMAL");
+    const boss = sim.getBoss()!;
+    const p = sim.getPlayer();
+    // From all around, some of it next to pylons and some of it at the rim
+    const [at, r, side] = [i * 0.9, 120 + (i % 6) * 145, i * 2.1];
+    [boss.x, boss.y] = [Math.cos(at) * r, Math.sin(at) * r];
+    sim.triggerBossMove(move.id);
+    let snap = sim.step(makeInput());
+    assert(snap.boss!.recoilPath, "The way back must show from the start of the wind-up, before the floor marker");
+    let last = snap.boss!.recoilPath!;
+    for (let t = 0; t < 300 && snap.boss!.stage !== "RECOVERY"; t++) {
+      last = snap.boss!.recoilPath!;
+      const near = sim.clampArenaPoint(boss.x + Math.cos(side) * 260, boss.y + Math.sin(side) * 260, 40);
+      [p.x, p.y, p.hp] = [near.x, near.y, p.maxHp];
+      snap = sim.step(makeInput());
+    }
+    assert(!snap.boss!.recoilPath, "It must be gone once the shot is out");
+    for (let t = 0; t < move.recoil!.ticks + 2; t++) sim.step(makeInput());
+    const off = Math.hypot(boss.x - last.x, boss.y - last.y);
+    assert(off < 2, `Fight ${i}: it must end where the floor said, but was ${off.toFixed(1)}px off`);
+    const rammed = sim.arenaToys.find((toy) => toy.disabledTicks > 0);
+    assert(rammed?.id === last.pylonId, `Fight ${i}: the marked pylon and no other must be rammed`);
+    if (rammed) rams++;
+  }
+  assert(rams >= 3 && rams <= 21, `Both outcomes must be tried, got ${rams} rams of 24`);
+}
+
 /** The shells of a barrage come down one after another, each with its full warning, and swimming on is not enough. */
 function checkShells(): void {
   const move = getBossSpec("SIEGE_SIPHON", "NORMAL").moves.find((m) => m.barrageStepTicks)!;
@@ -818,6 +850,7 @@ export function runBossPatternChecks(): void {
   runCheck("A perfect parry of the Siege Shot cracks the Siphon's shell for a while", checkShellCrack);
   runCheck("Siphon: the intake only opens while the gun is hot", checkShutter);
   runCheck("Siphon: recoil throws it back, and a pylon behind it stuns it", checkRecoil);
+  runCheck("Siphon: the floor shows where its shot will throw it, and which pylon it will ram", checkRecoilPath);
   runCheck("Siege Barrage: shells land one by one with full warning", checkShells);
   runCheck("Bastion swims faster for a moment after a step", checkDashBoost);
   runCheck("Siphon breaks away from a crowd, covers its arrival, and a broken clamp stops it", checkBreakaway);

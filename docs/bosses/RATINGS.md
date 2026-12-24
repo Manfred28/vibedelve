@@ -46,9 +46,9 @@ Full list under "Weak points" in [`abyssal-angler.md`](abyssal-angler.md).
 
 ## What the reviewers would change next on the Siphon
 
-The full list, with places in the code, is under "Weak points" in [`siege-siphon.md`](siege-siphon.md). None is built, except that a returned shell now does less.
+The full list, with places in the code, is under "Weak points" in [`siege-siphon.md`](siege-siphon.md). Built since: a returned shell does less, and point 2.
 
 1. **Phase 2 (6.9).** It changes recoil and string endings, but has no staged turn. It can also be over in seconds: in one logged Bastion fight a returned shell took the boss from 44% to 6% in about 2s. Open it with a loose volley, and limit how far crack and topple stack.
-2. **Make the pylon ram a plan.** Show the recoil path during the Siege Shot's wind-up and light the pylon in it.
+2. **Make the pylon ram a plan.** *Built since:* the recoil path shows and the pylon in it lights up.
 3. **The battery** jams the intake open for 20s, a third of a Normal fight without the boss's question. Jam it for less.
 4. **Barrage and Blister Pop** (J2, 7.2) could be any boss's. Perfectly parried bolts earn nothing.
