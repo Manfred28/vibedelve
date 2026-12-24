@@ -64,7 +64,10 @@ function drawLesson(ctx: CanvasRenderingContext2D, view: BodyView, hints: BodyHi
     GLAND: `Hold ${hints.strike} on a gland: spend Essence on it`,
   };
   if (lesson.length > 0) say(ctx, text[lesson[0]], width / 2, 44 * u + 8, { size: 26, weight: 700 });
-  else if (view.isLessonOver) say(ctx, `${hints.close}: swim on`, width / 2, 44 * u + 8, { size: 26, weight: 700 });
+  else if (view.isLessonOver) {
+    say(ctx, `${hints.close}: swim on`, width / 2, 44 * u + 8, { size: 26, weight: 700 });
+    say(ctx, `Press ${hints.close} again outside a fight to come back here`, width / 2, 44 * u + 38, { size: 18 });
+  }
   if (lesson.length === 0 || view.isHolding) return;
   const closing = (time * 0.8) % 1;
   for (const t of view.getThings()) {

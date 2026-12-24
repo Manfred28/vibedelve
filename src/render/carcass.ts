@@ -86,6 +86,11 @@ export class Carcass {
     return this.pieces.every((p) => p.state === "TAKEN");
   }
 
+  /** Parts that still have to be struck open. */
+  get partsLeft(): number {
+    return new Set(this.pieces.filter((p) => p.state === "STUCK").map((p) => p.group)).size;
+  }
+
   /** The teeth have drawn back all the way. */
   get isOpen(): boolean {
     return this.openFrac >= 1;
