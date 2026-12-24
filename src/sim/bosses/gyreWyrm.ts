@@ -281,6 +281,35 @@ export const GYRE_WYRM_SPEC: BossSpec = {
     HARD: ["VOLATILE_BLISTER", "CRUSHER_MAUL"],
     NIGHTMARE: ["VOLATILE_BLISTER", "CRUSHER_MAUL"],
   },
+  modifiers: [
+    {
+      id: "bare_scales",
+      name: "Bare Scales",
+      hint: "A stretch of its body has lost its scales and slides along it. Hit it there.",
+      hpMult: { NORMAL: 1.25, HARD: 1.25, NIGHTMARE: 1.25 },
+      starts: { afterTicks: 480, againAfterTicks: 900 },
+      form: {
+        ticks: 1080,
+        startLabel: "ITS SCALES FALL OFF!",
+        endLabel: "NEW SCALES",
+        changes: { rope: { bare: { lengthPx: 440, fromFrac: 0.28, toFrac: 0.82, cycleTicks: 900 } } },
+      },
+    },
+    {
+      id: "constrictor",
+      name: "Constrictor",
+      hint: "It keeps wrapping around you. Get out once the loop has closed, and it ties itself up tight.",
+      hpMult: { NORMAL: 1.2, HARD: 1.2, NIGHTMARE: 1.2 },
+      starts: { onToppleBelowHpFrac: 1, afterTicks: 660, againAfterTicks: 1200 },
+      form: {
+        ticks: 1080,
+        startLabel: "IT WANTS TO CRUSH YOU!",
+        endLabel: "IT LOOSENS UP",
+        // Every other attack is a Ring
+        changes: { rope: { ring: { share: 1, looseKnotTicks: 180 }, patienceTicks: 120 } },
+      },
+    },
+  ],
   tiers: {
     NORMAL: {
       phase2: {

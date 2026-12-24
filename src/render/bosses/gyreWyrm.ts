@@ -1,3 +1,4 @@
+import { getCurrentBossSpec } from "../../sim/bosses/tiers.ts";
 import { isCrashedOpen } from "../../sim/bossWeakPoint.ts";
 import { offsetLine, splitAtGaps } from "../../sim/ropeLine.ts";
 import type { BossBreakableState, BossRopeState, BossRuntimeState, CreatureEntity } from "../../sim/types.ts";
@@ -103,7 +104,8 @@ export function drawGyreWyrmBody(ctx: Ctx, state: BossRuntimeState | null, isHit
   let end = all;
   for (const piece of pieces.reverse()) {
     const first = end - (piece.length / 2 - 1);
-    drawPiece(ctx, state, rope, smooth(piece), first / all, end / all, isHit, timeSec);
+    const bare = rope.bare && { from: (rope.bare.from - first) * SMOOTHNESS, to: (rope.bare.to - first) * SMOOTHNESS };
+    drawPiece(ctx, state, rope, smooth(piece), first / all, end / all, isHit, timeSec, bare);
     end = first - 1;
   }
   if (rope.seamAt) drawWounds(ctx, points, rope, moveId === "gyre_ouroboros");
@@ -114,9 +116,11 @@ export function drawGyreWyrmBody(ctx: Ctx, state: BossRuntimeState | null, isHit
 }
 
 /** One piece of the body. `start` and `finish` say which share of the whole it is, from the head. */
-function drawPiece(ctx: Ctx, state: BossRuntimeState, rope: BossRopeState, line: readonly number[], start: number, finish: number, isHit: boolean, timeSec: number): void {
+function drawPiece(ctx: Ctx, state: BossRuntimeState, rope: BossRopeState, line: readonly number[], start: number, finish: number, isHit: boolean, timeSec: number, bare?: { from: number; to: number }): void {
   const { moveId, progress, isTell, k } = getPoseAmount(state);
-  const isSoft = isCrashedOpen(state) || state.stage === "STAGGERED";
+  const isOpen = isCrashedOpen(state) || state.stage === "STAGGERED";
+  // It wants to crush someone: the edges of its scales glow like the loop that will
+  const isTight = getCurrentBossSpec(state).rope!.ring.share >= 1;
   const last = line.length / 2 - 1;
   const width = rope.halfWidth * 2;
   const isFront = start <= 0;
@@ -141,6 +145,9 @@ function drawPiece(ctx: Ctx, state: BossRuntimeState, rope: BossRopeState, line:
     const from = Math.max(0, end - chunk);
     const girth = girthAt(end) * (from < risen ? 1.14 : 1);
     const isSqueezing = end <= closed;
+    const middle = (from + end) / 2;
+    const isBare = bare !== undefined && middle >= bare.from && middle <= bare.to;
+    const isSoft = isOpen || isBare;
     ctx.lineCap = "butt";
     ctx.strokeStyle = isSqueezing ? SQUEEZE_EDGE : isSoft ? SOFT : isBlack ? BONE : EDGE;
     ctx.lineWidth = width * girth + (isSqueezing || isSoft || isBlack ? 6 : 3);
@@ -155,8 +162,9 @@ function drawPiece(ctx: Ctx, state: BossRuntimeState, rope: BossRopeState, line:
     ctx.lineWidth = width * girth * 0.4;
     trace(ctx, line, from, end);
     ctx.stroke();
-    const scales = isSqueezing ? "#ffb27d" : isSoft ? "#e0f5ff" : isBlack ? "#a3423a" : SCALE;
-    drawScales(ctx, line, from, end, (width / 2) * girth, scales, isSoft, isSoft ? 0.9 : 0.42);
+    const scales = isSqueezing ? "#ffb27d" : isSoft ? "#e0f5ff" : isBlack ? "#a3423a" : isTight ? SQUEEZE_EDGE : SCALE;
+    // Bare skin has none, which tells it from a body in a knot
+    if (!isBare || isOpen) drawScales(ctx, line, from, end, (width / 2) * girth, scales, isSoft || isTight, isSoft || isTight ? 0.9 : 0.42);
   }
   if (isFront && moveId === "gyre_ring") drawInnerScales(ctx, rope, line, timeSec);
 }

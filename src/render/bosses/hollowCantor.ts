@@ -321,6 +321,7 @@ export function drawHollowCantorBoss(ctx: Ctx, boss: CreatureEntity, bossState: 
   const isActive = stage === "ACTIVE";
   const isDown = stage === "STAGGERED";
   const isDeaf = hearing !== null && hearing.deafTicks > 0;
+  const isAsleep = Boolean(bossState?.modifier?.isAsleep);
   const progress = bossState ? 1 - bossState.stageTicksRemaining / Math.max(1, bossState.stageTotalTicks) : 0;
   const moveId = bossState?.activeMoveId ?? "";
   const isMove = (id: string): boolean => (isTell || isActive) && moveId === id;
@@ -348,15 +349,16 @@ export function drawHollowCantorBoss(ctx: Ctx, boss: CreatureEntity, bossState: 
   ctx.rotate(boss.angle + (isDown ? 0.12 * Math.sin(timeSec * 5) : 0));
 
   // The pose is complete by 45% of the wind-up and holds while the move is active
-  const pose = isDown ? { ...REST, reach: 0.5, bend: 0.8, jaw: 0.7 } : (isTell || isActive ? POSES[moveId] : undefined) ?? REST;
-  const k = isDown ? 1 : isTell ? Math.min(1, progress * 2.3) : isActive ? 1 : 0;
+  const breath = Math.sin(timeSec * 1.8);
+  const pose = isAsleep ? { ...REST, reach: -0.25, bend: 1.15, jaw: 0.1, widen: 1.05 + breath * 0.04 } : isDown ? { ...REST, reach: 0.5, bend: 0.8, jaw: 0.7 } : (isTell || isActive ? POSES[moveId] : undefined) ?? REST;
+  const k = isDown || isAsleep ? 1 : isTell ? Math.min(1, progress * 2.3) : isActive ? 1 : 0;
   const mix = (key: "stretch" | "widen" | "reach" | "bend" | "jaw" | "throat" | "tail"): number => REST[key] + (pose[key] - REST[key]) * k;
   const shiver = isTell ? Math.sin(timeSec * 36) * 0.018 * progress : 0;
   const voice = isMove("cantor_boom") || isMove("cantor_sounding") || isMove("cantor_requiem") ? (isTell ? progress : 1 - progress * 0.6) : 0;
 
   const isOpen = isDown || (bossState !== null && areEarsOpen(bossState));
   let fan = mixFan(REST.fan, pose.fan, k);
-  if (isDown || isDeaf) fan = LIMP;
+  if (isDown || isDeaf || isAsleep) fan = LIMP;
   else if (hearing?.isListening) {
     const unfold = Math.min(1, hearing.listenTicks / EARS_UNFOLD_TICKS);
     // Something was heard: they fold shut again, and how far they are is how long is left
@@ -384,7 +386,7 @@ export function drawHollowCantorBoss(ctx: Ctx, boss: CreatureEntity, bossState: 
   const lunge = isActive && moveId === "cantor_snap" ? 235 * Math.sin(Math.min(1, progress * 1.5) * Math.PI * 0.75) : 0;
   drawRibcage(ctx, r, boss.hitFlashTicks > 0 ? "HIT" : isDown ? "DOWN" : "WHOLE", voice, bossState?.phase === 2, timeSec);
   drawEarPits(ctx, r, isOpen ? 1 : 0, timeSec);
-  for (const side of [-1, 1]) drawFan(ctx, r, side, fan, isDown || isDeaf, timeSec);
+  for (const side of [-1, 1]) drawFan(ctx, r, side, fan, isDown || isDeaf || isAsleep, isAsleep ? timeSec * 0.15 : timeSec);
   drawNeckAndHead(ctx, r, mix("reach"), mix("bend"), mix("jaw"), lunge, voice, isDown);
   ctx.restore();
 

@@ -3,7 +3,8 @@ import { ELITE_CONFIG, SIM_CONFIG } from "../config.ts";
 import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
 import { BOSS_SPECS } from "./bosses/registry.ts";
 import { startBossMove } from "./bossController.ts";
-import { stunBoss } from "./bossBait.ts";
+import { dropBait, stunBoss } from "./bossBait.ts";
+import { peal, startSleep, wakeUp } from "./bossHearing.ts";
 import { slideBoss } from "./bossMovement.ts";
 import type { ArenaSimulation } from "./engine.ts";
 import { SeededPRNG } from "./prng.ts";
@@ -31,7 +32,8 @@ export function drawBossModifier(bossId: BossId, kills: number): BossModifierSpe
   if (!modifiers?.length || kills < 1) return undefined;
   const n = modifiers.length;
   const round = Math.floor((kills - 1) / n);
-  const order = getRound(bossId, modifiers, round);
+  // Of two, the same round over and over is what keeps them apart
+  const order = getRound(bossId, modifiers, n > 2 ? round : 0);
   // Not the same one twice in a row where two rounds meet. Only the first two swap, so the end stays put
   if (round > 0 && n > 2 && getRound(bossId, modifiers, round - 1)[n - 1] === order[0]) {
     [order[0], order[1]] = [order[1], order[0]];
@@ -113,6 +115,16 @@ function castShell(sim: ArenaSimulation, boss: CreatureEntity, state: BossModifi
   state.slip = { dirX, dirY, ticks: SLIP_TICKS };
 }
 
+/** Its own part comes loose without a hunter's doing, so nobody is paid for a break. */
+function dropPart(sim: ArenaSimulation, boss: CreatureEntity, drop: NonNullable<BossModifierSpec["dropsPart"]>, ticks: number): void {
+  const part = sim.bossState!.breakables.find((b) => b.id === drop.id)!;
+  part.broken = true;
+  part.regrowTicksRemaining = part.regrowTotalTicks;
+  // It attacks a hunter first, so that there is time to get to the part
+  sim.wasBossAfterBait = true;
+  dropBait(sim, boss, part, sim.getActiveBossSpec().breakables.find((b) => b.id === drop.id), undefined, { ticks, kickPx: drop.kickPx, feedsFrac: drop.feedsFrac });
+}
+
 function startForm(sim: ArenaSimulation, boss: CreatureEntity, state: BossModifierState, spec: BossModifierSpec): void {
   const bs = sim.bossState!;
   state.isActive = true;
@@ -124,6 +136,8 @@ function startForm(sim: ArenaSimulation, boss: CreatureEntity, state: BossModifi
   callOut(sim, boss, spec.form.startLabel);
   if (spec.carries) pickUp(sim, boss, spec.carries);
   if (spec.castsShell) castShell(sim, boss, state, spec.castsShell);
+  if (spec.dropsPart) dropPart(sim, boss, spec.dropsPart, spec.form.ticks);
+  if (spec.sleeps) startSleep(sim, state);
   if (spec.elites) {
     const { kind, count, hpMult, affixes } = spec.elites;
     const first = sim.prng.int(0, affixes.length - 1);
@@ -142,6 +156,9 @@ function endForm(sim: ArenaSimulation, boss: CreatureEntity, state: BossModifier
   state.waitTicks = spec.starts.againAfterTicks ?? 0;
   state.slip = undefined;
   state.throwAt = undefined;
+  state.isAsleep = undefined;
+  state.peal = undefined;
+  if (spec.dropsPart && bs.bait?.partId === spec.dropsPart.id) bs.bait = null;
   if (spec.carries) bs.breakables = bs.breakables.filter((b) => b.id !== spec.carries!.id);
   const shell = getCastShell(sim);
   if (shell) sim.creatures = sim.creatures.filter((c) => c !== shell);
@@ -153,7 +170,7 @@ function endForm(sim: ArenaSimulation, boss: CreatureEntity, state: BossModifier
 function isDue(sim: ArenaSimulation, boss: CreatureEntity, state: BossModifierState, spec: BossModifierSpec, justToppled: boolean): boolean {
   const { afterTicks, againAfterTicks, onToppleBelowHpFrac, atHpFrac } = spec.starts;
   if (state.timesStarted > 0 && againAfterTicks === undefined) return false;
-  const needed = spec.form.endsWithPart?.id;
+  const needed = spec.form.endsWithPart?.id ?? spec.dropsPart?.id;
   if (needed && sim.bossState!.breakables.some((b) => b.id === needed && b.broken)) return false;
   const hpFrac = boss.hp / boss.maxHp;
   if (justToppled && onToppleBelowHpFrac !== undefined && hpFrac <= onToppleBelowHpFrac) return true;
@@ -196,6 +213,23 @@ export function stepBossModifier(sim: ArenaSimulation, boss: CreatureEntity): bo
     if (bs.stage === "TELL" && bs.activeMoveId === spec.form.endMoveId) sim.applyBossStagger(boss, bs.maxStagger, boss.x, boss.y);
   }
   if (state.isForGood) return false;
+  if (state.isAsleep) {
+    if (--state.ticksRemaining > 0) return true;
+    wakeUp(sim, boss, state);
+    endForm(sim, boss, state, spec);
+    return false;
+  }
+  if (spec.sleeps) {
+    // Something woke it
+    endForm(sim, boss, state, spec, "");
+    return false;
+  }
+  if (spec.peals) peal(sim, state, spec.peals);
+  if (spec.dropsPart && !bs.bait) {
+    const hasItBack = bs.breakables.some((b) => b.id === spec.dropsPart!.id && !b.broken);
+    endForm(sim, boss, state, spec, hasItBack ? "" : spec.form.endLabel);
+    return false;
+  }
   // With its helpers dead it has no reason to stay in its form
   if (spec.elites && !sim.creatures.some((c) => c.alive && c.escort?.affix)) state.ticksRemaining = 0;
   if (state.ticksRemaining > 0) state.ticksRemaining--;

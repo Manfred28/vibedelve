@@ -1,5 +1,7 @@
 /** Contract checks for boss modifiers. Rules: docs/BOSS_DESIGN.md, "Modifiers". */
 import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
+import { makeNoise } from "../sim/bossHearing.ts";
+import { getBossSpec } from "../sim/bosses/tiers.ts";
 import { BOSS_SPECS, REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { drawBossModifier, getCastShell, getModifierSpec } from "../sim/bossModifiers.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
@@ -261,6 +263,137 @@ function checkElitesPayNothing(): void {
   }
 }
 
+/** A fight in its form, at the tick the form starts. */
+function inForm(bossId: BossId, id: string, difficulty: BossDifficulty = "NORMAL"): ArenaSimulation {
+  const sim = fight(bossId, id, difficulty);
+  enterForm(sim, getModifierSpec(bossId, id)!);
+  return sim;
+}
+
+/** What one blow of 100 from this spot takes. */
+function strikeFrom(sim: ArenaSimulation, x: number, y: number): number {
+  return sim.applyDamage(sim.getBoss()!, 100, CORE, x, y, sim.getPlayer());
+}
+
+function checkLooseLamp(): void {
+  const { dropsPart } = getModifierSpec("ABYSSAL_ANGLER", "loose_lamp")!;
+  const kicked = inForm("ABYSSAL_ANGLER", "loose_lamp");
+  const lure = kicked.getBossState()!.breakables.find((b) => b.id === dropsPart!.id)!;
+  assert(lure.broken && !lure.timesBroken, "The lamp is off, and nobody is paid for it");
+  kicked.arenaToys = [];
+  const bait = kicked.getBossState()!.bait!;
+  const p = kicked.getPlayer();
+  runUntil(kicked, 24, () => false);
+  Object.assign(bait, { x: 0, y: 0, fromX: 0, fromY: 0 });
+  [p.x, p.y, p.vx, p.vy] = [-p.coreRadius - 10, 0, 0, 0];
+  kicked.step(makeInput());
+  assert(bait.slide !== undefined, "Swimming into the lamp must knock it away");
+  for (let t = 0; t < 40 && bait.slide; t++) {
+    [p.x, p.y] = [-300, 0];
+    kicked.step(makeInput());
+  }
+  assert(Math.abs(bait.x - dropsPart!.kickPx) < 25 && Math.abs(bait.y) < 5, `It flies ${Math.round(bait.x)}px, expected ${dropsPart!.kickPx}`);
+
+  // Nobody touches it: the boss gets it back
+  const left = inForm("ABYSSAL_ANGLER", "loose_lamp");
+  left.arenaToys = [];
+  const boss = left.getBoss()!;
+  boss.hp = boss.maxHp / 2;
+  const me = left.getPlayer();
+  runUntil(left, 900, () => !left.getBossState()!.modifier!.isActive, () => {
+    [me.x, me.y] = [boss.x - Math.cos(boss.angle) * 420, boss.y - Math.sin(boss.angle) * 420];
+  });
+  assert(boss.hp > boss.maxHp / 2, "Swallowing its lamp must heal it");
+  assert(!left.getBossState()!.breakables.find((b) => b.id === dropsPart!.id)!.broken, "It has its lamp back");
+}
+
+function checkSlackJaw(): void {
+  const sim = inForm("ABYSSAL_ANGLER", "slack_jaw");
+  const boss = sim.getBoss()!;
+  const plain = fight("ABYSSAL_ANGLER", undefined);
+  plain.step(makeInput());
+  const other = plain.getBoss()!;
+  const front = (b: CreatureEntity): [number, number] => [b.x + Math.cos(b.angle) * b.coreRadius, b.y + Math.sin(b.angle) * b.coreRadius];
+  assert(strikeFrom(sim, ...front(boss)) > strikeFrom(plain, ...front(other)) * 2, "The throat must be soft although it is not biting");
+  const p = sim.getPlayer();
+  [p.x, p.y, p.vx, p.vy] = [boss.x + Math.cos(boss.angle) * 300, boss.y + Math.sin(boss.angle) * 300, 0, 0];
+  sim.step(makeInput());
+  assert(p.vx * Math.cos(boss.angle) + p.vy * Math.sin(boss.angle) < -1, "It must drag in whoever is in front");
+}
+
+function checkFullPeal(): void {
+  const sim = inForm("HOLLOW_CANTOR", "full_peal");
+  const h = sim.getBossState()!.hearing!;
+  const { warnTicks } = getModifierSpec("HOLLOW_CANTOR", "full_peal")!.peals!;
+  sim.step(makeInput());
+  const { toyId, inTicks } = sim.getBossState()!.modifier!.peal!;
+  assert(inTicks >= warnTicks - 2, "A bell must swing before it rings");
+  runUntil(sim, warnTicks + 5, () => h.bells.some((b) => b.toyId === toyId && b.ringTicks > 0));
+  const toy = sim.arenaToys.find((t) => t.id === toyId)!;
+  assert(h.x === toy.x && h.y === toy.y, "It must listen to the bell that rings");
+  runUntil(sim, 900, () => h.deafTicks > 0);
+  assert(h.deafTicks > 0, "Bells that ring by themselves must deafen it as well, once it strikes one");
+}
+
+function checkDozing(): void {
+  const { sleeps } = getModifierSpec("HOLLOW_CANTOR", "dozing")!;
+  const asleep = (): ArenaSimulation => {
+    const sim = inForm("HOLLOW_CANTOR", "dozing");
+    assert(sim.getBossState()!.modifier!.isAsleep === true, "It must fall asleep");
+    return sim;
+  };
+  const quiet = asleep();
+  const [boss, p] = [quiet.getBoss()!, quiet.getPlayer()];
+  const back = boss.angle + Math.PI;
+  const at = (gap: number): void => void Object.assign(p, { x: boss.x + Math.cos(back) * (boss.coreRadius + p.coreRadius + gap), y: boss.y + Math.sin(back) * (boss.coreRadius + p.coreRadius + gap), vx: 0, vy: 0 });
+  for (let t = 0; t < 120; t++) {
+    at(30);
+    quiet.step(makeInput());
+  }
+  assert(quiet.getBossState()!.modifier!.isAsleep === true, "Whoever keeps still is not heard, however close");
+  strikeFrom(quiet, boss.x + Math.cos(back) * boss.coreRadius, boss.y + Math.sin(back) * boss.coreRadius);
+  assert(quiet.getBossState()!.burrowCrashRecovery && quiet.getBossState()!.stageTicksRemaining > sleeps!.stunTicks * 0.9, "A blow to its ears must stun it");
+  quiet.step(makeInput());
+  const loud = asleep();
+  makeNoise(loud, loud.getPlayer());
+  assert(!loud.getBossState()!.modifier!.isAsleep && loud.getBossState()!.activeMoveId === sleeps!.wakeMoveId, "A sound must wake it, and it strikes there");
+  const front = asleep();
+  const other = front.getBoss()!;
+  strikeFrom(front, other.x + Math.cos(other.angle) * other.coreRadius, other.y + Math.sin(other.angle) * other.coreRadius);
+  assert(!front.getBossState()!.burrowCrashRecovery && !front.getBossState()!.modifier!.isAsleep, "A blow to the front only wakes it");
+}
+
+function checkBareScales(): void {
+  const sim = inForm("GYRE_WYRM", "bare_scales");
+  sim.step(makeInput());
+  const rope = sim.getBossState()!.rope!;
+  const strikeAt = (i: number): number => strikeFrom(sim, rope.points[i * 2], rope.points[i * 2 + 1]);
+  const { from, to } = rope.bare!;
+  const bare = strikeAt(Math.round((from + to) / 2));
+  const scaled = strikeAt(Math.max(1, Math.floor(from) - 4));
+  assert(bare > scaled * 2, `Bare skin takes ${bare.toFixed(0)}, scales ${scaled.toFixed(0)}`);
+  runUntil(sim, 400, () => false);
+  assert(Math.abs(rope.bare!.from - from) > 2, "The bare stretch must slide along the body");
+}
+
+function checkConstrictor(): void {
+  const { ring } = getBossSpec("GYRE_WYRM", "NORMAL").rope!;
+  const countRings = (id?: string): number => {
+    const sim = fight("GYRE_WYRM", id);
+    let [rings, last] = [0, ""];
+    runUntil(sim, 1800, () => false, () => {
+      const bs = sim.getBossState()!;
+      const now = bs.stage === "IDLE" ? "" : (bs.activeMoveId ?? "");
+      if (now === ring.moveId && last !== now) rings++;
+      last = now;
+    });
+    return rings;
+  };
+  assert(countRings("constrictor") > countRings(), "It must circle hunters more often than without the change");
+  const knot = getBossSpec("GYRE_WYRM", "NORMAL", 1, { id: "constrictor", isActive: true }).rope!.ring.looseKnotTicks;
+  assert(knot > ring.looseKnotTicks, "A Ring it closed on nobody must hold it for longer");
+}
+
 function checkDeterministicAndSafe(): void {
   for (const { bossId, spec } of ALL) {
     const play = (): string => {
@@ -290,5 +423,11 @@ export function runModifierChecks(): void {
   runCheck("Modifiers: a dug-in Siphon sweeps all the way round, and breaking its clamp ends it", checkSweep);
   runCheck("Modifiers: duds go off under whoever touches them or is thrown onto them", checkDuds);
   runCheck("Modifiers: killing the elites a boss calls ends its form, and pays nothing", checkElitesPayNothing);
+  runCheck("Modifiers: a loose lamp can be knocked away, and heals the Angler if it gets it back", checkLooseLamp);
+  runCheck("Modifiers: a slack jaw is soft all the time, and drags hunters in", checkSlackJaw);
+  runCheck("Modifiers: bells that ring by themselves swing first, and draw and deafen the Cantor", checkFullPeal);
+  runCheck("Modifiers: a sleeping Cantor wakes at a sound, and a blow to its ears stuns it", checkDozing);
+  runCheck("Modifiers: only the stretch without scales is soft, and it slides along the Wyrm", checkBareScales);
+  runCheck("Modifiers: the constrictor circles more often, and ties itself up for longer", checkConstrictor);
   runCheck("Modifiers: same seed, same fight, and nobody leaves the arena", checkDeterministicAndSafe);
 }

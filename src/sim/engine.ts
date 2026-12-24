@@ -1,8 +1,8 @@
-import { createRope, getWhirlpool, stepRope, strikeRing } from "./bossRope.ts";
+import { createRope, getWhirlpool, isOnBareStretch, stepRope, strikeRing } from "./bossRope.ts";
 import { findNearestOnLine, getNearestHull, getPointOnLine } from "./ropeLine.ts";
 import { CORE_BODY_PLANS, ESCORT_CONFIG, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { ApproachRuntime } from "./approach.ts";
-import { copyHearingState, createHearingState, isLoudUse, makeNoise, ringBell, ringBellInReach } from "./bossHearing.ts";
+import { copyHearingState, createHearingState, isLoudUse, makeNoise, ringBell, ringBellInReach, strikeSleeper } from "./bossHearing.ts";
 import { getEscortDamageMult, isPlanted, noteEscortDeath, syncPack } from "./escortRules.ts";
 import { getWallCircles, getWaterDepth, pullIntoWater } from "./levels/geometry.ts";
 import type { ApproachKey, EliteAffix, PlannedSpawn } from "./levels/types.ts";
@@ -323,6 +323,8 @@ export class ArenaSimulation {
   hasBossMoveHurt = false;
   /** The attack under way is aimed at the boss's bait, not at a hunter. */
   isBossAfterBait = false;
+  /** Whether its last attack was. */
+  wasBossAfterBait = false;
   /** The string of the scene that comes next, whatever else is waiting. */
   bossSceneDue: string | null = null;
   /** Reach of the lane it is aiming, for attacks that end near their target. */
@@ -1097,6 +1099,10 @@ export class ArenaSimulation {
         dmg *= this.bossState.staggeredDamageMult;
         isWeakPointHit = true;
         this.emitCue("WEAK_POINT_HIT", sourceX, sourceY, 1.1, undefined, "#38bdf8", "WEAK POINT!", attacker?.id, target.id, sourceOrganId);
+      } else if (!hitBreakable && isOnBareStretch(this.bossState.rope, sourceX, sourceY)) {
+        dmg *= this.bossState.weakPointDamageMult;
+        isWeakPointHit = true;
+        this.emitCue("WEAK_POINT_HIT", sourceX, sourceY, 1.1, undefined, "#38bdf8", "BARE SKIN!", attacker?.id, target.id, sourceOrganId);
       } else if (hitBreakable) {
         // A part soaks the hit: the body takes half
         dmg *= 0.50;
@@ -1276,6 +1282,7 @@ export class ArenaSimulation {
       }
     }
 
+    if (target.isBoss) strikeSleeper(this, target, { x: sourceX, y: sourceY });
     if (attacker?.isPlayer && !target.isPlayer) makeNoise(this, attacker);
     else if (target.isPlayer && attacker && !attacker.isPlayer) makeNoise(this, target);
     if (target.isBoss && effectiveStagger > 0) {
@@ -2423,7 +2430,8 @@ export class ArenaSimulation {
               knotAt: this.bossState.rope.knotAt && { ...this.bossState.rope.knotAt },
               ring: this.bossState.rope.ring && { ...this.bossState.rope.ring },
             },
-            bait: this.bossState.bait && { ...this.bossState.bait },
+            bait: this.bossState.bait && { ...this.bossState.bait, slide: this.bossState.bait.slide && { ...this.bossState.bait.slide } },
+            modifier: this.bossState.modifier && { ...this.bossState.modifier, peal: this.bossState.modifier.peal && { ...this.bossState.modifier.peal } },
             recoilPath: getRecoilPath(this),
           }
         : null,

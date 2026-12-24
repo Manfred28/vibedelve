@@ -5,7 +5,7 @@
 import { SIM_CONFIG } from "../config.ts";
 import { wrapAngleRad } from "./angles.ts";
 import type { ArenaSimulation } from "./engine.ts";
-import type { ArenaToyEntity, BossBreakableSpec, BossBreakableState, BossMoveSpec, CreatureEntity } from "./types.ts";
+import type { ArenaToyEntity, BossBait, BossBreakableSpec, BossBreakableState, BossMoveSpec, CreatureEntity } from "./types.ts";
 
 /** The first standing pylon whose edge touches a lane, and how far along the lane its near side is. */
 function findPylonInLane(
@@ -92,8 +92,25 @@ export function stepChargeCatch(sim: ArenaSimulation, boss: CreatureEntity, move
   if (!bait || !sim.isBossAfterBait || Math.hypot(bait.x - boss.x, bait.y - boss.y) > boss.coreRadius) return false;
   const { choke } = sim.getActiveBossSpec().breakables.find((b) => b.id === bait.partId)!.bait!;
   sim.bossState!.bait = null;
+  if (bait.feedsFrac) {
+    takeBack(sim, boss, bait.partId, bait.feedsFrac);
+    return false;
+  }
   stunBoss(sim, boss, choke.ticks, choke.stagger, choke.label);
   return true;
+}
+
+/** Nobody kept its own part away from it: it grows back on, and does it good. The charge ends there. */
+function takeBack(sim: ArenaSimulation, boss: CreatureEntity, partId: string, feedsFrac: number): void {
+  const part = sim.bossState!.breakables.find((b) => b.id === partId)!;
+  part.broken = false;
+  part.regrowTicksRemaining = 0;
+  part.hp = part.maxHp;
+  boss.hp = Math.min(boss.maxHp, boss.hp + Math.round(boss.maxHp * feedsFrac));
+  sim.bossState!.stageTicksRemaining = 1;
+  // And whets its appetite: whoever is near its mouth comes next
+  sim.bossState!.crowdedFrac = 1;
+  sim.emitCue("CALLOUT", boss.x, boss.y - boss.coreRadius - 26, 1.3, undefined, "#fb7185", `IT GOT ITS ${part.name.toUpperCase()} BACK! IT HEALS ${Math.round(feedsFrac * 100)}%`, boss.id);
 }
 
 /** An attack that sweeps the floor knocks the pylons in it flat, and with them the cover they gave. */
@@ -131,14 +148,17 @@ export function dropBait(
   boss: CreatureEntity,
   part: BossBreakableState,
   spec: BossBreakableSpec | undefined,
-  attacker: CreatureEntity | undefined
+  attacker: CreatureEntity | undefined,
+  /** One that came off by itself lies there longer, and hunters can knock it about. */
+  loose?: { ticks: number; kickPx: number; feedsFrac: number }
 ): void {
   const bs = sim.bossState;
   if (!bs || !spec?.bait) return;
+  const ticks = loose?.ticks ?? spec.bait.ticks;
   const from = attacker ?? boss;
   const angle = Math.atan2(part.worldY - from.y, part.worldX - from.x);
   const at = sim.clampArenaPoint(part.worldX + Math.cos(angle) * spec.bait.flingPx, part.worldY + Math.sin(angle) * spec.bait.flingPx, 90);
-  bs.bait = { partId: part.id, fromX: part.worldX, fromY: part.worldY, x: at.x, y: at.y, ticksRemaining: spec.bait.ticks, totalTicks: spec.bait.ticks };
+  bs.bait = { partId: part.id, fromX: part.worldX, fromY: part.worldY, x: at.x, y: at.y, ticksRemaining: ticks, totalTicks: ticks, kickPx: loose?.kickPx, feedsFrac: loose?.feedsFrac };
   // What it was about to do can wait, unless it is in the middle of a scene
   if (!sim.bossBeat?.string.isScene) sim.bossBeat = null;
   const move = sim.getActiveBossSpec().moves.find((m) => m.id === bs.activeMoveId);
@@ -148,15 +168,42 @@ export function dropBait(
   bs.stageTicksRemaining = bs.stageTotalTicks = Math.round(SIM_CONFIG.tickRate * 0.4);
 }
 
+const KICK_TICKS = 22;
+const BAIT_RADIUS_PX = 28;
+
+/** A hunter who swims into loose bait knocks it on, the way they came. It stops at the rim and at whatever stands there. */
+function stepKick(sim: ArenaSimulation, bait: BossBait): void {
+  if (!bait.kickPx || bait.totalTicks - bait.ticksRemaining < KICK_TICKS) return;
+  if (bait.slide) {
+    const pace = (bait.kickPx * 2 * bait.slide.ticks) / (KICK_TICKS * (KICK_TICKS + 1));
+    const to = { x: bait.x + bait.slide.dirX * pace, y: bait.y + bait.slide.dirY * pace };
+    const isBlocked = sim.arenaToys.some((t) => t.disabledTicks <= 0 && Math.hypot(t.x - to.x, t.y - to.y) < t.radius + BAIT_RADIUS_PX);
+    const at = sim.clampArenaPoint(to.x, to.y, 70);
+    if (!isBlocked) [bait.x, bait.y] = [at.x, at.y];
+    [bait.fromX, bait.fromY] = [bait.x, bait.y];
+    if (isBlocked || --bait.slide.ticks <= 0) bait.slide = undefined;
+    return;
+  }
+  const kicker = sim.getPlayers().find((p) => p.alive && !p.downed && Math.hypot(p.x - bait.x, p.y - bait.y) < p.coreRadius + BAIT_RADIUS_PX);
+  if (!kicker) return;
+  const [dx, dy] = [bait.x - kicker.x, bait.y - kicker.y];
+  const dist = Math.hypot(dx, dy);
+  const [dirX, dirY] = dist > 1 ? [dx / dist, dy / dist] : [Math.cos(kicker.angle), Math.sin(kicker.angle)];
+  bait.slide = { dirX, dirY, ticks: KICK_TICKS };
+  sim.emitCue("REEF_BOUNCE", bait.x, bait.y, 0.9, 60, "#d8b4fe", undefined, kicker.id);
+}
+
 export function stepBait(sim: ArenaSimulation): void {
   const bs = sim.bossState;
+  if (bs?.bait) stepKick(sim, bs.bait);
   if (bs?.bait && !sim.isBossAfterBait && !sim.bossBeat?.string.isScene && --bs.bait.ticksRemaining <= 0) bs.bait = null;
 }
 
 /** The attack the boss goes after its bait with, if there is any bait. */
 export function takeBaitMove(sim: ArenaSimulation): BossMoveSpec | undefined {
   const bait = sim.bossState?.bait;
-  if (!bait) return undefined;
+  // Bait that hunters keep out of its reach does not take up all its time: every other attack is on them
+  if (!bait || (bait.kickPx && sim.wasBossAfterBait)) return undefined;
   const spec = sim.getActiveBossSpec();
   const moveId = spec.breakables.find((b) => b.id === bait.partId)?.bait?.moveId;
   return spec.moves.find((m) => m.id === moveId);

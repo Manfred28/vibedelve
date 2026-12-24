@@ -28,6 +28,9 @@ const CLAP_TOLL_BOOM: BossStringSpec = {
   beats: [{ moveId: "cantor_fan_clap", pauseTicks: 30 }, TOLL, { moveId: "cantor_boom" }],
 };
 
+/** While the bells ring it sings louder than they do. */
+const BOOM_SNAP: BossStringSpec = { id: "boom_snap", name: "Boom, Snap", withinPx: 2000, beats: [{ moveId: "cantor_boom", pauseTicks: 40 }, SNAP] };
+
 const HEARING: BossHearingSpec = {
   fadeTicks: 75,
   closeHearing: { gapPx: 70, minSpeed: 90 },
@@ -245,6 +248,36 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
     HARD: ["VOLATILE_BLISTER", "PIERCING_LUNGE", "INK_CLOAK", "CRUSHER_MAUL"],
     NIGHTMARE: ["VOLATILE_BLISTER", "PIERCING_LUNGE", "INK_CLOAK", "CRUSHER_MAUL"],
   },
+  modifiers: [
+    {
+      id: "full_peal",
+      name: "Full Peal",
+      hint: "The bells ring by themselves, and it goes for them. It is deaf once it has struck one.",
+      hpMult: { NORMAL: 1.1, HARD: 1.2, NIGHTMARE: 1.05 },
+      starts: { afterTicks: 540, againAfterTicks: 1500 },
+      form: {
+        ticks: 960,
+        startLabel: "THE BELLS RING BY THEMSELVES!",
+        endLabel: "THE BELLS FALL SILENT",
+        changes: {
+          stringShare: 1,
+          strings: [...STRINGS.slice(1), BOOM_SNAP],
+          prowl: { radiusPx: 220, speed: 330, turnRateRad: 2.6, phase2Mult: 1.15, recoveryMult: 0, reverseTicks: [140, 280] },
+          hearing: { bellMuteTicks: 600 },
+        },
+      },
+      peals: { everyTicks: 250, warnTicks: 90 },
+    },
+    {
+      id: "dozing",
+      name: "Dozing",
+      hint: "It falls asleep. Stop outside the ring and strike its ears. Every sound wakes it.",
+      hpMult: { NORMAL: 1.1, HARD: 1.1, NIGHTMARE: 1.1 },
+      starts: { afterTicks: 600, againAfterTicks: 1080 },
+      form: { ticks: 720, startLabel: "IT NODS OFF", endLabel: "IT WAKES UP", changes: {} },
+      sleeps: { wakeMoveId: "cantor_boom", wakeLabel: "YOU WOKE IT!", stunTicks: 180, stagger: 90, label: "RUDE AWAKENING! STUNNED!" },
+    },
+  ],
   tiers: {
     NORMAL: { phase2: { strings: [...STRINGS, CLAP_TOLL_BOOM] } },
     // "The floor remembers"

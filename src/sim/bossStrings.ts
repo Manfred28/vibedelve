@@ -55,6 +55,8 @@ export function getNextBeat(sim: ArenaSimulation): BossBeat | null {
 
 /** Whether a parry now earns what the last beat of a string earns. */
 export function isPayingBeat(sim: ArenaSimulation): boolean {
+  // Its mind is on the bait, so whoever happens to stand in the way is paid nothing
+  if (sim.wasBossAfterBait && sim.bossState?.modifier?.isActive) return false;
   return !getNextBeat(sim) || Boolean(getBeatSpec(sim.bossBeat!).paysLikeLast);
 }
 

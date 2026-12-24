@@ -320,6 +320,7 @@ export function startBossMove(
   const boss = sim.getBoss();
   if (!boss || !sim.bossState) return;
   sim.bossForcedTargetId = forcedTargetId;
+  sim.wasBossAfterBait = sim.isBossAfterBait;
   sim.bossSlide = null;
   sim.bossCircleSide = 0;
   sim.bossCirclePace = 0;
@@ -1185,6 +1186,9 @@ function stepBossTick(sim: ArenaSimulation): void {
   }
 
   if (!activeMove) {
+    // Stunned between two attacks
+    if (bs.stage === "RECOVERY" && bs.burrowCrashRecovery && --bs.stageTicksRemaining > 0) return;
+    bs.burrowCrashRecovery = false;
     bs.stage = "IDLE";
     bs.stageTicksRemaining = spec.idlePauseTicks;
     bs.stageTotalTicks = spec.idlePauseTicks;

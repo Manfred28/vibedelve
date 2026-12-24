@@ -504,6 +504,7 @@ function mindTheNoise(snap: SimSnapshot, p: CreatureEntity, input: ControlInput)
   const bs = snap.boss;
   const boss = snap.creatures.find((c) => c.isBoss && c.alive);
   if (!bs?.hearing || !boss || p.downed || snap.creatures.some((c) => c.minorEnemyKind && c.alive)) return input;
+  if (bs.modifier?.isAsleep) return creepUp(p, boss, input);
   if (areEarsOpen(bs) || bs.stage === "STAGGERED" || p.riposteTicks > 0) return input;
   const isInDanger = snap.telegraphs.some((tg) => tg.safeBehind || tg.shape === "RING" || isInTelegraph(p, tg, 50));
   if (CORE_BODY_PLANS[p.coreBodyPlan].guard) {
@@ -530,6 +531,46 @@ function mindTheNoise(snap: SimSnapshot, p: CreatureEntity, input: ControlInput)
   };
 }
 
+/** Around a sleeping boss to its ears, wide enough not to be heard. The last bit slowly, with the weapon ready, then one blow. */
+function creepUp(p: CreatureEntity, boss: CreatureEntity, input: ControlInput): ControlInput {
+  const [ox, oy] = [p.x - boss.x, p.y - boss.y];
+  const far = Math.max(1, Math.hypot(ox, oy));
+  const gap = far - boss.coreRadius - p.coreRadius;
+  const off = wrapAngleRad(boss.angle + Math.PI - Math.atan2(oy, ox));
+  const isBehind = Math.abs(off) < 0.5;
+  const weapon = p.organs.find((o) => ORGAN_SPECS[o.node.organId].slot === "WEAPON");
+  const isReady = !weapon || !CHARGED_WEAPONS.has(weapon.node.organId) || (weapon.charge ?? 0) >= 100;
+  const out = Math.max(-1, Math.min(1, ((isBehind && isReady ? 0 : 110) - gap) / 60));
+  const side = isBehind ? 0 : Math.sign(off);
+  // Slower than it can hear, once it could hear at all
+  const pace = gap < 95 ? 0.16 : 0.8;
+  const [x, y] = [(ox / far) * out - (oy / far) * side, (oy / far) * out + (ox / far) * side];
+  return {
+    ...input,
+    moveX: x * pace,
+    moveY: y * pace,
+    aimWorldX: boss.x,
+    aimWorldY: boss.y,
+    dash: false,
+    altFire: false,
+    slotQ: false,
+    slotE: false,
+    firePrimary: gap < 70 && isBehind ? !(isReady && CHARGED_WEAPONS.has(weapon!.node.organId)) : CHARGED_WEAPONS.has(weapon!.node.organId),
+  };
+}
+
+/** Knocks a lamp that came off out of the way while the boss has not aimed at it for good. */
+function kickTheLamp(snap: SimSnapshot, p: CreatureEntity, input: ControlInput): ControlInput {
+  const bait = snap.boss?.bait;
+  if (!bait?.kickPx || bait.slide || p.downed || isOpening(snap)) return input;
+  const bs = snap.boss!;
+  if (bs.stage !== "IDLE" && !(bs.stage === "TELL" && bs.stageTicksRemaining > bs.stageTotalTicks * 0.45)) return input;
+  const [dx, dy] = [bait.x - p.x, bait.y - p.y];
+  const d = Math.max(1, Math.hypot(dx, dy));
+  if (d > 380 || snap.telegraphs.some((tg) => isInTelegraph(p, tg, 20))) return input;
+  return { ...input, moveX: dx / d, moveY: dy / d };
+}
+
 /** Beyond this distance from a flank there is no getting over it in time. */
 const FLANK_WAIT_PX = 120;
 
@@ -549,7 +590,9 @@ function useTheRope(snap: SimSnapshot, p: CreatureEntity, input: ControlInput, d
   const isOpen = isWeakPointOpen(bs);
   const hull = getNearestHull(boss, rope, p.x, p.y);
   const flank = findNearestOnLine(rope.points, p.x, p.y, neck)!;
-  const goal = isOpen ? hull : flank;
+  // The stretch without scales is worth a way along the body, but not when it is under the neck of the head
+  const bare = rope.bare && findNearestOnLine(rope.points.slice(Math.ceil(rope.bare.from) * 2, Math.floor(rope.bare.to) * 2 + 2), p.x, p.y);
+  const goal = isOpen ? hull : bare && bare.distance < 420 ? bare : flank;
   const goalDist = Math.max(1, Math.hypot(goal.x - p.x, goal.y - p.y));
   const goalRadius = isOpen ? hull.radius : rope.halfWidth;
   const toGoal = { moveX: (goal.x - p.x) / goalDist, moveY: (goal.y - p.y) / goalDist };
@@ -1469,6 +1512,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     let in2 = p2 ? mindTheNoise(snap, p2, computeHunterBotInput(snap, p2, p1, t, -1, params.shellChoice)) : undefined;
     if (in2 && p2) in2 = useTheRope(snap, p2, in2, 0);
     if (!params.noisy) in1 = mindTheNoise(delayTicks > 0 ? snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)] : snap, p1, in1);
+    if (!params.parked) in1 = kickTheLamp(delayTicks > 0 ? snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)] : snap, p1, in1);
     in1 = useTheRope(delayTicks > 0 ? snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)] : snap, p1, in1, delayTicks);
     in1 = useTheSteps(delayTicks > 0 ? snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)] : snap, p1, in1, delayTicks);
     if (params.parked) in1 = computeParkedBotInput(snap, p1, in1);

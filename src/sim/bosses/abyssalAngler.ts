@@ -86,6 +86,12 @@ const BITE = {
  * - Its only weak point is its mouth, and it only opens it to eat.
  * - Whatever stands in the way gets bitten first: a pylon, a shield, or the lamp that was broken off it.
  */
+/** With its lamp gone or its jaw slack it only thinks of eating: whoever is close is sucked in. */
+const HUNGRY_STRINGS: readonly BossStringSpec[] = [
+  { id: "hungry_gulp", name: "Gulp, Snap", withinPx: 340, beats: [GULP, SNAP] },
+  { id: "hungry_lunge", name: "Lunge, Snap", withinPx: 900, beats: [LUNGE, SNAP] },
+];
+
 export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   id: "ABYSSAL_ANGLER",
   name: "Abyssal Angler",
@@ -407,6 +413,35 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
     HARD: ["VOLATILE_BLISTER", "VOLTAIC_NODE", "GRAPPLE", "INK_CLOAK"],
     NIGHTMARE: ["VOLATILE_BLISTER", "VOLTAIC_NODE", "GRAPPLE", "INK_CLOAK"],
   },
+  modifiers: [
+    {
+      id: "loose_lamp",
+      name: "Loose Lamp",
+      hint: "Its lamp falls off. Swim into it to knock it away, best behind a post. It heals if it gets it back.",
+      hpMult: { NORMAL: 1, HARD: 0.95, NIGHTMARE: 0.95 },
+      starts: { afterTicks: 600, againAfterTicks: 1320 },
+      form: { ticks: 780, startLabel: "ITS LAMP FALLS OFF!", endLabel: "THE LAMP GOES OUT", changes: { stringShare: 1, strings: HUNGRY_STRINGS } },
+      dropsPart: { id: "angler_voltaic_lure", kickPx: 260, feedsFrac: 0.04 },
+    },
+    {
+      id: "slack_jaw",
+      name: "Slack Jaw",
+      hint: "It cannot shut its mouth and sucks you in. Hit the throat, and leave before it swallows.",
+      hpMult: { NORMAL: 1.3, HARD: 1.3, NIGHTMARE: 1.3 },
+      starts: { onToppleBelowHpFrac: 1, afterTicks: 720, againAfterTicks: 1500 },
+      form: {
+        ticks: 900,
+        startLabel: "ITS JAW HANGS OPEN!",
+        endLabel: "ITS JAW SNAPS BACK",
+        changes: {
+          shutter: { isJammed: true },
+          inhales: { accel: 420, radiusPx: 420, arcRad: 110 * DEG },
+          stringShare: 1,
+          strings: HUNGRY_STRINGS,
+        },
+      },
+    },
+  ],
   tiers: {
     // Phase 2, on every tier: lights out
     NORMAL: { phase2: { strings: PHASE_2_STRINGS } },

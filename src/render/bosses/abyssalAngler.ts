@@ -1,3 +1,4 @@
+import { getCurrentBossSpec } from "../../sim/bosses/tiers.ts";
 import { isWeakPointOpen } from "../../sim/bossWeakPoint.ts";
 import type { BossBait, BossRuntimeState, CreatureEntity } from "../../sim/types.ts";
 import { drawBossBreakableOrgan } from "./carapaceTyrant.ts";
@@ -117,21 +118,7 @@ const POSES: Record<string, AnglerPose> = {
   // Swells to twice its size around an open throat
   angler_gulp: {
     ...REST, stretch: 1.12, widen: 1.32, gape: 1, jut: 0.1, fins: 1.25, sweep: -0.5, tail: 0.75,
-    draw: (ctx, r, k, timeSec) => {
-      // Water rushes in between the jaws
-      ctx.strokeStyle = "rgba(224, 242, 254, 0.75)";
-      ctx.lineCap = "round";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      for (let i = 0; i < 9; i++) {
-        const t = 1 - ((timeSec * (1 + k) + i * 0.37) % 1);
-        const a = (i / 8 - 0.5) * 1.3;
-        const d = r * (0.9 + t * 1.1);
-        ctx.moveTo(Math.cos(a) * d, Math.sin(a) * d);
-        ctx.lineTo(Math.cos(a) * (d + 22), Math.sin(a) * (d + 22));
-      }
-      ctx.stroke();
-    },
+    draw: (ctx, r, k, timeSec) => drawInrush(ctx, r * 0.9, r * 1.1, 1.3, 9, timeSec * (1 + k)),
   },
   // Bends double: the tail swings up beside the body, twice as large
   angler_tail_lash: { ...REST, lean: 16, stretch: 0.88, widen: 1.04, twist: 0.5, fins: 1.3, sweep: 0.5, tail: 2.15, curl: 1.6 },
@@ -361,6 +348,22 @@ function drawOpenGills(ctx: Ctx, r: number, timeSec: number): void {
   }
 }
 
+/** Water that rushes in between the jaws, from `reach` px away. */
+function drawInrush(ctx: Ctx, from: number, reach: number, arc: number, count: number, phase: number): void {
+  ctx.strokeStyle = "rgba(224, 242, 254, 0.75)";
+  ctx.lineCap = "round";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (let i = 0; i < count; i++) {
+    const t = 1 - ((phase + i * 0.37) % 1);
+    const a = (i / (count - 1) - 0.5) * arc;
+    const d = from + t * reach;
+    ctx.moveTo(Math.cos(a) * d, Math.sin(a) * d);
+    ctx.lineTo(Math.cos(a) * (d + 22), Math.sin(a) * (d + 22));
+  }
+  ctx.stroke();
+}
+
 /** Boss 3: a deep-sea angler. All mouth in front, a soft throat behind the teeth, and a tail that keeps its back clear. */
 export function drawAbyssalAnglerBoss(ctx: Ctx, boss: CreatureEntity, bossState: BossRuntimeState | null, timeSec: number): void {
   const r = boss.coreRadius;
@@ -374,6 +377,7 @@ export function drawAbyssalAnglerBoss(ctx: Ctx, boss: CreatureEntity, bossState:
   const moveId = bossState?.activeMoveId ?? "";
   const isSoft = Boolean(bossState && bossState.maxStagger > 0 && isWeakPointOpen(bossState));
   const isWedged = (bossState?.shellCrackedTicks ?? 0) > 0;
+  const { inhales } = bossState ? getCurrentBossSpec(bossState) : {};
 
   ctx.save();
   ctx.translate(boss.x, boss.y);
@@ -408,7 +412,7 @@ export function drawAbyssalAnglerBoss(ctx: Ctx, boss: CreatureEntity, bossState:
   // Hungry, its jaws chatter, its fins rise and its lamp throbs red before it swallows
   const isHungry = hunger > 0.3 && (stage === "IDLE" || stage === "RECOVERY") && !isSoft;
   const tremble = isHungry ? Math.abs(Math.sin(timeSec * 22)) * 0.2 * hunger : 0;
-  const gape = isStaggered || isStuck ? 0.95 : isWedged ? 0.7 : isSoft && !isTell ? 0.8 : Math.max(0, mix("gape") + tremble);
+  const gape = isStaggered || isStuck ? 0.95 : isWedged ? 0.7 : isSoft && !isTell ? 0.8 : Math.max(inhales ? 0.72 : 0, mix("gape") + tremble);
   const thrash = isStuck || isWedged ? Math.sin(timeSec * 26) * 0.09 : 0;
 
   const drawParts = (): void => {
@@ -529,6 +533,8 @@ export function drawAbyssalAnglerBoss(ctx: Ctx, boss: CreatureEntity, bossState:
     pose.draw(ctx, r, tellProgress, timeSec, { lure: at("angler_voltaic_lure"), tendril: at("angler_harpoon_tendril") });
   }
 
+  if (inhales && !isStaggered && !isStuck && moveId !== "angler_gulp") drawInrush(ctx, r * 1.1, inhales.radiusPx - r * 1.4, inhales.arcRad, 15, timeSec * 0.8);
+
   if (isStaggered || isStuck) {
     // Dazed
     for (let i = 0; i < 4; i++) {
@@ -581,5 +587,22 @@ export function drawLooseLamp(ctx: Ctx, bait: BossBait, timeSec: number): void {
   ctx.beginPath();
   ctx.arc(0, 0, 30 + beat * 60, 0, TAU);
   ctx.stroke();
+  if (bait.kickPx) {
+    // Four arrows outward: this one can be knocked away
+    ctx.globalAlpha = bait.slide ? 0.35 : 1;
+    ctx.fillStyle = "#f8fafc";
+    ctx.strokeStyle = "#1e1b4b";
+    for (let i = 0; i < 4; i++) {
+      ctx.rotate(TAU / 4);
+      const d = 44 + Math.sin(timeSec * 6) * 4;
+      ctx.beginPath();
+      ctx.moveTo(d, -11);
+      ctx.lineTo(d + 15, 0);
+      ctx.lineTo(d, 11);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+    }
+  }
   ctx.restore();
 }

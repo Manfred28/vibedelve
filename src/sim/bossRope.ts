@@ -57,6 +57,27 @@ function getRopeLength(sim: ArenaSimulation, spec: BossRopeSpec): number {
   return spec.lengthPx - lost.reduce((a, b) => a + b, 0);
 }
 
+/** Where its scales are gone right now: a stretch that slides along the body and back. */
+function layBare(sim: ArenaSimulation, rope: BossRopeState, spec: BossRopeSpec): void {
+  if (!spec.bare) {
+    rope.bare = undefined;
+    return;
+  }
+  const { lengthPx, fromFrac, toFrac, cycleTicks } = spec.bare;
+  const last = rope.points.length / 2 - 1;
+  const swing = 0.5 - 0.5 * Math.cos((sim.tick / cycleTicks) * Math.PI * 2);
+  const middle = (fromFrac + (toFrac - fromFrac) * swing) * last;
+  const half = lengthPx / ROPE_STEP_PX / 2;
+  rope.bare = { from: Math.max(1, middle - half), to: Math.min(last, middle + half) };
+}
+
+/** Whether a hit from here lands on the stretch without scales. */
+export function isOnBareStretch(rope: BossRopeState | null | undefined, x: number, y: number): boolean {
+  if (!rope?.bare) return false;
+  const hit = findNearestOnLine(rope.points, x, y);
+  return hit !== null && hit.at >= rope.bare.from && hit.at <= rope.bare.to;
+}
+
 /** Leaves a point behind whatever swims in front, every step. Returns how far it has come since the last one. */
 function leaveTrail(trail: number[], head: Point): number {
   let gap = Math.hypot(head.x - trail[0], head.y - trail[1]);
@@ -100,6 +121,7 @@ export function stepRope(sim: ArenaSimulation, boss: CreatureEntity): void {
   const isAttacking = bs.stage === "TELL" || bs.stage === "ACTIVE";
   if (rope.seamAt) stepHalves(sim, boss, spec, isAttacking && Boolean(move?.encircles || move?.coils));
   layBody(sim, rope, boss, getRopeLength(sim, spec));
+  layBare(sim, rope, spec);
   if (!bs.burrowCrashRecovery) {
     if (isTimeToTear(sim, boss, spec, rope.knotAt !== null)) tearRope(sim, boss, spec);
     rope.knotAt = null;

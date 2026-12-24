@@ -3,7 +3,10 @@
  * Rules: docs/bosses/hollow-cantor.md.
  */
 import { ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
+import { BOSS_SPECS } from "./bosses/registry.ts";
 import { getCurrentBossSpec } from "./bosses/tiers.ts";
+import { stunBoss } from "./bossBait.ts";
+import { startBossMove } from "./bossController.ts";
 import { turnTowards, walkBoss } from "./bossMovement.ts";
 import { isMoveDisabledByBreakable } from "./bossStrings.ts";
 import { createArenaToyEntity, wrapAngleRad } from "./physics.ts";
@@ -11,6 +14,8 @@ import type {
   ArenaToyEntity,
   BossHearingSpec,
   BossHearingState,
+  BossModifierSpec,
+  BossModifierState,
   BossMoveSpec,
   BossRuntimeState,
   CreatureEntity,
@@ -82,6 +87,7 @@ export function isTolling(h: BossHearingState): boolean {
 /** Whether a hit from behind reaches the ear pits. */
 export function areEarsOpen(bs: BossRuntimeState): boolean {
   const h = bs.hearing;
+  if (bs.modifier?.isAsleep) return true;
   return h !== null && (h.deafTicks > 0 || (h.isListening && h.listenTicks >= EARS_UNFOLD_TICKS));
 }
 
@@ -99,6 +105,8 @@ export function makeNoise(sim: ArenaSimulation, at: { x: number; y: number }): v
 /** Nothing moves the mark while the Great Bell tolls, not even what needs no sound. */
 function setMark(sim: ArenaSimulation, h: BossHearingState, at: { x: number; y: number }): void {
   if (isTolling(h)) return;
+  const { modifier } = sim.bossState!;
+  if (modifier?.isAsleep) wakeUp(sim, sim.getBoss()!, modifier, at);
   h.x = at.x;
   h.y = at.y;
   h.ticksSinceNoise = 0;
@@ -111,6 +119,75 @@ function setMark(sim: ArenaSimulation, h: BossHearingState, at: { x: number; y: 
 
 function getSpec(sim: ArenaSimulation): BossHearingSpec {
   return getCurrentBossSpec(sim.bossState!).hearing!;
+}
+
+export function startSleep(sim: ArenaSimulation, state: BossModifierState): void {
+  const h = sim.bossState!.hearing!;
+  state.isAsleep = true;
+  h.isListening = false;
+  h.deafTicks = h.holdTicks = h.stuckTicks = h.closingTicks = 0;
+  h.stuckToId = null;
+  h.openers = [];
+  // It has forgotten whoever was here
+  h.ticksSinceNoise = getSpec(sim).fadeTicks;
+}
+
+/** It wakes, and strikes where it heard something. Without a sound it only gets up. */
+export function wakeUp(sim: ArenaSimulation, boss: CreatureEntity, state: BossModifierState, at?: { x: number; y: number }): void {
+  const sleep = getCurrentBossModifier(sim)?.sleeps;
+  state.isAsleep = false;
+  if (!sleep || !at) return;
+  const h = sim.bossState!.hearing!;
+  [h.x, h.y, h.ticksSinceNoise] = [at.x, at.y, 0];
+  sim.emitCue("BOSS_LISTEN", boss.x, boss.y, 1.4, boss.coreRadius + 60, "#fda4af", sleep.wakeLabel, boss.id);
+  const move = sim.getActiveBossSpec().moves.find((m) => m.id === sleep.wakeMoveId);
+  if (move && !isMoveDisabledByBreakable(sim, move.id)) startBossMove(sim, move);
+}
+
+/** A blow lands on a sleeping boss. In its open ears it is worth the whole way there, anywhere else it only wakes it. */
+export function strikeSleeper(sim: ArenaSimulation, boss: CreatureEntity, from: { x: number; y: number }): void {
+  const bs = sim.bossState!;
+  const sleep = getCurrentBossModifier(sim)?.sleeps;
+  if (!bs.modifier?.isAsleep || !sleep) return;
+  const off = Math.abs(wrapAngleRad(Math.atan2(from.y - boss.y, from.x - boss.x) - boss.angle - Math.PI));
+  if (off > bs.rearWeakArcRad * 0.5) {
+    wakeUp(sim, boss, bs.modifier, from);
+    return;
+  }
+  bs.modifier.isAsleep = false;
+  stunBoss(sim, boss, sleep.stunTicks, sleep.stagger, sleep.label);
+}
+
+function getCurrentBossModifier(sim: ArenaSimulation): BossModifierSpec | undefined {
+  const { bossId, modifier } = sim.bossState!;
+  return BOSS_SPECS[bossId].modifiers?.find((m) => m.id === modifier?.id);
+}
+
+/** The bells ring by themselves, never the same one twice in a row. */
+export function peal(sim: ArenaSimulation, state: BossModifierState, spec: { everyTicks: number; warnTicks: number }): void {
+  const h = sim.bossState!.hearing!;
+  const isWhole = (id: number): boolean => h.bells.some((b) => b.toyId === id && b.muteTicks <= 0);
+  if (!state.peal || !isWhole(state.peal.toyId)) {
+    const whole = h.bells.filter((b) => b.muteTicks <= 0 && b.toyId !== state.lastPealId);
+    if (whole.length === 0) {
+      state.peal = undefined;
+      return;
+    }
+    const inTicks = state.lastPealId === undefined || state.peal ? spec.warnTicks : spec.everyTicks;
+    state.peal = { toyId: whole[sim.prng.int(0, whole.length - 1)].toyId, inTicks };
+  }
+  if (--state.peal.inTicks > 0) return;
+  const toy = getBellToy(sim, state.peal.toyId);
+  if (toy) {
+    ringBell(sim, toy);
+    // It startles the boss: closing its ears first would outlast the bell
+    if (h.x === toy.x && h.y === toy.y) {
+      h.isListening = false;
+      h.closingTicks = 0;
+    }
+  }
+  state.lastPealId = state.peal.toyId;
+  state.peal = undefined;
 }
 
 /** The hunter it feels closest, whatever it hears. */

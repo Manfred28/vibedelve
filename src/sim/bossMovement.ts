@@ -227,7 +227,18 @@ export function prowlAroundTarget(
 export function stepBossPull(sim: ArenaSimulation): void {
   const bs = sim.bossState;
   const boss = sim.getBoss();
-  if (!bs || !boss?.alive || bs.stage !== "TELL") return;
+  if (!bs || !boss?.alive) return;
+  const { inhales } = sim.getActiveBossSpec();
+  if (inhales && bs.stage !== "STAGGERED" && !bs.burrowCrashRecovery) {
+    for (const p of sim.getPlayers()) {
+      const [dx, dy] = [boss.x - p.x, boss.y - p.y];
+      const dist = Math.hypot(dx, dy);
+      if (!p.alive || p.downed || dist > inhales.radiusPx || dist < boss.coreRadius + p.coreRadius + 12) continue;
+      if (Math.abs(wrapAngleRad(Math.atan2(-dy, -dx) - boss.angle)) > inhales.arcRad / 2) continue;
+      applyTickForce(p, (dx / dist) * p.totalMass * inhales.accel, (dy / dist) * p.totalMass * inhales.accel);
+    }
+  }
+  if (bs.stage !== "TELL") return;
   const move: BossMoveSpec | undefined = sim.getActiveBossSpec().moves.find((m) => m.id === bs.activeMoveId);
   if (!move?.pullAccel) return;
   const progress = 1 - bs.stageTicksRemaining / Math.max(1, bs.stageTotalTicks);

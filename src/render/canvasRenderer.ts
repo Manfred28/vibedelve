@@ -36,7 +36,7 @@ import {
   drawPatrolGroove,
 } from "./approachStage.ts";
 import { drawHollowCantorBoss } from "./bosses/hollowCantor.ts";
-import { drawBell, drawHeardFigure, drawRingingWater, drawSoundThread } from "./hearing.ts";
+import { drawBell, drawHeardFigure, drawRingingWater, drawSleep, drawSoundThread } from "./hearing.ts";
 import {
   drawBelfryFloor,
   drawGyreFloor,
@@ -1017,8 +1017,12 @@ function drawBossTargetReticle(
   if (!boss) return;
   if (boss.hearing) {
     if (snapshot.runPhase === "VICTORY") return;
-    const { fadeTicks } = getCurrentBossSpec(boss).hearing!;
+    const { fadeTicks, closeHearing } = getCurrentBossSpec(boss).hearing!;
     const body = snapshot.creatures.find((c) => c.isBoss && c.alive);
+    if (body && boss.modifier?.isAsleep) {
+      drawSleep(ctx, body, body.coreRadius + closeHearing.gapPx, timeSec);
+      return;
+    }
     if (body) drawSoundThread(ctx, boss.hearing, body, fadeTicks, timeSec);
     drawHeardFigure(ctx, boss.hearing, fadeTicks, timeSec);
     return;
@@ -1071,7 +1075,7 @@ function drawArenaToys(
     ctx.translate(toy.x, toy.y);
 
     if (toy.kind === "BELL") {
-      drawBell(ctx, toy, hearing, (mapSpec && BOSS_SPECS[mapSpec.bossId].hearing?.bellMuteTicks) ?? 1, timeSec);
+      drawBell(ctx, toy, hearing, (mapSpec && BOSS_SPECS[mapSpec.bossId].hearing?.bellMuteTicks) ?? 1, timeSec, snapshot.boss?.modifier?.peal?.toyId === toy.id ? snapshot.boss.modifier.peal.inTicks : undefined);
     } else if (toy.kind === "REEF_ROCK" && mapSpec?.scenery === "MOLTING_DEN") {
       drawOldShell(ctx, toy);
     } else if (toy.kind === "ANCHOR_PYLON" && mapSpec?.scenery === "CALDERA") {

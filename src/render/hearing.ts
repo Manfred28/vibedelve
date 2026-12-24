@@ -65,6 +65,42 @@ export function drawHeardFigure(ctx: CanvasRenderingContext2D, h: BossHearingSta
   ctx.restore();
 }
 
+/** How close to a sleeping boss swimming wakes it, and its breath rising from it. Dotted and pale: nothing here hurts. */
+export function drawSleep(ctx: CanvasRenderingContext2D, boss: CreatureEntity, wakePx: number, timeSec: number): void {
+  ctx.save();
+  ctx.translate(boss.x, boss.y);
+  ctx.fillStyle = `rgba(${PALE}, 0.08)`;
+  ctx.beginPath();
+  ctx.arc(0, 0, wakePx, 0, TAU);
+  ctx.fill();
+  ctx.lineCap = "round";
+  ctx.setLineDash([1, 16]);
+  for (const [color, width] of [["rgba(2, 5, 8, 0.8)", 11], [`rgba(${PALE}, 0.95)`, 6]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.lineJoin = "round";
+  // Three Z, each larger and fainter than the one before
+  for (let i = 0; i < 3; i++) {
+    const t = (timeSec * 0.35 + i / 3) % 1;
+    const size = 9 + t * 17;
+    const [x, y] = [boss.coreRadius * 0.7 + t * 70 + Math.sin(t * 7) * 8, -boss.coreRadius - 14 - t * 90];
+    for (const [color, width] of [["2, 5, 8", 9], [PALE, 5]] as const) {
+      ctx.strokeStyle = `rgba(${color}, ${Math.min(1, (1 - t) * 1.6).toFixed(2)})`;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(x - size, y - size);
+      ctx.lineTo(x + size, y - size);
+      ctx.lineTo(x - size, y + size);
+      ctx.lineTo(x + size, y + size);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 /**
  * What it listens to: a thread of sound from the mark to its ears. Beads run along it toward the boss, so that the
  * figure reads as a thing it hears and not as a thing it sees. It thins out with the trail and is gone while deaf.
@@ -122,7 +158,7 @@ export function drawRingingWater(ctx: CanvasRenderingContext2D, h: BossHearingSt
 }
 
 /** A bronze bell sunk to its shoulders in silt. A cracked one is grey and split, and shows when its voice returns. */
-export function drawBell(ctx: CanvasRenderingContext2D, toy: ArenaToyEntity, h: BossHearingState | null, muteTotal: number, timeSec: number): void {
+export function drawBell(ctx: CanvasRenderingContext2D, toy: ArenaToyEntity, h: BossHearingState | null, muteTotal: number, timeSec: number, pealsIn?: number): void {
   const r = toy.radius;
   const bell = h?.bells.find((b) => b.toyId === toy.id);
   const isGreat = h?.greatBell?.toyId === toy.id;
@@ -138,8 +174,10 @@ export function drawBell(ctx: CanvasRenderingContext2D, toy: ArenaToyEntity, h: 
   ctx.fill();
   // The Great Bell swings wider and wider before it tolls
   const great = isGreat ? h!.greatBell! : null;
-  if (great && great.tollTicks <= 0 && great.waitTicks < TOLL_WARNING_TICKS) {
-    const t = 1 - great.waitTicks / TOLL_WARNING_TICKS;
+  // So does one that is about to ring by itself
+  const swingTicks = great && great.tollTicks <= 0 ? great.waitTicks : pealsIn;
+  if (swingTicks !== undefined && swingTicks < TOLL_WARNING_TICKS) {
+    const t = 1 - swingTicks / TOLL_WARNING_TICKS;
     ctx.translate(Math.sin(timeSec * 9) * (4 + t * 12), 0);
     ctx.strokeStyle = `rgba(253, 230, 170, ${(0.3 + t * 0.6).toFixed(2)})`;
     ctx.lineWidth = 5;

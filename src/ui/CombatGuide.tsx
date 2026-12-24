@@ -28,6 +28,9 @@ const getMove = (spec: BossSpec, id: string) => spec.moves.find((m) => m.id === 
 const { LANCER, BASTION } = CORE_BODY_PLANS;
 const GUARD = BASTION.guard!;
 const listModifiers = (spec: BossSpec): string => (spec.modifiers ?? []).map((m) => `${m.name}: ${m.hint}`).join(" ");
+const ANGLER_LAMP = ABYSSAL_ANGLER_SPEC.modifiers!.find((m) => m.dropsPart)!.dropsPart!;
+const CANTOR_SLEEP = HOLLOW_CANTOR_SPEC.modifiers!.find((m) => m.sleeps)!.sleeps!;
+const TIGHT_KNOT_TICKS = getBossSpec("GYRE_WYRM", "NORMAL", 1, { id: "constrictor", isActive: true }).rope!.ring.looseKnotTicks;
 const CRAB_GUARD = CARAPACE_TYRANT_SPEC.guard!;
 const REGROW_SEC = sec(SIM_CONFIG.bossBreakableRegrowTicks);
 const CRAB_SPINES = getBossSpec("CARAPACE_TYRANT", "HARD", 2).spines!;
@@ -176,6 +179,16 @@ const GUIDE_ENTRIES: GuideEntry[] = [
     },
   },
   {
+    id: "anglerModifiers",
+    boss: "ABYSSAL_ANGLER",
+    isAfterKill: true,
+    title: "Abyssal Angler: Something New Every Hunt",
+    summary: "After its first death the Angler changes one thing every hunt as well, by turns. The gate tells you which one is next.",
+    lookFor: "A lamp on the floor with four arrows around it: you can knock it about. Or blue light in its jaws all the time, and water that runs into them.",
+    howToUse: listModifiers(ABYSSAL_ANGLER_SPEC),
+    stats: `Loose lamp: swallowing it heals ${pct(ANGLER_LAMP.feedsFrac)} · Every other attack goes for it`,
+  },
+  {
     id: "cantor",
     boss: "HOLLOW_CANTOR",
     title: "Hollow Cantor: Be Quiet",
@@ -186,6 +199,16 @@ const GUIDE_ENTRIES: GuideEntry[] = [
       HARD: `Hard: Toll leaves water that rings for ${RINGING_SEC}s and gives you away`,
       NIGHTMARE: `Nightmare: get behind a bell within ${REQUIEM_SEC}s when it sings`,
     },
+  },
+  {
+    id: "cantorModifiers",
+    boss: "HOLLOW_CANTOR",
+    isAfterKill: true,
+    title: "Hollow Cantor: Something New Every Hunt",
+    summary: "After its first death the Cantor changes one thing every hunt as well, by turns. The gate tells you which one is next.",
+    lookFor: "A bell that swings before it rings by itself. Or a sleeping Cantor with a dotted ring around it: inside, it hears you swim, so go slowly.",
+    howToUse: listModifiers(HOLLOW_CANTOR_SPEC),
+    stats: `A blow to the ears of a sleeping Cantor stuns it for ${sec(CANTOR_SLEEP.stunTicks)}s · Anywhere else it only wakes it`,
   },
   {
     id: "wyrm",
@@ -199,6 +222,16 @@ const GUIDE_ENTRIES: GuideEntry[] = [
       HARD: "Hard: spines drive you away from its body, and the whirlpool turns around at half health",
       NIGHTMARE: `Nightmare: in Ouroboros, break the joint of its two halves within ${COIL_SEC}s or get out of the circle, or it heals`,
     },
+  },
+  {
+    id: "wyrmModifiers",
+    boss: "GYRE_WYRM",
+    isAfterKill: true,
+    title: "Gyre Wyrm: Something New Every Hunt",
+    summary: "After its first death the Wyrm changes one thing every hunt as well, by turns. The gate tells you which one is next.",
+    lookFor: "A blue stretch that slides along its body, or orange edges on all its scales.",
+    howToUse: listModifiers(GYRE_WYRM_SPEC),
+    stats: `A knot after a loop that caught nobody: ${sec(TIGHT_KNOT_TICKS, 1)}s instead of ${sec(ROPE.ring.looseKnotTicks, 1)}s`,
   },
   {
     id: "arena",

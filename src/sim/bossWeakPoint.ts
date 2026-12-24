@@ -11,7 +11,7 @@ export function getWeakPointAngle(bs: BossRuntimeState, bossAngle: number): numb
 /** Whether the boss lies stunned after running into something, open from every side. */
 export function isCrashedOpen(bs: BossRuntimeState): boolean {
   const spec = getCurrentBossSpec(bs);
-  return Boolean(bs.burrowCrashRecovery) && Boolean(spec.spines || spec.shutter || spec.rope);
+  return Boolean(bs.burrowCrashRecovery) && Boolean(spec.spines || spec.shutter || spec.rope || spec.hearing);
 }
 
 /** Whether spines cover its rear and hurt whoever strikes them by hand. */
@@ -24,8 +24,8 @@ export function isWeakPointOpen(bs: BossRuntimeState): boolean {
   const spec = getCurrentBossSpec(bs);
   if (areSpinesUp(bs)) return isCrashedOpen(bs) || bs.stage === "STAGGERED";
   if (spec.rope) return isCrashedOpen(bs) || bs.stage === "STAGGERED";
-  if (spec.hearing) return bs.stage === "STAGGERED" || areEarsOpen(bs);
-  if (!spec.shutter) return true;
+  if (spec.hearing) return bs.stage === "STAGGERED" || isCrashedOpen(bs) || areEarsOpen(bs);
+  if (!spec.shutter || spec.shutter.isJammed) return true;
   if (isCrashedOpen(bs) || bs.stage === "STAGGERED") return true;
   // Its jaws are wedged on a shield
   if (spec.weakPointInFront && bs.shellCrackedTicks > 0) return true;

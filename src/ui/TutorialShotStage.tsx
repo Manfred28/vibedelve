@@ -17,6 +17,9 @@ export const TUTORIAL_SHOT_IDS = [
   "guard",
   "modifiers",
   "siphonModifiers",
+  "anglerModifiers",
+  "cantorModifiers",
+  "wyrmModifiers",
   "stagger",
   "siphon",
   "angler",
@@ -189,6 +192,77 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
     p.y = boss.y + Math.sin(at) * 185;
     play(sim, particles, 4, () => aimAt(boss.x, boss.y));
     draw(ctx, sim, particles, { x: boss.x + 40, y: boss.y, zoom: 1.05 });
+  },
+
+  // The Angler's lamp has come off, and a Lancer is there first
+  anglerModifiers(ctx) {
+    const sim = new ArenaSimulation({
+      seed: 7113,
+      playerBlueprint: createStarterBlueprint("LANCER"),
+      bossId: "ABYSSAL_ANGLER",
+      skipApproach: true,
+      modifierId: "loose_lamp",
+    });
+    const particles = new ParticlePool();
+    const p = sim.getPlayer();
+    const boss = sim.getBoss()!;
+    play(sim, particles, 2400, () => aimAt(boss.x, boss.y), (snap) => {
+      p.hp = p.maxHp;
+      return Boolean(snap.boss?.bait && snap.boss.bait.totalTicks - snap.boss.bait.ticksRemaining > 40);
+    });
+    const lamp = sim.getBossState()!.bait!;
+    p.x = lamp.x - 95;
+    p.y = lamp.y + 30;
+    play(sim, particles, 2, () => aimAt(boss.x, boss.y));
+    draw(ctx, sim, particles, { x: (boss.x + lamp.x) / 2, y: (boss.y + lamp.y) / 2, zoom: 1 });
+  },
+
+  // The Cantor sleeps, and a Bastion waits just outside the ring, behind its ears
+  cantorModifiers(ctx) {
+    const sim = new ArenaSimulation({
+      seed: 7114,
+      playerBlueprint: createStarterBlueprint("BASTION"),
+      bossId: "HOLLOW_CANTOR",
+      skipApproach: true,
+      modifierId: "dozing",
+    });
+    const particles = new ParticlePool();
+    const p = sim.getPlayer();
+    const boss = sim.getBoss()!;
+    play(sim, particles, 2400, () => aimAt(boss.x, boss.y), (snap) => {
+      p.hp = p.maxHp;
+      return Boolean(snap.boss?.modifier?.isAsleep);
+    });
+    p.x = boss.x - Math.cos(boss.angle) * 215;
+    p.y = boss.y - Math.sin(boss.angle) * 215;
+    p.vx = p.vy = 0;
+    play(sim, particles, 70, () => aimAt(boss.x, boss.y));
+    draw(ctx, sim, particles, { x: (boss.x + p.x) / 2, y: (boss.y + p.y) / 2, zoom: 1.25 });
+  },
+
+  // A stretch of the Wyrm has no scales, and a Lancer is beside it
+  wyrmModifiers(ctx) {
+    const sim = new ArenaSimulation({
+      seed: 7115,
+      playerBlueprint: createStarterBlueprint("LANCER"),
+      bossId: "GYRE_WYRM",
+      skipApproach: true,
+      modifierId: "bare_scales",
+    });
+    const particles = new ParticlePool();
+    const p = sim.getPlayer();
+    const boss = sim.getBoss()!;
+    play(sim, particles, 2400, () => aimAt(boss.x, boss.y), (snap) => {
+      p.hp = p.maxHp;
+      return Boolean(snap.boss?.rope?.bare && snap.boss.modifier!.ticksRemaining < 900);
+    });
+    const { points, bare } = sim.getBossState()!.rope!;
+    const at = Math.round((bare!.from + bare!.to) / 2);
+    const [x, y] = [points[at * 2], points[at * 2 + 1]];
+    p.x = x * 0.75;
+    p.y = y * 0.75;
+    play(sim, particles, 4, () => aimAt(x, y));
+    draw(ctx, sim, particles, { x, y, zoom: 0.9 });
   },
 
   // A Linked pack closing in at the wall

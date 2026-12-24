@@ -536,7 +536,10 @@ export interface BossStringSpec {
 
 /** What a tier changes. Tiers stack, so Nightmare also gets every Hard change. */
 export interface BossTierPatch
-  extends Partial<Omit<BossSpec, "id" | "moves" | "guard" | "tiers" | "modifiers">> {
+  extends Partial<Omit<BossSpec, "id" | "moves" | "guard" | "tiers" | "modifiers" | "hearing" | "rope">> {
+  /** Merged with what the boss has, like the guard. */
+  hearing?: Partial<BossHearingSpec>;
+  rope?: Partial<Omit<BossRopeSpec, "ring">> & { ring?: Partial<BossRopeSpec["ring"]> };
   /** `null` takes the guard away. */
   guard?: Partial<BossGuardSpec> | null;
   /** Changes to single moves, by move id. */
@@ -585,6 +588,12 @@ export interface BossModifierSpec {
   castsShell?: { kind: MinorEnemyKind; hpFrac: number; coopHpMult: number; slipPx: number };
   /** What a boss suffers whose own recoil throws it onto one of the duds it left (`pools` of kind DUD). */
   duds?: { stunTicks: number; stagger: number; label: string };
+  /** Its own part falls off as the form starts, and hunters who swim into it knock it `kickPx` away. Once the boss has swallowed it, the form is over: it has its part back and heals. */
+  dropsPart?: { id: string; kickPx: number; feedsFrac: number };
+  /** It sleeps through the form with its ears open. Any noise wakes it, and it answers with `wakeMoveId`. A blow to the ears stuns it. */
+  sleeps?: { wakeMoveId: string; wakeLabel: string; stunTicks: number; stagger: number; label: string };
+  /** Its bells ring by themselves, one after the other. They swing for `warnTicks` before. */
+  peals?: { everyTicks: number; warnTicks: number };
   /** Elites that come up when the form starts. Killing them all ends it. They pay nothing, so they have less health than those on the way. */
   elites?: { kind: MinorEnemyKind; count: number; hpMult: number; affixes: readonly EliteAffix[] };
 }
@@ -604,6 +613,10 @@ export interface BossModifierState {
   /** The shell it left behind. */
   shellId: number | null;
   slip?: { dirX: number; dirY: number; ticks: number };
+  isAsleep?: boolean;
+  /** The bell that rings by itself next, and when. */
+  peal?: { toyId: number; inTicks: number };
+  lastPealId?: number;
   /** Where the thing it carries is about to land. */
   throwAt?: { x: number; y: number };
 }
@@ -698,6 +711,8 @@ export interface BossRopeSpec {
    * The rest drifts around the middle of the arena, `driftPx` out, and swims up to join a Ring.
    */
   tear?: { atHpFrac: number; frontPx: number; driftPx: number; driftSpeed: number; joinSpeed: number };
+  /** A stretch without scales takes full damage. It slides between these shares of the body, there and back in `cycleTicks`. */
+  bare?: { lengthPx: number; fromFrac: number; toFrac: number; cycleTicks: number };
 }
 
 /** Its halves hold each other and race around the arena, closing in on a circle in the middle. */
@@ -722,6 +737,8 @@ export interface BossRopeState {
   ring: { sweptRad: number; lastAngle: number; side: 1 | -1; closedAt: number; x: number; y: number; struck: number } | null;
   /** The point where the back half starts, once it has torn. 0 while it is whole. */
   seamAt: number;
+  /** First and last point of the stretch without scales. */
+  bare?: { from: number; to: number };
   /** The side of its body the whip runs along. */
   whipSide: 1 | -1;
 }
@@ -777,7 +794,9 @@ export interface BossSpec {
   /** The weak point is its mouth, not its rear. `rearWeakArcRad` is measured around it. */
   weakPointInFront?: boolean;
   /** The weak point is shut and takes shell damage, except while a move holds it open (`opensWeakPoint`), or this part is broken. */
-  shutter?: { jamPartId?: string };
+  shutter?: { jamPartId?: string; isJammed?: boolean };
+  /** Water runs into its mouth all the time and drags whoever is in front of it along. */
+  inhales?: { accel: number; radiusPx: number; arcRad: number };
   /** Pylons are solid for it. Running into one stuns it, and the pylon is gone for a while. */
   pylonCrash?: { stunTicks: number; stagger: number; sinkTicks: number; label: string };
   /** The string phase 2 always starts with, and what is called out as it does. */
@@ -949,6 +968,11 @@ export interface BossBait {
   y: number;
   ticksRemaining: number;
   totalTicks: number;
+  /** How far a hunter who swims into it knocks it. Without it, it stays where it fell. */
+  kickPx?: number;
+  /** What swallowing it heals. Without it, the boss chokes. */
+  feedsFrac?: number;
+  slide?: { dirX: number; dirY: number; ticks: number };
 }
 
 /** Where a boss's own shot will throw it, and the pylon it will ram there. */
