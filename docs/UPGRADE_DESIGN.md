@@ -1,8 +1,70 @@
 # Organ upgrades: directions
 
-**Status: built.** Direction A, with an upgrade on Normal added by the designer. All fifteen organs run on the steps; four have outlines of their own, the other eleven only grow (`organ-art` in the backlog). "As built" below lists where the game differs from "Agreed"; the comparison after it is history. Outlines of the four example organs are in [`upgrade-silhouettes.html`](upgrade-silhouettes.html), drawn before the Normal step was added.
+**Status: built, and a second round is proposed** (next section). Direction A, with an upgrade on Normal added by the designer. All fifteen organs run on the steps; four have outlines of their own, the other eleven only grow (`organ-art` in the backlog). "As built" below lists where the game differs from "Agreed"; the comparison after it is history. Outlines of the four example organs are in [`upgrade-silhouettes.html`](upgrade-silhouettes.html), drawn before the Normal step was added.
 
 "Feeding" means only what it means in [`PROGRESSION_DESIGN.md`](PROGRESSION_DESIGN.md): giving a boss Essence so that it grows into its next tier.
+
+## Second round: upgrades worth wanting (proposed, not built)
+
+**The problem.** The designer is "not horribly motivated to try and unlock new weapons and items", also on Lancer. On Normal, all ten organs a Lancer can wear grow by a number only: more damage, reach, width or time. The effects people would want wait on Hard and Nightmare. Piercing Lunge never gets one, and Grapple and Bumper Sac only at the last step.
+
+**The idea: everything moves down one step.** The best effect we already have comes on Normal. Form II does something new or takes over today's Form III. Form III is allowed to be too strong: "its better to have something temporarily unbalanced than lackluster to begin with".
+
+**The test for every step:** you play differently within ten seconds. A step that is only a number fails. Damage and stagger per step (1.0, 1.15, 1.3, 1.45), prices and body size stay as they are.
+
+*Built* means the effect exists today, at a later step.
+
+### Weapons (Lancer)
+
+| Organ | Grown (Normal) | Form II (Hard) | Form III (Nightmare) |
+|---|---|---|---|
+| **Bone Spike** | A full thrust reaches the weak point from outside, about 150px. *Built* | **Chain:** a weak-point thrust gives the dash back, and recharges in 0.5s again, not 1s. *Built* | **No mercy:** every thrust in a chain hits 50% harder than the one before, without a cap. One miss ends it |
+| **Recoil Spitter** | Twin shot. *Built* | **Ricochet:** shots bounce off rocks and the rim. Each bounce restores their range and adds 50% damage | **Cannon:** hold for one huge shot that goes through everything. Its recoil throws you across the arena, untouchable on the way |
+| **Razor Fins** | Tearing five cuts also hits a part. *Built* | **Frenzy:** while five cuts are open you swim much faster and cut twice as often. Tear now, or stay in the frenzy? | Ten cuts instead of five. **Tearing all ten topples the boss** |
+
+### Mobility (Lancer)
+
+| Organ | Grown (Normal) | Form II (Hard) | Form III (Nightmare) |
+|---|---|---|---|
+| **Jet Flagella** | Hold the dash and it bends. *Built* | Two dashes join into one curve. *Built* | **Maelstrom:** dashes leave a wake for 5s. Close a ring with it and everything inside is crushed together |
+| **Piercing Lunge** | Coming out behind an enemy loads your next strike, as a dash does | **And back:** press again within 1.5s and lunge a second time | **Afterslash:** a second after a lunge, its whole path is cut again. Two lunges, two cuts |
+| **Grapple** | Latching on brings the next dash 60% sooner. *Built* | **Swing:** stay on the line and circle the boss. Let go to be slung away | **Rip:** hook a part below a third of its health and dash away: it tears off |
+
+### Abilities (both classes)
+
+| Organ | Grown (Normal) | Form II (Hard) | Form III (Nightmare) |
+|---|---|---|---|
+| **Bumper Sac** | A last-moment interrupt gives back 5s. *Built* | **Return to sender:** projectiles and small enemies in the wave fly into the boss | **A last-moment interrupt topples the boss** |
+| **Volatile Blister** | Two bombs, burst when you want. *Built* | Both can be overfilled to the fourth size. *Built for one* | **Brood:** an overfilled burst plants a small bomb on every part |
+| **Voltaic Node** | A second charge. *Built* | **Storm:** fire both at once, and for 4s each weapon hit calls lightning | **Lightning rods:** each bolt strikes once more for every broken part. The longer the fight, the worse for the boss |
+| **Ink Cloak** | The next hit after a trick deals 40% more, and half the cooldown comes back. *Built* | **Switch:** press again to trade places with your double | **Accomplice:** the double strikes whenever you do, at half strength |
+
+**Size:** of 30 steps, 12 exist or nearly do (all but the Lunge's on Normal, three on Hard). 18 are new: one on Normal, seven on Hard, ten on Nightmare.
+
+### Pairs this makes
+
+- **Bone Spike and Grapple:** swing around to the rear, let go, chain.
+- **Recoil Spitter and Ink Cloak:** the double shoots too, from another side.
+- **Razor Fins and Jet:** one long curve grazes the boss all the way round.
+- **Piercing Lunge and Bone Spike:** through, turn, full thrust, and back through.
+
+### What bends, and what could go wrong
+
+- **Fight length.** Strong builds may beat the time limits of `sim:balance`. Proposed: the limit judges the middle build of a class, not each one. What still fails a run: a fight nobody can win, winning by standing still, and one organ that is best on every boss.
+- **Later bosses get tougher for it.** Within a tier each boss expects more steps than the one before, and gets its health for that number of steps, never for one certain organ. Gear in `gearProfiles.ts` already grows that way, so it is a retune and not a new system. On Hard and Nightmare the order is free, so those bosses are tuned for the gear of the whole tier.
+- **`ABILITY_DESIGN.md` budgets:** Bumper's topple, Storm and Lightning rods go past "15% of the damage" and "one extra topple". Accepted if these are built.
+- **Spike's No mercy** may end fights in seconds against a boss that turns slowly. Try it without a cap first.
+- **Grapple's Rip** overlaps with nothing, but skips the last third of every part.
+- **Maelstrom:** two joined dashes cover about 520px, and a ring around the crab needs about 600. So it takes a third dash or a gap that is allowed to be open. Around escorts it closes easily.
+- **Physics contract:** Return to sender, Switch and Swing move bodies only through the helpers in `physics.ts`. The boss itself is not moved by any of them.
+- **Abilities are shared,** so Bastion gets four of the ten for free. Standing still must be checked again for Storm and Bumper. Its own five organs follow once Lancer's are liked.
+- **Old hunters** keep every step they own and find more in it. No migration.
+
+### Order of work
+
+1. **Normal's ten steps** and the new time limit. Nine are moved, one is new. Then the designer plays Normal.
+2. **Form II**, then **Form III**, tried in test fights before any tuning.
+3. Outlines (`organ-art`) only for steps that stay.
 
 ## Agreed
 

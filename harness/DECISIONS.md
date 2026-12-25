@@ -41,6 +41,12 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-24 | Feeding | Paying to open the next tier, in any order, "is enough". It is "an essence sink" |
 | 2026-12-24 | Random modifiers | "mold the random modifiers into this instead". "unfed boss is plain. losing surprise is fine". This replaces rerolling after a loss |
 | 2026-12-24 | Feeding on Nightmare | "no feeding on nightmare I guess for now". Built as: opened by feeding, but no meals there. "Nightmare is fine" |
+| 2026-12-25 | The game as a whole, on Lancer | "feels more like a tech demo than a well founded game". Farming the same boss "feels kinda dead", and "i am not horribly motivated to try and unlock new weapons and items". More features may not be the answer |
+| 2026-12-25 | Organ upgrades | "its better to have something temporarily unbalanced than lackluster to begin with". The balance harness "does not allow enough variance" |
+| 2026-12-25 | Later bosses on a tier | Can assume some upgrades "and be scaled as such - the later the more" |
+| 2026-12-25 | Minibosses | On the main way, not optional: 15 to 30s, "enough to show something from the boss, not enough to be tedious". At least one per lair |
+| 2026-12-25 | Lairs | Longer, 3 to 5 minutes, with more elites, more elite affixes and an occasional heal |
+| 2026-12-25 | Blessings | Fine if there are enough exciting ones. Seeing all of them soon, or rerolling by a restart, is no problem. Waits until organs and minibosses are done |
 
 ## Decided while you were away
 
@@ -102,6 +108,8 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 | A short way past the approach in the den | "not needed". It is a testing setting | — |
 | A second phase for every boss | A phase counts only if moves or answers change | — |
 | A farming wall | Skill decides | — |
+| A roguelike run: several bosses in a row, organs lost at the end | "a complete pivot" that takes away permanent unlocks and the feel of the game | — |
+| Three of today's hunts chained into one | "incredibly dull": the bosses are not made for it, and such runs last 20 to 30 minutes. "its just not this game" | — |
 | `healed-wrong`: the part you broke most comes back changed in the next hunt | "drop healed wrong" (2026-12-24, no reason given; modifiers already make repeats differ) | — |
 
 ## Rules we bent
