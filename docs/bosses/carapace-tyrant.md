@@ -106,7 +106,7 @@ Not built: shells that break in a crash and open the guard. Decide after a playt
 - **Crusher Grab** is the attack in front that a parry does not answer. It keeps a Bastion's feet moving.
 - Tail Slam fires only after a player stays behind for about 0.8s, so flanking is a rhythm and not a camp. It has a 6s cooldown: in between, the crab turns and skitters to face the flanker again.
 - The Pincer Jab is a snap and the Crusher Grab a heavy reach. Their wind-ups differ by more than the perfect-parry window on every tier.
-- **Burrow Charge** has a long wind-up, and its aim follows its target until the floor marker shows. From then on the lane is fixed. So you lead the aim onto a shell or the rim, and sidestep once the lane shows. The crash stuns the crab: long recovery and bonus stagger.
+- **Burrow Charge** hits as wide as its body (144px), and everything it pushes. It has a long wind-up, and its aim follows its target until the floor marker shows. From then on the lane is fixed. So you lead the aim onto a shell or the rim, and sidestep once the lane shows. The crash stuns the crab: long recovery and bonus stagger.
 - The rim carries urchin beds; Crusher Grab throws toward them.
 
 ### Timings

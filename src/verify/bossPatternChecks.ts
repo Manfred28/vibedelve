@@ -1,10 +1,10 @@
 /** Contract checks for the mechanics of the Siege Siphon and the Abyssal Angler. */
-import { CORE_BODY_PLANS } from "../config.ts";
+import { ALL_ORGAN_IDS, CORE_BODY_PLANS, ORGAN_SPECS } from "../config.ts";
 import { REAL_BOSS_IDS } from "../sim/bosses/registry.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
 import { startBossMove } from "../sim/bossController.ts";
 import { ArenaSimulation } from "../sim/engine.ts";
-import { createStarterBlueprint } from "../sim/loadout.ts";
+import { buildLoadoutBlueprint, createStarterBlueprint, isMadeFor } from "../sim/loadout.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
 import { resolvePerfectParry } from "../sim/parry.ts";
 import { getBaseMaxHp, wrapAngleRad } from "../sim/physics.ts";
@@ -98,6 +98,23 @@ function checkChargesHit(): void {
             run(sim, 1, sim.getBossState()!.stage === "TELL" ? move.radius * frac : null);
           }
           assert(p.hp < p.maxHp, `${move.name} must hit a ${body} standing at ${frac * 100}% of its lane`);
+        }
+        // The weapon, or a Lancer's tail, meets the boss first. It must not carry the hunter along unhurt
+        for (const [weapon, facing] of move.parryable && body === "BASTION" ? [] : ALL_ORGAN_IDS.filter((id) => ORGAN_SPECS[id].slot === "WEAPON" && isMadeFor(body, id)).flatMap((id) => [[id, 1], [id, -1]] as const)) {
+          const sim = new ArenaSimulation({
+            seed: 777, playerBlueprint: buildLoadoutBlueprint(body, { weapon }), bossId, skipApproach: true, autoCycleBossMoves: false,
+          });
+          const p = sim.getPlayer();
+          const boss = sim.getBoss()!;
+          sim.triggerBossMove(move.id);
+          for (let t = 0; t < 300 && sim.getBossState()!.stage !== "RECOVERY"; t++) {
+            if (sim.getBossState()!.stage === "TELL") {
+              const inward = Math.atan2(-boss.y, -boss.x);
+              Object.assign(p, { x: boss.x + Math.cos(inward) * move.radius * 0.6, y: boss.y + Math.sin(inward) * move.radius * 0.6, vx: 0, vy: 0, angle: facing > 0 ? inward + Math.PI : inward, angularVelocity: 0 });
+            }
+            sim.step(makeInput({ aimWorldX: p.x + (boss.x - p.x) * facing, aimWorldY: p.y + (boss.y - p.y) * facing, hasAimTarget: true }));
+          }
+          assert(p.hp < p.maxHp, `${move.name} must hit a ${body} that ${facing > 0 ? "faces it" : "turns its back"} with ${weapon}`);
         }
       }
     }

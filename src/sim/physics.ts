@@ -1645,3 +1645,8 @@ export function advanceProjectilePositions(
     p.y += p.vy * dt;
   }
 }
+
+/** How far everything solid of a body, its tail and maybe its organs included, sticks out from its middle in a direction. */
+export function getSolidReach(body: CreatureEntity, dirX: number, dirY: number, withOrgans: boolean): number {
+  return Math.max(...collectColliders(body).filter((c) => withOrgans || c.part.kind === "CORE").map((c) => (c.wx - body.x) * dirX + (c.wy - body.y) * dirY + c.radius));
+}
