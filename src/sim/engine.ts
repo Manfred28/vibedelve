@@ -2104,6 +2104,11 @@ export class ArenaSimulation {
     }
   }
 
+  private isBossCharging(): boolean {
+    const bs = this.bossState;
+    return bs?.stage === "ACTIVE" && this.getActiveBossSpec().moves.some((m) => m.id === bs.activeMoveId && m.isChargeDash);
+  }
+
   private processContacts(contacts: readonly ContactEvent[], hookCtx: OrganHookContext): void {
     for (let i = 0; i < contacts.length; i++) {
       const ev = contacts[i];
@@ -2359,6 +2364,7 @@ export class ArenaSimulation {
         }
       },
       options: {
+        chargingBossId: boss && this.isBossCharging() ? boss.id : undefined,
         dragEnabled: this.dragEnabled,
         arenaContainmentEnabled: true,
         testDriveContainmentRadius: this.testDriveMode ? SIM_CONFIG.testDriveArenaRadius : undefined,

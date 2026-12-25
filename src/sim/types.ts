@@ -536,8 +536,9 @@ export interface BossStringSpec {
 
 /** What a tier changes. Tiers stack, so Nightmare also gets every Hard change. */
 export interface BossTierPatch
-  extends Partial<Omit<BossSpec, "id" | "moves" | "guard" | "tiers" | "modifiers" | "hearing" | "rope">> {
+  extends Partial<Omit<BossSpec, "id" | "moves" | "guard" | "tiers" | "modifiers" | "hearing" | "rope" | "prowl">> {
   /** Merged with what the boss has, like the guard. */
+  prowl?: Partial<BossProwlSpec>;
   hearing?: Partial<BossHearingSpec>;
   rope?: Partial<Omit<BossRopeSpec, "ring">> & { ring?: Partial<BossRopeSpec["ring"]> };
   /** `null` takes the guard away. */
@@ -1412,6 +1413,8 @@ export interface SimSnapshot {
 export type GameMode = "TRAINING_ARENA" | "BOSS_HUNT";
 
 export interface PhysicsStepOptions {
+  /** A boss in the middle of a charge: it meets bodies, and passes through whatever hunters carry. */
+  chargingBossId?: number;
   dragEnabled?: boolean;
   arenaContainmentEnabled?: boolean;
   testDriveContainmentRadius?: number;

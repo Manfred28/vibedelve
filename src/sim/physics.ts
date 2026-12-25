@@ -1460,6 +1460,8 @@ export function stepPhysicsSubsteps(params: {
           const collidersA = collectColliders(a);
           const collidersB = collectColliders(b);
           const involvesBoss = Boolean(a.isBoss || b.isBoss);
+          const chargingId = options?.chargingBossId;
+          const isCharge = chargingId !== undefined && (a.id === chargingId || b.id === chargingId);
 
           for (let ci = 0; ci < collidersA.length; ci++) {
             const ca = collidersA[ci];
@@ -1470,16 +1472,18 @@ export function stepPhysicsSubsteps(params: {
               const minDist = ca.radius + cb.radius;
               const distSq = dx * dx + dy * dy;
               if (distSq >= minDist * minDist) continue;
+              // Weapons held out in front would keep the hunter out of a charge's reach. They still touch, and so can still hurt
+              const isPassedThrough = isCharge && ((a.isPlayer && ca.part.kind === "ORGAN") || (b.isPlayer && cb.part.kind === "ORGAN"));
 
               const dist = Math.sqrt(distSq);
               const nx = dist > 1e-5 ? dx / dist : 1;
               const ny = dist > 1e-5 ? dy / dist : 0;
               const pen = minDist - dist;
-              if (pen > maxPenetration) maxPenetration = pen;
+              if (!isPassedThrough && pen > maxPenetration) maxPenetration = pen;
 
               // Gentle positional separation
               const invMassSum = a.invMass + b.invMass;
-              if (invMassSum > 0 && pen > SIM_CONFIG.positionSlop) {
+              if (!isPassedThrough && invMassSum > 0 && pen > SIM_CONFIG.positionSlop) {
                 const corr =
                   ((pen - SIM_CONFIG.positionSlop) * SIM_CONFIG.positionCorrectionPercent) /
                   invMassSum;
@@ -1522,7 +1526,7 @@ export function stepPhysicsSubsteps(params: {
                 (a.immovable ? 0 : rAxN * rAxN * a.invInertia) +
                 (b.immovable ? 0 : rBxN * rBxN * b.invInertia);
 
-              const jMag = denom > 1e-6 ? (-(1 + e) * velAlongNormal) / denom : 0;
+              const jMag = !isPassedThrough && denom > 1e-6 ? (-(1 + e) * velAlongNormal) / denom : 0;
               if (jMag > 0) {
                 const ix = nx * jMag;
                 const iy = ny * jMag;
@@ -1647,7 +1651,7 @@ export function advanceProjectilePositions(
   }
 }
 
-/** How far everything solid of a body, its tail and maybe its organs included, sticks out from its middle in a direction. */
-export function getSolidReach(body: CreatureEntity, dirX: number, dirY: number, withOrgans: boolean): number {
-  return Math.max(...collectColliders(body).filter((c) => withOrgans || c.part.kind === "CORE").map((c) => (c.wx - body.x) * dirX + (c.wy - body.y) * dirY + c.radius));
+/** How far a body, tail included and organs left out, sticks out from its middle in a direction. */
+export function getBodyReach(body: CreatureEntity, dirX: number, dirY: number): number {
+  return Math.max(...collectColliders(body).filter((c) => c.part.kind === "CORE").map((c) => (c.wx - body.x) * dirX + (c.wy - body.y) * dirY + c.radius));
 }

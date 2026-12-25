@@ -12,7 +12,7 @@ import {
   getPerfectParryTicks,
   resolvePerfectParry,
 } from "./parry.ts";
-import { applyTickForce, applyImpulseAtWorldPoint, getBaseMaxHp, getSolidReach, wrapAngleRad } from "./physics.ts";
+import { applyTickForce, applyImpulseAtWorldPoint, getBaseMaxHp, getBodyReach, wrapAngleRad } from "./physics.ts";
 import type { BossMoveSpec, ControlInput, CreatureEntity } from "./types.ts";
 import { hasSkill, isAnchored, noteEvade, noteGrabEscape } from "./skillEffects.ts";
 import { isMoveWeakenedByBreakable, SHELL_BURST_TICKS } from "./bossController.ts";
@@ -186,13 +186,11 @@ export function resolveBossMoveHits(
         const alongNow =
           (boss.x - sim.bossChargeOriginX) * dirX +
           (boss.y - sim.bossChargeOriginY) * dirY;
-        // The body is solid and pushes hunters ahead of it, by whatever they hold out in front, so its front edge has to be what hits
+        // The body is solid and pushes hunters ahead of it, so its front edge has to be what hits. It passes through
+        // what they carry (chargingBossId in physics.ts), so how far a weapon sticks out does not matter
         const hurtRadius = target.coreRadius * 0.55;
         const halfLaneW = (move.width ?? 112) * 0.5 + hurtRadius;
-        // A charge that can be parried leaves the weapon out: with it, the Angler falls to parries from one spot too often
-        // (angler-lunge-shove in harness/BACKLOG.md)
-        const reach = getSolidReach(target, -dirX, -dirY, !move.parryable);
-        const frontReach = boss.coreRadius + reach + 8;
+        const frontReach = boss.coreRadius + getBodyReach(target, -dirX, -dirY) + 8;
         if (
           perpTarget <= halfLaneW &&
           alongTarget >= Math.max(0, Math.min(alongPrev, alongNow) - 24) &&

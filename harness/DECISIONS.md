@@ -42,6 +42,7 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-24 | Random modifiers | "mold the random modifiers into this instead". "unfed boss is plain. losing surprise is fine". This replaces rerolling after a loss |
 | 2026-12-24 | Feeding on Nightmare | "no feeding on nightmare I guess for now". Built as: opened by feeding, but no meals there. "Nightmare is fine" |
 | 2026-12-25 | Thorn Buckler, parrying from one spot | "leave the buckler alone for now, I will test it at some point. Maybe it makes sense to have a weapon that makes this playstyle viable" |
+| 2026-12-25 | Charges and weapon size | "why does the weapon size affect this at all?" Charging bosses pass through weapons and hit the body |
 | 2026-12-25 | Essence and skills | "SOMETHING should drawn attention when essences can be upgraded / skills can be assigned", "even without pressing tab" |
 
 ## Decided while you were away
@@ -55,6 +56,7 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 | 2026-12-25 | Chitin Plate, Form III | Only parries load the ram, and it is weak: 2.5% of the stagger bar per load | Every blocked hit loads it, 4% | Standing still won a third of the Nightmare Angler fights |
 | 2026-12-25 | Thorn Buckler, Form II | Guard and strike throws the riposte | A strike with nothing in reach throws it | You would throw by accident just before getting there |
 | 2026-12-25 | Thorn Buckler, Form III | Thorns are only torn out on the same part | Anywhere on the boss | Where you throw should matter |
+| 2026-12-25 | Angler on Normal, after charges pass through weapons | 10% more health and a longer pause between attacks | Paying less for a parried lunge | That hardly helped, and its fights were shorter than your 60s |
 | 2026-12-25 | Essence and skills call from the main screen | Light circles you as long as something can be spent. The words go once you looked, but stay for a skill | Words until everything is spent | Essence may be saved for a meal |
 | 2026-12-24 | Feeding, two forms on one part | The other form comes after you win with this one | By turns with every kill | With every kill, someone who alternates parts would never see half the forms |
 | 2026-12-24 | Ink Cloak | Costs Throat Reed and Clapper Bone | Throat Reed alone | Nothing used Clapper Bone, so feeding the Cantor's tail would have paid for nothing |

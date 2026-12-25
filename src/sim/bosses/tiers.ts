@@ -11,12 +11,13 @@ const TIER_STACK: Record<BossDifficulty, readonly BossDifficulty[]> = {
 
 function applyPatch(spec: BossSpec, patch: Omit<BossTierPatch, "phase2"> | undefined): BossSpec {
   if (!patch) return spec;
-  const { guard, hearing, rope, moveChanges, withoutMoves, ...fields } = patch;
+  const { guard, hearing, prowl, rope, moveChanges, withoutMoves, ...fields } = patch;
   const moves = withoutMoves ? spec.moves.filter((m) => !withoutMoves.includes(m.id)) : spec.moves;
   return {
     ...spec,
     ...fields,
     hearing: hearing ? { ...spec.hearing!, ...hearing } : spec.hearing,
+    prowl: prowl ? { ...spec.prowl!, ...prowl } : spec.prowl,
     rope: rope ? { ...spec.rope!, ...rope, ring: { ...spec.rope!.ring, ...rope.ring } } : spec.rope,
     guard: guard === null ? undefined : guard ? ({ ...spec.guard, ...guard } as BossGuardSpec) : spec.guard,
     moves: moveChanges ? moves.map((m) => ({ ...m, ...moveChanges[m.id] })) : moves,

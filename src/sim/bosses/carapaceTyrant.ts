@@ -538,7 +538,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       name: "Cast Off",
       partId: "carapace_crusher_claw",
       hint: "It leaves its shell and turns soft and fast. Break the shell, and it stays that way.",
-      hpMult: { NORMAL: 0.92, HARD: 0.94, NIGHTMARE: 1 },
+      hpMult: { NORMAL: 0.9, HARD: 0.94, NIGHTMARE: 1 },
       starts: { onToppleBelowHpFrac: 0.6, atHpFrac: 0.45 },
       form: {
         ticks: 1200,

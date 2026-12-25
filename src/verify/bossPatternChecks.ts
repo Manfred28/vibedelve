@@ -99,8 +99,8 @@ function checkChargesHit(): void {
           }
           assert(p.hp < p.maxHp, `${move.name} must hit a ${body} standing at ${frac * 100}% of its lane`);
         }
-        // The weapon, or a Lancer's tail, meets the boss first. It must not carry the hunter along unhurt
-        for (const [weapon, facing] of move.parryable && body === "BASTION" ? [] : ALL_ORGAN_IDS.filter((id) => ORGAN_SPECS[id].slot === "WEAPON" && isMadeFor(body, id)).flatMap((id) => [[id, 1], [id, -1]] as const)) {
+        // However far a weapon or a Lancer's tail sticks out, it must not carry the hunter along unhurt
+        for (const [weapon, facing] of ALL_ORGAN_IDS.filter((id) => ORGAN_SPECS[id].slot === "WEAPON" && isMadeFor(body, id)).flatMap((id) => [[id, 1], [id, -1]] as const)) {
           const sim = new ArenaSimulation({
             seed: 777, playerBlueprint: buildLoadoutBlueprint(body, { weapon }), bossId, skipApproach: true, autoCycleBossMoves: false,
           });

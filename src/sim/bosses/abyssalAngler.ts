@@ -104,7 +104,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   color: "#6366f1",
   mapId: "ANGLER_RIFT",
   maxHp: 2350,
-  difficultyHpMultOverride: { HARD: 2.4, NIGHTMARE: 3.75 },
+  difficultyHpMultOverride: { NORMAL: 1.1, HARD: 2.4, NIGHTMARE: 3.75 },
   // Its short Normal fight could otherwise be won by parrying from one spot
   difficultyDamageMult: { NORMAL: 1.25 },
   coreRadius: 68,
@@ -120,7 +120,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   pylonCrash: { stunTicks: 118, stagger: 34, sinkTicks: 960, label: "TEETH STUCK!" },
   staggeredDamageMult: 1.85, // It lies open often enough without a topple
   maxStagger: 280,
-  idlePauseTicks: 32,
+  idlePauseTicks: 40,
   phase2HpFrac: 0.55,
   phase2Opening: { stringId: DARK_STRING.id, label: "LIGHTS OUT" },
   finale: { atHpFrac: 0.3, stringId: LAST_HUNT_STRING.id, label: "IT IS STARVING", holdsPerAttackFrac: 0.07 },
@@ -169,7 +169,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       hardTellTicks: 42,      // 700ms
       nightmareTellTicks: 36, // 600ms
       activeTicks: 26,
-      recoveryTicks: 100,
+      recoveryTicks: 94,
       shape: "LINE",
       markerTicks: LUNGE_MARKER_TICKS,
       radius: 470,
@@ -424,7 +424,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       name: "Loose Lamp",
       partId: "angler_voltaic_lure",
       hint: "Its lamp falls off. Swim into it to knock it away, best behind a post. It heals if it gets it back.",
-      hpMult: { NORMAL: 1.1, HARD: 1.05, NIGHTMARE: 0.95 },
+      hpMult: { NORMAL: 1.15, HARD: 1.05, NIGHTMARE: 0.95 },
       starts: { afterTicks: 600, againAfterTicks: 1320 },
       form: { ticks: 780, startLabel: "ITS LAMP FALLS OFF!", endLabel: "THE LAMP GOES OUT", changes: { stringShare: 1, strings: HUNGRY_STRINGS, moveChanges: LAMPLESS_MOVES } },
       dropsPart: { id: "angler_voltaic_lure", kickPx: 260, feedsFrac: 0.04 },
@@ -434,7 +434,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       name: "Slack Jaw",
       partId: "angler_harpoon_tendril",
       hint: "It cannot shut its mouth and sucks you in. Hit the throat, and leave before it swallows.",
-      hpMult: { NORMAL: 1.3, HARD: 1.3, NIGHTMARE: 1.3 },
+      hpMult: { NORMAL: 1.18, HARD: 1.3, NIGHTMARE: 1.3 },
       starts: { onToppleBelowHpFrac: 1, afterTicks: 720, againAfterTicks: 1500 },
       form: {
         ticks: 900,
@@ -442,6 +442,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
         endLabel: "ITS JAW SNAPS BACK",
         changes: {
           shutter: { isJammed: true },
+          prowl: { recoveryMult: 0.8 }, // Jaws that cannot shut do not rest
           inhales: { accel: 420, radiusPx: 420, arcRad: 110 * DEG },
           stringShare: 1,
           strings: HUNGRY_STRINGS,
@@ -456,8 +457,9 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
     // "The water is live"
     HARD: {
       prowl: HARD_PROWL,
+      idlePauseTicks: 32,
       moveChanges: {
-        angler_maw_lunge: { trail: WIRE },
+        angler_maw_lunge: { trail: WIRE, recoveryTicks: 100 },
         angler_ambush: { trail: WIRE },
         angler_gulp: { cooldownTicks: 300, feedsBossFrac: 0.25 }, // Baiting it over and over must not be the whole fight
       },

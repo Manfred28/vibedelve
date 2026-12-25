@@ -666,5 +666,14 @@ Rules in `ABILITY_DESIGN.md`. Bots at expected gear with a 250ms delay.
 - **Bug:** a hunter's weapon, or a Lancer's tail, is solid. It met the crab first and kept the hunter about `130px` from its middle, but the hitbox ended at `103px`. A Lancer dead ahead was carried to the end of the lane without damage. The charge now reaches as far as whatever is solid on the hunter.
 - **Width:** `112` → `144`, as wide as its body. Its shoulders used to shove without hurting. The drawn lane grows with it.
 - **Measured** over 99 spots per class: every spot inside the lane hits.
-- **Angler:** the tail counts now, a weapon still does not. With it the Normal Angler falls to parries from one spot in `37` to `39 of 40`, over its limit of 36 (`angler-lunge-shove`).
+- **Angler:** the tail counts now, a weapon still does not. With it the Normal Angler falls to parries from one spot in `37` to `39 of 40`, over its limit of 36. Solved in the next entry.
 - **Tried and dropped:** the same for escorts. The way to the Angler then cost Bastion 56 to 69% of its health.
+
+### Charging bosses pass through weapons (December 2026)
+
+Replaces the reach of the entry above, for every boss. A charge meets the body and a Lancer's tail, never what a hunter carries, so the size of a weapon no longer matters. Weapons still touch, so a Bone Spike can still hurt a charging boss. Escorts are as they were.
+
+- **The Angler's lunge** now also hits a Bastion with any weapon. So Bastion parries more of them, and the Normal Angler fell to parries from one spot in `39 of 40`. Paying less for the parry (stagger `16` → `10`, riposte `0.5` → `0.35`) hardly helped: `37` to `39`.
+- **Normal Angler instead:** health `×1` → `×1.1`, pause between attacks `32` → `40` ticks, recovery after a lunge `100` → `94`. From one spot `29 of 40`, fights `58` to `60s` instead of `50` to `54`. Hard and Nightmare keep their numbers.
+- **Its forms on Normal:** Loose Lamp `×1.1` → `×1.15`, from one spot `37` → `33 of 40`. Slack Jaw `×1.3` → `×1.18`, which is the health it had before; on every tier it now swims at `0.8×` instead of `0.4×` speed while it recovers, since it lay still for 79% of a co-op fight (limit 78%).
+- **Cast Off on Normal:** health `×0.92` → `×0.9`. One group of fights took 101s, limit 100.
