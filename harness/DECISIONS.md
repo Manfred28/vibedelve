@@ -56,7 +56,7 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 | When | Feature | Chosen | Instead of | Why |
 |---|---|---|---|---|
 | 2026-12-25 | Fins and Bumper, Form III | A forced topple works once in 15s, else it fills 40% of the bar | Every time | A boss could be kept down for good |
-| 2026-12-25 | Health on Hard and Nightmare | 8 to 48% more for the last four bosses, none for the crab | Weaker organs | "the later the more". A Lancer still wins sooner than before |
+| 2026-12-25 | Boss health | On Hard and Nightmare 9 to 48% more for the last four bosses, none for the crab. On Normal only the Angler, 17% | Weaker organs | "the later the more". A Lancer still wins sooner than before |
 | 2026-12-25 | Cantor, Nightmare | Open ears pay 2.5x, not 1.72x, and stay open a little longer | Letting noise win | Being quiet is what this boss is about |
 | 2026-12-25 | Standing still on Nightmare | A Bastion with perfect parries may win 40% of the time, not 20% | Weaker Blister and Bumper | No single organ is to blame, and hardly anyone parries like that |
 | 2026-12-24 | Feeding, two forms on one part | The other form comes after you win with this one | By turns with every kill | With every kill, someone who alternates parts would never see half the forms |

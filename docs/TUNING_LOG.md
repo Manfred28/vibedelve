@@ -647,7 +647,7 @@ Most of it is the Spike's chain, which recharges as fast as any thrust again.
 
 - **Health of later bosses** (`difficultyHpMultOverride`, Hard / Nightmare). They may assume upgrades, "the later the more". The crab, the first of its tier, stays as it was.
   - Siphon `2.5 / 3.8` → `2.75 / 4.15`
-  - Angler `2.4 / 3.75` → `2.75 / 4.6`
+  - Angler, health `2350` → `2750` and multipliers `2.4 / 3.75` → `2.35 / 3.93`: 17, 15 and 23% more. Also on Normal, where a Lancer had come down from 51 to 38s (now 55s) and a parked Bastion won 38 of 40 (now 34).
   - Cantor `1.95 / 2.3` → `2.15 / 3.4`
   - Wyrm `2.05 / 2.95` → `2.3 / 3.6`
 - **Cantor on Nightmare:** open ears `1.72` → `2.5`, and they close after `40` → `48` ticks. A noisy Lancer had become as fast as a quiet one. Over 80 fresh fights, with 56 ticks and slightly less health, it was 66s against 50s.
@@ -656,3 +656,4 @@ Most of it is the Spike's chain, which recharges as fast as any thrust again.
   - One class: Normal `40-100` → `32-105`s, Hard `65-130` → `45-140`s, Nightmare `70-155` → `45-170`s.
   - Average of both classes: `15%` → `25%` off the target.
   - Parked Bastion with perfect parries: Hard `20%` → `25%`, Nightmare `20%` → `40%`, and it may leave a boss `12%` → `8%` health. It beat the Nightmare crab in 7 of 80 fights before and 24 to 28 of 80 now. Switching off the second sac or the Bumper's refund brings back a quarter of that each, and health changes nothing, so no single organ is to blame.
+- **Angler's forms:** Loose Lamp on Hard `1.05` → `0.96` health (Bastion 147s → 129s), Slack Jaw on Normal `1.3` → `1.2` (with an ally it stood still for 79% of the fight, 78% is allowed).

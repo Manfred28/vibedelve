@@ -103,8 +103,8 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   subtitle: "Hadal Voltaic Predator",
   color: "#6366f1",
   mapId: "ANGLER_RIFT",
-  maxHp: 2350,
-  difficultyHpMultOverride: { HARD: 2.75, NIGHTMARE: 4.6 },
+  maxHp: 2750,
+  difficultyHpMultOverride: { HARD: 2.35, NIGHTMARE: 3.93 },
   // Its short Normal fight could otherwise be won by parrying from one spot
   difficultyDamageMult: { NORMAL: 1.25 },
   coreRadius: 68,
@@ -424,7 +424,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       name: "Loose Lamp",
       partId: "angler_voltaic_lure",
       hint: "Its lamp falls off. Swim into it to knock it away, best behind a post. It heals if it gets it back.",
-      hpMult: { NORMAL: 1.1, HARD: 1.05, NIGHTMARE: 0.95 },
+      hpMult: { NORMAL: 1.1, HARD: 0.96, NIGHTMARE: 0.95 },
       starts: { afterTicks: 600, againAfterTicks: 1320 },
       form: { ticks: 780, startLabel: "ITS LAMP FALLS OFF!", endLabel: "THE LAMP GOES OUT", changes: { stringShare: 1, strings: HUNGRY_STRINGS, moveChanges: LAMPLESS_MOVES } },
       dropsPart: { id: "angler_voltaic_lure", kickPx: 260, feedsFrac: 0.04 },
@@ -434,7 +434,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       name: "Slack Jaw",
       partId: "angler_harpoon_tendril",
       hint: "It cannot shut its mouth and sucks you in. Hit the throat, and leave before it swallows.",
-      hpMult: { NORMAL: 1.3, HARD: 1.3, NIGHTMARE: 1.3 },
+      hpMult: { NORMAL: 1.2, HARD: 1.3, NIGHTMARE: 1.3 },
       starts: { onToppleBelowHpFrac: 1, afterTicks: 720, againAfterTicks: 1500 },
       form: {
         ticks: 900,
