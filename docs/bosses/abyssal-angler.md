@@ -136,7 +136,7 @@ The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). Unfed it has n
 | In short | Its lamp falls off and it wants it back | It cannot shut its mouth |
 | Starts | After 10s, then 22s after the last one, but only while its lamp is whole | Every time it gets up from a topple, or after 12s; again after 25s |
 | Lasts | 13s, or until it has swallowed the lamp | 15s |
-| Health, Normal / Hard / Nightmare | ×1.1 / 1.05 / 0.95 | ×1.3 |
+| Health, Normal / Hard / Nightmare | ×1.1 / 0.96 / 0.95 | ×1.2 / 1.3 / 1.3 |
 | Looks | An empty stalk. The lamp lies on the floor with four arrows around it | Jaws wide apart, blue light in them, water running in |
 | Lancer | Dash to the lamp, knock it behind a post | Step into the mouth, strike, dash out before the Gulp |
 | Bastion | Stand so that a post is between lamp and boss, or guard it from the front | Wedge the jaws with a perfect parry, or break the Gulp |
