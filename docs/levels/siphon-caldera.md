@@ -60,67 +60,31 @@ The gun is part of every cast. An enemy's tell decides where you may stand, the 
 
 **Known ground:** the Skate and the Spitter; two Skates; the Knot, its Scuttler and one Tick.
 
-## 4. The meeting: the Gun Road
+## 4. The guardian: the Slag Gunner on the Gun Road
 
-Behind the gate the Trough opens into a round road, 240px wide and 420px from the center, all of it on one screen. The Siphon sits on a chimney in the middle. A low parapet stops hunters but not shots. Two ramps cross it, one at the top and one at the bottom. The way out is on the right and always open.
+Behind the gate the Trough opens into a round place, 1080px across, with the chimney of the Siphon in the middle: a rock of 240px. The Drain comes up into it from below. The way out is on the right, barred.
 
-**Now it aims.** Same gun, normal bolts: it fires at the nearest hunter for 4.2s, rests for 1.4s, and then gives its normal tell, 0.7s. The first tell starts as the first hunter arrives. The aim follows at 26°/s, and from here that is slower than you. The sweep you followed through the gallery now follows you.
+An iron pot on four feet with one barrel. It fires for 1.8s while its aim follows you, then it has to cool down. Whoever stands too close gets the steam from its vents instead.
 
-**Four slag screens** stand on the parapet, one in each quarter. They stop shots, not hunters. Each shades a 44° sector of the road.
+- **What it shows:** its aim is slower than you, so the way through a stream of fire is around the gun.
+- **The opening you make:** swim round it, and be beside it as the last bolt leaves. It glows, its vents open, and for 2s it does nothing.
+- **Lancer** runs around it and arrives in time. **Bastion** parries the bolts on the way in, each one, or takes the chimney as cover. **Two:** it turns to the nearest, so the other is free.
 
-**How the Siphon behaves**
-
-1. Volley at the nearest hunter, pause with frozen aim, volley from there.
-2. A hunter closer than 200px for more than 1.2s gets Blister Pop, then it goes on.
-3. A hunter inside the parapet and not in its rear 108° is followed at 270°/s, in the pause too: no ramp in front of the gun leads behind it. In the rear arc it does not see you, and holds its aim.
-
-**The three ways**
-
-| Way | A wound is | Lancer | Bastion | Two hunters |
-|---|---|---|---|---|
-| Slip past → Anchor Clamp | A hit on the rear intake, from a ramp or the chimney | Round the road ahead of the aim to the far ramp: 3–4s | Hug the parapet to the far ramp: 5–6s | One draws the aim, the other takes the ramp behind it |
-| Stand up to it → Mortar Battery | 4 points, kept until used. A perfect parry of a glowing bolt gives 1, and so does a dash through one, at most 2 dashes per volley. A weapon hit of at least 15 damage before armor, from outside its rear arc, gives 1 in the pause, at most 2 per pause | Two dashes through the glow, then in for two hits in the pause: about 5s | Stand in the lane and parry: every third bolt glows, one every 0.55s | Bastion parries, Lancer strikes |
-| Use the place → Shell | Make it shoot down its own screen **behind your back**: the screen takes 12 bolts in one volley and falls when nobody stands in its shade any more | Swim on and it takes 8 or 9 bolts: it holds. Wait until it falls and you get nothing but the next bolt. Stop in the shade, count the cracks, leave at the tenth: the aim is slower than you and finishes the job | The same, one crack earlier | The bait counts cracks, the other is free |
-
-Wounded behind, it whips round in 0.6s and fires. Wounded in front or on the shell, it goes on with its next volley. After the second wound it leaps over the rim toward the den.
-
-**Expected time:** first wound after 4–6s, second after 10–15s.
-
-**Moods**
-
-| Mood | What is different | Easy pair | Opens the den fight with |
-|---|---|---|---|
-| On watch (first visit) | As above | Slip past and the screens | Suppressing Volley |
-| Ranging | On the road it uses Siege Barrage every second pause, which then lasts 2.0s: three zones on the road | The battery, in the pauses without a Barrage | Siege Barrage |
-| Overheated | On the road volleys last 3s, pauses 1.0s, and no bolt glows in the first two volleys | The screens and slip past | Blister Pop if you are close, otherwise a volley |
-
-## 5. What the den keeps
-
-Until the Siphon's first stage change:
-
-| Wound | On the boss | In the den |
-|---|---|---|
-| Anchor Clamp | Its breakaways carry it only 300px: you stay on it | — |
-| Mortar Battery | Every third bolt of a volley is missing: a gap you can swim through | — |
-| Shell | — | Two slag screens stand at (0, -450) and (0, 450), 150px wide. Each stops 10 bolts, then falls into its line of fire: its next volley chokes for 2s, and the battery takes 10% of its part health |
-
-## 6. Tiers
+## 5. Tiers
 
 | | The Trough | The Gun Road |
 |---|---|---|
-| Hard | A barrage after every sweep. The sweep turns at 10°/s, and its third pass goes only halfway and turns back | Aim 28°/s. Every fifth bolt that hits the outer wall leaves a heat pool, 45px, for 6s, at most five at once |
-| Nightmare | Each cast's `nightmare` spawns. Two barrels sweep against each other and cross in the middle: one dash or one parry gets anybody through | Two barrels. After the last wound it fires one more volley down the way out before it leaps. Weave through it, or parry it |
+| Hard | A barrage every 4s | More health, shorter rests |
+| Nightmare | Every 3.5s, and each cast's `nightmare` spawns | Shorter wind-ups |
 
-## 7. Sound and signs
+## 6. Sound and signs
 
 - A shell whistles down in the 0.9s of its tell, and the mortar coughs before it, once per shell.
 - The gun's rhythm is the music of the level: the drum of the sweep, a rising whine as it turns, the drum again. In stereo you hear which way it is going.
 - A block or screen shows glowing cracks for what it can still stop, and groans before it falls.
 - Every third bolt glows and rings higher.
-- A returned bolt rings like metal, and the battery's glow drops a step per point.
-- A wound sounds and looks as in the Trench.
 
-## 8. Layout
+## 7. Layout
 
 ```json layout
 {
@@ -138,10 +102,7 @@ Until the Siphon's first stage change:
   {"id": "drain3", "lane": [-2600, 700, -2150, 700, 240]},
   {"id": "drain4", "lane": [-2150, 700, -2150, 420, 240]},
   {"id": "gate", "name": "Gate", "lane": [-3300, 0, -2570, 0, 360]},
-  {"id": "gun_road", "name": "Gun Road", "ring": [-2150, 0, 420, 240]},
-  {"id": "chimney", "circle": [-2150, 0, 200]},
-  {"id": "ramp_n", "lane": [-2150, -420, -2150, -100, 240]},
-  {"id": "ramp_s", "lane": [-2150, 420, -2150, 100, 240]},
+  {"id": "gun_road", "name": "Gun Road", "circle": [-2150, 0, 540]},
   {"id": "l3", "lane": [-1730, 0, -1190, 0, 260]},
   {"id": "still", "name": "Still Water", "circle": [-1190, 0, 210]},
   {"id": "l4", "lane": [-1190, 0, -820, 0, 260]},
@@ -152,25 +113,18 @@ Until the Siphon's first stage change:
   {"id": "block_2", "circle": [-3640, 60, 75]},
   {"id": "block_3", "circle": [-3300, -55, 75]},
   {"id": "block_4", "circle": [-2960, 110, 75]},
-  {"id": "siphon", "circle": [-2150, 0, 70], "in_the_way": true},
+  {"id": "chimney", "circle": [-2150, 0, 120]},
   {"id": "p1", "circle": [-360, -320, 34]},
   {"id": "p2", "circle": [360, -320, 34]},
   {"id": "p3", "circle": [-360, 320, 34]},
   {"id": "p4", "circle": [360, 320, 34]}
  ],
  "hazards": [],
- "shade": [
-  {"id": "screen_nw", "kind": "shade", "lane": [-2369, -112, -2262, -219, 34]},
-  {"id": "screen_ne", "kind": "shade", "lane": [-1931, -112, -2038, -219, 34]},
-  {"id": "screen_sw", "kind": "shade", "lane": [-2369, 112, -2262, 219, 34]},
-  {"id": "screen_se", "kind": "shade", "lane": [-1931, 112, -2038, 219, 34]}
- ],
  "paths": {"trough": [[-4780, 690], [-4260, 60], [-4120, 60], [-3900, 60], [-3760, -60], [-3560, -60], [-3420, 70], [-3200, 70], [-3100, -30], [-2900, -30], [-2570, 0], [-2447, -297], [-2150, -420], [-1853, -297], [-1730, 0], [-820, 0]], "drain": [[-4780, 690], [-4260, 60], [-4120, 60], [-3820, 150], [-3820, 410], [-2600, 700], [-2150, 700], [-2150, 420], [-1853, 297], [-1730, 0], [-820, 0]]},
- "scenes": {"gun_road": 14},
+ "guard": {"kind": "SLAG_GUNNER", "room": ["gun_road"], "at": [-1830, 0], "face": [-2700, 0], "gate": [-1590, -150, -1590, 150, 50]},
+ "target_sec": [45, 90],
+ "scenes": {"gun_road": 20},
  "burrows": {"trough": [[-3820, 380], [-3100, -110], [-3640, -150], [-3640, 190], [-3300, 170]]},
- "reach": [
-  {"what": "a hit from the end of a ramp reaches the Siphon", "from": [-2150, -180], "to": [-2150, 0], "max": 185}
- ],
  "props": [],
  "casts": {"trough": [
   {"id": "two-batteries", "spawns": [{"kind": "SKATE", "at": [-3820, 170], "hold": false, "elite": true}, {"kind": "SPITTER", "at": [-3180, -110]}, {"kind": "SCUTTLER", "at": [-3820, 380], "beat": 2}, {"kind": "SCUTTLER", "at": [-3000, 605], "face": [-3400, 510], "optional": true}], "known": [{"kind": "SKATE", "at": [-3820, 170], "hold": false, "elite": true}, {"kind": "SPITTER", "at": [-3180, -110]}, {"kind": "SCUTTLER", "at": [-3000, 605], "face": [-3400, 510], "optional": true}], "duo": [{"kind": "SKATE", "at": [-3800, -170]}, {"kind": "SCUTTLER", "at": [-3500, 480], "beat": 2}], "nightmare": [{"kind": "KNOT", "at": [-3170, -10]}]},
@@ -181,14 +135,13 @@ Until the Siphon's first stage change:
   {"what": "the Siphon from the bottom of the road", "from": [-2150, 420], "to": [-2150, 0]},
   {"what": "the Siphon from the corner, while the camera runs ahead 1500px", "from": [-2800, 0], "to": [-2150, 0]}
  ],
- "meeting_starts": "a hunter crosses x -2690, or comes up out of the Drain. The Siphon can be wounded only from here on",
  "known_start": [-4340, 150],
- "gun": {"at": [-2150, 0], "into": "trough", "ignores": ["block", "siphon"], "over": 420, "max_hidden": 0.05, "bolt_speed": 1800, "bolt_radius": 15, "wobble_deg": 1, "stops": [[-4300, 100], [-4120, -55], [-3760, 60], [-3420, -55], [-3080, 112], [-2690, 0]], "range": 2300, "sweep_deg": 9, "deg_per_sec": 9, "turn_sec": 0.7, "block_sweeps": 5, "route": "trough", "parries": {"Lancer": 0, "Bastion": 1}},
+ "gun": {"at": [-2150, 0], "into": "trough", "ignores": ["block", "chimney"], "over": 420, "max_hidden": 0.05, "bolt_speed": 1800, "bolt_radius": 15, "wobble_deg": 1, "stops": [[-4300, 100], [-4120, -55], [-3760, 60], [-3420, -55], [-3080, 112], [-2690, 0]], "range": 2300, "sweep_deg": 9, "deg_per_sec": 9, "turn_sec": 0.7, "block_sweeps": 5, "route": "trough", "parries": {"Lancer": 0, "Bastion": 1}},
  "mirror": "none: the Drain has only one side. The sweep starts at either wall"
 }
 ```
 
-## 9. Risks
+## 8. Risks
 
 - **A gun from off screen.** The aim line and the camera lead must make every sweep readable. If players are hit by bolts they did not expect more than once per run, slow the sweep to 8°/s.
 - **Too much at once.** Sweep, barrage and wave together are the peak of this level. If players say they could not tell what hit them, drop the third shell first, then the second.

@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from "react";
-import { APPROACH_CONFIG, CLASS_STATS, CORE_BODY_PLANS, ECONOMY_CONFIG, ELITE_CONFIG, ESSENCE_STATS, ORGAN_SPECS, SIM_CONFIG, STEP_NAMES } from "../config.ts";
+import { APPROACH_CONFIG, CLASS_STATS, CORE_BODY_PLANS, ECONOMY_CONFIG, ELITE_CONFIG, ESSENCE_STATS, GUARDIAN_CONFIG, ORGAN_SPECS, SIM_CONFIG, STEP_NAMES } from "../config.ts";
 import { ABYSSAL_ANGLER_SPEC } from "../sim/bosses/abyssalAngler.ts";
 import { CARAPACE_TYRANT_SPEC } from "../sim/bosses/carapaceTyrant.ts";
 import { getBossDamageMult } from "../sim/bosses/tiers.ts";
 import { GYRE_WYRM_SPEC } from "../sim/bosses/gyreWyrm.ts";
 import { HOLLOW_CANTOR_SPEC } from "../sim/bosses/hollowCantor.ts";
+import { GUARDIAN_SPECS } from "../sim/bosses/guardians.ts";
 import { SIEGE_SIPHON_SPEC } from "../sim/bosses/siegeSiphon.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
 import { ORGAN_STEPS, getStepPower } from "../sim/organSteps.ts";
@@ -35,6 +36,7 @@ const listModifiers = (spec: BossSpec): string => (spec.modifiers ?? []).map((m)
 const ANGLER_LAMP = ABYSSAL_ANGLER_SPEC.modifiers!.find((m) => m.dropsPart)!.dropsPart!;
 const CANTOR_SLEEP = HOLLOW_CANTOR_SPEC.modifiers!.find((m) => m.sleeps)!.sleeps!;
 const TIGHT_KNOT_TICKS = getBossSpec("GYRE_WYRM", "NORMAL", 1, { id: "constrictor", isActive: true }).rope!.ring.looseKnotTicks;
+const VERGER_EAR = GUARDIAN_SPECS.VERGER.guardian!.hears!;
 const CRAB_GUARD = CARAPACE_TYRANT_SPEC.guard!;
 const REGROW_SEC = sec(SIM_CONFIG.bossBreakableRegrowTicks);
 const CRAB_SPINES = getBossSpec("CARAPACE_TYRANT", "HARD", 2).spines!;
@@ -110,16 +112,30 @@ const GUIDE_ENTRIES: GuideEntry[] = [
   {
     id: "approach",
     title: "The Way to the Boss",
-    summary: `You can fight or slip past what guards the way. Nothing heals you before the fight: the health you lose here is missing against the boss. Nothing follows you in.`,
+    summary: `You can fight or slip past what guards the way. The health you lose here is missing against the boss: only the guardian at the end gives some back. Iron with pink spikes, and everything else with pink teeth, hurts when you touch it. Plain rock does not.`,
     ways: [
-      ["ABYSSAL_ANGLER", "In the Rift, a current carries you down: steer sideways."],
+      ["ABYSSAL_ANGLER", "In the Rift, a current carries you down through spiked wreckage: steer sideways."],
       ["HOLLOW_CANTOR", "In the Belfry, every hit, dash and ability is heard, and a blow comes up where you made the sound: strike and leave. Enemies on that spot lie still until you hit them, so let the blow have them. A rung bell draws it instead."],
       ["GYRE_WYRM", `Before the Wyrm, the wall across your way is its body: dash over it, or wait for the tail. Stay out of the lit groove, where its head hits for ${pct(APPROACH_CONFIG.patrolDamageFrac)}.`],
     ],
     lookFor: `A named health bar is an elite. Plated: hit its back. Volatile: leave the circle when it dies. Splitting: two small ones come out. Relentless: it attacks twice, then rests longer. Linked: ${ELITE_CONFIG.linkedCount} share one health bar.`,
     howToUse:
-      "Elites and glimmers always pay materials, and you keep them even if you die later. Hanging lamps swing. A light that does not swing is a trap.",
+      "Elites, large glimmers and guardians always pay materials, and you keep them even if you die later. Hanging lamps swing. A light that does not swing is a trap.",
     stats: `Elite or large glimmer: ${pct(ELITE_CONFIG.chance.NORMAL)} of Normal, ${pct(ELITE_CONFIG.chance.HARD)} of Hard, ${pct(ELITE_CONFIG.chance.NIGHTMARE)} of Nightmare hunts`,
+  },
+  {
+    id: "guardian",
+    title: "The Guardian of the Den",
+    summary: `A small boss holds the only way into each den, and the gate stays shut until it falls. It asks the same question as the boss behind it. Beating it heals everyone by ${pct(GUARDIAN_CONFIG.healFrac)} and pays materials. If the boss then beats you, you start again behind it.`,
+    ways: [
+      ["CARAPACE_TYRANT", "The Molter: its back is soft, and a charge into a rock stuns it."],
+      ["SIEGE_SIPHON", "The Slag Gunner: swim around its volley, then strike while it glows. Every bolt can be parried."],
+      ["ABYSSAL_ANGLER", "The Lamplighter hides, and three lights hang there. Strike the one that does not swing. Live cables hold it."],
+      ["HOLLOW_CANTOR", `The Verger is blind and strikes the last sound. Stay silent for ${sec(VERGER_EAR.forgetTicks.NORMAL, 1)}s and it stands open, or ring a bell and let it strike that.`],
+      ["GYRE_WYRM", "The Wyrmling: only its head can be hurt. Dash over its body, and let it lunge into that body."],
+    ],
+    lookFor: "Stars over its head: it is stunned and takes far more damage. A bar across the way out: the gate.",
+    howToUse: `Each has a mistake you can lead it into, and that is twice as fast as waiting. Your abilities and parries stun it at most every ${sec(GUARDIAN_CONFIG.stunRestTicks)}s.`,
   },
   {
     id: "stagger",

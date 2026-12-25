@@ -39,6 +39,8 @@ export function getEscortDamageMult(
     if (!spec.isPursuer && sim.approach?.isBlocked(attacker, target)) return 0;
   }
   const isOpen = rt.openTicks > 0 || rt.flipTicks > 0;
+  const guardMult = spec.guardian ? (sim.approach?.guard?.getDamageMult(sim, target, attacker, isOpen) ?? 1) : 1;
+  if (guardMult <= 0) return 0;
   if (spec.lure && !isOpen && rt.stage === "IDLE") {
     // Hitting a sleeping lure only sets it off
     rt.isTriggered = true;
@@ -46,7 +48,7 @@ export function getEscortDamageMult(
   }
   wakeEscort(rt);
   if (attacker) rt.hushTicks = 0;
-  let mult = findArmor(sim, target) ? (MINOR_ENEMY_SPECS.BARNACLE_KNOT.armorAura?.damageMult ?? 1) : 1;
+  let mult = guardMult * (findArmor(sim, target) ? (MINOR_ENEMY_SPECS.BARNACLE_KNOT.armorAura?.damageMult ?? 1) : 1);
   if (spec.lure && rt.openTicks > 0) mult *= spec.lure.openDamageMult;
   if (!attacker) return mult;
 
@@ -66,7 +68,7 @@ export function getEscortDamageMult(
 /** Interrupts whatever an escort was doing and leaves it on its back. */
 export function flipEscort(sim: ArenaSimulation, enemy: CreatureEntity, ticks: number): void {
   const rt = sim.minorRuntimes.get(enemy.id);
-  if (!rt || isPlanted(enemy)) return;
+  if (!rt || isPlanted(enemy) || (MINOR_ENEMY_SPECS[rt.kind].guardian && !sim.approach?.guard?.canBeFlipped(sim))) return;
   rt.flipTicks = Math.max(rt.flipTicks, ticks);
   rt.stage = "IDLE";
   rt.activeMove = null;
@@ -110,6 +112,7 @@ export function noteEscortDeath(sim: ArenaSimulation, dead: CreatureEntity): voi
   const affix = dead.escort?.affix;
   sim.minorRuntimes.delete(dead.id);
 
+  if (spec.guardian) sim.approach?.guard?.fall(sim, dead);
   if (spec.prop) {
     for (const c of sim.creatures) {
       if (!c.minorEnemyKind || !c.alive || isPlanted(c)) continue;

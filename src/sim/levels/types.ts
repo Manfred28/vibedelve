@@ -1,5 +1,5 @@
 /** Level data: the layout block of docs/levels/*.md, and the plan one hunt is played on. */
-import type { MinorEnemyKind } from "../types.ts";
+import type { GuardianKind, MinorEnemyKind } from "../types.ts";
 
 export type Point = readonly [x: number, y: number];
 export type LaneTuple = readonly [x1: number, y1: number, x2: number, y2: number, width: number];
@@ -63,6 +63,17 @@ export interface LayoutPatrol {
   half_width: number;
 }
 
+/** The small boss that holds the way out of its room. */
+export interface LayoutGuard {
+  kind: GuardianKind;
+  /** The pieces of water it fights in, and never leaves. */
+  room: readonly string[];
+  at: Point;
+  face: Point;
+  /** Shut until it is beaten. */
+  gate: LaneTuple;
+}
+
 export interface LevelLayout {
   start: Point;
   known_start: Point;
@@ -84,6 +95,9 @@ export interface LevelLayout {
     segments: readonly LayoutStretch[];
   };
   patrol?: LayoutPatrol;
+  /** Live cables that hang in the water for good. */
+  hazards?: ReadonlyArray<LayoutShape & { id: string; kind: string }>;
+  guard: LayoutGuard;
 }
 
 /** Water is a union of capsules. A disc is a capsule whose ends are the same point. */
@@ -143,6 +157,15 @@ export interface PlannedPatrol {
   startPx: number;
 }
 
+export interface PlannedGuard {
+  kind: GuardianKind;
+  x: number;
+  y: number;
+  face: number;
+  room: readonly Capsule[];
+  gate: Capsule;
+}
+
 /** Which version of a level a hunt plays. Host and guest build the same plan from it. */
 export interface ApproachKey {
   /** Bosses of this kind beaten before. It picks the draw, so the draw stays until the boss dies. */
@@ -159,7 +182,13 @@ export interface ApproachPlan {
   water: readonly Capsule[];
   /** Where escorts fight. They never leave it. */
   ground: readonly Capsule[];
+  /** The part of it where the wave is. */
+  waveGround: readonly Capsule[];
   walls: readonly Capsule[];
+  /** The walls among them that hurt whoever the current carries into them. */
+  wreckage: readonly Capsule[];
+  /** Who holds the way out, unless this hunt starts behind it. */
+  guard?: PlannedGuard;
   /** The walls among them that ring. */
   bells: readonly Capsule[];
   start: { x: number; y: number };

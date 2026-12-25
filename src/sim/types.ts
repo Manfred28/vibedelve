@@ -841,7 +841,46 @@ export interface BossSpec {
   intendedCounters?: Partial<Record<BossDifficulty, readonly OrganId[]>>;
 }
 
+/** The small bosses that hold the way out of their room: docs/ENEMIES.md, "Guardians". */
+export type GuardianKind = "MOLTER" | "SLAG_GUNNER" | "LAMPLIGHTER" | "VERGER" | "WYRMLING";
+
+/** What a small boss does beyond an escort. Each shows one thing of the boss whose door it holds. */
+export interface GuardianSpec {
+  maxHp: Record<BossDifficulty, number>;
+  /** Move ids in the order it uses them, again and again. */
+  order: readonly string[];
+  /** Used instead when a hunter is this close, but never twice in a row. */
+  close?: { moveId: string; withinPx: number };
+  restTicks: Record<BossDifficulty, number>;
+  /** While it lies stunned or open. */
+  openDamageMult: number;
+  /** Moves that leave it open for this long. */
+  opens?: Readonly<Record<string, number>>;
+  /** What stuns it when its own attack runs into it. */
+  crash?: { into: "ROCK" | "CABLE" | "BODY" | "BELL"; ticks: number; label: string };
+  /** A move that sprays bolts while the aim turns. */
+  volley?: { moveId: string; everyTicks: number; speed: number; radius: number; damageFrac: number; turnRadPerSec: number };
+  /** Between attacks it goes dark and hangs as one of several lights. The others swing. Struck there, it is stunned. */
+  hides?: { darkTicks: number; litTicks: number; foundTicks: number; decoys: number; speed: number };
+  /** It is blind: it goes for the last sound, and stands open once it has heard nothing for this long. */
+  hears?: { forgetTicks: Record<BossDifficulty, number>; bellRestTicks: number };
+  /** Its body: solid for hunters, and nothing hurts it there. */
+  rope?: { lengthPx: number; halfWidthPx: number };
+  /** A move that swims a ring around its target before it closes. */
+  coil?: { moveId: string; radiusPx: number; speed: number };
+}
+
+/** What the renderer and a guest need to know about the guardian of an approach. */
+export interface GuardianView {
+  isGateOpen: boolean;
+  isAwake: boolean;
+  lights: Array<{ x: number; y: number; swings: boolean }>;
+  /** Head first, x and y in turn. */
+  rope: number[];
+}
+
 export type MinorEnemyKind =
+  | GuardianKind
   | "REEF_SCUTTLER"
   | "BROOD_TICK"
   | "BARNACLE_KNOT"
@@ -885,6 +924,8 @@ export interface MinorEnemySpec {
   isPursuer?: boolean;
   /** Part of the place, not an enemy: the shell that plugs a gap. Its burst flips escorts nearby. */
   prop?: { burstRadius: number; flipTicks: number };
+  /** A small boss that holds a door. */
+  guardian?: GuardianSpec;
   /** Affixes it can have as an elite. */
   eliteAffixes?: readonly EliteAffix[];
   /** Health bar shared by a Linked pack. */
@@ -904,6 +945,8 @@ export interface EscortView {
   isHushed?: boolean;
   /** A lure that has not snapped yet: only its light shows. */
   isHidden?: boolean;
+  /** It is about to strike. Only guardians show it in their pose. */
+  isWindingUp?: boolean;
 }
 
 /** An elite or glimmer that paid out. Every hunter rolls their own reward from it. */
@@ -922,6 +965,7 @@ export interface ApproachView {
   burrows: Array<{ x: number; y: number; frac: number }>;
   takenGlimmers: string[];
   prizes: PrizeClaim[];
+  guard: GuardianView | null;
   /** How far along its round the head of a passing boss is. */
   patrolPx?: number;
 }

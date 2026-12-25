@@ -4,8 +4,6 @@
 
 **The sentence:** the player learns to strike and be gone, because in here the last sound is what gets hit.
 
-**Built:** the ground, sections 2, 3 and the ground half of 6. The meeting is on paper, as in every level.
-
 ## 1. The place
 
 The cloister of a drowned abbey, lying on its side in dark silt. Two broken arcades run through it lengthwise, and three bronze bells still hang between them. You come from the east, the only level that you swim from right to left.
@@ -75,54 +73,36 @@ Quiet: swimming, guarding, charging, swinging at nothing. It strikes at nothing 
 
 **Known ground:** the sexton and two Ticks that rush you through the nave; the Knot, the Scuttler in the aisle and a Tick in the nave; the Eel and its two Ticks.
 
-## 4. The meeting: the Choir (not built)
+## 4. The guardian: the Verger in the Choir
 
-A round hall, 1000px across, with two bells. The Cantor is not there. **It rises where the hall last heard you,** with 0.7s of warning, so a loud hunter is met at once and a quiet one chooses the place. After 6s of silence it rises in the middle, listening.
+A round hall, 1000px across, with two bells. The way out is at the left end, barred.
 
-**How it behaves**
+It is blind, and it keeps the bells for the Cantor. It strikes at the last sound, once near and once from afar, in turn. The Cantor below hears nothing in here: this room is the Verger's.
 
-1. It hears as in the den, on the numbers of the tier. It uses single attacks, no strings: Snap and Toll in turn, always at the mark.
-2. With a cold trail it stops and spreads its fans. After 3s it searches with a Sounding, then Snaps.
-3. It never leaves the hall and hears nothing outside it.
+- **What it shows:** the Cantor's whole fight in small. The last sound is what gets hit.
+- **The opening you make:** say nothing for 1.3s and it stands there with open ears. Or ring a bell and be gone: it strikes the bell and deafens itself.
+- **Lancer** strikes and dashes; the dash is loud where it began. **Bastion** waits it out, or parries the Snap on the mark. **Two:** one is loud, the other is behind it.
 
-| Way | A wound is | Lancer | Bastion | Two hunters | Until its first stage change |
-|---|---|---|---|---|---|
-| Slip past → Tail Clapper | A hit on the open ear pits, from behind, while it listens | Quiet for 1.3s (Hard 3.1s, Nightmare 3.7s), then 250px in 0.5s: about 5s (7s, 7.5s) | The same, 0.8s for the way: about 6s (8s, 8.5s) | One is loud, then stops. The other already waits behind it | Toll recovers 0.5s slower |
-| Stand up to it → Throat Drum | A perfect parry of Snap or Toll, or a hit on the drum while a Toll winds up | Strike the drum, leave before the Toll lands: 3s, and 53% if late (63% above Normal) | One parry on the mark: 3s, the same risk | Bastion is the noise, Lancer hits the drum | A Sounding marks for 2s instead of 4s |
-| Use the place → Shell | Its own attack hits a bell | Ring it, 1s. The Cantor comes in 2 to 3s: about 6s | The same | One rings, the other gets behind it | The first bell in the den deafens it even if it was just deaf |
-
-The bell also deafens it, but that opening has paid. After the second wound it sinks, and every bell of the den answers once.
-
-| Mood | What is different | Easy pair | Opens the den fight with |
-|---|---|---|---|
-| Listening (first visit) | As above | Bell, then any | Toll |
-| Singing | It is there when you come in, back turned, and hears nothing until it has finished, 5s | Ears first | Sounding |
-| Restless | It follows the last sound of the Cloister, and waits just inside the door | Drum first | Snap |
-
-## 5. What the den keeps
-
-Only what the last column above says. The rest of the den stays as it is.
-
-## 6. Tiers
+## 5. Tiers
 
 | | The Cloister | The Choir |
 |---|---|---|
-| Hard | It remembers a sound for 3.1s, so going quiet after a blow no longer saves you: move on | Toll leaves ringing water |
-| Nightmare | 3.7s, and each cast's extra spawns | After the last wound a Requiem: stand behind a bell |
+| Hard | It remembers a sound for 3.1s, so going quiet after a blow no longer saves you: move on | Silent for 1.8s before it listens |
+| Nightmare | 3.7s, and each cast's extra spawns | 2.2s, and shorter wind-ups |
 
-## 7. Class and co-op answers
+## 6. Class and co-op answers
 
 - **Lancer** strikes once and dashes on. The dash is loud where it began, so the blow falls behind it.
 - **Bastion** needs 0.5s to swim out of a blow and has 1.75s, so it can wait and leave last. Its own trick is the parry: it throws a Scuttler into the bell, and the Scuttler lies on its back (2s) for longer than the floor swells.
 - **Two hunters** share one ear: the last to make a sound owns the next blow. One goes quiet beside an enemy that lies still, the other keeps away from it.
 
-## 8. Sound and signs
+## 7. Sound and signs
 
 - The pale figure is the one from the fight, and so are its words: "HEARD" when a blow locks on, "ONLY AN ECHO" when it hits nobody.
 - An escort that lies still ducks and pales.
 - A whole bell is bronze, a rung one sways, a cracked one is grey.
 
-## 9. Layout
+## 8. Layout
 
 ```json layout
 {
@@ -168,7 +148,9 @@ Only what the last column above says. The rest of the den stays as it is.
    "south aisle": [[4400, 60, 150], [4400, -340, 220]]
   }}
  ],
- "scenes": {"choir": 14},
+ "guard": {"kind": "VERGER", "room": ["choir"], "at": [1750, 60], "face": [2450, 60], "gate": [1430, -90, 1430, 210, 50]},
+ "target_sec": [45, 90],
+ "scenes": {"choir": 20},
  "burrows": {"cloister": [[3150, 60], [3280, -180], [3280, 300], [3420, 60], [4650, 60], [4600, -250], [4600, 370]]},
  "reach": [
   {"what": "breath between the Cloister and the Choir", "from": [3000, 60], "to": [2450, 60], "min": 340},
@@ -199,13 +181,12 @@ Only what the last column above says. The rest of the den stays as it is.
   {"what": "the nave bell from the way in", "from": [4900, 60], "to": [4000, 60]},
   {"what": "the south bell from the mouth of its aisle", "from": [4600, 330], "to": [4280, 540]}
  ],
- "meeting_starts": "a hunter crosses x 2450",
  "known_start": [4960, 60],
  "mirror": "y = 60, ground only"
 }
 ```
 
-## 10. Risks and measurements
+## 9. Risks and measurements
 
 - **Nobody notices the bells.** One tolls by itself in every full wave, and most crossings ring one by accident. If players still never ring one on purpose, make the bell's blow larger before adding a word of text.
 - **It feels like punishment for fighting.** The blow has to help more often than it hurts. With bots that know nothing of it, 24 crossings per cell:
@@ -217,7 +198,7 @@ Only what the last column above says. The rest of the den stays as it is.
 | Nightmare | 7.3 / 10.6 | 27% / 27% | 5% / 9% | 1.6 / 2.0 |
 
   Most blows hit nobody. A player who leaves enemies lying there should do much better; if not, the rule does not get across.
-- **Time as built,** without the Choir: 17 to 18s for Lancer bots, 25 to 32s for Bastion, 12 crossings each, and all reached the den.
-- **What it costs,** and nothing heals it before the fight: Lancer 7%, 8% and 22% of its health on Normal, Hard and Nightmare, Bastion 17%, 26% and 64%. The last is too much.
-- **Weak points:** silence only avoids harm on the way, its reward comes in the den. The two outer aisles are one shape turned around. Without the Choir the tolling bell is the only peak.
+- **Time of the Cloister alone,** before the Choir was built: 17 to 18s for Lancer bots, 25 to 32s for Bastion, 12 crossings each, and all reached the den.
+- **What the Cloister costs,** before the Verger mends a quarter: Lancer 7%, 8% and 22% of its health on Normal, Hard and Nightmare, Bastion 17%, 26% and 64%. The last is too much.
+- **Weak points:** silence only avoids harm on the way, its reward comes in the den. The two outer aisles are one shape turned around.
 - **Still open:** no person has played it, and nobody has tested it with two.

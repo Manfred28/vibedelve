@@ -20,7 +20,7 @@ import type {
 } from "../sim/types.ts";
 import { drawAbyssalAnglerBoss, drawLooseLamp } from "./bosses/abyssalAngler.ts";
 import { drawCarapaceTyrantBoss } from "./bosses/carapaceTyrant.ts";
-import { getApproachPlan, getNextGoal } from "../sim/levels/approach.ts";
+import { getApproachPlan, getWayMark } from "../sim/levels/approach.ts";
 import { getPatrolBody } from "../sim/levels/patrol.ts";
 import { poseRopeBoss } from "./bossModel.ts";
 import { isCarried } from "../sim/physics.ts";
@@ -34,7 +34,11 @@ import {
   getCableHazards,
   clipToBasin,
   drawPatrolGroove,
+  drawPatrolJaws,
+  drawWreckage,
 } from "./approachStage.ts";
+import { drawGuardianProps } from "./bosses/guardians.ts";
+import { arcTeeth, drawToothedEdge } from "./hazardEdge.ts";
 import { drawHollowCantorBoss } from "./bosses/hollowCantor.ts";
 import { drawBell, drawHeardFigure, drawRingingWater, drawSleep, drawSoundThread } from "./hearing.ts";
 import {
@@ -331,8 +335,10 @@ export function renderArenaSnapshot(
     drawCurrent(ctx, plan, view, timeSec);
     drawPatrolGroove(ctx, plan, snapshot.mapId);
     drawApproachWalls(ctx, plan, snapshot.mapId);
+    drawWreckage(ctx, plan);
     drawSeabedHazards(ctx, [...getCableHazards(plan), ...approach.hazards], timeSec);
     drawApproachProps(ctx, plan, approach, snapshot.mapId, timeSec);
+    if (approach.guard) drawGuardianProps(ctx, plan, approach.guard, timeSec);
     if (approach.hearing) drawOverheard(ctx, snapshot, approach.hearing, timeSec);
     drawEscortStrands(ctx, snapshot.creatures, timeSec);
   } else {
@@ -411,6 +417,7 @@ export function renderArenaSnapshot(
       clipToBasin(ctx, plan.patrol);
       drawBossUnderlay(ctx, passing.boss, passing.state, timeSec);
       drawBossBody(ctx, passing.boss, passing.state, timeSec);
+      drawPatrolJaws(ctx, plan.patrol, approach.patrolPx);
       ctx.restore();
     }
   }
@@ -843,30 +850,6 @@ const HAZARD_FILLS: Record<SeabedHazardKind, string> = {
   LIVE_WIRE: "rgba(67, 56, 202, 0.45)",
   DUD: "rgba(41, 20, 12, 0.7)",
 };
-
-/**
- * The edge of a lingering hazard: a solid line with teeth pointing in. Warnings never have teeth, and
- * hazards never have the dashes, arrows or fill of a warning, so "stay out" and "about to hit" differ.
- */
-function drawToothedEdge(ctx: CanvasRenderingContext2D, points: ReadonlyArray<{ x: number; y: number; nx: number; ny: number }>): void {
-  ctx.fillStyle = HAZARD_EDGE_COLOR;
-  for (const { x, y, nx, ny } of points) {
-    ctx.beginPath();
-    ctx.moveTo(x - ny * 7, y + nx * 7);
-    ctx.lineTo(x + nx * 11, y + ny * 11);
-    ctx.lineTo(x + ny * 7, y - nx * 7);
-    ctx.closePath();
-    ctx.fill();
-  }
-}
-
-function arcTeeth(r: number, from: number, to: number, side: 1 | -1): Array<{ x: number; y: number; nx: number; ny: number }> {
-  const n = Math.max(3, Math.round((Math.abs(to - from) * r) / 26));
-  return Array.from({ length: n }, (_, k) => {
-    const a = from + ((k + 0.5) / n) * (to - from);
-    return { x: Math.cos(a) * r, y: Math.sin(a) * r, nx: side * Math.cos(a), ny: side * Math.sin(a) };
-  });
-}
 
 /** A shell stuck in the seabed, its fuse still glowing. */
 function drawDud(ctx: CanvasRenderingContext2D, half: number, seed: number, timeSec: number): void {
@@ -2973,7 +2956,7 @@ function drawOffscreenPointers(
   const plan = approach && getApproachPlan(snapshot.mapId, snapshot.difficulty, approach.key);
   const local = snapshot.creatures.find((c) => (localCreatureId !== undefined ? c.id === localCreatureId : c.isPlayer));
   if (approach && plan && local) {
-    const goal = getNextGoal(plan, local);
+    const goal = getWayMark(plan, local);
     drawChevron(goal.x, goal.y, "#f97316", true, false);
   }
   for (let i = 0; i < snapshot.creatures.length; i++) {

@@ -1,8 +1,9 @@
 import { CORE_BODY_PLANS, SIM_CONFIG } from "../config.ts";
 import { getApproachPlan } from "../sim/levels/approach.ts";
+import { getGuardianSolid } from "../sim/guardians.ts";
 import { getWallCircles } from "../sim/levels/geometry.ts";
 import { getPatrolSolid } from "../sim/levels/patrol.ts";
-import type { ApproachPlan } from "../sim/levels/types.ts";
+import type { ApproachPlan, Capsule } from "../sim/levels/types.ts";
 import {
   applyCoreControlForces,
   createArenaToyEntity,
@@ -145,6 +146,8 @@ export class GuestSelfPredictor {
   private approach: ApproachPlan | null = null;
   private walls: ArenaToyEntity[] = [];
   private whirlpool: Whirlpool | undefined;
+  /** The way out of the guardian's room, while it is shut. */
+  private gate: Capsule | null = null;
   private rope: PhysicsStepOptions["rope"] = null;
 
   private predicted: CreatureEntity;
@@ -198,9 +201,11 @@ export class GuestSelfPredictor {
   /** The walls and the current of an approach come from its plan; the host only sends its key. */
   private setApproach({ approach, mapId, difficulty }: SimSnapshot): void {
     const plan = approach && getApproachPlan(mapId, difficulty, approach.key);
-    if (plan === this.approach) return;
+    const gate = plan?.guard && !approach?.guard?.isGateOpen ? plan.guard.gate : null;
+    if (plan === this.approach && gate === this.gate) return;
     this.approach = plan;
-    this.walls = (plan?.walls ?? [])
+    this.gate = gate;
+    this.walls = [...(plan?.walls ?? []), ...(gate ? [gate] : [])]
       .flatMap(getWallCircles)
       .map((c, i) => createArenaToyEntity({ id: 10_000 + i, kind: "WALL", ...c }));
   }
@@ -305,7 +310,7 @@ export class GuestSelfPredictor {
     this.setApproach(hostSnapshot);
     this.whirlpool = getWhirlpool(ARENA_MAPS[hostSnapshot.mapId]?.whirlpool, hostSnapshot.boss);
     const patrolPx = hostSnapshot.approach?.patrolPx;
-    this.rope = this.approach?.patrol && patrolPx !== undefined ? getPatrolSolid(this.approach, patrolPx) : (hostSnapshot.boss?.rope ?? null);
+    this.rope = this.approach?.patrol && patrolPx !== undefined ? getPatrolSolid(this.approach, patrolPx) : (getGuardianSolid(hostSnapshot.approach?.guard, this.approach) ?? hostSnapshot.boss?.rope ?? null);
     const auth = hostSnapshot.creatures.find((c) => c.id === this.creatureId);
     if (!auth) return;
 

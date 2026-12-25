@@ -719,6 +719,8 @@ export const APPROACH_CONFIG = {
   pursuerFollowSpeed: 420,
   /** It stays away until the hunters have sunk this far. */
   pursuerArrivesAfterPx: 1000,
+  /** It gives up this long after everybody has left the current. */
+  pursuerLeavesAfterTicks: 60,
   /** A boss on its round through a ground: what its head does, and how far ahead the floor warns of it. */
   patrolDamageFrac: 0.12,
   patrolDamageToEscorts: 60,
@@ -727,6 +729,18 @@ export const APPROACH_CONFIG = {
   patrolHitCooldownTicks: 60,
   /** Leaning on the body for this long tells a hunter to dash over it. */
   patrolHintTicks: 90,
+} as const;
+
+/** The small boss on every way. Its moves and health are in `src/sim/bosses/guardians.ts`. */
+export const GUARDIAN_CONFIG = {
+  coopHpMult: 1.8,
+  /** It wakes once a hunter is this deep in its room. */
+  wakeDepthPx: 90,
+  wakeTicks: 50,
+  /** Beating it mends every hunter by this share of their full health: the only thing on the way that does. */
+  healFrac: 0.25,
+  /** Abilities and parries stun it at most this often. Its own crashes always do. */
+  stunRestTicks: 300,
 } as const;
 
 /** These deal no damage of their own, so the power of a step does nothing for them. Their steps change something else. */

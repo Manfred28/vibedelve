@@ -4,6 +4,8 @@ import { ARENA_MAPS } from "../sim/maps.ts";
 import { getDepth, getWaterDepth } from "../sim/levels/geometry.ts";
 import { getPatrolBody } from "../sim/levels/patrol.ts";
 import { findCrossing } from "../sim/ropeLine.ts";
+import { HAZARD_EDGE_COLOR } from "../sim/telegraphStyle.ts";
+import { arcTeeth, drawToothedEdge, getOutline } from "./hazardEdge.ts";
 import type { ApproachPlan, Capsule, PlannedPatrol } from "../sim/levels/types.ts";
 import type { ApproachView, ArenaMapId, BossTelegraph, SeabedHazard } from "../sim/types.ts";
 
@@ -177,7 +179,7 @@ export function drawPatrolGroove(ctx: CanvasRenderingContext2D, plan: ApproachPl
 export function drawApproachWalls(ctx: CanvasRenderingContext2D, plan: ApproachPlan, mapId: ArenaMapId): void {
   const { palette, accentColor } = ARENA_MAPS[mapId];
   // Bells are drawn as bells
-  const walls = plan.walls.filter((w) => !plan.bells.includes(w));
+  const walls = plan.walls.filter((w) => !plan.bells.includes(w) && !plan.wreckage.includes(w));
   ctx.save();
   ctx.strokeStyle = "rgba(1, 4, 8, 0.7)";
   strokeCapsules(ctx, walls.map((w) => ({ ...w, y1: w.y1 + 8, y2: w.y2 + 8 })), 6);
@@ -205,6 +207,65 @@ export function drawApproachWalls(ctx: CanvasRenderingContext2D, plan: ApproachP
       ctx.fill();
     }
   }
+  ctx.restore();
+}
+
+/** Torn iron that hurts whoever the current throws into it: spikes all around, in the color of what stays and hurts. */
+export function drawWreckage(ctx: CanvasRenderingContext2D, plan: ApproachPlan): void {
+  if (plan.wreckage.length === 0) return;
+  ctx.save();
+  // The glow tells it from rock at the speed of the current
+  ctx.globalAlpha = 0.22;
+  ctx.strokeStyle = HAZARD_EDGE_COLOR;
+  strokeCapsules(ctx, plan.wreckage, 22);
+  ctx.globalAlpha = 1;
+  for (const w of plan.wreckage) drawToothedEdge(ctx, getOutline(w, 34), 1.9);
+  ctx.strokeStyle = HAZARD_EDGE_COLOR;
+  strokeCapsules(ctx, plan.wreckage, 2);
+  ctx.strokeStyle = "#1c1917";
+  strokeCapsules(ctx, plan.wreckage, -3);
+  ctx.strokeStyle = "#57342a";
+  strokeCapsules(ctx, plan.wreckage, -9);
+  // Plates and rivets
+  for (const w of plan.wreckage) {
+    const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+    ctx.save();
+    ctx.translate(w.x1, w.y1);
+    ctx.rotate(Math.atan2(w.y2 - w.y1, w.x2 - w.x1));
+    const half = w.r * 0.62;
+    ctx.strokeStyle = "#1c1917";
+    ctx.lineWidth = 3;
+    for (let x = -w.r * 0.5; x <= len + w.r * 0.5; x += 58) {
+      ctx.beginPath();
+      ctx.moveTo(x, -half);
+      ctx.lineTo(x + 10, half);
+      ctx.stroke();
+      ctx.fillStyle = "#b08968";
+      for (const y of [-half * 0.7, half * 0.7]) {
+        ctx.beginPath();
+        ctx.arc(x + 18, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/** Teeth of the hurting color in front of a boss on its round: its head is what hurts, never its body. */
+export function drawPatrolJaws(ctx: CanvasRenderingContext2D, patrol: PlannedPatrol, patrolPx: number): void {
+  const body = getPatrolBody(patrol, patrolPx);
+  const a = Math.atan2(body[1] - body[3], body[0] - body[2]);
+  const r = patrol.halfWidth + 34;
+  ctx.save();
+  ctx.translate(body[0], body[1]);
+  ctx.rotate(a);
+  ctx.strokeStyle = HAZARD_EDGE_COLOR;
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, -1.1, 1.1);
+  ctx.stroke();
+  drawToothedEdge(ctx, arcTeeth(r, -1.1, 1.1, 1), 1.5);
   ctx.restore();
 }
 

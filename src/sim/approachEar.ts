@@ -82,9 +82,17 @@ export class ApproachEar {
     this.state.ticksSinceNoise = 0;
   }
 
+  /** A bell that somebody else than this ear answers: it only swings, or hangs cracked. */
+  showBell(toyId: number, show: { rings?: boolean; isCracked?: boolean }): void {
+    const bell = this.state.bells.find((b) => b.toyId === toyId);
+    if (!bell) return;
+    if (show.rings) bell.ringTicks = BELL_SWING_TICKS;
+    if (show.isCracked !== undefined) bell.muteTicks = show.isCracked ? 1 : 0;
+  }
+
   /** The place answers once by itself: the nearest whole bell tolls. */
   tollNearest(sim: ArenaSimulation, to: { x: number; y: number }): void {
-    const whole = sim.arenaToys.filter((t) => this.state.bells.some((b) => b.toyId === t.id && b.muteTicks <= 0 && b.ringTicks <= 0));
+    const whole = sim.arenaToys.filter((t) => getWaterDepth(this.plan.earArea, t.x, t.y) > 0 && this.state.bells.some((b) => b.toyId === t.id && b.muteTicks <= 0 && b.ringTicks <= 0));
     const dist = (t: ArenaToyEntity): number => Math.hypot(t.x - to.x, t.y - to.y);
     const nearest = whole.sort((a, b) => dist(a) - dist(b))[0];
     if (nearest) this.ringBell(sim, nearest);

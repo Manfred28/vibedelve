@@ -11,6 +11,7 @@ import { ParticlePool } from "../render/particles.ts";
 import { say } from "../render/waterText.ts";
 import { getBossSpec } from "../sim/bosses/tiers.ts";
 import { ArenaSimulation, NEUTRAL_INPUT } from "../sim/engine.ts";
+import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
 import { getApproachPlan } from "../sim/levels/approach.ts";
 import type { ApproachKey } from "../sim/levels/types.ts";
 import { ARENA_MAPS } from "../sim/maps.ts";
@@ -423,7 +424,11 @@ function drawWayWords(
   if (time < PLACE_NAME_SEC) {
     say(ctx, plan.name, width / 2, height * 0.22, { size: 34, weight: 700, alpha: Math.min(1, time * 3, (PLACE_NAME_SEC - time) * 2) });
   }
-  const { still } = plan;
+  const { still, guard } = plan;
+  if (guard && !snap.approach!.guard?.isGateOpen) {
+    const at = { x: (guard.gate.x1 + guard.gate.x2) / 2, y: (guard.gate.y1 + guard.gate.y2) / 2 };
+    if (Math.hypot(me.x - at.x, me.y - at.y) < 240) say(ctx, `Opens when ${MINOR_ENEMY_SPECS[guard.kind].name} falls`, ...toScreen(at.x, at.y - 130), { size: 18 });
+  }
   const isWaiting = Math.hypot(me.x - still.x, me.y - still.y) <= still.r;
   if (isWaiting && snap.creatures.some((c) => c.isPlayer && c.alive && !c.downed && c.id !== me.id)) {
     say(ctx, "Swim in together", ...toScreen(still.x, still.y - still.r * 0.6), { size: 18 });

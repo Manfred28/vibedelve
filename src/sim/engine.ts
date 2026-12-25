@@ -1,6 +1,6 @@
 import { createRope, getWhirlpool, isOnBareStretch, stepRope, strikeRing } from "./bossRope.ts";
 import { findNearestOnLine, getNearestHull, getPointOnLine } from "./ropeLine.ts";
-import { CORE_BODY_PLANS, ESCORT_CONFIG, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
+import { CORE_BODY_PLANS, ESCORT_CONFIG, GUARDIAN_CONFIG, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { ApproachRuntime } from "./approach.ts";
 import { copyHearingState, createHearingState, isLoudUse, makeNoise, ringBell, ringBellInReach, strikeSleeper } from "./bossHearing.ts";
 import { getEscortDamageMult, isPlanted, noteEscortDeath, syncPack } from "./escortRules.ts";
@@ -523,9 +523,12 @@ export class ArenaSimulation {
     opts: { spawn?: PlannedSpawn; affix?: EliteAffix; packId?: number; hpMult?: number; sizeMult?: number; damageMult?: number } = {}
   ): CreatureEntity {
     const spec = MINOR_ENEMY_SPECS[kind];
+    const isCoop = this.getPlayerCount() > 1;
     const tierHpMult = spec.prop
       ? 1
-      : ESCORT_CONFIG.hpMult[this.difficulty] * (this.getPlayerCount() > 1 ? ESCORT_CONFIG.coopHpMult : 1);
+      : spec.guardian
+        ? spec.guardian.maxHp[this.difficulty] * (isCoop ? GUARDIAN_CONFIG.coopHpMult : 1)
+        : ESCORT_CONFIG.hpMult[this.difficulty] * (isCoop ? ESCORT_CONFIG.coopHpMult : 1);
     const id = this.nextEntityId++;
     const enemy = createCreatureEntity({
       id,
@@ -567,7 +570,7 @@ export class ArenaSimulation {
     enemy.alive = false;
     enemy.hp = 0;
     this.telegraphs = this.telegraphs.filter((t) => t.bossCreatureId !== enemy.id);
-    const label = spec.isPursuer ? "DRIVEN OFF!" : spec.prop ? "BREAK!" : "KO!";
+    const label = spec.guardian ? "BEATEN!" : spec.isPursuer ? "DRIVEN OFF!" : spec.prop ? "BREAK!" : "KO!";
     this.emitCue("CREATURE_KO", enemy.x, enemy.y, 1.15, 72, enemy.color, label, attacker?.id, enemy.id);
     noteEscortDeath(this, enemy);
   }
@@ -2392,8 +2395,8 @@ export class ArenaSimulation {
             applyBossTurnTowards(creature, rt.lockedAngle, 12);
             // Whoever is awake in a current sinks with it
             const isDrifting = rt.isAwake && !rt.isAnchored && isCarried(carry, creature);
-            const isIdle = rt.stage === "IDLE" && rt.flipTicks <= 0;
-            if (isDrifting || isIdle || rt.isAnchored || creature.dashActiveTicks > 0) {
+            const isSwimming = (rt.stage === "IDLE" && rt.flipTicks <= 0) || rt.swimX !== 0 || rt.swimY !== 0;
+            if (isDrifting || isSwimming || rt.isAnchored || creature.dashActiveTicks > 0) {
               applyMinorEnemySteeringForces(creature, rt.swimX, rt.swimY, isDrifting ? carry!.speed : 0);
             }
           }
@@ -2423,7 +2426,7 @@ export class ArenaSimulation {
         currentLanes: this.den?.plan.lanes ?? (this.testDriveMode || this.approach ? undefined : mapSpec.currents),
         approach: this.den?.plan ?? this.approach?.plan,
         whirlpool: this.den || this.approach || this.testDriveMode ? undefined : getWhirlpool(mapSpec.whirlpool, this.bossState),
-        rope: this.approach?.patrolBody ?? (boss?.alive ? this.bossState?.rope : null),
+        rope: this.approach?.solidBody ?? (boss?.alive ? this.bossState?.rope : null),
       },
     });
 

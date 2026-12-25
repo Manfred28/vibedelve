@@ -3,6 +3,7 @@ import { MINOR_ENEMY_SPECS } from "../../sim/bosses/minorEnemies.ts";
 import type { CreatureEntity, MinorEnemySpec } from "../../sim/types.ts";
 import { drawLight } from "../approachStage.ts";
 import { drawAbyssalAnglerBoss } from "./abyssalAngler.ts";
+import { GUARDIAN_BODIES, drawGuardianBar } from "./guardians.ts";
 
 type Draw = (ctx: CanvasRenderingContext2D, r: number, spec: MinorEnemySpec, fill: string, timeSec: number, enemy: CreatureEntity) => void;
 
@@ -191,6 +192,7 @@ function drawShell(ctx: CanvasRenderingContext2D, r: number, spec: MinorEnemySpe
 }
 
 const BODIES: Partial<Record<NonNullable<CreatureEntity["minorEnemyKind"]>, Draw>> = {
+  ...GUARDIAN_BODIES,
   REEF_SCUTTLER: drawScuttler,
   BROOD_TICK: drawTick,
   BARNACLE_KNOT: drawKnot,
@@ -310,13 +312,16 @@ export function drawMinorEnemy(ctx: CanvasRenderingContext2D, enemy: CreatureEnt
     drawAbyssalAnglerBoss(ctx, enemy, null, timeSec);
     return;
   }
-  if (enemy.escort?.isHidden) {
+  const isDark = Boolean(spec.guardian && enemy.escort?.isHidden);
+  if (enemy.escort?.isHidden && !isDark) {
     // Its light is all there is to see
     drawLight(ctx, enemy.x, enemy.y, spec.accentColor);
     return;
   }
 
   ctx.save();
+  // In the dark there is only a shape. Its light, if it is lit, is drawn with the false ones
+  if (isDark) ctx.globalAlpha = 0.1;
   ctx.translate(enemy.x, enemy.y);
   ctx.fillStyle = "rgba(2, 6, 12, 0.38)";
   disc(ctx, 0, 6, r * 1.1, r * 0.92);
@@ -335,7 +340,9 @@ export function drawMinorEnemy(ctx: CanvasRenderingContext2D, enemy: CreatureEnt
 
   const affix = enemy.escort?.affix;
   // A Linked pack has one bar for all of them, see `drawPackBars`
-  if (affix !== "LINKED" && (!spec.prop || enemy.hp < enemy.maxHp)) {
+  if (spec.guardian) {
+    if (!isDark) drawGuardianBar(ctx, enemy, spec);
+  } else if (affix !== "LINKED" && (!spec.prop || enemy.hp < enemy.maxHp)) {
     drawBar(ctx, enemy, -r * (affix === "PLATED" ? 1.5 : 1.1) - 14, r * (affix ? 2.9 : 2.1), spec.accentColor);
   }
   ctx.restore();

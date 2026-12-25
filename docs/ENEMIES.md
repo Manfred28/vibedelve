@@ -66,3 +66,41 @@ When and what they pay: `LEVEL_DESIGN.md`. Twice the health, 15% larger, same te
 - **Linked in numbers:** the bar holds 300 for Scuttlers, 240 for Skates. The other three come up in clear water within 120px of the first. A bright strand runs between them and jerks when one is hit. The attack tokens stay as they are, so never more than two attack at once on Normal.
 - The bar of an elite is drawn above it, for a pack once, above its middle.
 - Yellow stays reserved for parries. Affixes are told by shape: plates, a pulsing core, a crack down the middle, a double outline, a strand.
+
+## Guardians
+
+One small boss per lair, in front of the den. The rules they all follow are in [`LEVEL_DESIGN.md`](LEVEL_DESIGN.md#the-guardian). Data: `src/sim/bosses/guardians.ts`. Stunned or open, each takes 60% more damage.
+
+| Guardian | Lair | Health N / H / NM | Shows | The opening you make | Without it |
+|---|---|---|---|---|---|
+| **The Molter** | Trench | 480 / 880 / 1200 | A crab halfway out of its shell. Hits on the front 120° do half, everywhere else 125% | Keep a rib between you, or step aside in front of one: its charge crashes, stunned 2.2s | Get behind it: it turns at 1.35 rad/s. After every charge it is open for 1s |
+| **The Slag Gunner** | Caldera | 700 / 1450 / 2150 | A gun whose aim follows you, 38°/s, slower than anyone swims round it. The chimney in the middle stops its bolts | After each volley it is red hot and open for 2s | Parry the bolts, or wait behind the chimney |
+| **The Lamplighter** | Rift | 620 / 1000 / 1300 | It goes dark, then three lights hang there. Two swing. The still one is it | Strike the still light: stunned 1.5s, and it does not get to attack. Or have a live cable between you when it lunges: wrapped 2.3s | A lunge that misses leaves it open for 1.3s, a flash for 1.5s |
+| **The Verger** | Belfry | 850 / 1300 / 1900 | Blind. It goes for the last sound, in its room as the Cantor does in the den | Silent for 1.3s (1.8s, 2.2s) and it stands and listens, open. Or ring a bell: it strikes the bell and is deafened for 2.5s. The bell is cracked for 8s | Strike and leave: it hits where you were |
+| **The Wyrmling** | Gyre | 700 / 1050 / 1400 | 780px of body behind a small head. The body stops you and cannot be hurt; a dash or step goes over it | Let it lunge at you across its own body: knotted, 2.3s | After a coil it is open for 1.2s |
+
+| Move | Of | Tell N / H / NM | Damage | Shape | Parryable |
+|---|---|---|---|---|---|
+| Claw Sweep | Molter | 53 / 42 / 33 | 13% | 205px, 120° | Yes |
+| Shell Charge | Molter | 63 / 50 / 40 | 17% | 640px line | Yes |
+| Slag Volley | Gunner | 53 / 42 / 34 | 3.5% a bolt, 12 bolts | Bolts, 520px/s | Each bolt |
+| Vent | Gunner, when you are within 190px | 55 / 44 / 36 | 14% | 215px circle | No |
+| Lunge | Lamplighter | 53 / 40 / 32 | 16% | 560px line | Yes |
+| Flash, every third | Lamplighter | 73 / 56 / 48 | 17% | 250px circle | No |
+| Snap | Verger | 53 / 42 / 33 | 13% | 200px, 90° | Yes |
+| Knell | Verger | 73 / 56 / 46 | 17% | 150px where it heard you | No |
+| Snap | Wyrmling | 53 / 42 / 32 | 12% | 185px, 80° | Yes |
+| Coil | Wyrmling | 98 / 90 / 82 | 18% | It swims a ring around you, then 170px close | No |
+| Lunge | Wyrmling | 53 / 40 / 32 | 15% | 520px line | Yes |
+
+Measured with bots that know nothing of the openings (Lancer / Bastion, seconds from waking to beaten):
+
+| | Normal | Hard | Nightmare |
+|---|---|---|---|
+| The Molter | 19–34 / 10–13 | 29–31 / 9–10 | 21–29 / 7–11 |
+| The Slag Gunner | 22–23 / 21 | 23–30 / 22–24 | 29–30 / 26–34 |
+| The Lamplighter | 19–30 / 23–30 | 18–19 / 24–33 | 21–27 / 22–32 |
+| The Verger | 22–27 / 13–14 | 26 / 12 | 26–27 / 12–13 |
+| The Wyrmling | 9–22 / 21–32 | 22–32 / 11–12 | 18–26 / 18–20 |
+
+Bastion is quick wherever a parry stuns: Molter, Verger. Two hunters take 10 to 33s.

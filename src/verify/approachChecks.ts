@@ -1,12 +1,12 @@
 /** Contract checks for the way to a boss: plans, escorts, elites, the barrage, the current, and prizes. */
-import { APPROACH_CONFIG, ELITE_CONFIG, ESCORT_CONFIG, SIM_CONFIG } from "../config.ts";
+import { APPROACH_CONFIG, ELITE_CONFIG, ESCORT_CONFIG, GUARDIAN_CONFIG, SIM_CONFIG } from "../config.ts";
 import { GuestSelfPredictor } from "../net/guestPredictor.ts";
 import { SnapshotPacker, SnapshotUnpacker } from "../net/snapshotCodec.ts";
 import { MINOR_ENEMY_SPECS } from "../sim/bosses/minorEnemies.ts";
 import { rollPrize } from "../sim/economy.ts";
 import { ArenaSimulation, type SimulationInitOptions } from "../sim/engine.ts";
 import { makeNoise, ringBell } from "../sim/bossHearing.ts";
-import { noteEscortParried } from "../sim/escortRules.ts";
+import { flipEscort, noteEscortParried } from "../sim/escortRules.ts";
 import { APPROACH_BUILDS, buildApproachPlan } from "../sim/levels/approach.ts";
 import { NavGrid, getDepth, getWaterDepth } from "../sim/levels/geometry.ts";
 import { LEVEL_LAYOUTS } from "../sim/levels/layouts.ts";
@@ -15,9 +15,11 @@ import type { ApproachKey, ApproachPlan, EliteAffix, PlannedPatrol, PlannedSpawn
 import { getBossSpec } from "../sim/bosses/tiers.ts";
 import { createStarterBlueprint } from "../sim/loadout.ts";
 import type { HuntBossId } from "../sim/materials.ts";
+import { startAttack, type MinorEnemyRuntime } from "../sim/minorEnemyController.ts";
+import { wrapAngleRad } from "../sim/physics.ts";
 import { applyHuntResult, applyPrize, createDefaultHunter, getApproachKey } from "../sim/progression.ts";
 import { findNearestOnLine } from "../sim/ropeLine.ts";
-import type { ArenaMapId, ArenaToyEntity, BossDifficulty, CreatureEntity, MinorEnemyKind, ProjectileEntity, TetherConstraint } from "../sim/types.ts";
+import type { ArenaMapId, ArenaToyEntity, BossDifficulty, BossMoveSpec, CreatureEntity, MinorEnemyKind, ProjectileEntity, TetherConstraint } from "../sim/types.ts";
 import { runApproachTrial } from "./approachBot.ts";
 import { assert, makeInput, runCheck } from "./harness.ts";
 
@@ -314,7 +316,7 @@ function checkPlaces(): void {
     });
   });
 
-  runCheck("Nothing mends before the fight, and the den closes with nothing left outside", () => {
+  runCheck("Nothing mends in front of the den, and the den closes with nothing left outside", () => {
     const sim = stage({ approachKey: { index: 0, start: "STILL" } });
     const p = sim.getPlayer();
     p.hp = 20;
@@ -344,6 +346,7 @@ function checkPlaces(): void {
           const r = runApproachTrial({ bossId, body, difficulty, isCoop, key: { index: 1, start: "ENTRY" }, seed: 9 });
           const label = `${bossId} ${difficulty} ${body}${isCoop ? " co-op" : ""}`;
           assert(r.reachedDen, `${label}: stopped after ${r.sec.toFixed(0)}s, ${r.deaths} deaths`);
+          assert(r.guardSec >= 6 && r.guardSec <= 50, `${label}: ${r.guardSec.toFixed(0)}s for the guardian`);
           assert(r.isFinite && r.maxOutsidePx <= 1, `${label}: ${r.maxOutsidePx.toFixed(0)}px outside the water`);
         }
       }
@@ -512,6 +515,231 @@ function checkPatrol(): void {
       const count = Object.values(LEVEL_LAYOUTS[mapId]?.casts ?? {})[0]?.length ?? 0;
       const seen = Array.from({ length: count }, (_, index) => buildApproachPlan(mapId, "NORMAL", { index, start: "ENTRY", duo: false })!.castId);
       assert(new Set(seen).size === count, `${mapId}: ${seen.join(", ")}`);
+    }
+  });
+}
+
+/** In the room of a guardian, alone with it and `away` px from it. It is awake and does nothing yet. */
+function enterRoom(bossId: HuntBossId, away: number, options: Partial<SimulationInitOptions> = {}): { sim: ArenaSimulation; p: CreatureEntity; enemy: CreatureEntity; rt: MinorEnemyRuntime } {
+  const sim = new ArenaSimulation({ seed: 12, playerBlueprint: createStarterBlueprint("LANCER"), bossId, ...options });
+  const plan = buildApproachPlan(sim.mapId, sim.difficulty, { index: 0, start: "ENTRY", duo: sim.getPlayers().length > 1 })!;
+  const enemy = sim.creatures.find((c) => c.minorEnemyKind === plan.guard!.kind)!;
+  const isGone = (c: CreatureEntity): boolean => Boolean(c.minorEnemyKind) && c !== enemy;
+  for (const c of sim.creatures) if (isGone(c)) sim.minorRuntimes.delete(c.id);
+  sim.creatures = sim.creatures.filter((c) => !isGone(c));
+  (sim.approach as unknown as { waiting: PlannedSpawn[] }).waiting = [];
+  const p = sim.getPlayer();
+  p.x = enemy.x + Math.cos(plan.guard!.face) * away;
+  p.y = enemy.y + Math.sin(plan.guard!.face) * away;
+  const rt = sim.minorRuntimes.get(enemy.id)!;
+  rt.stageTicksRemaining = 9999;
+  runTicks(sim, 2);
+  return { sim, p, enemy, rt };
+}
+
+function getMove(enemy: CreatureEntity, id: string): BossMoveSpec {
+  return MINOR_ENEMY_SPECS[enemy.minorEnemyKind!].moves.find((m) => m.id === id)!;
+}
+
+function checkGuardians(): void {
+  runCheck("Guardians: each lair has one, its gate stays shut until it falls, and then it mends and pays once", () => {
+    for (const [bossId, mapId] of HUNTS) {
+      const { sim, p, enemy } = enterRoom(bossId, 260);
+      const { gate } = buildApproachPlan(mapId, "NORMAL", { index: 0, start: "ENTRY", duo: false })!.guard!;
+      const plan = buildApproachPlan(mapId, "NORMAL", { index: 0, start: "ENTRY", duo: false })!;
+      const isShut = (): boolean => sim.arenaToys.some((t) => t.kind === "WALL" && getDepth(gate, t.x, t.y) >= 0);
+      assert(sim.approach!.guard!.isAwake && isShut(), `${mapId}: it sleeps, or its gate is open`);
+      // No way to the den around the gate
+      const nav = new NavGrid(plan.water, [...plan.walls, gate], 23);
+      const at = { x: p.x, y: p.y };
+      for (let i = 0; i < 600; i++) {
+        const dir = nav.getDirection(at.x, at.y, 0, 0);
+        const next = { x: at.x + dir.x * 16, y: at.y + dir.y * 16 };
+        if (getWaterDepth(plan.water, next.x, next.y) < 23 || getWaterDepth([...plan.walls, gate], next.x, next.y) > -20) break;
+        Object.assign(at, next);
+      }
+      assert(Math.hypot(at.x, at.y) > 1000, `${mapId}: a way leads around the gate`);
+      p.hp = p.maxHp * 0.4;
+      sim.applyDamage(enemy, 99999, CORE, p.x, p.y, p);
+      assert(!enemy.alive && !isShut(), `${mapId}: the gate did not open`);
+      assert(Math.abs(p.hp / p.maxHp - 0.4 - GUARDIAN_CONFIG.healFrac) < 0.01, `${mapId}: mended to ${p.hp}`);
+      const { prizes } = sim.getSnapshot().approach!;
+      assert(prizes.length === 1 && prizes[0].isBig, `${mapId}: it paid ${prizes.length} times`);
+
+      const again = new ArenaSimulation({ seed: 1, playerBlueprint: createStarterBlueprint("LANCER"), bossId, claimedPrizes: [prizes[0].id] });
+      const back = again.creatures.find((c) => c.minorEnemyKind === enemy.minorEnemyKind)!;
+      again.killEscort(back);
+      assert(again.getSnapshot().approach!.prizes.filter((x) => x.id === prizes[0].id).length <= 1, `${mapId}: it pays every time`);
+      const still = new ArenaSimulation({ seed: 1, playerBlueprint: createStarterBlueprint("LANCER"), bossId, approachKey: { index: 0, start: "STILL" } });
+      assert(!still.approach!.guard && !still.creatures.some((c) => c.minorEnemyKind), `${mapId}: a guardian behind its gate`);
+    }
+  });
+
+  runCheck("Guardians: they wait in their room, no hit reaches in from outside, and abilities stun them only now and then", () => {
+    const { sim, p, enemy, rt } = enterRoom("CARAPACE_TYRANT", 260);
+    const inside = { x: p.x, y: p.y };
+    Object.assign(p, { x: -3000, y: -700 });
+    const hp = enemy.hp;
+    assert(sim.applyDamage(enemy, 50, CORE, p.x, p.y, p) === 0 && enemy.hp === hp, "a hit from outside the room counts");
+    rt.stageTicksRemaining = 0;
+    runTicks(sim, 120);
+    assert(rt.stage === "IDLE" && Math.hypot(enemy.x - sim.approach!.guard!.at.x, enemy.y - sim.approach!.guard!.at.y) < 60, "it leaves its post for someone outside");
+    Object.assign(p, inside);
+    flipEscort(sim, enemy, 60);
+    assert(rt.flipTicks === 60, "it cannot be stunned at all");
+    rt.flipTicks = 0;
+    flipEscort(sim, enemy, 60);
+    assert(rt.flipTicks === 0, "it can be stunned again at once");
+  });
+
+  runCheck("The Molter: soft behind, and a charge into a rock stuns it", () => {
+    const { sim, p, enemy, rt } = enterRoom("CARAPACE_TYRANT", 260);
+    const hit = (side: number): number => sim.applyDamage(enemy, 10, CORE, enemy.x + Math.cos(enemy.angle) * 80 * side, enemy.y + Math.sin(enemy.angle) * 80 * side, p);
+    assert(hit(-1) > hit(1) * 2, "its front is as soft as its back");
+    const rock = sim.approach!.plan.walls.filter((w) => sim.approach!.guard!.isInRoom({ x: w.x1, y: w.y1 }) && w.x1 === w.x2)[0];
+    Object.assign(enemy, { x: rock.x1 - rock.r - 260, y: rock.y1 });
+    Object.assign(p, { x: rock.x1, y: rock.y1 + rock.r + 200 });
+    startAttack(sim, rt, enemy, getMove(enemy, "molter_charge"), null);
+    rt.lockedAngle = 0;
+    rt.stageTicksRemaining = 1;
+    let stunned = false;
+    runTicks(sim, 50, () => (stunned ||= rt.flipTicks > 60));
+    assert(stunned, "the rock did not stop it");
+
+    // Whoever hides behind a rock gets charged at all the same
+    const second = enterRoom("CARAPACE_TYRANT", 260);
+    const molter = second.enemy;
+    second.rt.stageTicksRemaining = 0;
+    let crashes = 0;
+    runTicks(second.sim, 900, () => {
+      const away = Math.atan2(rock.y1 - molter.y, rock.x1 - molter.x);
+      Object.assign(second.p, { x: rock.x1 + Math.cos(away) * (rock.r + 40), y: rock.y1 + Math.sin(away) * (rock.r + 40), hp: second.p.maxHp });
+      if (second.rt.flipTicks === MINOR_ENEMY_SPECS.MOLTER.guardian!.crash!.ticks - 1) crashes++;
+    });
+    assert(crashes >= 2, `it crashed ${crashes} times in 15s`);
+  });
+
+  runCheck("The Slag Gunner: its volley turns after you slower than you swim round it, and leaves it open", () => {
+    for (const body of ["LANCER", "BASTION"] as const) {
+      const { sim, p, enemy, rt } = enterRoom("SIEGE_SIPHON", 200, { playerBlueprint: createStarterBlueprint(body) });
+      startAttack(sim, rt, enemy, getMove(enemy, "gunner_volley"), p);
+      rt.lockedAngle = Math.atan2(p.y - enemy.y, p.x - enemy.x);
+      let bolts = 0;
+      let seen = 0;
+      for (let t = 0; t < 250 && rt.openTicks === 0; t++) {
+        const a = Math.atan2(p.y - enemy.y, p.x - enemy.x);
+        const isFiring = rt.stage === "ACTIVE" || rt.stageTicksRemaining < 25;
+        const out = Math.hypot(p.x - enemy.x, p.y - enemy.y) < 150 ? 0.5 : -0.5;
+        sim.step(makeInput(isFiring ? { moveX: -Math.sin(a) + Math.cos(a) * out, moveY: Math.cos(a) + Math.sin(a) * out } : {}));
+        const now = sim.projectiles.filter((s) => s.ownerCreatureId === enemy.id).length;
+        if (now > seen) bolts++;
+        seen = now;
+      }
+      assert(bolts >= 5, `${bolts} bolts`);
+      assert(p.hp > p.maxHp * 0.85, `${body}: running round it costs ${Math.round(p.maxHp - p.hp)}`);
+      assert(rt.openTicks > 60, "it never overheats");
+    }
+  });
+
+  runCheck("The Lamplighter: one light hangs still, striking it stuns it, and so does a live cable", () => {
+    const { sim, p, enemy, rt } = enterRoom("ABYSSAL_ANGLER", 300);
+    rt.stageTicksRemaining = 0;
+    const getLights = () => sim.getSnapshot().approach!.guard!.lights;
+    let ticks = 0;
+    runTicks(sim, 70, () => ((p.hp = p.maxHp), (ticks += getLights().length > 0 ? 1 : 0)));
+    assert(ticks > 0, "no lights");
+    const still = getLights().filter((l) => !l.swings);
+    assert(getLights().length === 3 && still.length === 1 && Math.hypot(still[0].x - enemy.x, still[0].y - enemy.y) < 2, "the still light is not the enemy");
+    sim.applyDamage(enemy, 10, CORE, p.x, p.y, p);
+    assert(rt.flipTicks > 60 && getLights().length === 0, "striking the right light does not open it");
+
+    const cable = sim.approach!.plan.cables.find((c) => sim.approach!.guard!.isInRoom({ x: c.x1, y: (c.y1 + c.y2) / 2 }) && c.x1 === c.x2)!;
+    rt.flipTicks = 0;
+    Object.assign(enemy, { x: cable.x1 + 200, y: (cable.y1 + cable.y2) / 2, vx: 0, vy: 0 });
+    Object.assign(p, { x: cable.x1 + 480, y: enemy.y, vx: 0, vy: 0 });
+    startAttack(sim, rt, enemy, getMove(enemy, "lamp_lunge"), null);
+    rt.lockedAngle = Math.PI;
+    rt.stageTicksRemaining = 1;
+    let stunned = false;
+    runTicks(sim, 40, () => (stunned ||= rt.flipTicks > 90));
+    assert(stunned, "the cable does not hold it");
+    p.hp = p.maxHp;
+    Object.assign(p, { x: cable.x1, y: enemy.y + 200, vx: 0, vy: 0, iframeTicks: 0 });
+    runTicks(sim, 5);
+    assert(p.hp < p.maxHp, "a live cable outside the current does not hurt");
+  });
+
+  runCheck("The Verger: silence opens it, and a rung bell brings its own blow down on it", () => {
+    const { sim, p, enemy, rt } = enterRoom("HOLLOW_CANTOR", 420);
+    rt.stageTicksRemaining = 0;
+    runTicks(sim, 400, () => (p.hp = p.maxHp));
+    const forget = MINOR_ENEMY_SPECS.VERGER.guardian!.hears!.forgetTicks.NORMAL;
+    let isOpen = false;
+    makeNoise(sim, { x: enemy.x + 40, y: enemy.y });
+    runTicks(sim, forget + 200, () => (isOpen ||= rt.openTicks > 0 && rt.stage === "IDLE"));
+    assert(isOpen, "it never loses anyone");
+
+    const bell = sim.arenaToys.find((t) => t.kind === "BELL" && sim.approach!.guard!.isGuardBell(t.id))!;
+    Object.assign(p, { x: bell.x, y: bell.y + 330 });
+    ringBell(sim, bell);
+    let stunned = false;
+    runTicks(sim, 500, () => ((p.hp = p.maxHp), (stunned ||= rt.flipTicks > 90)));
+    assert(stunned, "the bell did not stun it");
+  });
+
+  runCheck("The Wyrmling: its body stops a swimmer, only its head can be hurt, and its own body trips it", () => {
+    const { sim, p, enemy, rt } = enterRoom("GYRE_WYRM", 300);
+    assert(sim.getSnapshot().approach!.patrolPx === undefined, "the old one still swims its round");
+    const body = sim.approach!.solidBody!;
+    assert(body.points.length > 40, "no body");
+    startAttack(sim, rt, enemy, getMove(enemy, "wyrmling_lunge"), null);
+    rt.lockedAngle = 0;
+    rt.stageTicksRemaining = 1;
+    let stunned = false;
+    runTicks(sim, 40, () => (stunned ||= rt.flipTicks > 90));
+    assert(stunned, "it swims through its own body");
+    startAttack(sim, rt, enemy, getMove(enemy, "wyrmling_coil"), p);
+    rt.flipTicks = 0;
+    let turned = 0;
+    let last = NaN;
+    runTicks(sim, 95, () => {
+      const a = Math.atan2(enemy.y - rt.lockedTargetY, enemy.x - rt.lockedTargetX);
+      if (!Number.isNaN(last)) turned += wrapAngleRad(a - last);
+      last = a;
+    });
+    assert(turned > Math.PI, `it only turned ${turned.toFixed(1)} rad around its prey`);
+  });
+
+  runCheck("Netcode: a guest swims against a shut gate and through an open one", () => {
+    for (const isOpen of [false, true]) {
+      const { sim, enemy } = enterRoom("CARAPACE_TYRANT", 260, { allyBlueprint: createStarterBlueprint("BASTION") });
+      const { gate } = sim.approach!.guard!.at;
+      const guest = sim.getPlayers()[1];
+      Object.assign(guest, { x: gate.x1 - 130, y: (gate.y1 + gate.y2) / 2 });
+      if (isOpen) sim.killEscort(enemy);
+      const predictor = new GuestSelfPredictor({
+        creatureId: guest.id,
+        blueprint: createStarterBlueprint("BASTION"),
+        spawnX: guest.x,
+        spawnY: guest.y,
+        spawnAngle: 0,
+        arenaRadius: sim.arenaRadius,
+        currentStartRadius: sim.getSnapshot().currentStartRadius,
+        arenaToys: [],
+      });
+      const packer = new SnapshotPacker();
+      const unpacker = new SnapshotUnpacker();
+      const send = (seq?: number) => unpacker.unpack(JSON.parse(JSON.stringify(packer.pack({ ...sim.getSnapshot(), ackGuestInputSeq: seq }, []))))!;
+      predictor.reconcileFromHost(send(), 0);
+      for (let t = 0; t < 90; t++) {
+        if (enemy.alive) sim.minorRuntimes.get(enemy.id)!.stageTicksRemaining = 9999;
+        const { input } = predictor.predictLocalStep(makeInput({ moveX: 1 }), t * 16.7);
+        sim.step(makeInput({}), input);
+        predictor.reconcileFromHost(send(input.inputSeq), t * 16.7);
+      }
+      assert(guest.x > gate.x1 === isOpen, `gate open: ${isOpen}, guest at ${Math.round(guest.x - gate.x1)}`);
+      const { snapCount, avgCorrectionPx } = predictor.getMetrics();
+      assert(snapCount <= 1 && avgCorrectionPx < 6, `off by ${avgCorrectionPx.toFixed(1)}px, ${snapCount} snaps`);
     }
   });
 }
@@ -785,5 +1013,6 @@ export function runApproachChecks(): void {
   checkElites();
   checkPlaces();
   checkPatrol();
+  checkGuardians();
   checkRewardsAndNet();
 }

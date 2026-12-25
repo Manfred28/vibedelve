@@ -1,19 +1,21 @@
 /** The way to a boss: casts and beats, the current of the Rift, glimmers, and the door of the den. */
 import { APPROACH_CONFIG, ELITE_CONFIG, ESCORT_CONFIG, SIM_CONFIG } from "../config.ts";
 import { ApproachEar, type EarBlow } from "./approachEar.ts";
+import { BELL_COLOR } from "./bossHearing.ts";
 import { getHazardExit, isOnSeabedHazard } from "./arenaHazards.ts";
 import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
 import { getBossSpec } from "./bosses/tiers.ts";
 import { isPlanted } from "./escortRules.ts";
 import { APPROACH_BUILDS, buildApproachPlan, type MortarSpec } from "./levels/approach.ts";
+import { Guardian } from "./guardians.ts";
 import { NavGrid, getDepth, getWallCircles, getWaterDepth, isWallBetween } from "./levels/geometry.ts";
 import { getPatrolSolid, getRoom, getStretch, keepInBasin } from "./levels/patrol.ts";
 import { findCrossing, findNearestOnLine } from "./ropeLine.ts";
-import type { ApproachKey, ApproachPlan, Capsule, PlannedSpawn } from "./levels/types.ts";
+import type { ApproachKey, ApproachPlan, Capsule, PlannedCarry, PlannedSpawn } from "./levels/types.ts";
 import { getTellTicks } from "./moveTiming.ts";
 import { applyImpulseAtWorldPoint, createArenaToyEntity, getBaseMaxHp, isCarried } from "./physics.ts";
 import type { ArenaSimulation } from "./engine.ts";
-import type { ApproachView, ArenaToyEntity, BossMoveSpec, CreatureEntity, PrizeClaim, SeabedHazard } from "./types.ts";
+import type { ApproachView, ArenaToyEntity, BossMoveSpec, CreatureEntity, MinorEnemyKind, PrizeClaim, SeabedHazard } from "./types.ts";
 
 interface Shell {
   x: number;
@@ -29,6 +31,8 @@ export class ApproachRuntime {
   barrage: Shell[] = [];
   /** A boss that listens from out of sight. */
   readonly ear?: ApproachEar;
+  /** The small boss that holds the way out. */
+  readonly guard?: Guardian;
   private readonly bellIds = new Set<number>();
   private readonly mortar?: { spec: MortarSpec; move: BossMoveSpec };
   private readonly claimed: ReadonlySet<string>;
@@ -44,6 +48,7 @@ export class ApproachRuntime {
   private prizes: PrizeClaim[] = [];
   private trailCooldowns = new Map<number, number>();
   private hasPursuer = false;
+  private unhuntedTicks = 0;
   /** The body of a boss on its round: solid for everyone. */
   patrolBody: ReturnType<typeof getPatrolSolid> | null = null;
   private patrolPx = 0;
@@ -64,6 +69,7 @@ export class ApproachRuntime {
     this.mortarTicks = spec?.firstTicks ?? 0;
     const ear = APPROACH_BUILDS[sim.mapId]?.ear;
     if (ear) this.ear = new ApproachEar(sim, ear, plan);
+    if (plan.guard) this.guard = new Guardian(plan, plan.guard);
     if (plan.patrol) {
       this.patrolPx = plan.patrol.startPx;
       this.patrolBody = getPatrolSolid(plan, this.patrolPx);
@@ -82,6 +88,7 @@ export class ApproachRuntime {
       if (spawn.beat === 1 || planted) this.place(sim, spawn, spawn);
       else this.waiting.push(spawn);
     }
+    this.guard?.begin(sim);
   }
 
   /** Whether rock, or a body that swims through, lies between two points. */
@@ -106,7 +113,29 @@ export class ApproachRuntime {
       sim.arenaToys.push(toy);
       this.bellIds.add(toy.id);
       this.ear?.addBell(toy);
+      if (this.guard?.isInRoom(toy)) this.guard.addBell(toy);
     }
+  }
+
+  hear(at: { x: number; y: number }): void {
+    this.ear?.hear(at);
+    this.guard?.hear(at);
+  }
+
+  /** Whoever stands beside a bell answers it: the guardian in its room, the boss below everywhere else. */
+  ringBell(sim: ArenaSimulation, toy: ArenaToyEntity): void {
+    if (!this.guard?.isInRoom(toy)) {
+      this.ear?.ringBell(sim, toy);
+    } else if (this.guard.ring(toy) && toy.flashTicks <= 0) {
+      toy.flashTicks = 14;
+      this.ear?.showBell(toy.id, { rings: true });
+      sim.emitCue("BELL_RING", toy.x, toy.y, 1, toy.radius + 60, BELL_COLOR);
+    }
+  }
+
+  /** What bars the way to swimmers: a boss on its round, or the body of a guardian. */
+  get solidBody(): { points: number[]; halfWidth: number; stopsEscorts?: boolean } | null {
+    return this.patrolBody ?? this.guard?.solidBody ?? null;
   }
 
   isOwnBell(toy: ArenaToyEntity): boolean {
@@ -199,18 +228,16 @@ export class ApproachRuntime {
     this.stepCurrent(sim, hunters);
     this.stepPatrol(sim, hunters);
     this.stepGlimmers(sim, hunters);
+    this.guard?.step(sim, hunters);
     // The den closes once everybody who can swim is inside
     const line = sim.arenaRadius - 70;
     if (hunters.length > 0 && hunters.every((c) => Math.hypot(c.x, c.y) < line)) sim.closeDen();
   }
 
-  private isInGround(p: { x: number; y: number }): boolean {
-    return getWaterDepth(this.plan.ground, p.x, p.y) > 0;
-  }
-
   private stepBeats(sim: ArenaSimulation, hunters: readonly CreatureEntity[]): void {
     if (this.waiting.length === 0 && this.rising.length === 0) return;
-    const { still, burrows, patrol } = this.plan;
+    const { still, burrows, patrol, waveGround } = this.plan;
+    const isInWave = (p: { x: number; y: number }): boolean => getWaterDepth(waveGround, p.x, p.y) > 0;
     const first = [...sim.minorRuntimes.values()].filter((rt) => rt.spawn && !rt.spawn.optional && MINOR_ENEMY_SPECS[rt.kind].moveSpeed > 0);
     if (this.ticksSinceContact < 0) {
       if (first.some((rt) => rt.isAwake)) this.ticksSinceContact = 0;
@@ -220,15 +247,16 @@ export class ApproachRuntime {
 
     const toStill = (p: { x: number; y: number }): number => Math.hypot(p.x - still.x, p.y - still.y);
     const hasPassed = hunters.some(
-      (h) => this.isInGround(h) && first.every((rt) => toStill(h) + 60 < toStill(sim.creatures.find((c) => c.id === rt.creatureId)!))
+      (h) => isInWave(h) && first.every((rt) => toStill(h) + 60 < toStill(sim.creatures.find((c) => c.id === rt.creatureId)!))
     );
     const isDue = first.length <= 1 || hasPassed || this.ticksSinceContact >= this.plan.beat2AfterTicks;
-    if (this.waiting.length > 0 && isDue && hunters.some((h) => this.isInGround(h))) {
+    if (this.waiting.length > 0 && isDue && hunters.some(isInWave)) {
       if (this.ear && !this.hasTolled) {
         this.hasTolled = true;
-        this.ear.tollNearest(sim, hunters.find((h) => this.isInGround(h))!);
+        this.ear.tollNearest(sim, hunters.find(isInWave)!);
       }
-      const midX = this.plan.walls.reduce((sum, w) => sum + w.x1, 0) / Math.max(1, this.plan.walls.length);
+      const walls = this.plan.walls.filter((w) => isInWave({ x: w.x1, y: w.y1 }));
+      const midX = walls.reduce((sum, w) => sum + w.x1, 0) / Math.max(1, walls.length);
       const huntersLeft = hunters.filter((h) => h.x < midX).length;
       const wantLeft = huntersLeft <= hunters.length / 2;
       this.waiting = this.waiting.filter((spawn) => {
@@ -406,15 +434,14 @@ export class ApproachRuntime {
 
   /** Wreckage, live cables, and the hunter behind the hunters. */
   private stepCurrent(sim: ArenaSimulation, hunters: readonly CreatureEntity[]): void {
-    const { carry, walls, cables } = this.plan;
-    if (!carry) return;
+    const { carry, wreckage, cables } = this.plan;
+    if (cables.length === 0 && !carry) return;
     for (const [id, ticks] of sim.hazardCooldownByPlayerId) {
       if (ticks > 1) sim.hazardCooldownByPlayerId.set(id, ticks - 1);
       else sim.hazardCooldownByPlayerId.delete(id);
     }
     for (const h of hunters) {
-      if (!isCarried(carry, h)) continue;
-      const wreck = walls.find((w) => getDepth(w, h.x, h.y) > -(h.coreRadius + 5));
+      const wreck = isCarried(carry, h) ? wreckage.find((w) => getDepth(w, h.x, h.y) > -(h.coreRadius + 5)) : undefined;
       if (wreck) this.slideOff(sim, h, wreck);
       if (h.iframeTicks > 0 || sim.hazardCooldownByPlayerId.has(h.id)) continue;
       const cable = cables.find((c) => getDepth(c, h.x, h.y) > -h.coreRadius * 0.6);
@@ -424,13 +451,25 @@ export class ApproachRuntime {
     }
 
     const pursuer = APPROACH_BUILDS[sim.mapId]?.pursuer;
-    if (!pursuer || this.hasPursuer) return;
+    if (!pursuer || !carry) return;
+    if (this.hasPursuer) return this.leavePursuit(sim, pursuer, carry, hunters);
     const first = hunters.find((h) => isCarried(carry, h) && h.y > this.plan.pursuerFromY);
     if (!first) return;
     this.hasPursuer = true;
     const spec = MINOR_ENEMY_SPECS[pursuer];
     sim.spawnMinor(pursuer, { x: carry.x, y: Math.max(carry.top + spec.coreRadius, first.y - 620) }, 75);
     sim.emitCue("BOSS_TELL", first.x, first.y - 300, 1.2, undefined, spec.accentColor, "BEHIND YOU!");
+  }
+
+  /** Once nobody is in the current any more, it turns back up into the dark. */
+  private leavePursuit(sim: ArenaSimulation, kind: MinorEnemyKind, carry: PlannedCarry, hunters: readonly CreatureEntity[]): void {
+    this.unhuntedTicks = hunters.some((h) => h.y < carry.bottom + 60) ? 0 : this.unhuntedTicks + 1;
+    if (this.unhuntedTicks !== APPROACH_CONFIG.pursuerLeavesAfterTicks) return;
+    const pursuer = sim.creatures.find((c) => c.minorEnemyKind === kind);
+    if (!pursuer) return;
+    sim.creatures = sim.creatures.filter((c) => c !== pursuer);
+    sim.minorRuntimes.delete(pursuer.id);
+    sim.telegraphs = sim.telegraphs.filter((t) => t.bossCreatureId !== pursuer.id);
   }
 
   /** Wreckage never holds anyone: it pushes toward its nearer free end. */
@@ -454,6 +493,11 @@ export class ApproachRuntime {
   private stepPatrol(sim: ArenaSimulation, hunters: readonly CreatureEntity[]): void {
     const { patrol } = this.plan;
     if (!patrol) return;
+    if (this.guard?.isAwake) {
+      // It hears its young and slips back under the rock
+      this.patrolBody = null;
+      return;
+    }
     if (!this.isPatrolAwake) {
       if (!hunters.some((h) => getDepth(patrol.basin, h.x, h.y) > 0)) return;
       this.isPatrolAwake = true;
@@ -543,15 +587,23 @@ export class ApproachRuntime {
     }
   }
 
+  /** One figure stands where the last sound was, whoever heard it. */
+  private getHearing(): ApproachView["hearing"] {
+    if (!this.ear) return null;
+    for (const id of this.bellIds) if (this.guard?.isGuardBell(id)) this.ear.showBell(id, { isCracked: this.guard.isBellCracked(id) });
+    return { ...this.ear.getView(), ...this.guard?.getHeard() };
+  }
+
   getView(): ApproachView {
     return {
       key: this.plan.key,
-      hearing: this.ear?.getView() ?? null,
+      hearing: this.getHearing(),
       hazards: this.hazards.map((h) => ({ ...h })),
       burrows: this.rising.map((r) => ({ x: r.x, y: r.y, frac: 1 - r.ticks / ESCORT_CONFIG.burrowWarnTicks })),
       takenGlimmers: [...this.takenGlimmers],
       prizes: this.prizes.map((p) => ({ ...p })),
-      ...(this.plan.patrol ? { patrolPx: Math.round(this.patrolPx) } : {}),
+      guard: this.guard?.getView() ?? null,
+      ...(this.plan.patrol && !this.guard?.isAwake ? { patrolPx: Math.round(this.patrolPx) } : {}),
     };
   }
 }

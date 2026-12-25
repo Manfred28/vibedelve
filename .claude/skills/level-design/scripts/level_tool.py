@@ -250,6 +250,14 @@ def check(level):
         for gid, casts in level.get("casts", {}).items():
             for q in level.get("burrows", {}).get(gid, []) + [s["at"] for c in casts for k in ("spawns", "known", "duo", "nightmare") for s in c.get(k, [])]:
                 if near(q) < pt["half_width"] + 45: fails.append(f"{gid}: {q} is on the way of the patrol")
+    # The guardian's door: shut, nobody gets past it; its room fits the screen, and it stands in open water
+    gd = level.get("guard")
+    if gd:
+        shut = {**level, "solid": solids + [{"id": "gate", "lane": gd["gate"]}]}
+        if flood(shut, level["start"], 23, ())(*level["den_entry"]): fails.append("guard: there is a way around its gate")
+        if clearance(level, *gd["at"]) < 60: fails.append("guard: it stands in a wall")
+        h = height([spaces[r] for r in gd["room"]])
+        if h > MAX_HEIGHT + 1: fails.append(f"guard: its room is {h:.0f}px tall, does not fit the view")
     # Interactions the text promises: distances between named points
     for r in level.get("reach", []):
         d = math.dist(r["from"], r["to"]); lo, hi = r.get("min", 0), r.get("max", 1e9)
@@ -363,7 +371,7 @@ def check(level):
             i = min(range(len(pts)), key=lambda i: math.dist(pts[i], ks)); i += 1 if i < len(pts) - 1 else 0
             rest.append(math.dist(ks, pts[i]) + sum(math.dist(a, b) for a, b in zip(pts[i:], pts[i + 1:])))
         for c, (v, _) in CLASSES.items():
-            print(f"Known ground, {c}: {(sum(t) / len(t) if t else ch['known_draws'] * 1000 / ch['speed']) + min(rest) / v + sum(level['scenes'].values()) + level.get('pauses_sec', 0) / 4:.0f}s with two wounds")
+            print(f"Known ground, {c}: {(sum(t) / len(t) if t else ch['known_draws'] * 1000 / ch['speed']) + min(rest) / v + sum(level['scenes'].values()) + level.get('pauses_sec', 0) / 4:.0f}s")
     for v in level.get("views", []):
         dx, dy = abs(v["to"][0] - v["from"][0]), abs(v["to"][1] - v["from"][1])
         ok = dx <= VIEW[0] and dy <= VIEW[1]
@@ -415,6 +423,9 @@ def draw(level, out, zoom=None, cast=0):
             d.text((T(w[0] - w[4] / 2, 0)[0] - 130, T(0, oy + 480)[1]), sid, fill="#9bd4f0", font=font)
     for p in level.get("props", []):
         x, y = T(*p["at"]); r = max(5, p.get("r", 30) * k); d.rectangle([x - r, y - r, x + r, y + r], outline="#56B4E9", width=2); d.text((x + r + 3, y - 8), p["id"], fill="#9bd4f0", font=font)
+    gd = level.get("guard")
+    if gd:
+        shape({"lane": gd["gate"]}, "#CC79A7"); x, y = T(*gd["at"]); r = max(7, 48 * k); d.ellipse([x - r, y - r, x + r, y + r], fill="#f43f5e"); d.text((x + r + 3, y - 8), gd["kind"].lower(), fill="#fecdd3", font=font)
     for gid, casts in level.get("casts", {}).items():
         for sp in casts[min(cast, len(casts) - 1)]["spawns"]:
             x, y = T(*sp["at"]); r = max(5, 24 * k); d.ellipse([x - r, y - r, x + r, y + r], fill=COL[sp["kind"]]); d.text((x + r + 2, y - 9), f"{sp['kind'].lower()}{'' if sp.get('beat', 1) == 1 else ' b' + str(sp['beat'])}", fill="#f1f5f9", font=font)

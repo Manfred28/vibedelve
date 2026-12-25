@@ -23,6 +23,7 @@ SCENES = [
     "classes",
     "telegraphs",
     "approach",
+    "guardian",
     "guard",
     "modifiers",
     "siphonModifiers",

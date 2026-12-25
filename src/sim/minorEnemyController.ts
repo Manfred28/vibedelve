@@ -4,6 +4,7 @@ import { MINOR_ENEMY_SPECS } from "./bosses/minorEnemies.ts";
 import { pointOverlapsLine } from "./bossHits.ts";
 import { ringBell } from "./bossHearing.ts";
 import { findArmor, isPlanted, noteEscortParried } from "./escortRules.ts";
+import type { NavGrid } from "./levels/geometry.ts";
 import { evaluateGuard, getGuardParams } from "./guard.ts";
 import { getWaterDepth } from "./levels/geometry.ts";
 import type { PlannedSpawn } from "./levels/types.ts";
@@ -162,14 +163,17 @@ export function wakeEscort(rt: MinorEnemyRuntime): void {
   rt.stageTicksRemaining = Math.max(rt.stageTicksRemaining, 24);
 }
 
-function turnToward(rt: MinorEnemyRuntime, spec: MinorEnemySpec, angle: number): void {
+export function turnToward(rt: MinorEnemyRuntime, spec: MinorEnemySpec, angle: number): void {
   const max = (spec.turnRateRad ?? Infinity) * SIM_CONFIG.dt;
   const diff = wrapAngleRad(angle - rt.lockedAngle);
   rt.lockedAngle = wrapAngleRad(rt.lockedAngle + Math.max(-max, Math.min(max, diff)));
 }
 
+/** What an attack is aimed at: a hunter, or a place where one was heard. */
+type AimTarget = Pick<CreatureEntity, "x" | "y" | "vx" | "vy">;
+
 /** Where the target will be when the attack lands, as far as this enemy leads. */
-function getAimPoint(sim: ArenaSimulation, spec: MinorEnemySpec, move: BossMoveSpec, target: CreatureEntity): { x: number; y: number } {
+function getAimPoint(sim: ArenaSimulation, spec: MinorEnemySpec, move: BossMoveSpec, target: AimTarget): { x: number; y: number } {
   // In a current everyone drifts alike, so only the swimming counts
   const drift = isCarried(sim.approach?.plan.carry, target) ? sim.approach!.plan.carry!.speed : 0;
   const lead = spec.leadSec ?? 0;
@@ -178,7 +182,7 @@ function getAimPoint(sim: ArenaSimulation, spec: MinorEnemySpec, move: BossMoveS
   return move.shape === "TARGET_ZONE" ? sim.clampArenaPoint(x, y, 40) : { x, y };
 }
 
-function startAttack(sim: ArenaSimulation, rt: MinorEnemyRuntime, enemy: CreatureEntity, move: BossMoveSpec, target: CreatureEntity | null): void {
+export function startAttack(sim: ArenaSimulation, rt: MinorEnemyRuntime, enemy: CreatureEntity, move: BossMoveSpec, target: AimTarget | null): void {
   const tell = getTellTicks(move, sim.difficulty);
   rt.activeMove = move;
   rt.stage = "TELL";
@@ -196,8 +200,7 @@ function startAttack(sim: ArenaSimulation, rt: MinorEnemyRuntime, enemy: Creatur
 const WAY_TICKS = 14;
 
 /** Swims toward a point, around walls. */
-function swimTo(sim: ArenaSimulation, rt: MinorEnemyRuntime, enemy: CreatureEntity, x: number, y: number, speed: number): void {
-  const nav = sim.approach?.nav;
+export function swimTo(sim: ArenaSimulation, rt: MinorEnemyRuntime, enemy: CreatureEntity, x: number, y: number, speed: number, nav: NavGrid | undefined = sim.approach?.nav): void {
   const dist = Math.hypot(x - enemy.x, y - enemy.y);
   if (dist < 4) return;
   if (--rt.wayTicks <= 0) {
@@ -266,6 +269,7 @@ function stepIdle(sim: ArenaSimulation, rt: MinorEnemyRuntime, enemy: CreatureEn
   const move = spec.moves[0];
   if (!move) return;
   if (spec.isPursuer) return stepPursuit(sim, rt, enemy, target);
+  if (spec.guardian) return sim.approach?.guard?.stepIdle(sim, rt, enemy, target);
   if (rt.stageTicksRemaining > 0) rt.stageTicksRemaining--;
   const isReady = rt.stageTicksRemaining <= 0;
 
@@ -318,6 +322,10 @@ function getRingRadius(move: BossMoveSpec, enemy: CreatureEntity, progress: numb
   return inner + (move.radius - inner) * progress;
 }
 
+function isVolley(kind: MinorEnemyKind, move: BossMoveSpec): boolean {
+  return MINOR_ENEMY_SPECS[kind].guardian?.volley?.moveId === move.id;
+}
+
 function pushTelegraph(sim: ArenaSimulation, rt: MinorEnemyRuntime, enemy: CreatureEntity, move: BossMoveSpec, stage: "TELL" | "ACTIVE", progress: number): void {
   const isZone = move.shape === "TARGET_ZONE";
   const ticksLeft = stage === "TELL" ? rt.stageTicksRemaining : 0;
@@ -328,7 +336,8 @@ function pushTelegraph(sim: ArenaSimulation, rt: MinorEnemyRuntime, enemy: Creat
     moveName: "",
     answer: move.answer,
     parryable: move.parryable,
-    parryWindowOpen: updateParryWindow(sim, enemy, move, ticksLeft, rt.hitIds),
+    // A volley is parried bolt by bolt
+    parryWindowOpen: !isVolley(rt.kind, move) && updateParryWindow(sim, enemy, move, ticksLeft, rt.hitIds),
     stage,
     progress,
     shape: move.shape,
@@ -338,7 +347,12 @@ function pushTelegraph(sim: ArenaSimulation, rt: MinorEnemyRuntime, enemy: Creat
     radius: move.radius,
     arcRad: move.arcRad,
     width: move.width,
-    length: move.shape === "LINE" ? move.radius : undefined,
+    length:
+      move.shape !== "LINE"
+        ? undefined
+        : MINOR_ENEMY_SPECS[rt.kind].guardian
+          ? sim.approach?.guard?.getLineLength(enemy, rt.lockedAngle, move.radius)
+          : move.radius,
     targetX: isZone ? rt.lockedTargetX : undefined,
     targetY: isZone ? rt.lockedTargetY : undefined,
   };
@@ -426,8 +440,11 @@ function stepAttack(sim: ArenaSimulation, rt: MinorEnemyRuntime, enemy: Creature
   const spec = MINOR_ENEMY_SPECS[rt.kind];
   const progress = Math.max(0, Math.min(1, 1 - rt.stageTicksRemaining / Math.max(1, rt.stageTotalTicks)));
 
+  const guard = spec.guardian && sim.approach?.guard;
+  const { coil, hears } = spec.guardian ?? {};
   if (rt.stage === "TELL") {
-    if (progress < 0.25 && target && !rt.isAnchored) {
+    guard?.stepTell(rt, enemy, move);
+    if (progress < 0.25 && target && !rt.isAnchored && !hears && coil?.moveId !== move.id) {
       const at = getAimPoint(sim, spec, move, target);
       rt.lockedTargetX = at.x;
       rt.lockedTargetY = at.y;
@@ -448,8 +465,9 @@ function stepAttack(sim: ArenaSimulation, rt: MinorEnemyRuntime, enemy: Creature
   }
 
   if (rt.stage === "ACTIVE") {
-    pushTelegraph(sim, rt, enemy, move, "ACTIVE", progress);
-    for (const p of hunters) {
+    if (!isVolley(rt.kind, move)) pushTelegraph(sim, rt, enemy, move, "ACTIVE", progress);
+    if (guard?.stepActive(sim, rt, enemy, move, target)) return;
+    for (const p of isVolley(rt.kind, move) ? [] : hunters) {
       if (rt.hitIds.has(p.id) || !isHitBy(sim, rt, enemy, move, p, progress)) continue;
       rt.hitIds.add(p.id);
       hitHunter(sim, rt, enemy, move, p);
@@ -478,6 +496,7 @@ function stepAttack(sim: ArenaSimulation, rt: MinorEnemyRuntime, enemy: Creature
     rt.stageTicksRemaining = Math.round(move.recoveryTicks * restMult);
     rt.stageTotalTicks = rt.stageTicksRemaining;
     if (spec.lure) rt.openTicks = spec.lure.openTicks;
+    guard?.endAttack(rt, move);
     return;
   }
 
@@ -490,7 +509,7 @@ function stepAttack(sim: ArenaSimulation, rt: MinorEnemyRuntime, enemy: Creature
     ? Math.max(30, APPROACH_CONFIG.pursuerActEveryTicks - move.recoveryTicks - getTellTicks(move, sim.difficulty))
     : spec.lure
       ? move.cooldownTicks
-      : ESCORT_CONFIG.restTicks;
+      : (guard?.getRestTicks(sim) ?? ESCORT_CONFIG.restTicks);
 }
 
 /** An escort thrown into a bell rings it. */
@@ -525,7 +544,8 @@ export function stepMinorEnemiesAI(sim: ArenaSimulation): void {
     if (rt.openTicks > 0) rt.openTicks--;
     if (rt.hushTicks > 0) rt.hushTicks--;
     if (enemy.dashActiveTicks > 0) enemy.dashActiveTicks--;
-    const target = findTarget(sim, enemy, hunters);
+    const spec = MINOR_ENEMY_SPECS[rt.kind];
+    const target = spec.guardian ? (sim.approach?.guard?.findTarget(enemy, hunters) ?? null) : findTarget(sim, enemy, hunters);
     if (rt.flipTicks > 0) {
       rt.flipTicks--;
       crushKnot(sim, enemy);
@@ -536,10 +556,10 @@ export function stepMinorEnemiesAI(sim: ArenaSimulation): void {
       stepIdle(sim, rt, enemy, target);
     }
     if (!enemy.alive || !enemy.escort) continue;
-    const spec = MINOR_ENEMY_SPECS[rt.kind];
     enemy.escort.isHushed = rt.hushTicks > 0 && rt.flipTicks <= 0 && !rt.activeMove;
     enemy.escort.isOpen = rt.openTicks > 0 || rt.flipTicks > 0;
-    enemy.escort.isHidden = Boolean(spec.lure) && rt.stage === "IDLE" && !enemy.escort.isOpen;
+    if (spec.guardian) enemy.escort.isWindingUp = rt.stage === "TELL";
+    else enemy.escort.isHidden = Boolean(spec.lure) && rt.stage === "IDLE" && !enemy.escort.isOpen;
     enemy.escort.armoredById = findArmor(sim, enemy)?.id;
   }
 }

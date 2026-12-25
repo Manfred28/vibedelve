@@ -59,124 +59,90 @@ What it asks, step by step: a wall that can be crossed; a wall that comes back; 
 
 **Mirrored:** the Wyrm then swims up on the left and down on the right, and the escorts are flipped with it.
 
-## 4. The meeting: it notices you
+## 4. The guardian: the Wyrmling in the Nest
 
-**Not built.** There is no second space: the meeting is in the basin, with the wall that was only a wall until now. It starts when the last escort is dead, or when a hunter crosses x -1780 on the way out: past every post, so that chasing the last escort never starts it.
+A round, bare hall, 1000px across, behind the basin. The way out is at the right end, barred. As its young wakes, the old one slips under the rock and leaves the basin.
 
-**How it begins**
+A small head and 780px of body. It snaps, swims a ring around you and closes it, and lunges.
 
-1. **A breath.** Escorts still alive burrow away within 0.7s. The Wyrm swims half a round, 4.1s, while its call stops and the camera leads to its head for 1.2s.
-2. Rock falls in the way out. A hunter who is already past it is pushed back in, without damage.
-3. The head leaves the groove where the first flank crosses mid-height, on the hunter's side, and hunts from there. The far hole falls shut. The other stays open: 500px of the body remain in it.
+- **What it shows:** the body is a wall that comes along. It does no harm and takes none, only the head counts, and you go over it with a dash or a step.
+- **The opening you make:** put its own body between you and its head. The lunge ends in a knot, as in the den.
+- **Lancer** has two dashes: one out of the coil, one to the head. **Bastion** steps out over the body, or parries the head. **Two:** the one it does not circle has the head for free.
 
-**How it behaves**
-
-1. It hunts as in the den, at 380 px/s, and uses Snap, Lunge, Tail Crack and Ring with their normal tells. The first attack comes 2s after it has left the groove.
-2. Order: Snap, Lunge, Tail Crack, Lunge, Ring, then again.
-3. It has 1500px of rope in here, so that there is room to swim. Its Ring keeps its radius of 245px, which fits the basin twice.
-4. Between two attacks it rests as long as in the den.
-
-**The three ways**
-
-| Way | A wound is | Lancer | Bastion | Two hunters | Until its first stage change |
-|---|---|---|---|---|---|
-| Slip past → Rattle | A hit on the Rattle during Tail Crack or its recovery. The tail lies still for 2.5s | Over the flank, along it to the tail: 1–2s | Over the flank with the step, then swim: 2–2.5s | One draws the crack, the other already waits at the tail | Tail Crack runs only half the body, from the tail to its middle |
-| Stand up to it → Crest | A perfect parry of Snap or Lunge, or a hit on the Crest from within 160px during either tell | A thrust from the side of the head, then away: 1s | One parry | It looks at one, the other strikes | Lunge aims until 65% of its tell instead of 80%: more time to cross |
-| Use the place → Shell | A Lunge or a thrown head hits its own body: the knot of the fight, for 2s | Dash over a flank once it has planted itself | Step over a flank, or parry and steer | One is the bait and says where the flank is | — |
-
-The knot is slower to set up than the parry, and safer. The parry is the fastest and costs 38% if it fails, 51% with Normal's factor of 1.35. After the second wound it slides back into the open hole, and its tail knocks the rock out of the way. On known ground the rock falls away after 8s, wound or not.
-
-**Expected time,** after the breath: first wound after 4–8s, second after 10–15s.
-
-**Moods**
-
-| Mood | What is different | Easy pair | Opens the den fight with |
-|---|---|---|---|
-| On its round (first visit) | As above | Crest and the knot | Lunge |
-| Restless | It wakes with a Tail Crack from where it swims | Rattle first | Tail Crack |
-| Coiled | It leaves the groove for a Ring around the nearest hunter. Out of it in time is a loose knot, which wounds the shell like a tied one | Shell first | Snap |
-
-## 5. What the den keeps
-
-| Wound | On the boss | In the den |
-|---|---|---|
-| Rattle | Tail Crack runs half as far | — |
-| Crest | Lunge plants itself earlier | — |
-| Shell | — | The first knot lasts 1s longer |
-
-This boss keeps its floor bare, so the shell wound leaves its mark on the body and not on the ground.
-
-## 6. Class and co-op answers
+## 5. Class and co-op answers
 
 - **Lancer** has two dashes for two flanks. One left over is a dodge.
 - **Bastion** steps over the first flank and has the step back after 1.5s, sooner than anything there has finished its first tell. Escorts pushed into the groove by a parry are run down.
 - **Two hunters** can be cut off from each other by the body. Whoever is alone in a room has the escorts in it. It wakes for the first of them, for both.
 
-## 7. Tiers
+## 6. Tiers
 
-| | The Turning Wall | The meeting |
+| | The Turning Wall | The Nest |
 |---|---|---|
-| Hard | It swims at 420 px/s: open for 2.7s, lit for 0.8s | Bristle joins in |
-| Nightmare | 460 px/s: open for 2.4s, lit for 0.7s. One more enemy per cast | After the last wound it goes for one last Ring. Its joint is the way out |
+| Hard | It swims at 420 px/s: open for 2.7s, lit for 0.8s | More health, shorter rests |
+| Nightmare | 460 px/s: open for 2.4s, lit for 0.7s. One more enemy per cast | Shorter wind-ups |
 
-## 8. Sound and signs
+## 7. Sound and signs
 
 - A deep call each time the head is about to come out of the rock.
 - The Rattle at the end of the tail: here ends the wall.
 - A lit groove is orange with a dashed border, like everything nobody can parry.
 
-## 9. Layout
+## 8. Layout
 
 ```json layout
 {
  "id": "GYRE_EYE",
- "start": [-3980, -330],
+ "start": [-5280, -330],
  "den_entry": [-780, 100],
  "pauses_sec": 4,
  "palette": {"water": "#0b2226", "rim": "#3f6b66", "rock": "#16302f", "void": "#030809"},
  "water": [
-  {"id": "shelf", "name": "Worn Shelf", "circle": [-3900, -300, 220]},
-  {"id": "l1", "lane": [-3900, -300, -3080, 0, 260]},
-  {"id": "basin", "name": "The Turning Wall", "lane": [-2700, 0, -2260, 0, 1040], "entry": [-3220, 0]},
-  {"id": "l3", "lane": [-1900, 0, -1120, 140, 260]},
+  {"id": "shelf", "name": "Worn Shelf", "circle": [-5200, -300, 220]},
+  {"id": "l1", "lane": [-5200, -300, -4380, 0, 260]},
+  {"id": "basin", "name": "The Turning Wall", "lane": [-4000, 0, -3560, 0, 1040], "entry": [-4520, 0]},
+  {"id": "l2", "lane": [-3200, 0, -2250, 60, 260]},
+  {"id": "nest", "name": "The Nest", "circle": [-2250, 60, 500]},
+  {"id": "l3", "lane": [-2250, 60, -1120, 140, 260]},
   {"id": "still", "name": "Still Water", "circle": [-1120, 140, 200]},
   {"id": "l4", "lane": [-1120, 140, -780, 100, 260]},
   {"id": "den", "name": "Den", "circle": [0, 0, 920]}
  ],
  "solid": [],
- "patrol": {"into": "basin", "center": [-2480, 0], "rx": 330, "ry": 640, "tier_speed": [380, 420, 460], "head_at": [570, 1000, 1430], "length": 2000, "half_width": 45},
- "paths": {"over": [[-3980, -330], [-3900, -300], [-3080, 0], [-1900, 0], [-1120, 140], [-780, 100]]},
- "scenes": {"basin": 15},
+ "patrol": {"into": "basin", "center": [-3780, 0], "rx": 330, "ry": 640, "tier_speed": [380, 420, 460], "head_at": [570, 1000, 1430], "length": 2000, "half_width": 45},
+ "paths": {"over": [[-5280, -330], [-5200, -300], [-4380, 0], [-3200, 0], [-2250, 60], [-1120, 140], [-780, 100]]},
+ "guard": {"kind": "WYRMLING", "room": ["nest"], "at": [-2150, 60], "face": [-2750, 60], "gate": [-1735, -55, -1735, 250, 50]},
+ "target_sec": [40, 90],
+ "scenes": {"nest": 20},
  "casts": {"basin": [
-  {"id": "two-rooms", "spawns": [{"kind": "TICK", "at": [-2930, 260]}, {"kind": "TICK", "at": [-2930, -260]}, {"kind": "SPITTER", "at": [-1930, -180]}, {"kind": "SCUTTLER", "at": [-2430, -60], "face": [-2810, 0], "beat": 2, "elite": true}], "known": [{"kind": "SCUTTLER", "at": [-2430, -60], "face": [-2810, 0], "elite": true}, {"kind": "SPITTER", "at": [-1930, -180]}], "duo": [{"kind": "SCUTTLER", "at": [-2960, 100], "face": [-3220, 0]}], "nightmare": [{"kind": "KNOT", "at": [-2330, 40]}]},
-  {"id": "under-the-jaws", "spawns": [{"kind": "SCUTTLER", "at": [-2930, -250], "face": [-3220, 0]}, {"kind": "SCUTTLER", "at": [-2560, 230], "face": [-2800, 100], "elite": true}, {"kind": "SKATE", "at": [-1930, 120], "beat": 2}], "known": [{"kind": "SCUTTLER", "at": [-2930, -250], "face": [-3220, 0]}, {"kind": "SCUTTLER", "at": [-2560, 230], "face": [-2800, 100], "elite": true}, {"kind": "TICK", "at": [-2920, 250], "hold": false}], "duo": [{"kind": "TICK", "at": [-2950, 280]}, {"kind": "TICK", "at": [-2480, -200]}], "nightmare": [{"kind": "KNOT", "at": [-2900, -330]}]},
-  {"id": "closed-room", "spawns": [{"kind": "EEL", "at": [-2480, -210], "elite": true}, {"kind": "EEL", "at": [-2480, 210]}, {"kind": "SPITTER", "at": [-1930, -180]}, {"kind": "TICK", "at": [-2350, 330], "beat": 2}, {"kind": "TICK", "at": [-2560, -330], "beat": 2}], "known": [{"kind": "EEL", "at": [-2480, -210], "elite": true}, {"kind": "EEL", "at": [-2480, 210]}], "duo": [{"kind": "SKATE", "at": [-2950, 260]}], "nightmare": [{"kind": "SKATE", "at": [-1930, 120]}]}
+  {"id": "two-rooms", "spawns": [{"kind": "TICK", "at": [-4230, 260]}, {"kind": "TICK", "at": [-4230, -260]}, {"kind": "SPITTER", "at": [-3230, -180]}, {"kind": "SCUTTLER", "at": [-3730, -60], "face": [-4110, 0], "beat": 2, "elite": true}], "known": [{"kind": "SCUTTLER", "at": [-3730, -60], "face": [-4110, 0], "elite": true}, {"kind": "SPITTER", "at": [-3230, -180]}], "duo": [{"kind": "SCUTTLER", "at": [-4260, 100], "face": [-4520, 0]}], "nightmare": [{"kind": "KNOT", "at": [-3630, 40]}]},
+  {"id": "under-the-jaws", "spawns": [{"kind": "SCUTTLER", "at": [-4230, -250], "face": [-4520, 0]}, {"kind": "SCUTTLER", "at": [-3860, 230], "face": [-4100, 100], "elite": true}, {"kind": "SKATE", "at": [-3230, 120], "beat": 2}], "known": [{"kind": "SCUTTLER", "at": [-4230, -250], "face": [-4520, 0]}, {"kind": "SCUTTLER", "at": [-3860, 230], "face": [-4100, 100], "elite": true}, {"kind": "TICK", "at": [-4220, 250], "hold": false}], "duo": [{"kind": "TICK", "at": [-4250, 280]}, {"kind": "TICK", "at": [-3780, -200]}], "nightmare": [{"kind": "KNOT", "at": [-4200, -330]}]},
+  {"id": "closed-room", "spawns": [{"kind": "EEL", "at": [-3780, -210], "elite": true}, {"kind": "EEL", "at": [-3780, 210]}, {"kind": "SPITTER", "at": [-3230, -180]}, {"kind": "TICK", "at": [-3650, 330], "beat": 2}, {"kind": "TICK", "at": [-3860, -330], "beat": 2}], "known": [{"kind": "EEL", "at": [-3780, -210], "elite": true}, {"kind": "EEL", "at": [-3780, 210]}], "duo": [{"kind": "SKATE", "at": [-4250, 260]}], "nightmare": [{"kind": "SKATE", "at": [-3230, 120]}]}
  ]},
- "burrows": {"basin": [[-1930, 120], [-1930, -250], [-2350, 330], [-2560, -330], [-2960, 250], [-2960, -250]]},
+ "burrows": {"basin": [[-3230, 120], [-3230, -250], [-3650, 330], [-3860, -330], [-4260, 250], [-4260, -250]]},
  "reach": [
-  {"what": "the far Spitter into the middle room (620 range)", "from": [-1930, -180], "to": [-2480, 0], "max": 620},
-  {"what": "the far Spitter not into the near room", "from": [-1930, -180], "to": [-2900, 0], "min": 640}
+  {"what": "the far Spitter into the middle room (620 range)", "from": [-3230, -180], "to": [-3780, 0], "max": 620},
+  {"what": "the far Spitter not into the near room", "from": [-3230, -180], "to": [-4200, 0], "min": 640}
  ],
  "views": [
-  {"what": "the whole basin from its middle", "from": [-2480, 0], "to": [-3220, 520]},
-  {"what": "the first flank from the way in", "from": [-3220, 0], "to": [-2765, -520]}
+  {"what": "the whole basin from its middle", "from": [-3780, 0], "to": [-4520, 520]},
+  {"what": "the first flank from the way in", "from": [-4520, 0], "to": [-4065, -520]}
  ],
- "meeting_starts": "the last escort dies, or a hunter crosses x -1780",
- "known_start": [-3440, -132],
+ "known_start": [-4740, -132],
  "mirror": "y = 0, ground only"
 }
 ```
 
-## 10. Risks
+## 9. Risks
 
 - **An elite with plates wedged at a hole,** its back to the rock: a bot needed over 80s for it. A hunter can go over the flank and come back from behind. If people get stuck too, keep escorts 90px away from the holes.
 - **Waiting.** 5.3s is long if nobody attacks you meanwhile. If players stand and wait, make the round longer or the body shorter, before anything else.
 - **Does anyone know they can dash over it?** The Wyrm is the first boss where that matters. Whoever does not find out here gets through anyway, behind the tail.
 - **Measure first:** how often hunters are hit by the head, how often escorts are, and how many cross over the body instead of waiting.
 
-## 11. Measured
+## 10. Measured
 
-Bots, 8 runs per cell, from the entry or from known ground, `npx tsx scripts/approach-report.mts 8`. All 48 reached the den.
+The basin alone, before the Nest was built. Bots, 8 runs per cell, from the entry or from known ground, `npx tsx scripts/approach-report.mts 8`. All 48 reached the den. With the Nest: `ENEMIES.md`.
 
 | | Lancer: seconds, health lost | Bastion: seconds, health lost |
 |---|---|---|
@@ -184,4 +150,4 @@ Bots, 8 runs per cell, from the entry or from known ground, `npx tsx scripts/app
 | Hard | 21s, 8% | 27s, 5% |
 | Nightmare | 20s, 24% | 27s, 32% |
 
-Nothing heals before the fight, so this health is missing against the Wyrm. Bots know that they can dash over the body. What people do is on the play list.
+Bots know that they can dash over the body. What people do is on the play list.

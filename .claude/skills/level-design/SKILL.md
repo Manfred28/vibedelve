@@ -1,6 +1,6 @@
 ---
 name: level-design
-description: Design or revise an Abyssal Hunter level: the approach to a boss, its spaces, waves (casts), the meeting with the boss, wounds and tier changes. Use when asked for a new level, arena layout, wave or encounter design, a new escort enemy, or a review or score of an existing level. Not for boss moves (docs/BOSS_DESIGN.md) or for writing the game code.
+description: Design or revise an Abyssal Hunter level: the approach to a boss, its spaces, waves (casts), the guardian (miniboss) in front of the den, and tier changes. Use when asked for a new level, arena layout, wave or encounter design, a new escort enemy, or a review or score of an existing level. Not for boss moves (docs/BOSS_DESIGN.md) or for writing the game code.
 ---
 
 # Level design
@@ -11,27 +11,30 @@ The contract is `docs/LEVEL_DESIGN.md`. Read it, `docs/ENEMIES.md`, the boss's f
 
 - Copy the boss's question from its file. Write: "The player learns to ___ because the place ___." If the second half would fit another boss, keep looking.
 - **Check the sentence against the boss file.** The place must rehearse the answer the fight wants, using moves the boss really has. The Caldera taught hiding for five versions while its boss asks for circling, and the Rift taught a feint its boss does not have. Neither could be repaired with details.
-- Choose how wave and boss share the minute. Taken: duel (wave, then the boss at a door), siege (the boss fires from the start), pursuit (the boss comes down behind you), eavesdropper (the boss strikes where it hears you). Find another before you reuse one.
+- Choose how wave and boss share the minute. Taken: two walls (one stands, one charges), siege (the boss fires from the start), pursuit (the boss comes down behind you), eavesdropper (the boss strikes where it hears you), a waking (the wall is the boss). Find another before you reuse one.
 
 ## 2. Find the moment
 
 What would a player tell a friend? It must happen on Normal, on the first visit, without text. If it only appears on Nightmare, it is not the moment.
 
-## 3. Design the meeting before the ground
+## 3. Design the guardian before the ground
 
-List the boss's existing moves and choose two or three. Fill in this table before drawing anything:
+A small boss of 15 to 30s that holds the only way out: rules in `docs/LEVEL_DESIGN.md`, the five we have in `docs/ENEMIES.md`. Fill in this table before drawing anything:
 
-| Way | Exact trigger | Lancer, seconds | Bastion, seconds | Two hunters | What it does to the boss until its first stage change |
-|---|---|---|---|---|---|
-| Slip past | | | | | |
-| Stand up to it | | | | | |
-| Use the place | | | | | |
+| | |
+|---|---|
+| The one thing of the boss it shows | |
+| Its two or three moves, each with one answer | |
+| The opening a hunter can make, and what in the room it needs | |
+| The same opening in the den | |
+| Lancer, Bastion, two hunters: who does what | |
+| How it goes for someone who never finds the opening | |
 
-Every cell must be filled. "Slower for this class" is fine, "not possible" is not. No way may be both the fastest and the safest.
+If the opening does not work again in the den, it teaches the wrong thing. Stay with fields of `GuardianSpec` where you can: most of a new one is data.
 
 ## 4. Design the known ground first, then the ground
 
-Farmers see the shortened wave (`known`) far more often than the full one. Write its three versions first, two or three enemies each, with a different first five seconds. Then build the full casts around them, and one terrain feature that teaches what the meeting asks.
+Farmers see the shortened wave (`known`) far more often than the full one. Write its three versions first, two or three enemies each, with a different first five seconds. Then build the full casts around them, and one terrain feature that teaches what the guardian asks.
 
 Test each cast on paper:
 
@@ -87,6 +90,8 @@ Wait for both before you edit. Fix what both name first. Log the version and bot
 
 ## Mistakes already made
 
+- Too many rules on paper. Meetings and wounds were designed in full for five levels and never built; a small boss with one trick was.
+- Harm that looks like scenery. Whatever hurts has teeth and a pink edge.
 - Three similar rooms behind a fork. A sign is not a choice; make the player choose by playing.
 - Speed that differs per class in a chase. One class is then never caught, or always. Let the place carry everyone, and show that it does.
 - A chase nobody measured. Put it in `chase` in the layout: the checker steers through every stretch from every start.

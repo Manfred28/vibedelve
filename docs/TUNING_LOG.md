@@ -657,3 +657,15 @@ Most of it is the Spike's chain, which recharges as fast as any thrust again.
   - Average of both classes: `15%` → `25%` off the target.
   - Parked Bastion with perfect parries: Hard `20%` → `25%`, Nightmare `20%` → `40%`, and it may leave a boss `12%` → `8%` health. It beat the Nightmare crab in 7 of 80 fights before and 24 to 28 of 80 now. Switching off the second sac or the Bumper's refund brings back a quarter of that each, and health changes nothing, so no single organ is to blame.
 - **Angler's forms:** Loose Lamp on Hard `1.05` → `0.96` health (Bastion 147s → 129s), Slack Jaw on Normal `1.3` → `1.2` (with an ally it stood still for 79% of the fight, 78% is allowed).
+
+## Guardians and longer ways
+
+Starter gear on Normal, expected gear above, 3 draws per cell. The goal is 15 to 30s for a guardian; a table is in `ENEMIES.md`. All 30 cells reached the den, nobody left the water.
+
+- **Health,** first value → now, Normal / Hard / Nightmare.
+  - Wyrmling → `700 / 1050 / 1400`: a Lancer needed up to 46s, now up to 32.
+  - Verger → `850 / 1300 / 1900`: a Lancer needed up to 34s, now up to 27.
+- **Rest between stuns** by parries and abilities: 300 ticks. Without it a Bastion kept a guardian down for good.
+- **The Molter charges at whoever hides behind a rock.** It used to wait for a clear line, and stood still for as long as somebody hid.
+- **The whole way,** seconds with the guardian: Trench 33–58, Caldera 41–55, Rift 61–84, Belfry 36–45, Gyre 37–63.
+- **Health lost on the way,** Lancer / Bastion, before the guardian gives 25% back: Rift 56 / 72% on Normal, 37 / 73% on Hard, 44 / 52% on Nightmare. The other four 0–43% on Normal, 3–24% on Hard, 14–58% on Nightmare. The Rift is the dearest: `rift-toll` in the backlog.

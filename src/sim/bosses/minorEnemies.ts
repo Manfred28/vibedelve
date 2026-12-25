@@ -1,5 +1,6 @@
 import type { BossMoveSpec, MinorEnemyKind, MinorEnemySpec } from "../types.ts";
 import { ABYSSAL_ANGLER_SPEC } from "./abyssalAngler.ts";
+import { GUARDIAN_SPECS } from "./guardians.ts";
 
 const DEG = Math.PI / 180;
 
@@ -13,6 +14,7 @@ function anglerMove(id: string, changes: Partial<BossMoveSpec>): BossMoveSpec {
  * Normal winds up 1.25x as long as `tellTicks`.
  */
 export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
+  ...GUARDIAN_SPECS,
   REEF_SCUTTLER: {
     kind: "REEF_SCUTTLER",
     name: "Reef Scuttler",

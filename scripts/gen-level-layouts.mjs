@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const LEVELS = ["carapace-trench", "siphon-caldera", "voltaic-rift", "drowned-belfry", "gyre-eye"];
-const FIELDS = ["start", "known_start", "water", "solid", "bells", "casts", "burrows", "chase", "patrol"];
+const FIELDS = ["start", "known_start", "water", "solid", "bells", "casts", "burrows", "chase", "patrol", "hazards", "guard"];
 
 let out = `/** GENERATED from docs/levels/*.md by scripts/gen-level-layouts.mjs. Edit the docs, then run it again. */
 import type { ArenaMapId } from "../types.ts";

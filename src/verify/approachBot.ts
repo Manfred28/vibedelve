@@ -5,7 +5,7 @@ import { getApproachPlan, getNextGoal } from "../sim/levels/approach.ts";
 import { NavGrid, getDepth, isWallBetween } from "../sim/levels/geometry.ts";
 import { getPatrolBody } from "../sim/levels/patrol.ts";
 import type { ApproachKey, ApproachPlan } from "../sim/levels/types.ts";
-import { isCarried } from "../sim/physics.ts";
+import { isCarried, wrapAngleRad } from "../sim/physics.ts";
 import { findCrossing, findNearestOnLine } from "../sim/ropeLine.ts";
 import { computePlayerModifiers } from "../sim/progression.ts";
 import type { BossDifficulty, BossTelegraph, ControlInput, CoreBodyPlanId, CreatureEntity, PrizeClaim, SimSnapshot } from "../sim/types.ts";
@@ -23,6 +23,8 @@ export interface ApproachTrialResult {
   damageFrac: number;
   deaths: number;
   prizes: PrizeClaim[];
+  /** From waking the guardian to beating it. */
+  guardSec: number;
   isFinite: boolean;
   maxOutsidePx: number;
 }
@@ -32,6 +34,8 @@ const REACTION_TICKS = 14;
 /** Which way down the current is free of wreckage and cables, looking about a second ahead. */
 function steerCurrent(plan: ApproachPlan, p: CreatureEntity, gulpers: readonly Vec[], glimmers: readonly Vec[]): number {
   const carry = plan.carry!;
+  // Washed into a corner: back to the middle
+  if (p.vy < carry.speed * 0.15 && p.y > carry.top + 100) return Math.sign(carry.x - p.x) || 1;
   let best = p.x;
   let bestCost = Infinity;
   for (let x = carry.x - carry.halfWidth + 40; x <= carry.x + carry.halfWidth - 40; x += 30) {
@@ -64,6 +68,15 @@ function getEscape(tg: BossTelegraph, p: Vec): Vec {
   return { x: (p.x - at.x) / d, y: (p.y - at.y) / d };
 }
 
+/** A point on the way around an enemy to its back. */
+function getSpotBehind(enemy: CreatureEntity, p: CreatureEntity): Vec {
+  const reach = enemy.coreRadius + p.coreRadius + 20;
+  const mine = Math.atan2(p.y - enemy.y, p.x - enemy.x);
+  const off = wrapAngleRad(enemy.angle + Math.PI - mine);
+  const at = mine + Math.max(-0.8, Math.min(0.8, off));
+  return { x: enemy.x + Math.cos(at) * reach, y: enemy.y + Math.sin(at) * reach };
+}
+
 function playTick(snap: SimSnapshot, plan: ApproachPlan, nav: NavGrid, p: CreatureEntity): ControlInput {
   const view = snap.approach!;
   const isBastion = p.coreBodyPlan === "BASTION";
@@ -83,6 +96,9 @@ function playTick(snap: SimSnapshot, plan: ApproachPlan, nav: NavGrid, p: Creatu
   const target = enemies.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
   const dist = target ? Math.hypot(target.x - p.x, target.y - p.y) : Infinity;
 
+  // A volley that turns after you: keep going round it, away from where it points
+  const volley = target?.minorEnemyKind && MINOR_ENEMY_SPECS[target.minorEnemyKind].guardian?.volley;
+  const isShooting = Boolean(volley && snap.projectiles.some((s) => s.ownerCreatureId === target.id));
   let move: Vec;
   if (inCurrent) {
     const gulpers = snap.creatures.filter((c) => c.minorEnemyKind === "GULPER" && c.alive);
@@ -90,12 +106,16 @@ function playTick(snap: SimSnapshot, plan: ApproachPlan, nav: NavGrid, p: Creatu
     move = { x: steerCurrent(plan, p, gulpers, glimmers), y: 0 };
   } else if (cloud && threat) {
     move = getEscape(threat, p);
+  } else if (target && isShooting && dist < 480) {
+    const side = Math.sin(Math.atan2(p.y - target.y, p.x - target.x) - target.angle) >= 0 ? 1 : -1;
+    const around = Math.atan2(p.y - target.y, p.x - target.x) + side * 0.7;
+    move = nav.getDirection(p.x, p.y, target.x + Math.cos(around) * 130, target.y + Math.sin(around) * 130);
   } else if (target) {
     // Circle the shielded front, otherwise straight in
     const spec = MINOR_ENEMY_SPECS[target.minorEnemyKind!];
     const goal =
       (spec.front || target.escort?.affix === "PLATED") && !target.escort?.isOpen
-        ? { x: target.x - Math.cos(target.angle) * 85, y: target.y - Math.sin(target.angle) * 85 }
+        ? getSpotBehind(target, p)
         : target;
     const close = dist < target.coreRadius + p.coreRadius + 24;
     move = close ? { x: 0, y: 0 } : nav.getDirection(p.x, p.y, goal.x, goal.y);
@@ -153,9 +173,9 @@ export function runApproachTrial(params: {
     approachKey: params.key,
   });
   const plan = getApproachPlan(sim.mapId, difficulty, { ...params.key, duo: isCoop })!;
-  const nav = new NavGrid(plan.water, plan.walls, 30);
+  const nav = new NavGrid(plan.water, plan.walls, body === "BASTION" ? 37 : 30);
   const history: SimSnapshot[] = [sim.getSnapshot()];
-  const result: ApproachTrialResult = { reachedDen: false, sec: 0, damageFrac: 0, deaths: 0, prizes: [], isFinite: true, maxOutsidePx: 0 };
+  const result: ApproachTrialResult = { reachedDen: false, sec: 0, damageFrac: 0, deaths: 0, prizes: [], guardSec: 0, isFinite: true, maxOutsidePx: 0 };
   const lastHp = new Map<number, number>();
   const maxTicks = params.maxTicks ?? 60 * 150;
   for (let t = 0; t < maxTicks; t++) {
@@ -165,6 +185,7 @@ export function runApproachTrial(params: {
       break;
     }
     result.prizes = now.approach!.prizes;
+    if (now.approach!.guard?.isAwake && !now.approach!.guard.isGateOpen) result.guardSec += 1 / 60;
     history.push(now);
     if (history.length > REACTION_TICKS) history.shift();
     // Sees attacks late, but knows where it is itself

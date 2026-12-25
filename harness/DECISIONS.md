@@ -47,6 +47,8 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-25 | Later bosses on a tier | Can assume some upgrades "and be scaled as such - the later the more" |
 | 2026-12-25 | Minibosses | On the main way, not optional: 15 to 30s, "enough to show something from the boss, not enough to be tedious". At least one per lair |
 | 2026-12-25 | Lairs | Longer, 3 to 5 minutes, with more elites, more elite affixes and an occasional heal |
+| 2026-12-25 | Lairs, again | "slightly extend each lair's pre-boss part". The Angler's chase "slightly longer", then "an actual dungeon part with some enemies before the boss" |
+| 2026-12-25 | What hurts | Obstacles "need to make it visually clear that they deal dmg" |
 | 2026-12-25 | Blessings | Fine if there are enough exciting ones. Seeing all of them soon, or rerolling by a restart, is no problem. Waits until organs and minibosses are done |
 
 ## Decided while you were away
@@ -55,6 +57,11 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 
 | When | Feature | Chosen | Instead of | Why |
 |---|---|---|---|---|
+| 2026-12-25 | Guardians | A small creature of its own in each lair, built around one thing of its boss | The boss itself coming by, as designed before (meetings and wounds, now deleted) | Shorter, clearer, and the boss keeps its entrance |
+| 2026-12-25 | Guardians, reward | 1 part material, 1 shard, once until the boss dies, and 25% health | More, or every time | Worth it, but the boss pays better |
+| 2026-12-25 | Guardians, repeat visits | They stay on known ground. After losing to the boss you start behind them | Skipping them after two kills | They are the short part, and nobody has to repeat one to retry |
+| 2026-12-25 | The Rift | Six stretches of current, then the Hold: three rooms inside the wreck with a wave | A longer current alone | "an actual dungeon part" |
+| 2026-12-25 | Damage from the place | Spikes and pink teeth on everything that hurts, and on nothing else | Red tint | Works without color too, and lasting harm already looked like this |
 | 2026-12-25 | Fins and Bumper, Form III | A forced topple works once in 15s, else it fills 40% of the bar | Every time | A boss could be kept down for good |
 | 2026-12-25 | Boss health | On Hard and Nightmare 9 to 48% more for the last four bosses, none for the crab. On Normal only the Angler, 17% | Weaker organs | "the later the more". A Lancer still wins sooner than before |
 | 2026-12-25 | Cantor, Nightmare | Open ears pay 2.5x, not 1.72x, and stay open a little longer | Letting noise win | Being quiet is what this boss is about |
@@ -90,7 +97,7 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 | 2026-12-23 | Boss dens | A shaft only goes as deep as you have come | Showing all fifteen mouths from the start | Less to take in on the first visit, and beating a boss opens its floor |
 | 2026-12-23 | The next hunt | Light and specks come out of it | A line of text or an arrow | With five dens side by side, a new player did not see which one was open |
 | 2026-12-23 | The way to the Wyrm | The boss itself is the wall: asleep, solid, on a round you cross by dash, or behind its tail | A maze or a wave like the others | Its question is "where is the rest of it?", and nobody told you before that you can dash over it |
-| 2026-12-23 | The way to the Wyrm | Nothing you do there hurts it. What it costs you is missing in the fight, as on every way | Damage or a wound | Wounds belong to the meetings, which no level has yet |
+| 2026-12-23 | The way to the Wyrm | Nothing you do there hurts it. What it costs you is missing in the fight, as on every way | Damage or a wound | It is asleep |
 | 2026-12-24 | Guide | Meeting a boss opens its page for both hunters, and in a fight the guide opens on it. A test fight shows its boss only while it lasts | Opening pages with the gate | The fight should ask its question first, but whoever is stuck finds the answer at once |
 | 2026-12-24 | Siphon's modifiers | All three turn on its recoil: thrown farther, not at all, or onto its own duds | A shield to carry and elites, like the crab's | Repeats of two bosses should not repeat each other |
 | 2026-12-24 | Changes for the last three bosses | "Lets do the other bosses", after being asked whether the crab's and the Siphon's make them want another hunt. Two each, and each from what only that boss does: eating, hearing, its body | Three each at once | Two take turns already, and a third is better chosen after these were played |
@@ -126,7 +133,9 @@ Exceptions of a single boss are under "Deviations" in its file. Here are those t
 | Parrying from one spot must not win | Every boss on Normal: a perfect-parry bot may win up to 90% there | Slower wind-ups and softer hits for a first meeting | People, not bots, win Normal by standing still |
 | Parrying from one spot wins at most 20% above Normal | Siphon: 10 of 40 on Hard, 12 of 40 on Nightmare, and up to 12 of 40 with a modifier | Shorter fights without harder hits. The bot parries far better than most people | People win it by standing still |
 | Save migrations | Saves older than version 11 start over, agreed by the designer | Separate hunters without converting ten old formats | Never again: from version 11 on, saves are migrated |
-| Materials need a kill | Elites and glimmers pay at once | A reason to stop on the way | — |
+| Materials need a kill | Elites, glimmers and guardians pay at once | A reason to stop on the way | — |
+| Nothing is locked on the way | The gate behind a guardian | "Minibosses dont need to be optional" | People feel held up |
+| Nothing heals before the fight | Beating a guardian heals 25% | It costs health to fight, and it is not optional | People arrive with full health anyway |
 
 **Changed:** "Ranks change use, not only size" is now "a form changes use". Grown, the small step on Normal, may be only numbers (`ABILITY_DESIGN.md` rule 7, `WEAPON_DESIGN.md` rule 8, `AGENTS.md` section 3). Known exceptions: Piercing Lunge, Chitin Plate and Thorn Buckler only get larger numbers at every step.
 

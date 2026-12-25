@@ -20,6 +20,7 @@ Each version is scored by two reviewers who start fresh and never see earlier sc
 | 13 | 7.6 and 7.4 | A gun that sweeps, so you swim in the wake of its fire; lamps that teach a move the Angler really has; a crab inside its door. Held back by a side way that was empty and faster, a screen that rewarded standing still, and missing states in the Rift |
 | 14 | 7.2, encounter not scored | The last scored version. Held back by a chase of 3 seconds and an Angler that could act while it lay beached |
 | 15 | not scored | Rebuilt on the user's direction: elites with affixes that pay at once, nothing follows you to the boss, mortar fire over the Caldera's wave, and the Rift as a descent in a current with obstacles and glimmers instead of a wave |
+| 16 | not scored | All five levels: the meetings and wounds, never built, are gone. A guardian at a gate ends each way. Longer lanes, and the Rift gets a wave of its own in the Hold |
 
 ## Drowned Belfry
 

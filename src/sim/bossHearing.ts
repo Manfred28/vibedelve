@@ -93,7 +93,7 @@ export function areEarsOpen(bs: BossRuntimeState): boolean {
 
 /** A sound. A deaf boss misses it, and so does one that has a bell in its ears. */
 export function makeNoise(sim: ArenaSimulation, at: { x: number; y: number }): void {
-  sim.approach?.ear?.hear(at);
+  sim.approach?.hear(at);
   const h = sim.bossState?.hearing;
   if (!h || h.deafTicks > 0 || h.holdTicks > 0 || h.stuckTicks > 0 || sim.bossState!.decoy) return;
   const isNews = h.ticksSinceNoise >= HEARD_QUIET_TICKS && Math.hypot(at.x - h.x, at.y - h.y) >= HEARD_JUMP_PX;
@@ -246,7 +246,7 @@ export function getWholeBells(sim: ArenaSimulation): ArenaToyEntity[] {
 
 /** A hunter's strike, shot or dash makes a bell the loudest thing there is. */
 export function ringBell(sim: ArenaSimulation, toy: ArenaToyEntity): void {
-  sim.approach?.ear?.ringBell(sim, toy);
+  sim.approach?.ringBell(sim, toy);
   const h = sim.bossState?.hearing;
   const bell = h?.bells.find((b) => b.toyId === toy.id);
   if (!h || !bell || bell.muteTicks > 0 || bell.ringTicks > 0) return;

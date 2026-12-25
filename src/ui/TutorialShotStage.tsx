@@ -1,4 +1,5 @@
 import { getBossSpec } from "../sim/bosses/tiers.ts";
+import { GUARDIAN_SPECS } from "../sim/bosses/guardians.ts";
 import React, { useEffect, useRef } from "react";
 import { SIM_CONFIG } from "../config.ts";
 import { getCastShell } from "../sim/bossModifiers.ts";
@@ -14,6 +15,7 @@ export const TUTORIAL_SHOT_IDS = [
   "classes",
   "telegraphs",
   "approach",
+  "guardian",
   "guard",
   "modifiers",
   "siphonModifiers",
@@ -31,6 +33,8 @@ export const TUTORIAL_SHOT_IDS = [
   "crafting",
 ] as const;
 export type TutorialShotId = (typeof TUTORIAL_SHOT_IDS)[number];
+
+const MOLTER_CRASH = GUARDIAN_SPECS.MOLTER.guardian!.crash!;
 
 const WIDTH = 960;
 const HEIGHT = 540;
@@ -297,6 +301,35 @@ const SCENES: Record<TutorialShotId, (ctx: CanvasRenderingContext2D) => void> = 
     );
     play(sim, particles, 16);
     draw(ctx, sim, particles, { x: p.x + 90, y: p.y, zoom: 1.35 });
+  },
+
+  // The Molter, stunned at the rib that the hunter stood behind
+  guardian(ctx) {
+    const approachKey = { index: 0, start: "ENTRY" } as const;
+    const sim = new ArenaSimulation({
+      seed: 7111,
+      bossId: "CARAPACE_TYRANT",
+      playerBlueprint: createStarterBlueprint("LANCER"),
+      approachKey,
+    });
+    const particles = new ParticlePool();
+    const plan = getApproachPlan("CARAPACE_TRENCH", "NORMAL", { ...approachKey, duo: false })!;
+    const post = plan.guard!;
+    const getPx = (w: { x1: number; y1: number }): number => Math.hypot(w.x1 - post.x, w.y1 - post.y);
+    const rib = plan.walls.filter((w) => w.x1 === w.x2 && w.y1 === w.y2 && getPx(w) < 400).sort((a, b) => getPx(b) - getPx(a))[0];
+    const p = sim.getPlayer();
+    const guard = sim.creatures.find((c) => c.minorEnemyKind === "MOLTER")!;
+    // Always on the far side of the rib
+    const hide = (): Partial<ControlInput> => {
+      const line = Math.atan2(rib.y1 - guard.y, rib.x1 - guard.x);
+      p.x = rib.x1 + Math.cos(line) * (rib.r + 40);
+      p.y = rib.y1 + Math.sin(line) * (rib.r + 40);
+      p.hp = p.maxHp;
+      return {};
+    };
+    play(sim, particles, 1500, hide, (s) => s.cues.some((c) => c.label === MOLTER_CRASH.label));
+    play(sim, particles, 10, () => aimAt(guard.x, guard.y));
+    draw(ctx, sim, particles, { x: (guard.x + rib.x1) / 2, y: (guard.y + rib.y1) / 2, zoom: 1.1 });
   },
 
   // The Wyrm on its round, about to run down a Scuttler, with the hunter beside its flank

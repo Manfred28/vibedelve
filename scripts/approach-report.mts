@@ -37,6 +37,7 @@ for (const bossId of bosses) {
         bossId.padEnd(16), difficulty.padEnd(10), body.padEnd(8),
         `reached ${runs.filter((r) => r.reachedDen).length}/${draws}`,
         `sec ${avg((r) => r.sec).toFixed(0)}`,
+        `guardian ${avg((r) => r.guardSec).toFixed(0)}`,
         `damage ${(avg((r) => r.damageFrac) * 100).toFixed(0)}%`,
         `deaths ${avg((r) => r.deaths).toFixed(1)}`,
         `prizes ${avg((r) => r.prizes.length).toFixed(1)}`,

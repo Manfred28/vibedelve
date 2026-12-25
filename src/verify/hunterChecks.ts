@@ -608,10 +608,10 @@ export function runHunterChecks(): void {
   runCheck("Organs: Ink Cloak, Piercing Lunge and Grapple", checkOrgans);
   runCheck("Netcode: new hunter state survives the snapshot codec", checkSnapshotRoundTrip);
   runCheck("Netcode: guest parry rewind honors only presses before the hit, within 150ms", checkParryRewind);
-  runCheck("Minor enemies: only melee attacks are parryable", () => {
+  runCheck("Minor enemies: only melee attacks and the bolts of a volley are parryable", () => {
     for (const spec of Object.values(MINOR_ENEMY_SPECS)) {
       for (const move of spec.moves) {
-        assert(!move.parryable || move.shape === "CONE" || move.shape === "CIRCLE" || move.isChargeDash, `${move.id} should not be parryable`);
+        assert(!move.parryable || move.shape === "CONE" || move.shape === "CIRCLE" || move.isChargeDash || spec.guardian?.volley?.moveId === move.id, `${move.id} should not be parryable`);
       }
     }
   });

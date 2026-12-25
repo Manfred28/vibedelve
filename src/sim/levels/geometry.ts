@@ -88,7 +88,7 @@ export class NavGrid {
   private readonly fields = new Map<number, Int32Array>();
 
   constructor(
-    ground: readonly Capsule[],
+    private readonly ground: readonly Capsule[],
     private readonly walls: readonly Capsule[],
     private readonly bodyRadius: number
   ) {
@@ -159,13 +159,24 @@ export class NavGrid {
     return field;
   }
 
+  /** Whether a body can swim straight there: no wall in between, and water all the way. */
+  private isStraight(x: number, y: number, toX: number, toY: number, room = 0.5): boolean {
+    if (isWallBetween(this.walls, x, y, toX, toY, this.bodyRadius * 0.9)) return false;
+    const n = Math.ceil(Math.hypot(toX - x, toY - y) / (CELL_PX * 1.5));
+    for (let i = 1; i < n; i++) {
+      const k = i / n;
+      if (getWaterDepth(this.ground, x + (toX - x) * k, y + (toY - y) * k) < this.bodyRadius * room) return false;
+    }
+    return true;
+  }
+
   /** Unit direction to swim from one point toward another. */
   getDirection(x: number, y: number, toX: number, toY: number): { x: number; y: number } {
     const unit = (dx: number, dy: number): { x: number; y: number } => {
       const len = Math.hypot(dx, dy);
       return len < 1e-6 ? { x: 0, y: 0 } : { x: dx / len, y: dy / len };
     };
-    if (!isWallBetween(this.walls, x, y, toX, toY, this.bodyRadius * 0.9)) return unit(toX - x, toY - y);
+    if (this.isStraight(x, y, toX, toY)) return unit(toX - x, toY - y);
     const from = this.cellAt(x, y);
     const to = this.cellAt(toX, toY);
     if (from < 0 || to < 0) return unit(toX - x, toY - y);
@@ -176,7 +187,7 @@ export class NavGrid {
       const next = this.neighbors(cell).filter((n) => field[n] >= 0 && field[n] < field[cell])[0];
       if (next === undefined) break;
       const p = this.center(next);
-      if (step > 1 && isWallBetween(this.walls, x, y, p.x, p.y, this.bodyRadius * 0.9)) break;
+      if (!this.isStraight(x, y, p.x, p.y, 0.85) && Math.hypot(this.center(cell).x - x, this.center(cell).y - y) > 8) break;
       cell = next;
     }
     const goal = this.center(cell);
