@@ -39,6 +39,8 @@ import {
   recomputeMassProperties,
   yankToward,
   bendDash,
+  isLungeStart,
+  ricochetProjectile,
   stepCreatureDashTimers,
   stepPhysicsSubsteps,
   syncOrganWorldTransforms,
@@ -46,7 +48,9 @@ import {
   wrapAngleRad,
 } from "./physics.ts";
 import { SeededPRNG } from "./prng.ts";
-import { burstOwnBlister, countBlisters, dischargeVoltaic, endDecoy, feedBlisters, interruptBoss, leaveDecoy, plantBlister, stepBlisters } from "./abilityEffects.ts";
+import { burstOwnBlister, countBlisters, dischargeVoltaic, endDecoy, feedBlisters, followWeaponHit, interruptBoss, leaveDecoy, plantBlister, returnToSender, stepBlisters, stepThrownEscorts, switchWithDecoy, toppleBoss } from "./abilityEffects.ts";
+import { stepSwings, tryRip, trySwing } from "./grapple.ts";
+import { stepHunterTrails } from "./hunterTrails.ts";
 import { addRally, evaluateGuard, stepCreatureGuard, stepRally } from "./guard.ts";
 import { DEN_CONFIG, DenRuntime, getDenWall, type DenPlan } from "./den.ts";
 import { isSlotHeld } from "./loadout.ts";
@@ -105,6 +109,7 @@ import type {
   CreatureEntity,
   CreatureMatchStats,
   ElectricArcVisual,
+  HunterTrail,
   MinorEnemyKind,
   MountedOrganState,
   OrganId,
@@ -213,6 +218,16 @@ function getProjectileFalloff(p: ProjectileEntity): number {
   return farDamageMult + (1 - farDamageMult) * (p.ticksRemaining / fromTicks);
 }
 
+/** Ricochet: throws a shot that still can off a surface, as fresh as when it was fired and stronger. */
+function bounce(p: ProjectileEntity, nx: number, ny: number, x: number, y: number): boolean {
+  if (!p.bounces || p.bounces.left <= 0) return false;
+  p.bounces = { ...p.bounces, left: p.bounces.left - 1 };
+  p.damage += p.bounces.baseDamage * SIM_CONFIG.spitterBounceDamage;
+  p.ticksRemaining = p.bounces.flightTicks;
+  ricochetProjectile(p, nx, ny, x, y);
+  return true;
+}
+
 export class ArenaSimulation {
   readonly seed: number;
   readonly bossId: BossId;
@@ -242,8 +257,8 @@ export class ArenaSimulation {
   /** @internal */ creatures: CreatureEntity[] = [];
   /** @internal */ arenaToys: ArenaToyEntity[] = [];
   /** @internal */ electricArcs: ElectricArcVisual[] = [];
-  private projectiles: ProjectileEntity[] = [];
-  private tethers: TetherConstraint[] = [];
+  /** @internal */ projectiles: ProjectileEntity[] = [];
+  /** @internal */ tethers: TetherConstraint[] = [];
   /** @internal */ bossGrabTethers: BossGrabTether[] = [];
   /** @internal */ telegraphs: BossTelegraph[] = [];
   private cues: SimEventCue[] = [];
@@ -310,6 +325,11 @@ export class ArenaSimulation {
   /** @internal Set while a hit gets through shell, guard and parts. */ ignoresArmor = false;
   /** @internal */ wasLastHitWeakPoint = false;
   /** @internal */ implants: BlisterImplant[] = [];
+  /** @internal */ trails: HunterTrail[] = [];
+  /** @internal Escorts a Bumper Sac has thrown at the boss, by id. */
+  readonly thrownEscorts = new Map<number, { byId: number; ticks: number }>();
+  /** @internal From when on an organ may topple the boss outright again. */
+  forcedToppleReadyTick = 0;
   /** @internal */ hazardCooldownByPlayerId = new Map<number, number>();
   /** @internal The player whose hit on the guard the boss is about to answer. */
   bossRiposteTargetId: number | null = null;
@@ -561,6 +581,7 @@ export class ArenaSimulation {
     this.minorRuntimes.clear();
     this.projectiles = [];
     this.tethers = [];
+    this.trails = [];
     this.telegraphs = [];
     this.hazardCooldownByPlayerId.clear();
     for (const c of this.creatures) {
@@ -997,6 +1018,12 @@ export class ArenaSimulation {
     }
   }
 
+  /** @internal Parts that can be hit right now. */
+  getOpenBossParts(): BossBreakableState[] {
+    if (getChargingFortress(this) || this.getActiveBossSpec().submergedDamageMult !== undefined) return [];
+    return this.bossState?.breakables.filter((b) => !b.broken) ?? [];
+  }
+
   /** @internal Hits a boss part directly, or the body when the part is broken or unknown. */
   strikeBossPart(
     boss: CreatureEntity,
@@ -1287,6 +1314,9 @@ export class ArenaSimulation {
       this.applyBossStagger(target, effectiveStagger, sourceX, sourceY);
     }
     if (attacker?.isPlayer) this.healFromRally(attacker, applied);
+    if (attacker?.isPlayer && target.isBoss && sourceOrganId && target.hp > 0 && ORGAN_SPECS[sourceOrganId].slot === "WEAPON") {
+      followWeaponHit(this, target, attacker, rawDamage, sourceX, sourceY);
+    }
 
     if (target.minorEnemyKind) syncPack(this, target);
 
@@ -1375,7 +1405,7 @@ export class ArenaSimulation {
     if (!target.isPlayer || target.cloakTicks <= 0) return false;
     target.cloakTicks = 0;
     const cloak = target.organs.find((o) => o.node.organId === "INK_CLOAK");
-    if (cloak && hasStep(cloak.node, "FORM_3")) {
+    if (cloak && hasStep(cloak.node, "GROWN")) {
       cloak.cooldownTicks = Math.max(1, cloak.cooldownTicks - Math.round(cloak.maxCooldownTicks * SIM_CONFIG.cloakHushRefundFrac));
     }
     leaveDecoy(this, target, attacker);
@@ -1491,7 +1521,10 @@ export class ArenaSimulation {
       creatures: this.creatures,
       boss: this.bossState,
       wasWeakPoint: () => this.wasLastHitWeakPoint,
-      interruptBoss: (boss, by, extraReelTicks) => interruptBoss(this, boss, by, extraReelTicks),
+      interruptBoss: (boss, by) => interruptBoss(this, boss, by),
+      toppleBoss: (by) => toppleBoss(this, by),
+      returnToSender: (owner, organ, radius) => returnToSender(this, owner, organ, radius),
+      switchWithDecoy: (owner) => switchWithDecoy(this, owner),
       plantBlister: (owner, organ) => plantBlister(this, owner, organ),
       burstBlister: (owner) => burstOwnBlister(this, owner),
       countBlisters: (owner) => countBlisters(this, owner),
@@ -1694,6 +1727,9 @@ export class ArenaSimulation {
         if (p.kind === "GRAPPLE_HOOK" && owner?.alive && p.sourceNodeId) {
           this.latchGrappleToTerrain(owner, p.sourceNodeId, p.x, p.y);
         }
+        const d = Math.hypot(p.x, p.y);
+        const inside = (this.arenaRadius - 8 - p.radius) / d;
+        if (!this.approach && bounce(p, -p.x / d, -p.y / d, p.x * inside, p.y * inside)) remaining.push(p);
         continue;
       }
 
@@ -1716,7 +1752,12 @@ export class ArenaSimulation {
             consumed = true;
           } else {
             const d = Math.hypot(dx, dy) || 1;
-            bounceProjectileOffToy(p, toy, dx / d, dy / d);
+            const out = minDist + 1;
+            if (p.isCannon) {
+              // Nothing stops it
+            } else if (!bounce(p, dx / d, dy / d, toy.x + (dx / d) * out, toy.y + (dy / d) * out)) {
+              bounceProjectileOffToy(p, toy, dx / d, dy / d);
+            }
             toy.flashTicks = 8;
           }
           if (toy.kind === "BELL" && owner?.isPlayer) ringBell(this, toy);
@@ -1743,6 +1784,7 @@ export class ArenaSimulation {
           }
           continue;
         }
+        if (p.isCannon && owner && target.isBoss) this.pierceParts(p, target, owner);
         if (p.hitCreatureIds?.includes(target.id)) continue;
 
         // Also check oversized Boss breakable hurtboxes
@@ -1783,13 +1825,15 @@ export class ArenaSimulation {
 
         if (p.kind === "GRAPPLE_HOOK" && owner && p.sourceNodeId) {
           // The head swims off, but the flank it hooked is still there
-          if (hull.ropeIndex !== undefined) this.latchGrappleToFlank(owner, p.sourceNodeId, hull.x, hull.y);
-          else this.latchGrappleToCreature(owner, p.sourceNodeId, target);
+          const part = target.isBoss ? this.getOpenBossParts().find((b) => Math.hypot(p.x - b.worldX, p.y - b.worldY) <= p.radius + b.radius + 8) : undefined;
+          if (hull.ropeIndex !== undefined) this.latchGrappleToFlank(owner, p.sourceNodeId, hull.x, hull.y, part?.id);
+          else this.latchGrappleToCreature(owner, p.sourceNodeId, target, part?.id);
           this.applyDamage(target, p.damage, hitPart, p.x, p.y, owner, false, "GRAPPLE", 4);
           consumed = true;
           break;
         }
 
+        if (p.isCannon && target.isBoss) this.ignoresArmor = true;
         this.applyDamage(
           target,
           p.damage * getProjectileFalloff(p),
@@ -1799,8 +1843,9 @@ export class ArenaSimulation {
           owner,
           false,
           "RECOIL_SPITTER",
-          (ORGAN_SPECS.RECOIL_SPITTER.spitterStagger ?? 4) * (owner?.staggerMult ?? 1)
+          (p.isCannon ? SIM_CONFIG.cannonStagger : (ORGAN_SPECS.RECOIL_SPITTER.spitterStagger ?? 4)) * (owner?.staggerMult ?? 1)
         );
+        this.ignoresArmor = false;
         if (!target.immovable) {
           applyImpulseAtWorldPoint(target, nx * p.knockback, ny * p.knockback, p.x, p.y);
         }
@@ -1817,9 +1862,7 @@ export class ArenaSimulation {
           "RECOIL_SPITTER"
         );
 
-        if (p.pierceRemaining && p.pierceRemaining > 0) {
-          p.pierceRemaining--;
-        } else {
+        if (!p.isCannon) {
           consumed = true;
           break;
         }
@@ -1829,6 +1872,17 @@ export class ArenaSimulation {
     }
 
     this.projectiles = remaining;
+  }
+
+  /** A cannon shot goes through every part in its way. */
+  private pierceParts(p: ProjectileEntity, boss: CreatureEntity, owner: CreatureEntity): void {
+    p.hitPartIds ??= [];
+    for (const part of this.getOpenBossParts()) {
+      if (p.hitPartIds.includes(part.id) || Math.hypot(p.x - part.worldX, p.y - part.worldY) > p.radius + part.radius) continue;
+      p.hitPartIds.push(part.id);
+      this.bossTicksSincePartHit = 0;
+      this.applyDamageToBossBreakable(boss, part, p.damage * SIM_CONFIG.cannonPartMult * ORGAN_SPECS.RECOIL_SPITTER.partDamageMult!, owner);
+    }
   }
 
   /** @internal Fires a bolt from an enemy. `damageFrac` is a share of the target's max HP. */
@@ -1901,7 +1955,8 @@ export class ArenaSimulation {
   private latchGrappleToCreature(
     owner: CreatureEntity,
     sourceNodeId: string,
-    target: CreatureEntity
+    target: CreatureEntity,
+    partId?: string
   ): void {
     const spec = ORGAN_SPECS.GRAPPLE;
     const reel = this.getGrappleReelMult(owner, sourceNodeId);
@@ -1920,6 +1975,7 @@ export class ArenaSimulation {
         sourceCreatureId: owner.id,
         sourceNodeId,
         targetCreatureId: target.id,
+        partId,
         restLength: target.coreRadius + owner.boundingRadius + 12,
         stiffness: (spec.grappleStiffness ?? 130) * reel,
         damping: spec.grappleDamping ?? 9,
@@ -1976,7 +2032,7 @@ export class ArenaSimulation {
   }
 
   /** The body of a rope boss: one pull to it, which then carries the owner over it like a dash. */
-  private latchGrappleToFlank(owner: CreatureEntity, sourceNodeId: string, x: number, y: number): void {
+  private latchGrappleToFlank(owner: CreatureEntity, sourceNodeId: string, x: number, y: number, partId?: string): void {
     this.tethers = this.tethers.filter((t) => t.sourceCreatureId !== owner.id);
     // Only for show: the pull is all in the first moment
     this.tethers.push({
@@ -1987,6 +2043,7 @@ export class ArenaSimulation {
       anchorWorldX: x,
       anchorWorldY: y,
       anchorKind: "FLANK",
+      partId,
       restLength: 0,
       stiffness: 0,
       damping: 0,
@@ -1997,19 +2054,21 @@ export class ArenaSimulation {
     this.emitCue("GRAPPLE_LATCH", x, y, 1.0, undefined, ORGAN_SPECS.GRAPPLE.accentColor, undefined, owner.id, undefined, "GRAPPLE");
   }
 
-  /** Form III hooks in and dashes out. */
+  /** Once Grown it hooks in and dashes out. */
   private coilOnLatch(owner: CreatureEntity, sourceNodeId: string): void {
     const hook = owner.organs.find((o) => o.node.nodeId === sourceNodeId);
-    if (hasStep(hook?.node, "FORM_3")) refundDash(owner, SIM_CONFIG.grappleCoilDashFrac);
+    if (hasStep(hook?.node, "GROWN")) refundDash(owner, SIM_CONFIG.grappleCoilDashFrac);
   }
 
-  /** Lets go. Leaving a terrain zip early keeps the speed as a slingshot. */
-  private releaseGrapple(owner: CreatureEntity): boolean {
+  /** @internal Lets go. Leaving a terrain zip early or a swing keeps the speed as a slingshot. */
+  releaseGrapple(owner: CreatureEntity): boolean {
     const tether = this.tethers.find((t) => t.sourceCreatureId === owner.id);
     if (!tether) return false;
     this.tethers = this.tethers.filter((t) => t.sourceCreatureId !== owner.id);
+    if (owner.dashActiveTicks > 0) tryRip(this, owner, tether);
     const speed = Math.hypot(owner.vx, owner.vy);
-    if (tether.targetCreatureId === 0 && speed > 40) {
+    const isSlung = tether.targetCreatureId === 0 || (tether.swing !== undefined && owner.dashActiveTicks === 0);
+    if (isSlung && speed > 40) {
       const kick =
         SIM_CONFIG.grappleReleaseSlingshotImpulse *
         this.getGrappleReelMult(owner, tether.sourceNodeId);
@@ -2037,7 +2096,10 @@ export class ArenaSimulation {
           : t.targetToyId
             ? this.arenaToys.find((toy) => toy.id === t.targetToyId)
             : { x: t.anchorWorldX ?? source.x, y: t.anchorWorldY ?? source.y };
-      return target ? Math.hypot(target.x - source.x, target.y - source.y) > t.restLength : false;
+      if (!target) return false;
+      const left = Math.hypot(target.x - source.x, target.y - source.y) - t.restLength;
+      // The last stretch of the reel is slow, so a swing starts a little before its end
+      return (left <= SIM_CONFIG.swingGapPx * 2 && trySwing(this, source, t)) || left > 0;
     });
   }
 
@@ -2051,12 +2113,19 @@ export class ArenaSimulation {
   /** A Piercing Lunge hits each enemy it passes through once. */
   private stepLungeHits(): void {
     for (const c of this.creatures) {
+      const organ = c.organs.find((o) => o.node.organId === "PIERCING_LUNGE");
+      const loadStrike = (): void => {
+        // Once Grown, going through an enemy loads the next strike as a dash does
+        if (hasStep(organ?.node, "GROWN")) c.dashStrikeTicks = Math.max(c.dashStrikeTicks, SIM_CONFIG.lungeLoadTicks);
+      };
       if (!c.isPlayer || !c.lungeActive) {
+        if (this.lungeHitIds.get(c.id)?.size) loadStrike();
         this.lungeHitIds.delete(c.id);
         continue;
       }
-      const organ = c.organs.find((o) => o.node.organId === "PIERCING_LUNGE");
       if (!organ) continue;
+      // A second lunge may follow the first without a tick between them
+      if (isLungeStart(c)) this.lungeHitIds.delete(c.id);
       const hitIds = this.lungeHitIds.get(c.id) ?? new Set<number>();
       this.lungeHitIds.set(c.id, hitIds);
       for (const enemy of this.creatures) {
@@ -2064,6 +2133,7 @@ export class ArenaSimulation {
         const hull = getNearestHull(enemy, this.bossState?.rope, c.x, c.y);
         if (Math.hypot(hull.x - c.x, hull.y - c.y) > hull.radius + c.coreRadius + 10) continue;
         hitIds.add(enemy.id);
+        loadStrike();
         const { damage, stagger } = getLungeHit(c, organ);
         this.applyDamage(
           enemy,
@@ -2254,6 +2324,7 @@ export class ArenaSimulation {
       }
     }
 
+    stepSwings(this, inputsByCreatureId);
     const boss = this.getBoss();
 
     // 2. Boss AI, Minor Wave AI, Wave Progression, Boss Grab Tethers, and Arena Hazards
@@ -2367,6 +2438,8 @@ export class ArenaSimulation {
     this.stepTethers();
     this.stepElectricArcs();
     stepBlisters(this);
+    stepThrownEscorts(this);
+    stepHunterTrails(this);
 
     for (const toy of this.arenaToys) {
       if (toy.flashTicks > 0) toy.flashTicks--;
@@ -2434,6 +2507,7 @@ export class ArenaSimulation {
           }
         : null,
       implants: this.implants.map((b) => ({ ...b })),
+      trails: this.trails.map((t) => ({ ...t, points: t.points.slice() })),
       approach: this.approach?.getView() ?? null,
       winnerId: this.runPhase === "VICTORY" ? "PLAYERS" : this.runPhase === "DEFEAT" ? "BOSS" : null,
       matchStatsByCreatureId: statsRecord,

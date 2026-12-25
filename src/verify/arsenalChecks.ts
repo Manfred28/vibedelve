@@ -88,8 +88,7 @@ function checkInterrupts(): void {
   assert(Math.abs(early.stagger - C.interruptStaggerFrac) < 0.02, `An interrupt must fill a share of the bar (${early.stagger.toFixed(2)})`);
   const clutch = press(C.interruptClutchTicks);
   assert(clutch.reel > early.reel + 30 && clutch.stagger > early.stagger, "A last-moment interrupt must be worth more");
-  assert(press(35, "FORM_2").reel === early.reel + C.interruptReelExtraTicks, "Form II must lengthen the reel");
-  assert(press(C.interruptClutchTicks, "FORM_3").cooldown < clutch.cooldown - C.bumperClutchRefundTicks + 10, "Form III must give back cooldown on a clutch");
+  assert(press(C.interruptClutchTicks, "GROWN").cooldown < clutch.cooldown - C.bumperClutchRefundTicks + 10, "The Grown Bumper must give back cooldown on a clutch");
   for (let t = 0; t < C.interruptReelTicks - 4; t++) {
     early.f.step();
     assert(early.bs.stage === "IDLE" && early.bs.activeMoveId === null, "A reeling boss must do nothing");
@@ -144,7 +143,7 @@ function checkUnstoppable(): void {
           for (const tg of sim.telegraphs.filter((t) => t.moveId === move.id)) {
             assert((getTelegraphStyle(tg).meaning === "UNSTOPPABLE") === isBlack, `${move.id}: its warning must ${isBlack ? "" : "not "}be black`);
           }
-          sim.createOrganHookContext().interruptBoss(g.boss, g.p, 0);
+          sim.createOrganHookContext().interruptBoss(g.boss, g.p);
           assert((bs.activeMoveId === move.id) === isBlack, `${move.id} on ${difficulty}: ${isBlack ? "must not" : "must"} be interruptible`);
           if (isBlack) black++;
         }
@@ -373,7 +372,7 @@ function checkFins(): void {
   fast.f.p.dashStrikeTicks = 10;
   const hp = fast.f.boss.hp;
   const torn = pass(500, 2, fast.f);
-  assert(fins.charge! <= 100 / C.finMaxCuts && hp - fast.f.boss.hp > ORGAN_SPECS.RAZOR_FINS.finTearDamagePerCut! * 3, `A dash must tear every cut open (${torn.damage.toFixed(0)})`);
+  assert(fins.charge! <= 100 / C.finMaxCuts[0] && hp - fast.f.boss.hp > ORGAN_SPECS.RAZOR_FINS.finTearDamagePerCut! * 3, `A dash must tear every cut open (${torn.damage.toFixed(0)})`);
 
   const cold = pass(380, 40).f;
   cold.place(400);
@@ -385,10 +384,12 @@ function checkWire(): void {
   const f = fight("LANCER", { ability1: "VOLATILE_BLISTER" });
   f.place(10, "REAR");
   f.step({ altFire: true });
+  f.sim.trails.push({ id: 901, ownerId: f.p.id, kind: "WAKE", points: [1, 2, 30, 40], ticksRemaining: 90, isOpen: false, power: 0 });
   f.sim.getBossState()!.decoy = { ownerId: f.p.id, x: 10, y: 20, angle: 1, ticksRemaining: 50, attacksLeft: 1 };
   const snap = f.step();
   const out = new SnapshotUnpacker().unpack(JSON.parse(JSON.stringify(new SnapshotPacker().pack(snap, snap.cues))))!;
   assert(out.implants.length === 1 && Math.abs(out.implants[0].worldX - snap.implants[0].worldX) < 0.1, "A planted blister must reach the guest");
+  assert(out.trails.length === 1 && out.trails[0].points.join() === "1,2,30,40", "A wake must reach the guest");
   assert(out.boss?.decoy?.x === 10, "The double must reach the guest");
 }
 

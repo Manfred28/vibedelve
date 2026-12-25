@@ -7,6 +7,7 @@ import type {
   ArenaMapId,
   ArenaToyKind,
   BlisterImplant,
+  HunterTrail,
   BossDifficulty,
   BossId,
   BossRuntimeState,
@@ -184,7 +185,7 @@ export type PackedCreatureTuple = [
 
 export type PackedToyTuple = [number, number, number, number, number, number, number, number];
 export type PackedProjectileTuple = [number, number, number, number, number, number, number, number, number];
-export type PackedTetherTuple = [number, number, string, number, number, number, number, number?, number?, number?];
+export type PackedTetherTuple = [number, number, string, number, number, number, number, number?, number?, number?, string?];
 export type PackedElectricArcTuple = [number, number, number, number, number, number, number, number, string];
 export type PackedCueTuple = [number, number, number, number, number, number, number, string, string, number?, number?, number?, number?];
 
@@ -202,6 +203,7 @@ export interface PackedSnapshot {
   es?: Array<[number, EscortView]>;
   tg?: BossTelegraph[];
   im?: BlisterImplant[];
+  tl?: HunterTrail[];
   rv?: Array<[number, number, number]>; // [creatureId, reviveProgressTicks, selfRevivesRemaining]
   c: PackedCreatureTuple[];
   ty: PackedToyTuple[];
@@ -351,7 +353,7 @@ export class SnapshotPacker {
       p.ticksRemaining,
     ]);
 
-    const tethers: PackedTetherTuple[] = snapshot.tethers.map((t) => [
+    const tethers = snapshot.tethers.map((t): PackedTetherTuple => [
       t.id,
       t.sourceCreatureId,
       t.sourceNodeId,
@@ -362,6 +364,7 @@ export class SnapshotPacker {
       t.anchorWorldX !== undefined ? 1 : 0,
       t.anchorWorldX !== undefined ? r1(t.anchorWorldX) : 0,
       t.anchorWorldY !== undefined ? r1(t.anchorWorldY) : 0,
+      ...(t.partId ? ([t.partId] as const) : ([] as const)),
     ]);
 
     const electricArcs: PackedElectricArcTuple[] = snapshot.electricArcs.map((ea) => [
@@ -410,6 +413,7 @@ export class SnapshotPacker {
       ...(escorts.length > 0 ? { es: escorts } : {}),
       ...(snapshot.telegraphs.length > 0 ? { tg: snapshot.telegraphs } : {}),
       ...(snapshot.implants.length > 0 ? { im: snapshot.implants.map(roundImplant) } : {}),
+      ...(snapshot.trails.length > 0 ? { tl: snapshot.trails.map((t) => ({ ...t, points: t.points.map(Math.round) })) } : {}),
       ...(revives.length > 0 ? { rv: revives } : {}),
       c: creatures,
       ty: arenaToys,
@@ -666,6 +670,7 @@ export class SnapshotUnpacker {
         targetToyId: t[4] > 0 ? t[4] : undefined,
         anchorWorldX: t[7] === 1 ? t[8] : undefined,
         anchorWorldY: t[7] === 1 ? t[9] : undefined,
+        partId: t[10],
         restLength: t[5],
         stiffness: 96,
         damping: 8,
@@ -674,6 +679,7 @@ export class SnapshotUnpacker {
       telegraphs: packed.tg ?? [],
       boss: packed.b ?? null,
       implants: packed.im ?? [],
+      trails: packed.tl ?? [],
       approach: packed.ap ?? null,
       winnerId: packed.w,
       matchStatsByCreatureId: packed.ms,

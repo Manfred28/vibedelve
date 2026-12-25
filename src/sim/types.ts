@@ -111,7 +111,7 @@ export interface MountedOrganState {
   flashTicks: number;
   tipSpeed: number;             // Tangential + linear world speed of organ (px/s) for whip trails
   triggerHeld: boolean;         // Last tick's button state, for press edges
-  actionTicks: number;          // Recharge of the weapon's button action (spike thrust, maw clamp)
+  actionTicks: number;          // Recharge of the weapon's button action (spike thrust, maw clamp), or what is left of a storm
   /**
    * 0..100, what the organ has built up: thrust or slam wind-up, Voltaic power (up to 200 with a second
    * charge), Gauntlet Pressure, open Fin cuts, or chewing speed.
@@ -119,7 +119,10 @@ export interface MountedOrganState {
   charge?: number;
   /** Until built-up Pressure or cuts are lost. */
   fadeTicks?: number;
-  /** Which strike of a combo comes next. A Spike counts its chain, a Blister the sacs it may still plant. */
+  /**
+   * Which strike of a combo comes next. A Spike counts its chain, a Blister the sacs it may still plant, a Lunge
+   * is 1 while it may go again, and a Voltaic Node remembers `actionTicks` at its last storm bolt.
+   */
   comboStep?: number;
   /** How long the arms have been opening for a crush. */
   windUpTicks?: number;
@@ -1012,6 +1015,22 @@ export interface BlisterImplant {
   fuseTicks: number;
   /** Damage dealt to the target since planting, as a share of what fills it. */
   fed: number;
+  /** A small one that an overfilled burst left. It bursts by itself and leaves none. */
+  isBrood?: boolean;
+}
+
+/** What a hunter's own movement leaves in the water: the wake of dashes, or the path of a lunge that is about to be cut again. */
+export interface HunterTrail {
+  id: number;
+  ownerId: number;
+  kind: "WAKE" | "SLASH";
+  /** x and y by turns, oldest first. */
+  points: number[];
+  ticksRemaining: number;
+  /** Still being drawn. */
+  isOpen: boolean;
+  /** Strength of the lunge, 0..1. */
+  power: number;
 }
 
 export interface BossRuntimeState {
@@ -1168,7 +1187,7 @@ export interface CreatureEntity {
   riposteTicks: number;         // After a perfect parry: time left to land the weapon's riposte
   // Ink Cloak and Piercing Lunge
   cloakTicks: number;           // The next hit within this time is negated
-  ambushTicks: number;          // Ink Cloak, Form III: the next weapon hit within this time is stronger
+  ambushTicks: number;          // Ink Cloak, Grown: the next weapon hit within this time is stronger
   lungeChargeTicks: number;     // Piercing Lunge hold time (0 = not charging)
   lungeActive: boolean;         // The current dash is a Piercing Lunge: passes through enemies
   lungePower: number;           // 0..1 charge of the current lunge
@@ -1240,6 +1259,10 @@ export interface TetherConstraint {
   anchorWorldY?: number;
   /** `FLANK`: the body of a rope boss. The hook pulls its owner over it. */
   anchorKind?: "ROCK" | "RIM" | "FLANK";
+  /** The boss part the hook caught, for Form III to tear off. */
+  partId?: string;
+  /** Form II: reeled in, and circling this way. The hook then holds for as long as its button. */
+  swing?: 1 | -1;
   restLength: number;
   stiffness: number;
   damping: number;
@@ -1265,7 +1288,11 @@ export interface ProjectileEntity {
   damage: number;
   knockback: number;
   ticksRemaining: number;
-  pierceRemaining?: number;
+  /** What is left of its bounces off rocks and the rim. Each restores the flight and adds to the damage it started with. */
+  bounces?: { left: number; flightTicks: number; baseDamage: number };
+  /** Goes through enemies, armor and parts. `hitPartIds` are the parts it already went through. */
+  isCannon?: boolean;
+  hitPartIds?: string[];
   hitCreatureIds?: number[];
   /** Damage falls from full to `farDamageMult` over the rest of the flight once this many ticks are left. */
   falloff?: { fromTicks: number; farDamageMult: number };
@@ -1378,6 +1405,7 @@ export interface SimSnapshot {
   telegraphs: BossTelegraph[];
   boss: BossRuntimeState | null;
   implants: BlisterImplant[];
+  trails: HunterTrail[];
   /** Set until the den closes behind the hunters. */
   approach: ApproachView | null;
   winnerId: string | null;

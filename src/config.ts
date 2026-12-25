@@ -466,17 +466,18 @@ export const SIM_CONFIG = {
   spikeContactCooldownTicks: 16,
   /** Past the organ's own radius: what is drawn of the horn, and a full thrust. */
   spikeJabReachPx: [30, 42, 60, 96] as PerStep<number>,
-  spikeFullReachPx: [90, 105, 149, 155] as PerStep<number>,
+  spikeFullReachPx: [90, 149, 149, 155] as PerStep<number>,
   // A thrust makes its own speed, so its damage does not depend on the class
   spikeThrustMinSpeed: 120,       // Tapped
   spikeThrustMaxSpeed: 700,       // Fully charged: about as fast as a dash
   spikeChargeTicks: 40,
   spikeThrustSurgeSpeed: 900,     // Carries the body about 65px forward at full charge
   spikeThrustCooldownTicks: 30,
-  spikeChainCooldownTicks: 60,    // Form III: until the next thrust after one that chained
   spikeRamMinSpeed: 200,          // Slower contact is leaning, not ramming
   spikeThrustAnimTicks: 9,        // The visible part of the thrust, at the start of its recharge
-  spikeChainTicks: 180,           // Form III: a chain also ends when no thrust follows for this long
+  spikeChainTicks: 180,           // Form II: a chain also ends when no thrust follows for this long
+  spikeChainDamageStep: 0.15,     // Form III: every thrust that chained makes the next this much harder...
+  spikeChainDamageMax: 0.75,      // ...up to this
 
   // Recoil Spitter
   spitterFullDamageFrac: 0.5,     // Share of the flight at full damage
@@ -486,19 +487,35 @@ export const SIM_CONFIG = {
   spitterScatterTicks: 15,
   spitterScatterDamageMult: 0.6,
   spitterScatterRecoilMult: 2.6,
+  spitterTwinMult: 0.68,          // Grown: each of the two shots
+  spitterTwinSpreadRad: 0.23,
+  spitterMaxBounces: 3,           // Form II
+  spitterBounceDamage: 0.5,       // Each bounce adds this share
+  cannonChargeTicks: 50,          // Form III
+  cannonCooldownTicks: 90,
+  cannonDamage: 130,
+  cannonStagger: 26,
+  cannonPartMult: 0.6,            // What each part in its way takes, before the Spitter's own bonus
+  cannonRadius: 30,
+  cannonSpeed: 900,
+  cannonFlightTicks: 90,
+  cannonRecoilPx: 380,
+  cannonRecoilTicks: 20,          // Untouchable for as long
 
   // Razor Fins
   finMinSpeed: 190,               // Slower than this the fins do nothing
   finFullSpeed: 420,
   finCutEveryTicks: 14,
-  finMaxCuts: 5,
+  finMaxCuts: [5, 5, 5, 10] as PerStep<number>,
+  finFrenzyCuts: 5,               // Form II: with this many open...
+  finFrenzySpeedMult: 1.4,        // ...you swim this much faster, and cut twice as often
   finCutFadeTicks: [360, 360, 600, 600] as PerStep<number>,
   finFlareTicks: 20,              // A press spreads the fins for this long
   finFlareReachMult: 2,
   finFlareDamageMult: 1.6,
   finTearReachPx: 44,
   finTearStagger: 26,
-  finTearPartFrac: 0.6,           // Form III: a full tear also hits the nearest part for this share
+  finTearPartFrac: 0.6,           // Grown: a full tear also hits the nearest part for this share
 
   // Pincer Gauntlet
   jabCooldownTicks: [15, 15, 32] as readonly [number, number, number],
@@ -534,14 +551,21 @@ export const SIM_CONFIG = {
   interruptReelTicks: 60,
   interruptClutchTicks: 18,       // Pressed this late in the wind-up, it is a clutch interrupt
   interruptClutchReelTicks: 108,
-  interruptReelExtraTicks: 30,    // Form II
   interruptImmuneTicks: 360,
   interruptKnockbackPx: 46,
   interruptStaggerFrac: 0.15,     // Shares of the current stagger bar
   interruptClutchStaggerFrac: 0.25,
   bumperStaggerFrac: 0.05,
   bumperWhiffRefundFrac: 0.5,
-  bumperClutchRefundTicks: 300,   // Form III
+  bumperClutchRefundTicks: 300,   // Grown
+  bumperThrowPx: 620,             // Form II: how far a small enemy flies toward the boss
+  bumperThrowTicks: 34,
+  bumperThrownDamage: 60,         // To the boss it hits
+  bumperThrownStagger: 18,
+  bumperThrownSelfDamage: 120,    // ...and to the one that was thrown
+  /** An effect that topples a boss outright does so once in this time. In between it fills a share of the bar. */
+  forcedToppleRestTicks: 15 * 60,
+  forcedToppleRestFrac: 0.4,
   interruptHitStopTicks: 5,
   interruptClutchHitStopTicks: 8,
 
@@ -550,22 +574,43 @@ export const SIM_CONFIG = {
   blisterFullFeedDamage: 165,     // Damage that swells it to full, before the blister's own power
   blisterSwollenFrac: 0.45,
   blisterFullHitStopTicks: 7,
-  blisterOverfillFrac: 1.6,       // Form III: as much damage as this many full ones swells it to the fourth size
-  blisterTwinMult: 0.62,          // Form II: each of the two sacs is this strong
+  blisterOverfillFrac: 1.6,       // Form II: as much damage as this many full ones swells it to the fourth size
+  blisterTwinMult: 0.62,          // Grown: each of the two sacs is this strong
+  broodMult: 0.45,                // Form III: strength of the small ones that an overfilled burst leaves
+  broodFuseTicks: 100,
 
   // Voltaic Node
   voltaicChargeTicks: 480,        // Time spent moving for one full charge
   voltaicMovingSpeed: 60,
   voltaicMaxEscorts: 3,
-  voltaicBreakRefund: 50,         // Form III
+  stormTicks: 240,                // Form II: two charges at once start a storm
+  stormBoltMult: 0.25,            // Strength of the lightning that a weapon hit calls
+  stormBoltEveryTicks: 8,
   voltaicHitStopTicks: 4,
 
   // Ink Cloak
   cloakMissRefundFrac: 0.4,
   decoyTicks: 240,
-  cloakHushRefundFrac: 0.5,       // Form III: share of the cooldown back when it negates a hit
-  ambushTicks: 240,               // Form III
+  cloakHushRefundFrac: 0.5,       // Grown: share of the cooldown back when it negates a hit
+  ambushTicks: 240,               // Grown
   ambushDamageMult: 1.4,
+  cloakSwitchTicks: 30,           // Form II: between two switches
+  cloakSwitchIframeTicks: 10,
+  accompliceMult: 0.5,            // Form III: what the double adds to each weapon hit
+
+  // Jet Flagella, Form III: the wake of the dashes
+  wakeTicks: 300,
+  wakeGapPx: 200,                 // A ring may have gaps up to this size: two joined dashes come to about 200 degrees
+  wakeMinRingPx: 320,
+  maelstromDamage: 110,
+  maelstromStagger: 34,
+  maelstromPartMult: 0.6,
+
+  // Piercing Lunge
+  lungeLoadTicks: 40,             // Grown: how long the next strike stays loaded after coming out
+  lungeAgainTicks: 90,            // Form II
+  afterslashTicks: 60,            // Form III
+  afterslashWidthPx: 34,
 
   // Difficulty Scaling (single source of truth for engine, UI, and docs)
   // Combines meaningful damage, faster cadence, combo follow-ups, and calibrated HP (not pure HP sponges!)
@@ -603,7 +648,11 @@ export const SIM_CONFIG = {
 
   grappleRangeMult: [1, 1.1, 1.2, 1.4] as PerStep<number>,
   grappleReelMult: [1, 1, 1.15, 1.3] as PerStep<number>,
-  grappleCoilDashFrac: 0.6,      // Form III: share of the dash recharge back when the hook latches on
+  grappleCoilDashFrac: 0.6,      // Grown: share of the dash recharge back when the hook latches on
+  swingSpeed: 540,               // Form II: around the boss, for as long as the button is held
+  swingTicks: 180,
+  swingGapPx: 34,
+  ripPartHpFrac: 1 / 3,          // Form III: a hooked part this weak tears off when its hunter dashes away
   lungeDistanceMult: [1, 1, 1.12, 1.24] as PerStep<number>,
   grappleTerrainReelImpulse: 2800,
   grappleFlankSpeed: 1000,       // px/s toward the body of a rope boss, and then over it
@@ -720,10 +769,14 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
       "Calcified horn. Tap to jab, or hold and release for a lunging thrust. A dash charges it fully at once. Best into the weak point: the shell wastes it.",
     stepDesc: [
       `A full thrust reaches ${spikeReach(1) - spikeReach(0)}px farther`,
-      `Thrust into the weak point from outside: ${spikeReach(2)}px`,
-      "Weak-point thrusts give the whole dash back",
+      "Chain: weak-point thrusts give a dash back",
+      `No mercy: each chained thrust hits ${pct(SIM_CONFIG.spikeChainDamageStep)} harder`,
     ],
-    stepRules: ["", "", `Only full thrusts count, and a dash loads one at once. The next can follow after ${SIM_CONFIG.spikeChainCooldownTicks / 60}s. Any other full thrust ends the chain.`],
+    stepRules: [
+      `That is ${spikeReach(1)}px in all.`,
+      "Only full thrusts count, and a dash loads one at once. Any other full thrust ends the chain.",
+      `Up to ${pct(SIM_CONFIG.spikeChainDamageMax)}. A full thrust that misses, or hits anything but the weak point, ends it.`,
+    ],
     accentColor: "#f8fafc",
     mass: 2.2,
     radius: 11,
@@ -803,9 +856,14 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     description:
       `A shockwave that knocks a boss out of its wind-up and leaves it reeling for ${(SIM_CONFIG.interruptReelTicks / 60).toFixed(0)}s. At the last moment it reels for ${(SIM_CONFIG.interruptClutchReelTicks / 60).toFixed(1)}s. Black attacks cannot be stopped. Also throws small enemies back.`,
     stepDesc: [
-      `The wave reaches ${BUMPER_RADIUS[1] - BUMPER_RADIUS[0]}px farther`,
-      `The boss reels ${(SIM_CONFIG.interruptReelExtraTicks / 60).toFixed(1)}s longer`,
       `A last-moment interrupt gives back ${SIM_CONFIG.bumperClutchRefundTicks / 60}s`,
+      "Return to sender: shots and escorts hit it",
+      "A last-moment interrupt topples the boss",
+    ],
+    stepRules: [
+      `The wave also reaches ${BUMPER_RADIUS[1] - BUMPER_RADIUS[0]}px farther.`,
+      "Shots and small enemies caught in the wave fly into the boss.",
+      `Once in ${SIM_CONFIG.forcedToppleRestTicks / 60}s. In between it fills ${pct(SIM_CONFIG.forcedToppleRestFrac)} of the topple bar.`,
     ],
     accentColor: "#f59e0b",
     mass: 2.6,
@@ -889,11 +947,15 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     description:
       `Thruster that adds swim acceleration and upgrades your dash: it goes farther and recharges 8% sooner.`,
     stepDesc: [
-      `Dashes go ${pct(JET_DISTANCE[1])} farther instead of ${pct(JET_DISTANCE[0])}`,
       "Hold the dash: it bends toward the cursor",
       "Dash again on the way: one long curve",
+      "Maelstrom: a ring of dashes crushes what's inside",
     ],
-    stepRules: ["", "A tapped dash stays straight.", "Two dashes at most, and nothing hits you on the whole way."],
+    stepRules: [
+      `A tapped dash stays straight. Dashes also go ${pct(JET_DISTANCE[1])} farther instead of ${pct(JET_DISTANCE[0])}.`,
+      "Two dashes at most, and nothing hits you on the whole way.",
+      `Dashes leave a wake for ${SIM_CONFIG.wakeTicks / 60}s. Close a ring with it around an enemy. A gap as wide as the boss does not matter, and armor does not help.`,
+    ],
     accentColor: "#38bdf8",
     mass: 1.5,
     radius: 10.5,
@@ -915,9 +977,14 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     description:
       "Hold to charge, release to drive straight through the boss and end up behind it. Longer charges go farther and hit harder. It does not make you invulnerable.",
     stepDesc: [
-      `Hits ${GROWN_POWER} harder`,
-      `The lunge goes ${pct(SIM_CONFIG.lungeDistanceMult[2] - 1)} farther`,
-      `The lunge goes ${pct(SIM_CONFIG.lungeDistanceMult[3] - 1)} farther`,
+      "Lunging through an enemy loads your next strike",
+      "Press again: lunge a second time",
+      "Afterslash: the whole path is cut again",
+    ],
+    stepRules: [
+      "Just as a dash does: the Spike thrusts fully, the Spitter scatters, the Fins tear.",
+      `Within ${SIM_CONFIG.lungeAgainTicks / 60}s, at once and as strong as the first.`,
+      `${SIM_CONFIG.afterslashTicks / 60}s after a lunge, as hard as the lunge itself.`,
     ],
     accentColor: "#fb923c",
     mass: 2.6,
@@ -946,9 +1013,14 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     description:
       `Fires acid at the cursor, and every shot pushes you the other way. +50% to breakable parts. Loses strength in the second half of its short range. Out of a dash it fires a close scatter that throws you clear.`,
     stepDesc: [
-      `Shots hit ${GROWN_POWER} harder`,
-      "Larger shots that go through one target",
       "Fires two shots at once",
+      "Ricochet: shots bounce, and hit harder after",
+      "Cannon: hold for one huge shot",
+    ],
+    stepRules: [
+      `Each has ${pct(SIM_CONFIG.spitterTwinMult)} of the damage of one.`,
+      `Off rocks and the rim, up to ${SIM_CONFIG.spitterMaxBounces} times. Each bounce restores the range and adds ${pct(SIM_CONFIG.spitterBounceDamage)} damage.`,
+      `Hold for ${(SIM_CONFIG.cannonChargeTicks / 60).toFixed(1)}s and let go. It goes through enemies, armor and every part in its way, and its recoil throws you across the arena, untouchable. A press still fires at once.`,
     ],
     accentColor: "#a3e635",
     mass: 2.4,
@@ -976,14 +1048,14 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     description:
       `Sticks to the enemy or part you are next to. Damage you and your ally deal swells it, and it bursts after ${SIM_CONFIG.blisterFuseTicks / 60}s, or at once when full. A full one does more than three times the damage of a small one, so plant it when an opening starts.`,
     stepDesc: [
-      `A ${pct(BLISTER_SPLASH[1] / BLISTER_SPLASH[0] - 1)} wider burst, ${GROWN_POWER} harder`,
       "Plant two. Burst them when you want",
-      "Overfill it, and burst it yourself in time",
+      "Overfill them, and burst them in time",
+      "Brood: an overfilled burst seeds every part",
     ],
     stepRules: [
-      "",
-      "Press again for the second, and again to burst the older. The first burst swells the next.",
-      "It takes a fourth size. When its fuse runs out it only fizzles, as if it were small.",
+      `Press again for the second, and again to burst the older. The first burst swells the next. Each has ${pct(SIM_CONFIG.blisterTwinMult)} of the damage of one.`,
+      "Both take a fourth size. When the fuse runs out they only fizzle, as if they were small.",
+      "A small bomb on every unbroken part. Damage swells those too, also that of the next one bursting.",
     ],
     accentColor: "#ef4444",
     mass: 2.0,
@@ -1008,11 +1080,16 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     role: "Cut, Then Tear",
     keybindHint: "Swim past · LMB spreads the fins",
     description:
-      `Blades along your sides. Swimming fast past an enemy cuts it, and LMB spreads them for a wider cut. Each cut on a boss stays open, up to ${SIM_CONFIG.finMaxCuts}. Dashing past tears them all open. No speed, no damage.`,
+      `Blades along your sides. Swimming fast past an enemy cuts it, and LMB spreads them for a wider cut. Each cut on a boss stays open, up to ${SIM_CONFIG.finMaxCuts[0]}. Dashing past tears them all open. No speed, no damage.`,
     stepDesc: [
-      `Cuts and tears hit ${GROWN_POWER} harder`,
-      `Cuts stay open ${SIM_CONFIG.finCutFadeTicks[2] / 60}s, not ${SIM_CONFIG.finCutFadeTicks[0] / 60}s`,
       "Tearing all cuts also hits a part",
+      `Frenzy: swim and cut faster at ${SIM_CONFIG.finFrenzyCuts} cuts`,
+      `${SIM_CONFIG.finMaxCuts[3]} cuts. Tearing them all topples the boss`,
+    ],
+    stepRules: [
+      `The part takes ${pct(SIM_CONFIG.finTearPartFrac)} of the tear.`,
+      `While ${SIM_CONFIG.finFrenzyCuts} cuts are open you swim ${pct(SIM_CONFIG.finFrenzySpeedMult - 1)} faster and cut twice as often. Cuts stay open ${SIM_CONFIG.finCutFadeTicks[2] / 60}s, not ${SIM_CONFIG.finCutFadeTicks[0] / 60}s.`,
+      `Once in ${SIM_CONFIG.forcedToppleRestTicks / 60}s. In between it fills ${pct(SIM_CONFIG.forcedToppleRestFrac)} of the topple bar.`,
     ],
     accentColor: "#67e8f9",
     mass: 2.0,
@@ -1066,9 +1143,14 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     description:
       "Cursor-aimed hook. On a boss it reels you in, or over its body if that is in the way. On rocks and the rim it zips you across the arena. On an ally it pulls them out of danger. Press again or dash to let go.",
     stepDesc: [
-      `The hook reaches ${pct(SIM_CONFIG.grappleRangeMult[1] - 1)} farther`,
-      `${pct(SIM_CONFIG.grappleRangeMult[2] - 1)} more range, a stronger pull`,
       `Latching on brings your next dash ${pct(SIM_CONFIG.grappleCoilDashFrac)} sooner`,
+      "Swing: hold on and circle the boss",
+      "Rip: hook a weak part, dash, tear it",
+    ],
+    stepRules: [
+      `The hook also reaches ${pct(SIM_CONFIG.grappleRangeMult[1] - 1)} farther.`,
+      `Keep the button held, up to ${SIM_CONFIG.swingTicks / 60}s, and swim to turn around. Let go to be slung away. Works on rocks too, but not on a boss with a long body.`,
+      "The part must be below a third of its health, and you must dash away from it while the hook holds.",
     ],
     accentColor: "#2dd4bf",
     mass: 2.3,
@@ -1093,9 +1175,14 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     description:
       `Charges over ${SIM_CONFIG.voltaicChargeTicks / 60}s of moving, at any speed. Then lightning hits the boss and every unbroken part at once, from any side and through a raised guard. Standing still pauses the charge.`,
     stepDesc: [
-      `Lightning hits ${GROWN_POWER} harder`,
       "Holds a second charge",
-      "Breaking a part gives back half a charge",
+      "Storm: two charges at once electrify your weapon",
+      "Bolts strike once more per broken part",
+    ],
+    stepRules: [
+      "",
+      `Fire with both charges full. For ${SIM_CONFIG.stormTicks / 60}s every weapon hit calls lightning through the armor.`,
+      "The lightning of a storm as well.",
     ],
     accentColor: "#818cf8",
     mass: 1.6,
@@ -1118,9 +1205,14 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
     description:
       `For a moment the next hit is negated and leaves a double of ink, which the boss attacks next instead of you. Hitting the boss anywhere but its weak point breaks the trick. If no hit comes, ${Math.round(SIM_CONFIG.cloakMissRefundFrac * 100)}% of the cooldown comes back.`,
     stepDesc: [
-      `Waits ${CLOAK_TICKS[1] / 60}s for a hit instead of ${CLOAK_TICKS[0] / 60}s`,
-      "The double fools one more attack",
       `Next hit +${pct(SIM_CONFIG.ambushDamageMult - 1)}. A trick recharges half`,
+      "Switch: press again to swap with the double",
+      "Accomplice: the double strikes when you do",
+    ],
+    stepRules: [
+      `It also waits ${CLOAK_TICKS[1] / 60}s for a hit instead of ${CLOAK_TICKS[0] / 60}s.`,
+      "As often as you like while the double lasts. It also fools one more attack.",
+      `Every weapon hit of yours, at ${pct(SIM_CONFIG.accompliceMult)} strength and through the armor.`,
     ],
     accentColor: "#a855f7",
     mass: 2.1,

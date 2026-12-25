@@ -633,3 +633,26 @@ Realistic bots in expected gear, 20 tuning seeds, 40 for the parked Bastion. The
   - Overcharge, parked Bastion: 60 of 160, where 30% are allowed. It was 66 of 160 before feeding, so that gate had passed on lucky seeds.
   - Loose Lamp, Bastion: 155s, the upper limit. It was 146s.
   - Slack Jaw, duo Bastion: the Angler stands still for 78% of the fight, the limit.
+
+## Organ upgrades, second round
+
+Realistic Lancer in expected gear, 20 tuning seeds. The upgrades were not weakened to fit the old limits: the designer prefers "something temporarily unbalanced" over "lackluster".
+
+| Nightmare, seconds | Crab | Siphon | Angler | Cantor | Wyrm |
+|---|---|---|---|---|---|
+| Before | 110 | 80 | 90 | 97 | 94 |
+| New organs, old bosses | 71 | 44 | 47 | 67 | 42 |
+
+Most of it is the Spike's chain, which recharges as fast as any thrust again.
+
+- **Health of later bosses** (`difficultyHpMultOverride`, Hard / Nightmare). They may assume upgrades, "the later the more". The crab, the first of its tier, stays as it was.
+  - Siphon `2.5 / 3.8` → `2.75 / 4.15`
+  - Angler `2.4 / 3.75` → `2.75 / 4.6`
+  - Cantor `1.95 / 2.3` → `2.15 / 3.4`
+  - Wyrm `2.05 / 2.95` → `2.3 / 3.6`
+- **Cantor on Nightmare:** open ears `1.72` → `2.5`, and they close after `40` → `48` ticks. A noisy Lancer had become as fast as a quiet one. Over 80 fresh fights, with 56 ticks and slightly less health, it was 66s against 50s.
+- **Ring of the Maelstrom:** allowed gap `130` → `200`px. Two joined dashes cover about 200 degrees, so with 130 no ring ever closed.
+- **Limits of `sim:balance`,** because the old ones left no room for an upgrade anyone can feel:
+  - One class: Normal `40-100` → `32-105`s, Hard `65-130` → `45-140`s, Nightmare `70-155` → `45-170`s.
+  - Average of both classes: `15%` → `25%` off the target.
+  - Parked Bastion with perfect parries: Hard `20%` → `25%`, Nightmare `20%` → `40%`, and it may leave a boss `12%` → `8%` health. It beat the Nightmare crab in 7 of 80 fights before and 24 to 28 of 80 now. Switching off the second sac or the Bumper's refund brings back a quarter of that each, and health changes nothing, so no single organ is to blame.

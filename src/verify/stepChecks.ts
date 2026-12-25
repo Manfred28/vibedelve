@@ -4,7 +4,7 @@ import { sanitizePeerBlueprint } from "../net/network.ts";
 import { getGuardParams, getParryCounterMult } from "../sim/guard.ts";
 import { buildLoadoutBlueprint, isMadeFor } from "../sim/loadout.ts";
 import { getLungeHit, getMaulSlamArea, getSpikeReachPx } from "../sim/organs.ts";
-import { ORGAN_STEPS, getStepPower } from "../sim/organSteps.ts";
+import { ORGAN_STEPS, getFinMaxCuts, getStepPower } from "../sim/organSteps.ts";
 import { computeEffectiveDashParams, createCreatureEntity } from "../sim/physics.ts";
 import type { CoreBodyPlanId, CreatureBlueprint, OrganId, OrganStep, PlayerModifiers, SimSnapshot } from "../sim/types.ts";
 import { fight, settle, windUp, type Fight } from "./arsenalChecks.ts";
@@ -92,7 +92,7 @@ function checkPower(): void {
       return getLungeHit(p, p.organs[0]).damage;
     },
     VOLTAIC_NODE: (step) => zap(step, 100).damage,
-    VOLATILE_BLISTER: (step) => (step === "FORM_2" ? burst(step, 0) / C.blisterTwinMult : burst(step, 0)),
+    VOLATILE_BLISTER: (step) => burst(step, 0) / (step === "FORM_1" ? 1 : C.blisterTwinMult),
     BUMPER_SAC: (step) => {
       const f = fight("LANCER", { ability1: "BUMPER_SAC" }, { step });
       f.place(0, "REAR");
@@ -102,7 +102,7 @@ function checkPower(): void {
       const f = fight("LANCER", { weapon: "RECOIL_SPITTER" }, { step });
       f.place(200);
       const { projectiles } = f.step({ firePrimary: true });
-      return projectiles[0].damage / (step === "FORM_3" ? 0.68 : 1);
+      return projectiles[0].damage / (step === "FORM_1" ? 1 : C.spitterTwinMult);
     },
     GRAPPLE: (step) => {
       const f = fight("LANCER", { mobility1: "GRAPPLE" }, { step });
@@ -151,11 +151,25 @@ function checkSpike(): void {
       const promised = getSpikeReachPx(step, charge / 100) - getSpikeReachPx("FORM_1", charge / 100);
       assert(isNear(reach[i] - reach[0], promised, 4), `Spike ${step} at ${charge}%: reaches ${reach[i] - reach[0]}px farther, promised ${promised}`);
     });
-    assert(reach[0] < reach[1] && reach[1] < reach[2] && reach[2] < reach[3], `Every step must reach farther (${reach.join()})`);
+    assert(reach[0] < reach[1] && reach[1] <= reach[2] && reach[2] < reach[3], `No step may lose reach (${reach.join()})`);
+    if (charge === 100) assert(reach[1] - reach[0] > 50, "The Grown thrust must reach from outside");
   }
   const back = atEachStep((step) => thrust(step, 20, 100).dashes);
-  assert(back.join() === "0,0,0,1", `Only Form III gives the dash back (${back.join()})`);
-  assert(thrust("FORM_3", 20, 100).spike.actionTicks === C.spikeChainCooldownTicks, "A chained thrust must take its time to recharge");
+  assert(back.join() === "0,0,1,1", `From Form II on it gives the dash back (${back.join()})`);
+  assert(thrust("FORM_2", 20, 100).spike.actionTicks === C.spikeThrustCooldownTicks, "A chained thrust must be ready as soon as any other");
+  const mercy = [0, 1, 3, 5, 12].map((chained) => {
+    const f = fight("LANCER", { weapon: "BONE_SPIKE" }, { step: "FORM_3" });
+    f.place(20, "REAR");
+    Object.assign(f.organ("BONE_SPIKE"), { charge: 100, comboStep: chained, fadeTicks: 100 });
+    return damageOf(f, () => f.step());
+  });
+  const gains = mercy.map((d) => d / mercy[0] - 1);
+  [0, 0.15, 0.45, 0.75, 0.75].forEach((want, i) => assert(isNear(gains[i], want, 0.01), `No mercy must add 15% per chained thrust up to 75% (${gains.map((g) => g.toFixed(2)).join()})`));
+  const miss = fight("LANCER", { weapon: "BONE_SPIKE" }, { step: "FORM_3" });
+  miss.place(420);
+  Object.assign(miss.organ("BONE_SPIKE"), { charge: 100, comboStep: 4, fadeTicks: 100 });
+  miss.step();
+  assert(miss.organ("BONE_SPIKE").comboStep === 0, "A thrust that misses ends the chain");
   assert(thrust("FORM_3", 20, 0).dashes === 0, "A jab must not chain");
   assert(thrust("FORM_3", 20, 100, ["flankers_edge"]).dashes === 1, "Flanker's Edge must not add to the chain");
 
@@ -269,12 +283,12 @@ function checkJet(): void {
     return { p, exposed, ticks, x: p.x - start.x, y: p.y - start.y };
   };
   const bent = atEachStep((step) => dash(step, { hold: true }).y);
-  assert(Math.abs(bent[1]) < 25 && bent[2] > 60 && bent[3] > 60, `Holding must bend the dash from Form II on (${bent.map((y) => y.toFixed(0)).join()})`);
+  assert(Math.abs(bent[0]) < 25 && bent[1] > 60 && bent[2] > 60 && bent[3] > 60, `Holding must bend the dash once it is Grown (${bent.map((y) => y.toFixed(0)).join()})`);
   assert(Math.abs(dash("FORM_3", { hold: false }).y) < 25, "A tapped dash must stay straight");
 
-  const [two, three] = (["FORM_2", "FORM_3"] as const).map((step) => dash(step, { hold: true, again: true }));
-  assert(two.p.dashCharges === 1, "Before Form III a second press during a dash must do nothing");
-  assert(three.p.dashCharges === 0 && three.ticks > two.ticks * 1.7, "At Form III the second dash must join the first");
+  const [two, three] = (["GROWN", "FORM_2"] as const).map((step) => dash(step, { hold: true, again: true }));
+  assert(two.p.dashCharges === 1, "Before Form II a second press during a dash must do nothing");
+  assert(three.p.dashCharges === 0 && three.ticks > two.ticks * 1.7, "At Form II the second dash must join the first");
   assert(three.exposed === 0, `A joined dash must protect the whole way (${three.exposed} ticks were open)`);
   assert(dash("FORM_3", { hold: true, again: true, charges: 3 }).p.dashCharges === 1, "Never more than two dashes in one curve");
 }
@@ -289,7 +303,7 @@ function burst(step: OrganStep, fed: number, how: "FUSE" | "PRESS" = "FUSE"): nu
   assert(f.sim.implants.length === 1, "Setup: the blister did not stick");
   f.organ("VOLATILE_BLISTER").comboStep = 0;
   f.sim.implants[0].fed = fed;
-  f.step();
+  if (fed < 1 || step !== "GROWN") f.step();
   if (how === "FUSE") f.sim.implants[0].fuseTicks = 1;
   const damage = damageOf(f, () => f.step({ altFire: how === "PRESS" }));
   assert(f.sim.implants.length === 0, `Setup: the ${step} blister did not burst`);
@@ -310,8 +324,8 @@ function checkBlister(): void {
     f.step({ altFire: true });
     press(f);
     const planted = f.sim.implants.length;
-    assert(planted === { FORM_1: 1, GROWN: 1, FORM_2: 2, FORM_3: 0 }[step], `${step}: ${planted} sacs after a second press`);
-    if (step !== "FORM_2") continue;
+    assert(planted === { FORM_1: 1, GROWN: 2, FORM_2: 2, FORM_3: 2 }[step], `${step}: ${planted} sacs after a second press`);
+    if (step === "FORM_1") continue;
     const [older, newer] = f.sim.implants;
     press(f);
     settle(f);
@@ -323,15 +337,31 @@ function checkBlister(): void {
     assert(f.sim.implants.length === 0, "Two sacs for one cooldown, not more");
   }
 
-  const great = burst("FORM_3", C.blisterOverfillFrac, "PRESS");
-  assert(great > burst("FORM_3", 1, "PRESS") * 1.4, "An overfilled sac must be worth more than a full one");
-  assert(isNear(burst("FORM_3", C.blisterOverfillFrac), burst("FORM_3", 0), 1), "Left too long it must fizzle like a small one");
-  const kept = fight("LANCER", { ability1: "VOLATILE_BLISTER" }, { step: "FORM_3" });
+  const great = burst("FORM_2", C.blisterOverfillFrac, "PRESS");
+  assert(great > burst("FORM_2", 1, "PRESS") * 1.4, "An overfilled sac must be worth more than a full one");
+  assert(isNear(burst("FORM_2", C.blisterOverfillFrac), burst("FORM_2", 0), 1), "Left too long it must fizzle like a small one");
+  const kept = fight("LANCER", { ability1: "VOLATILE_BLISTER" }, { step: "FORM_2" });
   kept.place(10, "REAR");
   kept.step({ altFire: true });
   kept.sim.implants[0].fed = 1.1;
   kept.step();
-  assert(kept.sim.implants.length === 1, "Form III must wait for its owner when it is full");
+  assert(kept.sim.implants.length === 1, "Form II must wait for its owner when it is full");
+
+  const brood = atEachStep((step) => {
+    const f = fight("LANCER", { ability1: "VOLATILE_BLISTER" }, { step });
+    f.place(10, "REAR");
+    f.step({ altFire: true });
+    f.organ("VOLATILE_BLISTER").comboStep = 0;
+    f.sim.implants[0].fed = C.blisterOverfillFrac;
+    press(f);
+    settle(f);
+    const small = f.sim.implants.length;
+    const parts = f.sim.getOpenBossParts().length;
+    for (let t = 0; t < C.broodFuseTicks + 60; t++) f.step();
+    return { small, parts, left: f.sim.implants.length };
+  });
+  assert(brood[2].small === 0 && brood[3].small === brood[3].parts && brood[3].parts > 0, `Only a Form III burst must seed every part (${brood.map((b) => b.small).join()})`);
+  assert(brood[3].left === 0, "What a burst leaves must burst by itself, once");
 }
 
 // --- The other organs: the effects of the old ranks ---
@@ -358,7 +388,7 @@ function cut(step: OrganStep, open = 0) {
   f.place(8, "REAR");
   const fins = f.organ("RAZOR_FINS");
   if (open > 0) {
-    fins.charge = open * 20;
+    fins.charge = (open / getFinMaxCuts(step)) * 100;
     fins.fadeTicks = 200;
     f.p.dashStrikeTicks = 10;
   }
@@ -371,12 +401,12 @@ function cut(step: OrganStep, open = 0) {
   return { f, fins, damage, partDamage: hp - parts.reduce((n, b) => n + b.hp, 0) };
 }
 
-function zap(step: OrganStep, charge: number, isLastHit = false) {
+function zap(step: OrganStep, charge: number, broken = 0) {
   const f = fight("LANCER", { ability1: "VOLTAIC_NODE" }, { step });
   f.place(100, "REAR");
   const node = f.organ("VOLTAIC_NODE");
   node.charge = charge;
-  if (isLastHit) f.sim.getBossState()!.breakables[0].hp = 1;
+  f.sim.getBossState()!.breakables.slice(0, broken).forEach((b) => (b.broken = true));
   const damage = damageOf(f, () => f.step({ altFire: true }));
   return { damage, left: node.charge! };
 }
@@ -393,8 +423,18 @@ function checkOtherOrgans(): void {
     return fins.fadeTicks!;
   });
   assert(open[1] === open[0] && open[2] > open[1] * 1.5, `Cuts must stay open longer from Form II on (${open.join()})`);
-  const torn = atEachStep((step) => cut(step, C.finMaxCuts).partDamage);
-  assert(torn[2] === 0 && torn[3] > 0, `Only a Form III tear hits a part as well (${torn.join()})`);
+  const torn = atEachStep((step) => cut(step, getFinMaxCuts(step)));
+  assert(torn[0].partDamage === 0 && torn.slice(1).every((t) => t.partDamage > 0), "Once Grown, a full tear hits a part as well");
+  assert(torn.map((t) => t.f.sim.getBossState()!.stage === "STAGGERED").join() === "false,false,false,true", "Only tearing ten cuts topples the boss");
+  assert(cut("FORM_3", 5).f.sim.getBossState()!.stage !== "STAGGERED", "Five of ten cuts must not topple it");
+  const frenzy = atEachStep((step) => {
+    const f = fight("LANCER", { weapon: "RAZOR_FINS" }, { step });
+    f.place(300);
+    Object.assign(f.organ("RAZOR_FINS"), { charge: (5 / getFinMaxCuts(step)) * 100, fadeTicks: 300 });
+    for (let t = 0; t < 45; t++) f.step({ moveX: -f.boss.x + f.p.x, moveY: -f.boss.y + f.p.y });
+    return Math.hypot(f.p.vx, f.p.vy);
+  });
+  assert(frenzy[2] > frenzy[1] * 1.2 && frenzy[3] > frenzy[1] * 1.2, `Five open cuts must make their owner faster from Form II on (${frenzy.map((v) => v.toFixed(0)).join()})`);
 
   // Grinder Maw
   const chew = atEachStep((step) => {
@@ -419,12 +459,11 @@ function checkOtherOrgans(): void {
     f.place(300);
     return f.step({ firePrimary: true }).projectiles;
   });
-  assert(shots.map((s) => s.length).join() === "1,1,1,2", "Form III must fire two shots");
-  assert(!shots[1][0].pierceRemaining && shots[2][0].pierceRemaining === 1 && shots[2][0].radius > shots[1][0].radius, "Form II shots must be larger and go through one target");
+  assert(shots.map((s) => s.length).join() === "1,2,2,2", "The Grown Spitter must fire two shots");
 
   // Voltaic Node
   const second = atEachStep((step) => zap(step, 200).left);
-  assert(second[2] > 90, "Form II must keep a second charge");
+  assert(second[1] > 90 && second[2] < 5, `The Grown Node keeps its second charge, a storm spends both (${second.join()})`);
   const filled = atEachStep((step) => {
     const f = fight("LANCER", { ability1: "VOLTAIC_NODE" }, { step });
     f.place(300);
@@ -432,9 +471,7 @@ function checkOtherOrgans(): void {
     for (let t = 0; t < 60; t++) f.step({ moveX: 1 });
     return f.organ("VOLTAIC_NODE").charge!;
   });
-  assert(filled[1] === 100 && filled[2] > 100, "Only from Form II on does it charge past one");
-  const refund = atEachStep((step) => zap(step, 100, true).left);
-  assert(refund[2] < 5 && refund[3] >= C.voltaicBreakRefund - 1, `Breaking a part must give charge back at Form III (${refund.join()})`);
+  assert(filled[0] === 100 && filled[1] > 100, "Only once it is Grown does it charge past one");
 
   // Bumper Sac: reel and refund are in arsenalChecks
   const radius = ORGAN_SPECS.BUMPER_SAC.bumperBlastRadius!;
@@ -460,7 +497,7 @@ function checkOtherOrgans(): void {
   });
   assert(tricks[1].waits > tricks[0].waits, "The Grown cloak must wait longer");
   assert(tricks[1].attacks === 1 && tricks[2].attacks === 2, "The Form II double must fool one more attack");
-  assert(tricks[2].ambush === 0 && tricks[3].ambush > 0 && tricks[2].share > 0.8 && tricks[3].share < 0.55, "Form III must arm the next hit and recharge half");
+  assert(tricks[0].ambush === 0 && tricks[1].ambush > 0 && tricks[0].share > 0.8 && tricks[1].share < 0.55, "The Grown cloak must arm the next hit and recharge half");
   const ambushed = fight("LANCER", { weapon: "BONE_SPIKE" });
   const strike = (isArmed: boolean): number => {
     ambushed.p.ambushTicks = isArmed ? 100 : 0;
@@ -490,6 +527,278 @@ function checkOtherOrgans(): void {
   assert(lunged[2] > lunged[1] + 15 && lunged[3] > lunged[2] + 15, `The lunge must go farther at Form II and III (${lunged.map((d) => d.toFixed(0)).join()})`);
 }
 
+// --- What the forms make possible ---
+
+/** Rides a lunge through the boss and tells what the weapon has loaded when it comes out. */
+function lungeThrough(step: OrganStep, weapon: OrganId, whileHeld: boolean) {
+  const f = fight("LANCER", { weapon, mobility1: "PIERCING_LUNGE" }, { step });
+  f.place(60);
+  if (weapon === "RAZOR_FINS") Object.assign(f.organ(weapon), { charge: 60, fadeTicks: 600 });
+  // A little off the middle, as nobody aims at the exact center
+  const a = Math.atan2(f.boss.y - f.p.y, f.boss.x - f.p.x);
+  const aim = { aimWorldX: f.boss.x - Math.sin(a) * 25, aimWorldY: f.boss.y + Math.cos(a) * 25 };
+  for (let t = 0; t < 42; t++) f.step({ slotQ: true, ...aim });
+  const labels: string[] = [];
+  let isFull = false;
+  for (let t = 0; t < 60; t++) {
+    const { cues } = f.step({ ...aim, firePrimary: whileHeld });
+    labels.push(...cues.map((c) => c.label ?? c.kind), ...cues.map((c) => c.kind));
+    isFull ||= weapon === "BONE_SPIKE" && f.organ(weapon).charge === 100 && f.p.dashActiveTicks > 0;
+  }
+  return { f, labels, isFull };
+}
+
+function checkLunge(): void {
+  // The same as a dash, for each of the three weapons
+  for (const [step, isLoaded] of [["FORM_1", false], ["GROWN", true]] as const) {
+    const how = isLoaded ? "must" : "must not";
+    assert(lungeThrough(step, "BONE_SPIKE", true).isFull === isLoaded, `${step}: a lunge ${how} load a full thrust of the Spike`);
+    assert(lungeThrough(step, "RECOIL_SPITTER", true).labels.includes("SCATTER!") === isLoaded, `${step}: a lunge ${how} load the scatter of the Spitter`);
+    assert(lungeThrough(step, "RAZOR_FINS", false).labels.includes("FIN_TEAR") === isLoaded, `${step}: a lunge ${how} tear open cuts of the Fins`);
+  }
+
+  const twice = atEachStep((step) => {
+    const f = fight("LANCER", { mobility1: "PIERCING_LUNGE" }, { step });
+    f.place(60);
+    for (let t = 0; t < 42; t++) f.step({ slotQ: true });
+    const hits: number[] = [];
+    let slashes = 0;
+    let landed = 0;
+    for (let t = 0; t < 200; t++) {
+      const { cues } = f.step({ slotQ: t === 45 });
+      for (const c of cues) if (c.kind === "LUNGE_HIT") hits.push(t);
+      slashes += cues.filter((c) => c.kind === "FIN_TEAR").length;
+      landed += cues.filter((c) => c.label === "AFTERSLASH!").length;
+    }
+    return { hits: hits.length, slashes, landed };
+  });
+  assert(twice.map((t) => t.hits).join() === "1,1,2,2", `From Form II on a second press must lunge again (${twice.map((t) => t.hits).join()})`);
+  assert(twice.map((t) => t.slashes).join() === "0,0,0,2" && twice[3].landed > 0, `Form III must cut the path of each lunge again (${twice.map((t) => t.slashes).join()})`);
+
+  const late = fight("LANCER", { mobility1: "PIERCING_LUNGE" }, { step: "FORM_2" });
+  late.place(60);
+  for (let t = 0; t < 42; t++) late.step({ slotQ: true });
+  for (let t = 0; t < C.lungeAgainTicks + 40; t++) late.step();
+  late.step({ slotQ: true });
+  assert(!late.p.lungeActive, "The second lunge must not wait forever");
+}
+
+/** Dashes in a ring around the boss with the cursor on it, as a hunter would. */
+function ringAround(step: OrganStep, dashes: number) {
+  const f = fight("LANCER", { mobility1: "JET_FLAGELLA" }, { step });
+  f.place(6, "REAR");
+  f.p.dashCharges = dashes;
+  const [dx, dy] = [f.p.x - f.boss.x, f.p.y - f.boss.y];
+  const d = Math.hypot(dx, dy);
+  const move = { moveX: -dy / d, moveY: dx / d };
+  const labels: string[] = [];
+  const hp = f.boss.hp;
+  f.step({ ...move, dash: true });
+  for (let t = 0; t < 26; t++) labels.push(...f.step({ ...move, dash: t !== 6 }).cues.map((c) => c.label ?? ""));
+  return { f, isClosed: labels.includes("MAELSTROM!"), damage: hp - f.boss.hp };
+}
+
+function checkMaelstrom(): void {
+  const rings = atEachStep((step) => ringAround(step, 2));
+  assert(rings.map((r) => r.isClosed).join() === "false,false,false,true", `Two joined dashes around the boss must close a ring, at Form III only (${rings.map((r) => r.isClosed).join()})`);
+  assert(rings[3].damage > 60, "A closed ring must hurt through armor");
+  assert(rings[3].f.sim.trails.every((t) => t.points.length < 14), "The ring must be used up");
+  assert(!ringAround("FORM_3", 1).isClosed, "One dash must not be enough");
+
+  // Back and forth beside the boss is no ring
+  const f = fight("LANCER", { mobility1: "JET_FLAGELLA" }, { step: "FORM_3" });
+  f.place(120);
+  const labels: string[] = [];
+  for (let t = 0; t < 120; t++) {
+    f.p.dashCharges = 2;
+    labels.push(...f.step({ moveX: Math.floor(t / 30) % 2 ? 1 : -1, dash: t % 30 === 0 }).cues.map((c) => c.label ?? ""));
+  }
+  assert(!labels.includes("MAELSTROM!"), "A line back and forth must not count as a ring");
+}
+
+function checkSpitterForms(): void {
+  const rim = atEachStep((step) => {
+    const f = fight("LANCER", { weapon: "RECOIL_SPITTER" }, { step });
+    f.place(400);
+    // From near the rim straight at it
+    const out = Math.atan2(f.p.y - f.boss.y, f.p.x - f.boss.x);
+    f.p.x = Math.cos(out) * (f.sim.arenaRadius - 200);
+    f.p.y = Math.sin(out) * (f.sim.arenaRadius - 200);
+    f.step();
+    const aim = { aimWorldX: Math.cos(out) * 3000, aimWorldY: Math.sin(out) * 3000 };
+    const [shot] = f.step({ firePrimary: true, ...aim }).projectiles;
+    let after: SimSnapshot["projectiles"] = [];
+    for (let t = 0; t < 30; t++) {
+      const now = f.step(aim).projectiles.filter((p) => p.id === shot.id);
+      if (now.length > 0) after = now;
+    }
+    const back = after[0];
+    return { isBack: back !== undefined && back.vx * Math.cos(out) + back.vy * Math.sin(out) < 0, gain: back ? back.damage / shot.damage : 0 };
+  });
+  assert(rim.map((r) => r.isBack).join() === "false,false,true,true", `Shots must bounce off the rim from Form II on (${rim.map((r) => r.isBack).join()})`);
+  assert(isNear(rim[2].gain, 1 + C.spitterBounceDamage, 0.01), `A bounce must add half the damage (${rim[2].gain.toFixed(2)})`);
+
+  const hold = (step: OrganStep, ticks: number) => {
+    const f = fight("LANCER", { weapon: "RECOIL_SPITTER" }, { step });
+    f.place(170);
+    for (let t = 0; t < ticks; t++) f.step({ firePrimary: true });
+    const start = { x: f.p.x, y: f.p.y, hp: f.boss.hp };
+    const parts = f.sim.getBossState()!.breakables;
+    const partHp = parts.reduce((n, b) => n + b.hp, 0);
+    const labels = f.step().cues.map((c) => c.label ?? "");
+    let exposed = 0;
+    while (f.p.dashActiveTicks > 0) {
+      if (f.p.iframeTicks <= 0) exposed++;
+      f.step();
+    }
+    for (let t = 0; t < 30; t++) f.step();
+    return { isCannon: labels.includes("CANNON!"), thrown: Math.hypot(f.p.x - start.x, f.p.y - start.y), exposed, damage: start.hp - f.boss.hp, partDamage: partHp - parts.reduce((n, b) => n + b.hp, 0) };
+  };
+  assert(!hold("FORM_2", 70).isCannon, "Before Form III holding must only go on firing");
+  const cannon = hold("FORM_3", 70);
+  assert(cannon.isCannon && cannon.exposed === 0 && cannon.thrown > 200, `The cannon must throw its owner, untouchable (${cannon.thrown.toFixed(0)}px, ${cannon.exposed} ticks open)`);
+  assert(cannon.damage > C.cannonDamage && cannon.partDamage > 0, `The cannon must go through armor and parts (${cannon.damage.toFixed(0)}, ${cannon.partDamage.toFixed(0)})`);
+  assert(!hold("FORM_3", 10).isCannon, "Letting go early must not fire it");
+}
+
+function checkBumperForms(): void {
+  const clutch = atEachStep((step) => {
+    const f = fight("LANCER", { ability1: "BUMPER_SAC" }, { step });
+    f.place(40);
+    windUp(f, "carapace_claw_sweep", C.interruptClutchTicks);
+    f.step({ altFire: true });
+    return f;
+  });
+  assert(clutch.map((f) => f.sim.getBossState()!.stage === "STAGGERED").join() === "false,false,false,true", "Only a Form III clutch topples the boss");
+  const again = clutch[3];
+  settle(again);
+  while (again.sim.getBossState()!.stage === "STAGGERED") again.step();
+  again.sim.createOrganHookContext().toppleBoss(again.p);
+  assert(again.sim.getBossState()!.stage !== "STAGGERED", "It must not topple twice in a row");
+
+  const bolts = atEachStep((step) => {
+    const f = fight("LANCER", { ability1: "BUMPER_SAC" }, { step });
+    f.place(200);
+    const a = Math.atan2(f.p.y - f.boss.y, f.p.x - f.boss.x);
+    f.sim.spawnEnemyBolt(f.boss, { x: f.p.x - Math.cos(a) * 90, y: f.p.y - Math.sin(a) * 90, angle: a, speed: 200, radius: 10, damageFrac: 0.1, ticks: 200 });
+    f.step({ altFire: true });
+    return f.sim.projectiles[0]?.ownerCreatureId === f.p.id;
+  });
+  assert(bolts.join() === "false,false,true,true", `From Form II on shots must fly back (${bolts.join()})`);
+
+  const thrown = atEachStep((step) => {
+    const f = fight("LANCER", { ability1: "BUMPER_SAC" }, { step });
+    f.place(260);
+    f.sim.spawnReinforcements("REEF_SCUTTLER", 1);
+    const escort = f.sim.creatures.find((c) => c.minorEnemyKind)!;
+    const a = Math.atan2(f.p.y - f.boss.y, f.p.x - f.boss.x);
+    escort.x = f.p.x + Math.cos(a) * 50;
+    escort.y = f.p.y + Math.sin(a) * 50;
+    escort.hp = escort.maxHp = 9999;
+    const labels: string[] = [];
+    f.step({ altFire: true });
+    for (let t = 0; t < 60; t++) labels.push(...f.step().cues.map((c) => c.label ?? ""));
+    return labels.includes("RETURNED!");
+  });
+  assert(thrown.join() === "false,false,true,true", `From Form II on small enemies must be thrown into the boss (${thrown.join()})`);
+}
+
+function checkVoltaicForms(): void {
+  const storm = atEachStep((step) => {
+    const f = fight("LANCER", { weapon: "BONE_SPIKE", ability1: "VOLTAIC_NODE" }, { step });
+    f.place(20, "REAR");
+    const node = f.organ("VOLTAIC_NODE");
+    node.charge = 200;
+    f.step({ altFire: true });
+    settle(f);
+    const plain = (): number => {
+      const zaps = f.sim.getSnapshot().matchStatsByCreatureId![f.p.id].damageByOrgan.VOLTAIC_NODE ?? 0;
+      f.sim.applyDamage(f.boss, 10, CORE, f.p.x, f.p.y, f.p, false, "BONE_SPIKE");
+      return (f.sim.getSnapshot().matchStatsByCreatureId![f.p.id].damageByOrgan.VOLTAIC_NODE ?? 0) - zaps;
+    };
+    const during = plain();
+    for (let t = 0; t < C.stormTicks + 10; t++) f.step();
+    return { during, after: plain() };
+  });
+  assert(storm.map((s) => s.during > 0).join() === "false,false,true,true" && storm.every((s) => s.after === 0), `Weapon hits must call lightning during a storm only (${storm.map((s) => s.during.toFixed(1)).join()})`);
+  const rods = atEachStep((step) => zap(step, 100, 2).damage / zap(step, 100, 0).damage);
+  assert(rods[2] < 1.1 && isNear(rods[3], 3, 0.1), `Two broken parts must lead the lightning in twice more at Form III (${rods.map((r) => r.toFixed(2)).join()})`);
+}
+
+function checkCloakForms(): void {
+  const trick = (step: OrganStep) => {
+    const f = fight("LANCER", { weapon: "BONE_SPIKE", ability1: "INK_CLOAK" }, { step });
+    f.place(60, "REAR");
+    f.sim.getBossState()!.decoy = { ownerId: f.p.id, x: f.boss.x + 300, y: f.boss.y, angle: 0, ticksRemaining: 200, attacksLeft: 2 };
+    f.organ("INK_CLOAK").cooldownTicks = 300;
+    return f;
+  };
+  const moved = atEachStep((step) => {
+    const f = trick(step);
+    const from = { x: f.p.x, y: f.p.y };
+    f.step({ altFire: true });
+    const { decoy } = f.sim.getBossState()!;
+    return Math.hypot(f.p.x - f.boss.x - 300, f.p.y - f.boss.y) < 25 && Math.hypot(decoy!.x - from.x, decoy!.y - from.y) < 25;
+  });
+  assert(moved.join() === "false,false,true,true", `From Form II on a second press must swap places (${moved.join()})`);
+
+  const helped = atEachStep((step) => {
+    const f = trick(step);
+    f.sim.applyDamage(f.boss, 40, CORE, f.p.x, f.p.y, f.p, false, "BONE_SPIKE");
+    return f.sim.getSnapshot().matchStatsByCreatureId![f.p.id].damageByOrgan.INK_CLOAK ?? 0;
+  });
+  assert(helped[2] === 0 && helped[3] > 0 && helped[3] <= 40 * C.accompliceMult * 1.3, `Only the Form III double strikes along, at half strength (${helped.join()})`);
+}
+
+function checkGrappleForms(): void {
+  const swing = (step: OrganStep, isHeld: boolean) => {
+    const f = fight("LANCER", { mobility1: "GRAPPLE" }, { step });
+    f.place(150);
+    const start = Math.atan2(f.p.y - f.boss.y, f.p.x - f.boss.x);
+    let turned = 0;
+    let last = start;
+    f.step({ slotQ: true });
+    for (let t = 0; t < 110; t++) {
+      f.step({ slotQ: isHeld });
+      const now = Math.atan2(f.p.y - f.boss.y, f.p.x - f.boss.x);
+      turned += Math.atan2(Math.sin(now - last), Math.cos(now - last));
+      last = now;
+    }
+    const isOnLine = f.sim.tethers.length > 0;
+    f.step();
+    const speed = Math.hypot(f.p.vx, f.p.vy);
+    return { turned: Math.abs(turned), isOnLine, speed, isFree: f.sim.tethers.length === 0 };
+  };
+  const swings = atEachStep((step) => swing(step, true));
+  assert(swings[2].turned > swings[1].turned * 1.8 && swings[3].turned > swings[1].turned * 1.8 && swings[2].turned > Math.PI, `Held, a Form II hook must carry its owner around the boss (${swings.map((s) => s.turned.toFixed(1)).join()})`);
+  assert(swings[2].isOnLine && swings[2].isFree && swings[2].speed > C.swingSpeed, `Letting go must sling its owner away (${swings[2].speed.toFixed(0)}px/s)`);
+  assert(swing("FORM_2", false).turned < swings[1].turned * 1.2, "Without holding on nothing must change");
+
+  const rip = (step: OrganStep, hpFrac: number, isAway: boolean) => {
+    const f = fight("LANCER", { mobility1: "GRAPPLE" }, { step });
+    f.place(150);
+    const part = f.sim.getBossState()!.breakables[0];
+    part.hp = part.maxHp * hpFrac;
+    const [dx, dy] = [part.worldX - f.boss.x, part.worldY - f.boss.y];
+    const d = Math.hypot(dx, dy);
+    f.p.x = part.worldX + (dx / d) * 170;
+    f.p.y = part.worldY + (dy / d) * 170;
+    const aim = { aimWorldX: part.worldX, aimWorldY: part.worldY };
+    f.step(aim);
+    f.step({ ...aim, slotQ: true });
+    for (let t = 0; t < 30 && f.sim.tethers.length === 0; t++) f.step({ ...aim, slotQ: true });
+    assert(f.sim.tethers[0]?.partId !== undefined, "Setup: the hook did not catch the part");
+    const caught = f.sim.getBossState()!.breakables.find((b) => b.id === f.sim.tethers[0].partId)!;
+    if (caught !== part) caught.hp = caught.maxHp * hpFrac;
+    const way = isAway ? 1 : -1;
+    const from = [f.p.x - caught.worldX, f.p.y - caught.worldY];
+    f.step({ ...aim, slotQ: true, dash: true, moveX: from[0] * way, moveY: from[1] * way });
+    return caught.broken;
+  };
+  assert(atEachStep((step) => rip(step, 0.3, true)).join() === "false,false,false,true", "Only a Form III hook tears a weak part off");
+  assert(!rip("FORM_3", 0.5, true) && !rip("FORM_3", 0.3, false), "It must not tear off a healthy part, or when dashing toward it");
+}
+
 /** What a partner sends is held to the four steps, and arrives as it is worn. */
 function checkPeers(): void {
   for (const step of ORGAN_STEPS) {
@@ -509,11 +818,18 @@ export function runStepChecks(): void {
   runCheck("Steps: each promises something of its own, and none makes the body larger", checkEveryStep);
   runCheck("Steps: damage grows as agreed for every organ that hits", checkPower);
   runCheck("Steps: organs without hits grow in their own numbers", checkOrgansWithoutHits);
-  runCheck("Bone Spike: reach as promised, and only full weak-point thrusts of Form III chain", checkSpike);
+  runCheck("Bone Spike: reach as promised, and only full weak-point thrusts chain, harder each time at Form III", checkSpike);
   runCheck("Pincer Gauntlet: reach as promised, a pulling third jab, Pressure that stays", checkGauntlet);
   runCheck("Pincer Gauntlet: a crush without a parry is weaker, stops at armor and costs the guard", checkCrush);
-  runCheck("Jet Flagella: farther, then bent, then two dashes in one without a gap", checkJet);
-  runCheck("Volatile Blister: wider, then two sacs, then overfilled in time or fizzled", checkBlister);
+  runCheck("Jet Flagella: bends once Grown, then two dashes in one without a gap", checkJet);
+  runCheck("Volatile Blister: two sacs, then overfilled in time or fizzled, then a brood", checkBlister);
   runCheck("The other organs: what each step adds", checkOtherOrgans);
+  runCheck("Piercing Lunge: loads all three weapons, goes twice, cuts its path again", checkLunge);
+  runCheck("Jet Flagella: a ring of dashes crushes what is inside, and only a ring", checkMaelstrom);
+  runCheck("Recoil Spitter: shots bounce, and a held one goes through everything", checkSpitterForms);
+  runCheck("Bumper Sac: throws back shots and escorts, and a clutch topples once in a while", checkBumperForms);
+  runCheck("Voltaic Node: a storm in the weapon, and broken parts as lightning rods", checkVoltaicForms);
+  runCheck("Ink Cloak: trading places with the double, and a double that strikes along", checkCloakForms);
+  runCheck("Grapple: circles the boss while held, and tears off a weak part", checkGrappleForms);
   runCheck("Steps: a partner's organs are held to the four steps", checkPeers);
 }

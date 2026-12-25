@@ -28,9 +28,9 @@ Each has a **dash strike**: what the first strike after a dash does.
 
 | Organ | Identity | Source | Dash strike | Grown → Form II → Form III |
 |---|---|---|---|---|
-| Bone Spike | Tap to jab, hold and release for a lunging thrust | Starter; crab materials | A thrust at full charge | 15px more reach → a full thrust goes about 160px → a full weak-point thrust gives a whole dash back |
-| Recoil Spitter | Aimed shots that push you the other way, +50% to breakable parts. About 420px of range, weaker in its second half | Siphon | A close scatter that throws you clear | 15% harder → larger, piercing shots → twin shot |
-| Razor Fins | Swimming fast past an enemy cuts it, up to five open cuts on a boss | Angler and crab | Tears every cut open | 15% harder → cuts stay open 10s → a full tear hits a part too |
+| Bone Spike | Tap to jab, hold and release for a lunging thrust | Starter; crab materials | A thrust at full charge | A full thrust reaches the weak point from outside → chain: a full weak-point thrust gives a whole dash back → no mercy: each chained thrust hits 15% harder, up to 75% |
+| Recoil Spitter | Aimed shots that push you the other way, +50% to breakable parts. About 420px of range, weaker in its second half | Siphon | A close scatter that throws you clear | Twin shot → shots bounce off rocks and the rim, 50% harder each time → hold for a cannon shot through everything |
+| Razor Fins | Swimming fast past an enemy cuts it, up to five open cuts on a boss | Angler and crab | Tears every cut open | A full tear hits a part too → frenzy at five open cuts: faster, and cuts more often → ten cuts, and tearing all topples |
 
 ### Weapons (Bastion)
 
@@ -44,9 +44,9 @@ Each has a **dash strike**: what the first strike after a dash does.
 
 | Organ | Identity | Source | Grown → Form II → Form III |
 |---|---|---|---|
-| Jet Flagella | More dash distance, faster recharge | Starter; Siphon materials | Dashes go 18% farther → hold to bend the dash → join two dashes into one curve |
-| Piercing Lunge | Hold to charge, drive through the boss, end behind it | Siphon and crab | 15% harder → 12% farther → 24% farther |
-| Grapple | Cursor-aimed hook: on a boss reels you in, on terrain zips you, on an ally pulls them out, and over the body of a rope boss | Gyre Wyrm | 10% more range → 20%, stronger pull → latching on brings the next dash 60% sooner |
+| Jet Flagella | More dash distance, faster recharge | Starter; Siphon materials | Hold to bend the dash → join two dashes into one curve → maelstrom: a ring of dashes crushes what is inside |
+| Piercing Lunge | Hold to charge, drive through the boss, end behind it | Siphon and crab | Lunging through an enemy loads the next strike like a dash → press again for a second lunge → the path is cut again a second later |
+| Grapple | Cursor-aimed hook: on a boss reels you in, on terrain zips you, on an ally pulls them out, and over the body of a rope boss | Gyre Wyrm | Latching on brings the next dash 60% sooner → hold on to circle the boss, let go to be slung away → dash away from a hooked weak part to tear it off |
 
 ### Guard (Bastion)
 
@@ -59,10 +59,10 @@ Each has a **dash strike**: what the first strike after a dash does.
 
 | Organ | Identity | Source | Grown → Form II → Form III |
 |---|---|---|---|
-| Bumper Sac | Knocks a boss out of its wind-up, longer at the last moment; throws adds back | Crab | 30px wider wave → the reel lasts 0.5s longer → a last-moment interrupt gives back 5s |
-| Volatile Blister | A bomb planted on a boss or part, fed by the damage you and an ally deal | Siphon | 30% wider burst → two bombs, burst when you want → overfill to a fourth size |
-| Voltaic Node | Charges while moving, at any speed, then strikes the boss and all its parts through any armor | Angler | 15% harder → a second charge → a broken part gives back half a charge |
-| Ink Cloak | Negates one hit and leaves a double that the boss attacks next | Cantor | Waits longer → the double lasts one more attack → next hit +40%, half the cooldown back |
+| Bumper Sac | Knocks a boss out of its wind-up, longer at the last moment; throws adds back | Crab | A last-moment interrupt gives back 5s → shots and escorts fly into the boss → a last-moment interrupt topples it |
+| Volatile Blister | A bomb planted on a boss or part, fed by the damage you and an ally deal | Siphon | Two bombs, burst when you want → both can be overfilled to a fourth size → an overfilled burst seeds every part |
+| Voltaic Node | Charges while moving, at any speed, then strikes the boss and all its parts through any armor | Angler | A second charge → both at once: a storm in the weapon for 4s → each bolt strikes once more per broken part |
+| Ink Cloak | Negates one hit and leaves a double that the boss attacks next | Cantor | Next hit +40%, half the cooldown back → press again to trade places with the double, which lasts one more attack → the double strikes along at half strength |
 
 **Cut:** Calcified Spine, Mirror Shell and Living Carapace. Harpoon Tendril and Bio-Anchor merge into Grapple. Ink Vent becomes Ink Cloak.
 

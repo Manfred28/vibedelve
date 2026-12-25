@@ -371,7 +371,8 @@ function wantsWeapon(snap: SimSnapshot, p: CreatureEntity, gap: number, wantGuar
     case "GRINDER_MAW":
       return gap < 85 && !needsGuard;
     case "RECOIL_SPITTER":
-      return gap < 330;
+      // Form III: a press fires at once, holding on loads the cannon, and letting go fires that
+      return gap < 330 && !(hasStep(weapon.node, "FORM_3") && isFull);
     default:
       return gap < 95;
   }
@@ -380,12 +381,13 @@ function wantsWeapon(snap: SimSnapshot, p: CreatureEntity, gap: number, wantGuar
 function wantsAbility(snap: SimSnapshot, p: CreatureEntity, organ: MountedOrganState, gap: number, delayTicks: number): boolean {
   const bs = snap.boss;
   if (organ.node.organId === "VOLATILE_BLISTER") {
-    const own = snap.implants.filter((b) => b.ownerId === p.id);
+    const own = snap.implants.filter((b) => b.ownerId === p.id && !b.isBrood);
     const oldest = own[0];
     if (oldest && organ.triggerHeld) return false;
-    if (oldest && organ.node.step === "FORM_2") return organ.comboStep === 1 && gap < 90;
-    // The great sac is burst when it cannot swell any more, or just before it fizzles
-    if (oldest && organ.node.step === "FORM_3") return getBlisterSize(oldest.fed) === 3 || oldest.fuseTicks - delayTicks < 12;
+    if (oldest && organ.comboStep === 1) return gap < 90;
+    // A sac is burst when it cannot swell any more, or just before it fizzles
+    if (oldest && hasStep(organ.node, "FORM_2")) return getBlisterSize(oldest.fed) === 3 || oldest.fuseTicks - delayTicks < 12;
+    if (oldest) return false;
   }
   if (organ.cooldownTicks > 0) return false;
   const isFightingEscorts = snap.creatures.some((c) => c.minorEnemyKind && c.alive);
@@ -402,7 +404,8 @@ function wantsAbility(snap: SimSnapshot, p: CreatureEntity, organ: MountedOrganS
     case "VOLATILE_BLISTER":
       return gap < 90 && (bs?.stage === "STAGGERED" || (bs?.reelTicks ?? 0) > 0 || (isOpening(snap) && (bs?.hearing?.isListening || bs!.stageTicksRemaining > 40)));
     case "VOLTAIC_NODE":
-      return (organ.charge ?? 0) >= 100 && gap < 260;
+      // Two charges at once make a storm
+      return (organ.charge ?? 0) >= (hasStep(organ.node, "FORM_2") ? 200 : 100) && gap < (hasStep(organ.node, "FORM_2") ? 120 : 260);
     case "INK_CLOAK":
       return snap.telegraphs.some((t) => isInTelegraph(p, t, 10) && (getTellTicksLeft(snap, t) ?? 99) - delayTicks < 14);
     default:
@@ -420,17 +423,17 @@ function useTheSteps(snap: SimSnapshot, p: CreatureEntity, input: ControlInput, 
   const isThreatened = (x: number, y: number, withinTicks: number): boolean =>
     snap.telegraphs.some((tg) => tg.answer !== "BREAK_ORGAN" && isInTelegraph({ x, y }, tg, 30) && (getTellTicksLeft(snap, tg) ?? 0) - delayTicks < withinTicks);
   const jet = findOrganNode(p, "JET_FLAGELLA");
-  if (p.dashActiveTicks > 0 && hasStep(jet, "FORM_2")) {
+  if (p.dashActiveTicks > 0 && hasStep(jet, "GROWN")) {
     const ahead = p.dashActiveTicks / SIM_CONFIG.tickRate;
     const [endX, endY] = [p.x + p.vx * ahead, p.y + p.vy * ahead];
-    if (hasStep(jet, "FORM_3") && p.dashParts === 1 && p.dashCharges > 0 && p.dashActiveTicks <= 5 && isThreatened(endX, endY, 12)) {
+    if (hasStep(jet, "FORM_2") && p.dashParts === 1 && p.dashCharges > 0 && p.dashActiveTicks <= 5 && isThreatened(endX, endY, 12)) {
       return { ...input, dash: !p.dashWasPressed };
     }
     return { ...input, dash: !isThreatened(p.x, p.y, 40) && !isThreatened(boss.x, boss.y, 40) };
   }
   // The chain: spend the dash a weak-point thrust gave back on loading the next one
   const spike = p.organs.find((o) => o.node.organId === "BONE_SPIKE");
-  if (!spike || !hasStep(spike.node, "FORM_3") || !snap.boss || input.dash || p.dashCharges === 0 || spike.actionTicks > 10 || (spike.charge ?? 0) >= 60) return input;
+  if (!spike || !hasStep(spike.node, "FORM_2") || !snap.boss || input.dash || p.dashCharges === 0 || spike.actionTicks > 10 || (spike.charge ?? 0) >= 60) return input;
   const [dx, dy] = [boss.x - p.x, boss.y - p.y];
   const d = Math.max(1, Math.hypot(dx, dy));
   const isAtWeakPoint = Math.abs(wrapAngleRad(Math.atan2(-dy, -dx) - getWeakPointAngle(snap.boss, boss.angle))) < snap.boss.rearWeakArcRad * 0.4;
@@ -1423,6 +1426,8 @@ export interface BotTrialResult {
   breaks: number;
   staggers: number;
   damageTaken: number;
+  /** Damage dealt by each organ. */
+  damageByOrgan: Record<string, number>;
   guardOpens: number;
   /** Share of the boss fight spent in recovery, 0..1. */
   recoveryFrac: number;
@@ -1575,6 +1580,7 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     breaks: snap.boss?.totalBreaks ?? 0,
     staggers: snap.boss?.staggerCount ?? 0,
     damageTaken: p1Stats?.damageTaken ?? 0,
+    damageByOrgan: { ...p1Stats?.damageByOrgan },
     guardOpens,
     picks,
     recoveryFrac: bossSec > 0 ? recoveryTicks / 60 / bossSec : 0,

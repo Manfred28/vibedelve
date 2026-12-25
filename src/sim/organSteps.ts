@@ -32,3 +32,17 @@ export function readStep(value: unknown): OrganStep {
 export function findOrganNode(body: { organs: ReadonlyArray<{ node: OrganNode }> }, organId: OrganId): OrganNode | undefined {
   return body.organs.find((o) => o.node.organId === organId)?.node;
 }
+
+type FinOwner = { organs: ReadonlyArray<{ node: OrganNode; charge?: number }> };
+
+/** How many cuts the Razor Fins can hold open on a boss at once. */
+export function getFinMaxCuts(step?: OrganStep): number {
+  return SIM_CONFIG.finMaxCuts[getStepIndex(step)];
+}
+
+/** Razor Fins, Form II: enough open cuts make their owner faster. */
+export function isInFrenzy(body: FinOwner): boolean {
+  const fins = body.organs.find((o) => o.node.organId === "RAZOR_FINS");
+  if (!fins?.charge || !hasStep(fins.node, "FORM_2")) return false;
+  return Math.round((fins.charge / 100) * getFinMaxCuts(fins.node.step)) >= SIM_CONFIG.finFrenzyCuts;
+}

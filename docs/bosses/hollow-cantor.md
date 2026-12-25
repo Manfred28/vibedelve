@@ -51,10 +51,10 @@ The fans at the back of its head cover its ear pits. They have three looks and t
 | Fans | When | A hit from behind |
 |---|---|---|
 | **Cupped** forward, tight | It has a mark | 0.1×, like the front |
-| **Spread** wide and still, pits glowing | It listens: no string running and the trail is cold | 2× (Hard 2.2×, Nightmare 1.72×) |
+| **Spread** wide and still, pits glowing | It listens: no string running and the trail is cold | 2× (Hard 2.2×, Nightmare 2.5×) |
 | **Limp**, hanging and shaking | Deaf | The same as spread |
 
-- **Listening:** it stops attacking and drifts slowly toward the nearest whole bell it is not at yet. The first sound starts to close the fans, and everything you land in the next 1.8s counts (Hard 0.8s, Nightmare 0.67s).
+- **Listening:** it stops attacking and drifts slowly toward the nearest whole bell it is not at yet. The first sound starts to close the fans, and everything you land in the next 1.8s counts (Hard 0.8s, Nightmare 0.8s).
 - **After 3s of hearing nothing** it searches with a Sounding (section 7). Waiting is never safe for long.
 - **Deaf:** 4s after striking a bell, and after a perfect parry that ends a string or a single attack. A good parry gives 2.6s. No noise moves the mark meanwhile. Afterwards it knows where the nearest hunter is. It cannot be deafened again until 8s after the last time began, whatever the cause: parries and bells share that limit.
 - The front always takes 0.1×, and a riposte to the front pays 0.6 of a normal one on Normal, 1.1 on Hard and 1.2 on Nightmare. Parry, then walk behind it.

@@ -104,7 +104,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   color: "#6366f1",
   mapId: "ANGLER_RIFT",
   maxHp: 2350,
-  difficultyHpMultOverride: { HARD: 2.4, NIGHTMARE: 3.75 },
+  difficultyHpMultOverride: { HARD: 2.75, NIGHTMARE: 4.6 },
   // Its short Normal fight could otherwise be won by parrying from one spot
   difficultyDamageMult: { NORMAL: 1.25 },
   coreRadius: 68,

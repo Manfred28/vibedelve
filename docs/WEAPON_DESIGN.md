@@ -55,19 +55,19 @@ Kept for comparison, from when every weapon fit both classes. Realistic bot, Har
 - **Use:** as today, tap to jab, hold for a thrust. Thrusts at the weak point are where its damage is.
 - **Dash strike:** a dash charges it fully at once, so dash and thrust are one motion.
 - **Tradeoff:** a thrust into the shell is wasted, and so is the dash that loaded it.
-- **Steps:** Grown: the thrust reaches farther. Form II: a full thrust goes about 160px, so the weak point can be reached from outside. Form III: **Chain.** A full thrust into the weak point gives a whole dash back, which loads the next thrust. Any other full thrust ends the chain. After a chained thrust the spike recharges for 1s instead of 0.5s, or the chain is too strong. Flanker's Edge never adds to that dash.
+- **Steps:** Grown: a full thrust goes about 150px, so the weak point can be reached from outside. Form II: **Chain.** A full thrust into the weak point gives a whole dash back, which loads the next thrust. Any other full thrust ends the chain. Form III: **No mercy.** Each thrust of a chain hits 15% harder than the one before, up to 75%. Flanker's Edge never adds to that dash.
 
 **Recoil Spitter** (Siphon)
 - **Use:** shots push you hard the other way. Shoot to move, not only to hurt. Best at breaking parts.
 - **Dash strike:** the next shot is a close-range scatter that throws you clear again.
 - **Tradeoff:** the lowest burst, so topples are worth less to it. Range is limited to about 420px, and damage falls off over the second half, down to 45%. It cannot sit out a fight at the rim.
-- **Steps:** Form II: larger shots that pierce. Form III: twin shot.
+- **Steps:** Grown: twin shot, each worth 68%. Form II: **Ricochet.** Shots bounce off rocks and the rim up to three times; each bounce restores their range and adds 50% damage. Form III: **Cannon.** Hold for 0.8s and let go: one huge shot through armor and every part on its way. The recoil throws you across the arena, untouchable. The shot of the press still comes at once.
 
 **Razor Fins** (new, Angler)
 - **Use:** blades along your sides. Swimming fast past the boss cuts it; the button flares them for a wider cut. Each cut leaves a mark, up to five.
 - **Dash strike:** dashing past tears all marks open at once.
 - **Tradeoff:** no speed, no damage. You must graze a boss that wants to hit you, and marks fade after 6s without a cut.
-- **Steps:** Form II: marks last longer. Form III: a full tear hits the nearest part as well.
+- **Steps:** Grown: a full tear hits the nearest part as well. Form II: **Frenzy.** With five cuts open you swim much faster and cut more often: tear now, or stay in it? Form III: ten cuts, and tearing all ten topples the boss, once in 15s.
 
 ### Bastion
 

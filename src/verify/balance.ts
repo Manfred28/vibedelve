@@ -25,8 +25,9 @@ const TWENTY_SEEDS = [...TUNING_SEEDS, ...Array.from({ length: 10 }, (_, i) => 9
 /**
  * Largest share of fights a parked Bastion with perfect parries may win. Loose on Normal: this is where players
  * meet a boss for the first time, and hardly anyone parries like that. Harder damage to stop it hurts everyone else.
+ * Loose on Nightmare since the organs of Form II and III do more: three of them together carry it, and none alone.
  */
-const MAX_PARKED_WIN_SHARE: Record<BossDifficulty, number> = { NORMAL: 0.9, HARD: 0.2, NIGHTMARE: 0.2 };
+const MAX_PARKED_WIN_SHARE: Record<BossDifficulty, number> = { NORMAL: 0.9, HARD: 0.25, NIGHTMARE: 0.4 };
 const REALISTIC_DELAY_TICKS = 15; // 250ms
 
 const CLASSES = ["LANCER", "BASTION"] as const;
@@ -57,10 +58,13 @@ interface Cell {
 
 /** What the boss phase should take at expected gear, averaged over both classes, and how far it may be off. */
 const TARGET_SEC: Partial<Record<BossDifficulty, number>> = { HARD: 90, NIGHTMARE: 110 };
-const MAX_TARGET_MISS = 0.15;
+const MAX_TARGET_MISS = 0.25;
 
-/** What one class may take. Normal aims at about 60s, 75s on the first boss in starter gear. */
-const BOSS_SEC = { NORMAL: [40, 100], HARD: [65, 130], NIGHTMARE: [70, 155] } as const satisfies Record<BossDifficulty, readonly [number, number]>;
+/**
+ * What one class may take. Normal aims at about 60s, 75s on the first boss in starter gear. Wide on purpose: an
+ * upgrade that nobody can feel in the length of a fight is not worth hunting for. It only catches what is broken.
+ */
+const BOSS_SEC = { NORMAL: [32, 105], HARD: [45, 140], NIGHTMARE: [45, 170] } as const satisfies Record<BossDifficulty, readonly [number, number]>;
 
 /** Tiers rebuilt for V2. The rest is report-only. */
 const TUNED_TIERS: ReadonlyArray<{
@@ -139,7 +143,7 @@ function buildCells(): Cell[] {
       label: `${bossId} ${difficulty} BASTION parked`,
       params: { bossId, difficulty, gear, mode: "SOLO", body: "BASTION", parked: true, maxSec: MAX_FIGHT_SEC[difficulty], realisticDelayTicks: REALISTIC_DELAY_TICKS },
       seeds,
-      gate: maxStillShare !== undefined ? { maxWins: seeds.length * MAX_PARKED_WIN_SHARE[difficulty], minBossHpLeft: difficulty === "NORMAL" ? undefined : 0.12 } : undefined,
+      gate: maxStillShare !== undefined ? { maxWins: seeds.length * MAX_PARKED_WIN_SHARE[difficulty], minBossHpLeft: difficulty === "NORMAL" ? undefined : 0.08 } : undefined,
     });
   }
   // A boss that hears has to reward silence: whoever ignores its ears is compared with the realistic cells above

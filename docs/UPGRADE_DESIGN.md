@@ -1,24 +1,26 @@
 # Organ upgrades: directions
 
-**Status: built, and a second round is proposed** (next section). Direction A, with an upgrade on Normal added by the designer. All fifteen organs run on the steps; four have outlines of their own, the other eleven only grow (`organ-art` in the backlog). "As built" below lists where the game differs from "Agreed"; the comparison after it is history. Outlines of the four example organs are in [`upgrade-silhouettes.html`](upgrade-silhouettes.html), drawn before the Normal step was added.
+**Status: built, twice.** The second round (next section) replaced what the steps of all ten Lancer organs do; what older sections say about those effects is history. Direction A, with an upgrade on Normal added by the designer. All fifteen organs run on the steps; four have outlines of their own, the other eleven only grow (`organ-art` in the backlog). "As built" below lists where the game differs from "Agreed"; the comparison after it is history. Outlines of the four example organs are in [`upgrade-silhouettes.html`](upgrade-silhouettes.html), drawn before the Normal step was added.
 
 "Feeding" means only what it means in [`PROGRESSION_DESIGN.md`](PROGRESSION_DESIGN.md): giving a boss Essence so that it grows into its next tier.
 
-## Second round: upgrades worth wanting (proposed, not built)
+## Second round: upgrades worth wanting (built 2026-12-25)
 
-**The problem.** The designer is "not horribly motivated to try and unlock new weapons and items", also on Lancer. On Normal, all ten organs a Lancer can wear grow by a number only: more damage, reach, width or time. The effects people would want wait on Hard and Nightmare. Piercing Lunge never gets one, and Grapple and Bumper Sac only at the last step.
+Nobody has played it yet. What an organ does exactly is in its sheet, the numbers are in `SIM_CONFIG`, and `?organSheet=moments` shows the new forms in a fight.
+
+**The problem.** The designer is "not horribly motivated to try and unlock new weapons and items", also on Lancer. On Normal, all ten organs a Lancer can wear grew by a number only: more damage, reach, width or time. The effects people would want waited on Hard and Nightmare. Piercing Lunge never got one, and Grapple and Bumper Sac only at the last step.
 
 **The idea: everything moves down one step.** The best effect we already have comes on Normal. Form II does something new or takes over today's Form III. Form III is allowed to be too strong: "its better to have something temporarily unbalanced than lackluster to begin with".
 
 **The test for every step:** you play differently within ten seconds. A step that is only a number fails. Damage and stagger per step (1.0, 1.15, 1.3, 1.45), prices and body size stay as they are.
 
-*Built* means the effect exists today, at a later step.
+*Built* means the effect existed before, at a later step.
 
 ### Weapons (Lancer)
 
 | Organ | Grown (Normal) | Form II (Hard) | Form III (Nightmare) |
 |---|---|---|---|
-| **Bone Spike** | A full thrust reaches the weak point from outside, about 150px. *Built* | **Chain:** a weak-point thrust gives the dash back, and recharges in 0.5s again, not 1s. *Built* | **No mercy:** every thrust in a chain hits 50% harder than the one before, without a cap. One miss ends it |
+| **Bone Spike** | A full thrust reaches the weak point from outside, about 150px. *Built* | **Chain:** a weak-point thrust gives the dash back, and recharges in 0.5s again, not 1s. *Built* | **No mercy:** every thrust in a chain hits 15% harder than the one before, up to 75%. One miss ends it |
 | **Recoil Spitter** | Twin shot. *Built* | **Ricochet:** shots bounce off rocks and the rim. Each bounce restores their range and adds 50% damage | **Cannon:** hold for one huge shot that goes through everything. Its recoil throws you across the arena, untouchable on the way |
 | **Razor Fins** | Tearing five cuts also hits a part. *Built* | **Frenzy:** while five cuts are open you swim much faster and cut twice as often. Tear now, or stay in the frenzy? | Ten cuts instead of five. **Tearing all ten topples the boss** |
 
@@ -27,7 +29,7 @@
 | Organ | Grown (Normal) | Form II (Hard) | Form III (Nightmare) |
 |---|---|---|---|
 | **Jet Flagella** | Hold the dash and it bends. *Built* | Two dashes join into one curve. *Built* | **Maelstrom:** dashes leave a wake for 5s. Close a ring with it and everything inside is crushed together |
-| **Piercing Lunge** | Coming out behind an enemy loads your next strike, as a dash does | **And back:** press again within 1.5s and lunge a second time | **Afterslash:** a second after a lunge, its whole path is cut again. Two lunges, two cuts |
+| **Piercing Lunge** | Lunging through an enemy loads your next strike, as a dash does. For each weapon: a full thrust, the scatter, a tear | **And back:** press again within 1.5s and lunge a second time | **Afterslash:** a second after a lunge, its whole path is cut again. Two lunges, two cuts |
 | **Grapple** | Latching on brings the next dash 60% sooner. *Built* | **Swing:** stay on the line and circle the boss. Let go to be slung away | **Rip:** hook a part below a third of its health and dash away: it tears off |
 
 ### Abilities (both classes)
@@ -50,21 +52,29 @@
 
 ### What bends, and what could go wrong
 
-- **Fight length.** Strong builds may beat the time limits of `sim:balance`. Proposed: the limit judges the middle build of a class, not each one. What still fails a run: a fight nobody can win, winning by standing still, and one organ that is best on every boss.
+- **Fight length.** Strong builds may beat the time limits of `sim:balance`. The limits are wider now. What still fails a run: a fight nobody can win, winning by standing still, and one organ that is best on every boss.
 - **Later bosses get tougher for it.** Within a tier each boss expects more steps than the one before, and gets its health for that number of steps, never for one certain organ. Gear in `gearProfiles.ts` already grows that way, so it is a retune and not a new system. On Hard and Nightmare the order is free, so those bosses are tuned for the gear of the whole tier.
 - **`ABILITY_DESIGN.md` budgets:** Bumper's topple, Storm and Lightning rods go past "15% of the damage" and "one extra topple". Accepted if these are built.
-- **Spike's No mercy** may end fights in seconds against a boss that turns slowly. Try it without a cap first.
+- **Spike's No mercy** has a cap, set by the designer.
 - **Grapple's Rip** overlaps with nothing, but skips the last third of every part.
-- **Maelstrom:** two joined dashes cover about 520px, and a ring around the crab needs about 600. So it takes a third dash or a gap that is allowed to be open. Around escorts it closes easily.
+- **Maelstrom:** two joined dashes go about 200 degrees around a boss, so the ring may have a gap of 200px.
 - **Physics contract:** Return to sender, Switch and Swing move bodies only through the helpers in `physics.ts`. The boss itself is not moved by any of them.
 - **Abilities are shared,** so Bastion gets four of the ten for free. Standing still must be checked again for Storm and Bumper. Its own five organs follow once Lancer's are liked.
 - **Old hunters** keep every step they own and find more in it. No migration.
 
-### Order of work
+### Built differently
 
-1. **Normal's ten steps** and the new time limit. Nine are moved, one is new. Then the designer plays Normal.
-2. **Form II**, then **Form III**, tried in test fights before any tuning.
-3. Outlines (`organ-art`) only for steps that stay.
+- **A forced topple** (Fins, Bumper) works once in 15s. Between those it fills 40% of the stagger bar. Otherwise a boss could be kept down for good.
+- **The Cannon** needs no second button: a press still fires at once, holding on loads it.
+- **The swing** starts when the reel is nearly in, not at its very end, which took two seconds to reach. A boss with a long body cannot be circled.
+- **Two sacs are two sacs.** A planted one is drawn alone, no longer as a pair.
+- **The Cantor's open ears** pay 2.5x on Nightmare, not 1.72x: with the stronger Lancer, noise had become as good as silence.
+
+### Still open
+
+- The designer has not played any of it.
+- Bastion's own five organs keep their old steps.
+- Outlines (`organ-art`) for the steps that stay.
 
 ## Agreed
 

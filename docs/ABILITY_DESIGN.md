@@ -125,7 +125,7 @@ Same bot and boss, now pressing at the right moment, with each class's starting 
    Minor enemies are thrown back, and an ally is bumped clear, as today.
 4. **Cooldown:** 20s, Standard.
 5. **Lancer / Bastion:** Lancer interrupts to stay on the boss instead of dodging away. Bastion uses it on orange attacks, or to follow a parry with a second opening.
-6. **Steps:** Grown: the wave reaches farther. Form II: the reel lasts 0.5s longer. Form III: a clutch interrupt gives back 5s of the cooldown.
+6. **Steps:** Grown: a clutch interrupt gives back 5s of the cooldown. Form II: **Return to sender.** Shots and small enemies in the wave fly into the boss. Form III: a clutch interrupt topples the boss, once in 15s; between those it fills 40% of the bar. That is past the budget above on purpose (`UPGRADE_DESIGN.md`, second round).
 7. **Feedback:**
    - Ready: the sac swells and pulses, with a low gulp.
    - Press: it squeezes flat on the same tick.
@@ -154,7 +154,7 @@ Damage is before gear and weak-point multipliers.
    On a part, the burst hits that part. If it cannot stick, nothing is spent.
 4. **Cooldown:** 18s from planting, Standard. Today's Blister does 60 about every 8s, so a fully fed one gives about as much over a fight, and an unfed one much less.
 5. **Lancer / Bastion:** it swells by damage, not by number of hits, so a riposte or a full Maul slam feeds it as well as a Lancer flurry.
-6. **Steps:** Grown: a wider burst. Form II: **two bombs, burst when you want.** The second press plants another, the next presses burst them, oldest first, and the first burst swells the second by a size. Each is a smaller sac, worth 62% of a whole one. Form III: **overfill.** One large sac that you burst yourself. It no longer bursts when full but swells to a fourth size. If its fuse runs out first, it fizzles as a small one.
+6. **Steps:** Grown: **two bombs, burst when you want.** The second press plants another, the next presses burst them, oldest first, and the first burst swells the second by a size. Each is a smaller sac, worth 62% of a whole one. Form II: **overfill.** They no longer burst when full but swell to a fourth size. If the fuse runs out first, a sac fizzles as a small one. Form III: **brood.** An overfilled burst plants a small bomb on every open part, which bursts by itself.
 7. **Feedback:**
    - Ready: it glows and throbs on your body.
    - Press: it tears off with a wet snap and leaves an empty socket until it regrows.
@@ -173,7 +173,7 @@ Damage is before gear and weak-point multipliers.
 3. **Effect:** lightning hits the boss for 45 and jumps to every unbroken part for 45 each, from any side and through a raised guard. It fires at full charge only. With no boss in range it hits up to three minor enemies.
 4. **Cooldown:** Quick. A full charge takes 8s spent moving (faster than 60 px/s), however fast you go. Dashes give no bonus. Standing still pauses it and never drains it.
 5. **Lancer / Bastion:** in bot fights on Hard, Lancer moves 74–81% of the time and Bastion 46–63%. That is a charge about every 10–11s for Lancer and 13–17s for Bastion.
-6. **Steps:** Form II: holds a second charge, so you can save up for a moment. Form III: a part broken by the arc refunds half a charge.
+6. **Steps:** Grown: holds a second charge, so you can save up for a moment. Form II: **Storm.** Fired with both, it also charges your weapon: for 4s its hits call lightning worth 25% of a bolt. Form III: **Lightning rods.** Each bolt strikes the boss once more for every broken part. Past the budget on purpose, like the Bumper.
 7. **Feedback:**
    - Ready: sparks run over the body and a crackle locks into a steady hum.
    - Press: the body flashes white.
@@ -198,7 +198,7 @@ Damage is before gear and weak-point multipliers.
    | On a black move | Negates it only if a dash could dodge it. No double |
 4. **Cooldown:** 20s, Standard.
 5. **Lancer / Bastion:** Lancer uses the double to reach the rear. Bastion gets an answer to orange hits and time for a charged weapon.
-6. **Steps:** Grown: the cloak waits longer for a hit. Form II: the double lasts for one more attack. Form III: the first hit after the trick deals +40%, and a negated hit gives back half the cooldown.
+6. **Steps:** Grown: the first hit after the trick deals +40%, and a negated hit gives back half the cooldown. Form II: **Switch.** The double lasts for one more attack, and a press trades places with it. Form III: **Accomplice.** The double strikes whenever your weapon hits, at half strength.
 7. **Feedback:**
    - Ready: ink drips off the body.
    - Press: the body turns to a dark outline, with a muffled sound.
@@ -228,23 +228,35 @@ Grapple sits in a mobility slot, but follows the same sheet. Only what is new fo
 3. **Effect:** in time, the flank is between you and the head, and the Lunge ties a knot. Too early, it looks for another line.
 4. **Cooldown:** 4s, as everywhere else. It costs no dash charge.
 5. **Class:** Lancer only, like every mobility organ.
-6. **Steps:** longer range from Grown on, a faster pull from Form II. Form III, **Coil:** latching on takes 60% off the wait for the next dash, so that you can hook in and dash out.
+6. **Steps:** Grown, **Coil:** latching on takes 60% off the wait for the next dash, so that you can hook in and dash out. Form II, **Swing:** keep the button held and circle the boss, let go and be slung away. Not around a boss with a long body. Form III, **Rip:** hook a part below a third of its health and dash away from it, and it tears off.
 7. **Feedback:** the line shows, the pull is as quick as a dash, and nothing hits you while you are over the body.
 8. **Overlap:** Piercing Lunge also crosses a body, but has to charge first and does damage.
 9. **Source:** the Gyre Wyrm, so it is there from Hard on.
 
-### Jet Flagella from Form II on: steer the dash
+### Jet Flagella once Grown: steer the dash
 
-Passive on Normal: a dash that carries farther, and more so when Grown.
+Before that, a dash that carries farther.
 
 1. **Verb:** steer.
 2. **Moment:** a claw or a flank is in the way, or one dash is too short.
-3. **Effect:** Form II: **keep the dash button held and the dash bends toward the cursor** (toward your swim keys if there is no cursor). A tap stays straight, so that a dash away from the boss never turns back into it. Form III: **press again on the way and both dashes become one long curve,** with no gap in invulnerability. Two are the most, also with Third Wind's third charge.
+3. **Effect:** Grown: **keep the dash button held and the dash bends toward the cursor** (toward your swim keys if there is no cursor). A tap stays straight, so that a dash away from the boss never turns back into it. Form II: **press again on the way and both dashes become one long curve,** with no gap in invulnerability. Two are the most, also with Third Wind's third charge.
 4. **Cooldown:** none of its own. A joined dash costs its charge.
 5. **Class:** Lancer only.
-6. **Steps:** see above.
+6. **Steps:** see above. Form III, **Maelstrom:** dashes leave a wake for 5s. When it closes a ring, everything inside is crushed through its armor, and the wake is used up. Gaps up to 200px count as closed, but a line back and forth is no ring.
 7. **Feedback:** the wake follows the curve; joining sounds and flashes like a dash.
 8. **Overlap:** Piercing Lunge goes straight through, Grapple needs something to hold.
+9. **Source:** the Siphon.
+
+### Piercing Lunge: through, and back
+
+1. **Verb:** cross it, again.
+2. **Moment:** the boss is planted, and its far side is open.
+3. **Effect:** Grown: coming through an enemy loads the next strike as a dash does. That is a full thrust of the Spike, the scatter of the Spitter, or a tear of the Fins. Form II: press again within 1.5s for a second lunge at once. Form III: a second later the whole path is cut again, through armor.
+4. **Cooldown:** 10s for both lunges together.
+5. **Class:** Lancer only.
+6. **Steps:** see above.
+7. **Feedback:** the path stays on the floor as a thin line and opens as its cut comes near.
+8. **Overlap:** a dash loads as well, but goes around and does no damage.
 9. **Source:** the Siphon.
 
 ## Still open

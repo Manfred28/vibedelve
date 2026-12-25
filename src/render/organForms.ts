@@ -60,7 +60,7 @@ const SPIKE_EDGES: Record<OrganStep, ReadonlyArray<readonly [number, number]>> =
 };
 
 /** How far a thrust throws the blade. With the surge of the body behind it, the tip lands where the hit does. */
-const SPIKE_THROW_PX: Record<OrganStep, number> = { FORM_1: 20, GROWN: 20, FORM_2: 35, FORM_3: 24 };
+const SPIKE_THROW_PX: Record<OrganStep, number> = { FORM_1: 20, GROWN: 50, FORM_2: 35, FORM_3: 24 };
 
 export function drawBoneSpike(
   ctx: CanvasRenderingContext2D,
@@ -78,7 +78,7 @@ export function drawBoneSpike(
 
   // Drawn back while it charges, then shot forward
   const charge = (organ.charge ?? 0) / 100;
-  const recharge = organ.comboStep ? SIM_CONFIG.spikeChainCooldownTicks : SIM_CONFIG.spikeThrustCooldownTicks;
+  const recharge = SIM_CONFIG.spikeThrustCooldownTicks;
   const sinceThrust = recharge - organ.actionTicks;
   const isThrusting = organ.actionTicks > 0 && sinceThrust < SIM_CONFIG.spikeThrustAnimTicks;
   if (isThrusting) {
@@ -380,7 +380,7 @@ function drawHotCracks(ctx: CanvasRenderingContext2D, r: number, timeSec: number
 
 /** Where the sacs of a step sit and how large they are, around the middle of the organ. `side` runs along the hull. */
 function getSacs(step: OrganStep, r: number, side: { x: number; y: number }): Array<{ x: number; y: number; r: number }> {
-  if (step !== "FORM_2") return [{ x: 0, y: 0, r }];
+  if (step === "FORM_1") return [{ x: 0, y: 0, r }];
   return [
     { x: -side.x * r * 0.52, y: -side.y * r * 0.52, r: r * 0.58 },
     { x: side.x * r * 0.56, y: side.y * r * 0.56, r: r * 0.5 },
@@ -471,8 +471,9 @@ export function drawBlisterBud(
  * Returns how far out the fuse ring belongs.
  */
 export function drawPlantedSac(ctx: CanvasRenderingContext2D, r: number, size: number, timeSec: number, step: OrganStep): number {
-  const scale = { FORM_1: 1, GROWN: 1.15, FORM_2: 1.55, FORM_3: 1.3 }[step];
-  for (const sac of getSacs(step, r * scale, { x: 0.8, y: 0.6 })) {
+  // Each of the two sacs is planted by itself, so there is one to draw
+  const scale = { FORM_1: 1, GROWN: 0.85, FORM_2: 0.95, FORM_3: 1 }[step];
+  for (const sac of [{ x: 0, y: 0, r: r * scale }]) {
     ctx.save();
     ctx.translate(sac.x, sac.y);
     const skin = ctx.createRadialGradient(-sac.r * 0.3, -sac.r * 0.35, sac.r * 0.1, 0, 0, sac.r);

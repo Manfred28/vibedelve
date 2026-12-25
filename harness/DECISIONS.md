@@ -43,6 +43,7 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-24 | Feeding on Nightmare | "no feeding on nightmare I guess for now". Built as: opened by feeding, but no meals there. "Nightmare is fine" |
 | 2026-12-25 | The game as a whole, on Lancer | "feels more like a tech demo than a well founded game". Farming the same boss "feels kinda dead", and "i am not horribly motivated to try and unlock new weapons and items". More features may not be the answer |
 | 2026-12-25 | Organ upgrades | "its better to have something temporarily unbalanced than lackluster to begin with". The balance harness "does not allow enough variance" |
+| 2026-12-25 | Spike, No mercy | "hit 15% harder up to 75%, capped", instead of 50% without a cap. The rest of the thirty steps: "otherwise whatever, lets build" |
 | 2026-12-25 | Later bosses on a tier | Can assume some upgrades "and be scaled as such - the later the more" |
 | 2026-12-25 | Minibosses | On the main way, not optional: 15 to 30s, "enough to show something from the boss, not enough to be tedious". At least one per lair |
 | 2026-12-25 | Lairs | Longer, 3 to 5 minutes, with more elites, more elite affixes and an occasional heal |
@@ -54,6 +55,10 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 
 | When | Feature | Chosen | Instead of | Why |
 |---|---|---|---|---|
+| 2026-12-25 | Fins and Bumper, Form III | A forced topple works once in 15s, else it fills 40% of the bar | Every time | A boss could be kept down for good |
+| 2026-12-25 | Health on Hard and Nightmare | 8 to 48% more for the last four bosses, none for the crab | Weaker organs | "the later the more". A Lancer still wins sooner than before |
+| 2026-12-25 | Cantor, Nightmare | Open ears pay 2.5x, not 1.72x, and stay open a little longer | Letting noise win | Being quiet is what this boss is about |
+| 2026-12-25 | Standing still on Nightmare | A Bastion with perfect parries may win 40% of the time, not 20% | Weaker Blister and Bumper | No single organ is to blame, and hardly anyone parries like that |
 | 2026-12-24 | Feeding, two forms on one part | The other form comes after you win with this one | By turns with every kill | With every kill, someone who alternates parts would never see half the forms |
 | 2026-12-24 | Ink Cloak | Costs Throat Reed and Clapper Bone | Throat Reed alone | Nothing used Clapper Bone, so feeding the Cantor's tail would have paid for nothing |
 | 2026-12-24 | Feeding, bad first pick | No warning that a boss is a hard one to start a tier with | A hint at the gate | You lose nothing: the food comes back, and another boss can be fed |
@@ -70,7 +75,6 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 | 2026-12-23 | Hollow Cantor, Requiem | Waits until a bell is whole | Dropping the Great Bell on whoever stands there | Nobody gets hit by something they cannot see coming |
 | 2026-12-23 | Gauntlet, Form III | A crush without a parry has 30% of the damage, not through armor, after holding 1s, and leaves you 0.75s without a guard | 45%, as designed | At 45% standing still won up to 74% on Nightmare |
 | 2026-12-23 | Gauntlet, Form II | The third jab pulls you 25px | 70px, as Rank 2 did | At 70px standing still won 45% against the Nightmare crab, at 25px 7% |
-| 2026-12-23 | Spike, Form III | The next chained thrust takes 1s | 0.5s | Nightmare fights fell to 53s, and the bosses should not get tougher for it |
 | 2026-12-23 | Blister, Form II | Two sacs worth 62% each | Two whole ones | Twice the bombs is twice the damage |
 | 2026-12-23 | Jet, Forms II and III | Bends only while you hold the dash. Two dashes join, never three | Always bending | A dash away from the boss must stay a dash away |
 | 2026-12-24 | Crab's spines | Out after 6% of its health through the rear, for 7s. A strike by hand costs 8% health; shots, hooks and blasts are free | Hurting everyone who hits them | You touch them only with your body, and Lancer keeps a second answer |

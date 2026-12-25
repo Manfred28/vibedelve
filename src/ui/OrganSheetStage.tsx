@@ -11,10 +11,10 @@ import { canWear } from "./body/bodyLayout.ts";
 
 /**
  * The upgrade steps, for the designer to judge (docs/UPGRADE_DESIGN.md). Not part of the game.
- * `?organSheet=steps` all steps of the four organs with outlines of their own · `rest` the ones that only grow larger · `states` charging, Pressure, fuse and so on · `worn` Form III beside a warning
+ * `?organSheet=steps` all steps of the four organs with outlines of their own · `rest` the ones that only grow larger · `states` charging, Pressure, fuse and so on · `worn` Form III beside a warning · `moments` what the forms do, as it happens in a fight
  * · `blind` the steps shuffled and without names, for asking someone fresh
  */
-const VIEWS = ["steps", "rest", "states", "worn", "blind"] as const;
+const VIEWS = ["steps", "rest", "states", "worn", "moments", "blind"] as const;
 type View = (typeof VIEWS)[number];
 
 const STEP_NAMES: Record<OrganStep, string> = { FORM_1: "FORM I", GROWN: "GROWN (Normal)", FORM_2: "FORM II (Hard)", FORM_3: "FORM III (Nightmare)" };
@@ -251,6 +251,87 @@ function getWornSheet(): Sheet {
   };
 }
 
+interface Moment {
+  name: string;
+  loadout: Loadout;
+  gap: number;
+  /** Runs before the first tick. */
+  setUp?: (sim: ArenaSimulation) => void;
+  input: (t: number, sim: ArenaSimulation) => Partial<typeof NEUTRAL_INPUT>;
+  /** The ticks to show. */
+  at: readonly [number, number, number];
+}
+
+/** Along the boss's side, for dashes around it. */
+function getSideways(sim: ArenaSimulation): { moveX: number; moveY: number } {
+  const [p, boss] = [sim.getPlayer(), sim.getBoss()!];
+  return { moveX: boss.y - p.y, moveY: p.x - boss.x };
+}
+
+function setOrgan(sim: ArenaSimulation, id: OrganId, state: Partial<MountedOrganState>): void {
+  Object.assign(sim.getPlayer().organs.find((o) => o.node.organId === id)!, state);
+}
+
+const MOMENTS: readonly Moment[] = [
+  { name: "Jet: wake, ring, maelstrom", loadout: { mobility1: "JET_FLAGELLA" }, gap: 12, input: (t, sim) => ({ ...getSideways(sim), dash: t !== 7 && t < 30 }), at: [10, 17, 24] },
+  { name: "Lunge: path cut again", loadout: { mobility1: "PIERCING_LUNGE" }, gap: 60, input: (t) => ({ slotQ: t < 42 }), at: [52, 80, 109] },
+  { name: "Spitter: cannon", loadout: { weapon: "RECOIL_SPITTER" }, gap: 220, input: (t) => ({ firePrimary: t < 62 }), at: [30, 60, 66] },
+  { name: "Fins: ten cuts and frenzy", loadout: { weapon: "RAZOR_FINS" }, gap: 14, setUp: (sim) => setOrgan(sim, "RAZOR_FINS", { charge: 100, fadeTicks: 300 }), input: (_, sim) => getSideways(sim), at: [1, 20, 40] },
+  { name: "Voltaic: storm", loadout: { ability1: "VOLTAIC_NODE" }, gap: 15, setUp: (sim) => setOrgan(sim, "VOLTAIC_NODE", { charge: 200 }), input: (t) => ({ altFire: t === 1, firePrimary: t % 40 > 5 }), at: [3, 20, 42] },
+  {
+    name: "Blister: burst leaves a brood",
+    loadout: { ability1: "VOLATILE_BLISTER" },
+    gap: 10,
+    input: (t, sim) => {
+      if (t === 20 && sim.implants[0]) sim.implants[0].fed = SIM_CONFIG.blisterOverfillFrac;
+      return { altFire: t === 2 || t === 26 || t === 32 };
+    },
+    at: [24, 34, 90],
+  },
+  { name: "Grapple: swing", loadout: { mobility1: "GRAPPLE" }, gap: 150, input: (t) => ({ slotQ: t > 0 && t < 75 }), at: [8, 45, 80] },
+  {
+    name: "Ink Cloak: the double strikes along",
+    loadout: { ability1: "INK_CLOAK" },
+    gap: 20,
+    setUp: (sim) => {
+      const boss = sim.getBoss()!;
+      sim.getBossState()!.decoy = { ownerId: sim.getPlayer().id, x: boss.x + 60, y: boss.y + 150, angle: -1.9, ticksRemaining: 200, attacksLeft: 2 };
+    },
+    input: (t) => ({ firePrimary: t < 45, altFire: t === 60 }),
+    at: [10, 47, 64],
+  },
+];
+
+/** Form III organs doing what they promise, three pictures each. */
+function getMomentsSheet(): Sheet {
+  const cell = { w: 480, h: 360 };
+  const head = 24;
+  return {
+    width: cell.w * 3,
+    height: MOMENTS.length * (cell.h + head),
+    draw(ctx) {
+      MOMENTS.forEach(({ name, loadout, gap, setUp, input, at }, row) => {
+        const steps = Object.fromEntries(Object.values(loadout).map((id) => [id, "FORM_3"])) as OrganSteps;
+        const sim = new ArenaSimulation({ seed: 7300, playerBlueprint: buildAtSteps("LANCER", loadout, steps), bossId: "CARAPACE_TYRANT", difficulty: "NORMAL", skipApproach: true, autoCycleBossMoves: false });
+        const p = sim.getPlayer();
+        const boss = sim.getBoss()!;
+        sim.step(NEUTRAL_INPUT);
+        p.x = boss.x - boss.coreRadius - p.coreRadius - gap;
+        p.y = boss.y;
+        setUp?.(sim);
+        for (let t = 0, col = 0; col < 3; t++) {
+          const snap = sim.step({ ...NEUTRAL_INPUT, aimWorldX: boss.x, aimWorldY: boss.y, hasAimTarget: true, ...input(t, sim) });
+          if (t !== at[col]) continue;
+          const y = row * (cell.h + head);
+          label(ctx, `${name} · tick ${t}`, col * cell.w + 8, y + 17);
+          ctx.drawImage(render(snap, p.id, { x: boss.x, y: boss.y }, cell.w, cell.h, PLAY_SCALE * 0.85), col * cell.w, y + head);
+          col++;
+        }
+      });
+    },
+  };
+}
+
 /** Which cell of the blind sheet shows what: organ index times four plus step. Read it only after the answer. */
 const BLIND_ORDER = [6, 11, 1, 14, 8, 13, 4, 3, 10, 0, 15, 5, 12, 9, 2, 7];
 
@@ -276,7 +357,7 @@ function getBlindSheet(): Sheet {
   };
 }
 
-const SHEETS: Record<View, () => Sheet> = { steps: () => getStepsSheet(SUBJECTS), rest: () => getStepsSheet(REST), states: getStatesSheet, worn: getWornSheet, blind: getBlindSheet };
+const SHEETS: Record<View, () => Sheet> = { steps: () => getStepsSheet(SUBJECTS), rest: () => getStepsSheet(REST), states: getStatesSheet, worn: getWornSheet, moments: getMomentsSheet, blind: getBlindSheet };
 
 export const OrganSheetStage: React.FC<{ view: View }> = ({ view }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);

@@ -10,9 +10,9 @@ Every family of features, how it is judged, and whether that judgement still hol
 | **Boss modifiers** | [`BOSS_DESIGN`, Modifiers](../docs/BOSS_DESIGN.md#modifiers) | None. Use the five questions | The crab's four, the Siphon's three, two each for the others. Since feeding you choose them | Never | Not recorded | The boss under it, or what a meal costs, changes |
 | **Levels** | [`LEVEL_DESIGN`](../docs/LEVEL_DESIGN.md) | [Rubric, 10 lines](../.claude/skills/level-design/references/rubric.md) | Carapace Trench | 7.2 for design version 14, **stale:** what was built differs. Eye of the Gyre: 6.9 and 6.5 for version 1, version 2 not scored. Belfry: 7.0 and 7.5 for version 2, version 3 not scored | Not recorded | Escorts, the boss or rewards change |
 | **Escorts and elites** | [`ENEMIES`](../docs/ENEMIES.md) | [Draft below](#draft-scorecard-escorts) | None yet. Gulper is closest on paper | Never | Not recorded | Weapons, levels or rewards change |
-| **Weapons** | [`WEAPON_DESIGN`](../docs/WEAPON_DESIGN.md) | Its eight rules, pass or fail. [Upgrades](#draft-scorecard-upgrades) on top | None named yet | Clear times only, December 2026. **Stale:** steps came after | No | Bosses, classes or upgrades change |
+| **Weapons** | [`WEAPON_DESIGN`](../docs/WEAPON_DESIGN.md) | Its eight rules, pass or fail. [Upgrades](#draft-scorecard-upgrades) on top | None named yet | Clear times only, December 2026. **Stale:** the steps were redone after | No | Bosses, classes or upgrades change |
 | **Abilities** | [`ABILITY_DESIGN`](../docs/ABILITY_DESIGN.md) | Its review table; four of seven questions have no check yet. Upgrades on top | None named yet | Never | No | As weapons |
-| **Mobility and guard organs** | [`ORGANS`](../docs/ORGANS.md) only | None. Use the five questions | None named yet | Never | Not recorded | As weapons |
+| **Mobility and guard organs** | [`ORGANS`](../docs/ORGANS.md); sheets for Jet, Lunge and Grapple in `ABILITY_DESIGN` | None. Use the five questions | None named yet | Never | Not recorded | As weapons |
 | **Classes** | [`AGENTS`](../AGENTS.md), section 3 | None. Use the five questions | Lancer | Never | Yes: Bastion "not great", before its new weapons | Any organ, parry or dash changes |
 | **Progression:** crafting, steps, Essence, skills | [`ORGANS`, Crafting](../docs/ORGANS.md#crafting), [`PROGRESSION_DESIGN`](../docs/PROGRESSION_DESIGN.md) | Essence stats and ladder: [`PROGRESSION_REVIEW`](../docs/PROGRESSION_REVIEW.md), target 8.0. The rest: [Upgrades, draft below](#draft-scorecard-upgrades) | None yet | Measured half only, December 2026: stats 8.8 (Lancer) and 8.6 (Bastion), judged lines open, **stale:** steps came after. Ladder with feeding 7.7, judged lines open | Not recorded | Costs, fight length or drops change |
 | **UI** | [`UI_DESIGN`](../docs/UI_DESIGN.md) | 8 questions per feature, 100 points for the whole | The carcass | Never taken: it needs players | Yes, one round of changes | A screen or a flow is added |
@@ -24,7 +24,7 @@ Every family of features, how it is judged, and whether that judgement still hol
 
 Full history in [`RATINGS.md`](../docs/bosses/RATINGS.md). Normal tier only: **Hard and Nightmare have never been rated.**
 
-**All five are stale on tempo and damage:** Normal wind-ups are 14% longer since, and hits cost 13 to 29% less. Hard and Nightmare last about 90 and 110s since December 2026.
+**All five are stale on tempo and damage:** Normal wind-ups are 14% longer since, and hits cost 13 to 29% less. On Hard and Nightmare the last four bosses have more health, and a Lancer with the new organ steps still wins sooner.
 
 | Boss | Total | Still valid? | Played in its current form |
 |---|---|---|---|

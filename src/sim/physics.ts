@@ -10,7 +10,7 @@ import type { Whirlpool } from "./maps.ts";
 import { getWaterDepth, pullIntoWater } from "./levels/geometry.ts";
 import type { Capsule, PlannedCarry } from "./levels/types.ts";
 import { getGuardParams } from "./guard.ts";
-import { findOrganNode, getStepIndex, hasStep } from "./organSteps.ts";
+import { findOrganNode, getStepIndex, hasStep, isInFrenzy } from "./organSteps.ts";
 import { SKILL_CONFIG } from "./skills.ts";
 import { createSkillState, isAnchored } from "./skillEffects.ts";
 import type {
@@ -68,6 +68,7 @@ export function getCreatureThrustMultiplier(body: CreatureEntity): number {
   }
   if (body.dashBoostTicks > 0) mult *= CORE_BODY_PLANS[body.coreBodyPlan].dashBoost?.speedMult ?? 1;
   if (body.skillState.speedTicks > 0) mult *= 1 + SKILL_CONFIG.thirdWindSpeed;
+  if (isInFrenzy(body)) mult *= SIM_CONFIG.finFrenzySpeedMult;
   return mult;
 }
 
@@ -95,7 +96,7 @@ export function computeEffectiveDashParams(body: CreatureEntity): {
     distancePx: plan.dashDistancePx * (1 + distBonus),
     durationTicks: plan.dashDurationTicks,
     // Two joined dashes must not have a gap, so there the first one covers all of itself
-    iframeTicks: hasStep(jet, "FORM_3") ? Math.max(plan.dashIframeTicks, plan.dashDurationTicks) : plan.dashIframeTicks,
+    iframeTicks: hasStep(jet, "FORM_2") ? Math.max(plan.dashIframeTicks, plan.dashDurationTicks) : plan.dashIframeTicks,
     cooldownTicks: Math.max(24, Math.round(plan.dashCooldownTicks * (1 - cdReduce) * metaCdMult)),
     maxCharges: Math.max(plan.dashMaxCharges, body.dashMaxCharges || plan.dashMaxCharges),
   };
@@ -576,8 +577,8 @@ export function triggerCreatureDash(
 
   const params = computeEffectiveDashParams(body);
   if (body.dashActiveTicks > 0) {
-    // Form III of the Jet: the second dash goes on where the first one is
-    if (body.dashParts !== 1 || !hasStep(findOrganNode(body, "JET_FLAGELLA"), "FORM_3")) return false;
+    // Form II of the Jet: the second dash goes on where the first one is
+    if (body.dashParts !== 1 || !hasStep(findOrganNode(body, "JET_FLAGELLA"), "FORM_2")) return false;
     body.iframeTicks = Math.max(body.iframeTicks, body.dashActiveTicks + params.iframeTicks);
     body.dashActiveTicks += params.durationTicks;
     body.dashTotalTicks += params.durationTicks;
@@ -598,13 +599,13 @@ export function triggerCreatureDash(
 }
 
 /**
- * From Form II of the Jet on, holding the dash button bends the dash toward the cursor, or toward the
+ * Once the Jet is Grown, holding the dash button bends the dash toward the cursor, or toward the
  * swim keys without one. A tap stays straight, so that a dash away never turns back by itself.
  */
 export function bendDash(body: CreatureEntity, input: ControlInput): void {
   if (!input.dash || body.dashParts === 0 || body.dashActiveTicks <= 0) return;
   if (body.dashTotalTicks - body.dashActiveTicks < SIM_CONFIG.dashBendAfterTicks) return;
-  if (!hasStep(findOrganNode(body, "JET_FLAGELLA"), "FORM_2")) return;
+  if (!hasStep(findOrganNode(body, "JET_FLAGELLA"), "GROWN")) return;
   let toward: number;
   if (input.hasAimTarget && input.aimWorldX !== undefined && input.aimWorldY !== undefined) {
     const [dx, dy] = [input.aimWorldX - body.x, input.aimWorldY - body.y];
@@ -637,6 +638,54 @@ export function launchEscapeDash(
   body.iframeTicks = Math.max(body.iframeTicks, iframeTicks);
   body.lungeActive = false;
   body.lungeChargeTicks = 0;
+}
+
+/** The kick of a Recoil Cannon: a long throw that nothing can hit. */
+export function launchCannonRecoil(body: CreatureEntity, angle: number): void {
+  const ticks = SIM_CONFIG.cannonRecoilTicks;
+  launchBurst(body, { x: Math.cos(angle), y: Math.sin(angle) }, SIM_CONFIG.cannonRecoilPx, ticks);
+  body.iframeTicks = Math.max(body.iframeTicks, ticks + 1);
+  body.lungeChargeTicks = 0;
+}
+
+/**
+ * Carries a body around a point, `turn` 1 or -1. The line holds it at `radius`, so it speeds up along the
+ * circle and drifts in or out only slowly.
+ */
+export function swingAround(body: CreatureEntity, center: { x: number; y: number }, radius: number, turn: 1 | -1, speed: number): void {
+  const [dx, dy] = [body.x - center.x, body.y - center.y];
+  const d = Math.max(1, Math.hypot(dx, dy));
+  const [nx, ny] = [dx / d, dy / d];
+  const outward = Math.max(-260, Math.min(260, (radius - d) * 8));
+  const m = body.totalMass;
+  applyImpulseAtWorldPoint(
+    body,
+    (-ny * turn * speed + nx * outward - body.vx) * m,
+    (nx * turn * speed + ny * outward - body.vy) * m,
+    body.x,
+    body.y
+  );
+}
+
+/** Puts a body somewhere else at once, at rest. */
+export function placeBody(body: CreatureEntity, to: { x: number; y: number }): void {
+  body.x = to.x;
+  body.y = to.y;
+  body.vx = 0;
+  body.vy = 0;
+  body.dashActiveTicks = 0;
+  body.lungeActive = false;
+}
+
+/** Throws a projectile back off a surface at full speed. `n` points away from the surface. */
+export function ricochetProjectile(proj: ProjectileEntity, nx: number, ny: number, x: number, y: number): void {
+  const vn = proj.vx * nx + proj.vy * ny;
+  if (vn < 0) {
+    proj.vx -= 2 * vn * nx;
+    proj.vy -= 2 * vn * ny;
+  }
+  proj.x = x;
+  proj.y = y;
 }
 
 /** Sends a projectile in a new direction at the same speed. */
@@ -678,6 +727,11 @@ export function launchPiercingLunge(
   body.lungeActive = true;
   body.lungePower = power;
   return true;
+}
+
+/** Whether a lunge was launched this very tick. */
+export function isLungeStart(body: CreatureEntity): boolean {
+  return body.lungeActive && body.dashActiveTicks === body.dashTotalTicks;
 }
 
 /** Advances dash timers and recharge, and settles the body when a dash or lunge ends. */

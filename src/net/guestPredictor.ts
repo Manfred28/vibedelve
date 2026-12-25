@@ -374,6 +374,10 @@ export class GuestSelfPredictor {
         ...o,
         cooldownTicks: auth.organs[idx]?.cooldownTicks ?? o.cooldownTicks,
         flashTicks: auth.organs[idx]?.flashTicks ?? o.flashTicks,
+        // A second lunge and the frenzy of the Fins depend on these
+        maxCooldownTicks: auth.organs[idx]?.maxCooldownTicks ?? o.maxCooldownTicks,
+        charge: auth.organs[idx]?.charge ?? o.charge,
+        comboStep: auth.organs[idx]?.comboStep ?? o.comboStep,
         node: { ...o.node },
       })),
     };

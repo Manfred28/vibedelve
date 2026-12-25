@@ -62,6 +62,9 @@ import { drawTrainingDummyBoss } from "./bosses/trainingDummy.ts";
 import type { ParticlePool } from "./particles.ts";
 import {
   applyReelSway,
+  drawCannonCharge,
+  drawHunterAura,
+  drawHunterTrails,
   drawImplant,
   drawInkDecoy,
   drawOpenCuts,
@@ -349,6 +352,8 @@ export function renderArenaSnapshot(
   if (snapshot.boss && snapshot.runPhase !== "VICTORY") drawSeabedHazards(ctx, snapshot.boss.seabedHazards, timeSec);
   if (snapshot.boss?.hearing) drawRingingWater(ctx, snapshot.boss.hearing, timeSec);
 
+  drawHunterTrails(ctx, snapshot.trails, timeSec);
+
   // 4. Grapple and grab cables
   drawTethers(ctx, snapshot, timeSec);
 
@@ -440,6 +445,7 @@ export function renderArenaSnapshot(
       drawDownedReviveRing(ctx, c, timeSec);
     }
     drawCreature(ctx, c, timeSec, isTestDrive || Boolean(opts.hideHpBars), isLocal, isAlly);
+    drawHunterAura(ctx, c, timeSec);
   }
 
   for (const implant of snapshot.implants) {
@@ -1333,6 +1339,8 @@ function drawTethers(
       bx = tgt.x;
       by = tgt.y;
     }
+    const part = t.partId && snapshot.boss?.breakables.find((b) => b.id === t.partId && !b.broken);
+    if (part) [bx, by] = [part.worldX, part.worldY];
 
     const org = src.organs.find((o) => o.node.nodeId === t.sourceNodeId);
     const ax = org ? org.worldX : src.x;
@@ -2393,6 +2401,7 @@ export function drawMountedOrgan(
       ctx.beginPath();
       ctx.arc(9.8, 0, 5.4, 0, Math.PI * 2);
       ctx.fill();
+      drawCannonCharge(ctx, organ, timeSec);
       break;
     }
 

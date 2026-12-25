@@ -11,10 +11,10 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | Name | What and why | Kind | Wakes when | Passed over |
 |---|---|---|---|---|
 | `blessings` | Feeding a boss lets you pick 1 of 3 blessings from a pool of about 10, for that hunt. Restarting may reroll. Ideas: **Overheat** (abilities cost health, not time), **Echo** (each ability fires again 2s later), **Undertow** (dashes drag small enemies and shots along and fling them), **Gorged** (each kill on the way makes you bigger, stronger and easier to hit), **Thin Skin** (half health, dodges strike back), **Blood Trail** (broken parts bleed: swim through to heal and speed up), **Brood** (the first elite you kill fights for you), **Borrowed Claw** (use a broken part's attack once). Wake and Tether went into the Jet and the Grapple. Bastion needs two or three of its own. Open: does a miniboss give a second one? | Extend | Organs and minibosses were played. Then only if enough of these excite the designer | 0 |
-| `minibosses` | At least one per lair, on the main way, 15 to 30s: shows something of the boss, too short to be tedious. May drop materials. **Workshopped next, after the organs** | Extend | The organ workshop is agreed | 0 |
+| `minibosses` | At least one per lair, on the main way, 15 to 30s: shows something of the boss, too short to be tedious. May drop materials. **Workshopped next** | Extend | Now: the organs are built | 0 |
 | `longer-lairs` | Lairs of 3 to 5 minutes, with more elites, more elite affixes, and now and then a heal or Essence from an enemy. Bots cross them in 17 to 61s today. "Known ground" skips part of the way after two kills: keep it? | Extend | With `minibosses` | 0 |
 | `kill-unlocks` | Some organs unlock by a certain kill, for example the crab during its Rage | Extend | With `blessings` | 0 |
-| `organ-art` | Eleven organs only grow with their steps: Recoil Spitter, Razor Fins, Crusher Maul, Grinder Maw, Piercing Lunge, Grapple, Chitin Plate, Thorn Buckler, Bumper Sac, Voltaic Node, Ink Cloak. Each needs an outline per form, as in `src/render/organForms.ts` | Extend | The designer has seen the first four in the game | 0 |
+| `organ-art` | Eleven organs only grow with their steps: Recoil Spitter, Razor Fins, Crusher Maul, Grinder Maw, Piercing Lunge, Grapple, Chitin Plate, Thorn Buckler, Bumper Sac, Voltaic Node, Ink Cloak. Each needs an outline per form, as in `src/render/organForms.ts` | Extend | The new steps were played, for those that stay | 0 |
 | `nightmare-meals` | Nightmare hunts take no meals, so their repeats are plain. Allow one meal (a price in `ECONOMY_CONFIG.mealPrice`), or feed both parts at once for two forms: that needs tuning, since no two were ever fought together | Extend | Nightmare is played, and its repeats feel thin | 0 |
 | `nightmare-thin` | Hard and Nightmare differ from Normal by little more than one set piece per boss. One more change of its own for each | Extend | `rate-hard-tiers` says so | 0 |
 | `quiet-forms` | Submerged, Full Peal and Bare Scales look like the plain boss at its mouth, so only the name and the full morsel tell what you fed it | Fix | Someone is confused at a gate | 0 |
@@ -34,9 +34,9 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | Name | What and why | Kind | Wakes when | Passed over |
 |---|---|---|---|---|
 | `bastion-wyrm-organ` | No Bastion organ comes from the Wyrm or uses its parts, on any tier: three of a Bastion's fifteen hunts give it nothing to build or grow, only materials to melt. Idea: a third guard. The two it has only get larger numbers with every step | Extend | Proposed 2026-12-24 | 0 |
-| `plain-grown` | Many first steps only read "hits 15% harder", and the first upgrade should hook you. Agreed as it is, so only with new evidence | Extend | With `organ-art` | 0 |
 | `silence-pays` | On the way to the Cantor, silence only keeps you safe. In the den it also opens the boss. Idea: the first hit on an enemy that lies still counts more if you were quiet before it | Extend | The Belfry was played | 0 |
-| `dash-loaded-spike` | Loading every thrust with a dash is by far the strongest way to play the Spike: a bot that does it beats the Nightmare Siphon in 42 to 50s. Older than the steps, but the chain adds to it | Fix | Short Nightmare fights bother someone | 0 |
+| `bastion-steps` | Bastion's own five organs still grow mostly by numbers. The Lancer's ten were redone, four of which Bastion shares | Extend | The Lancer's new steps are liked | 0 |
+| `dash-loaded-spike` | Loading every thrust with a dash is by far the strongest way to play the Spike: a bot that does it beats the Nightmare Siphon in about 50s. Accepted for now with the second round of upgrades | Fix | Short Nightmare fights bother someone | 0 |
 | `weak-crush` | The Gauntlet's crush without a parry is worth about one heavy jab at Form III. Stronger, it lets a parked Bastion win Nightmare | Fix | The Gauntlet is touched | 0 |
 | `crab-phase-two` | On Normal the crab's second phase only adds a wave and speed. Change moves, or drop the phase | Cut | The crab is touched | 0 |
 | `crab-breaking-shells` | Shells that break in a crash and open the guard | Extend | Solid shells were played | 0 |
@@ -49,11 +49,11 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | `ability-checks` | Four promises of `ABILITY_DESIGN.md` have no check: timing worth 1.5×, damage budget, equal for both classes, no cancel of black attacks | Fix | An ability is added or changed | 0 |
 | `hard-entry-gear` | Bastion struggles on Hard in entry gear, more than Lancer | Fix | With `bastion-feel` | 0 |
 | `weak-builds` | In V2's first tuning, Thorn Buckler lost on Nightmare against crab and Siphon, and Grapple with Ink Cloak against the Angler. Bosses and weapons changed since: measure again | Fix | An organ or a boss is tuned | 0 |
-| `nightmare-class-gap` | Siphon on Nightmare takes Bastion about 145s, Lancer about 78s. A softer cracked hull closes the gap, but then standing still wins | Fix | With `bastion-feel` | 0 |
+| `nightmare-class-gap` | Nightmare bosses take Bastion about twice as long as Lancer (Siphon: 147 and 52s), more so since the new organ steps. A softer cracked hull closes the gap, but then standing still wins | Fix | With `bastion-feel` | 0 |
 | `spines-for-bastion` | The crab's spines almost never come out for a Bastion, who fights the front. Fine, or should its phase 2 ask something too? | Extend | Someone played the Hard crab as Bastion | 0 |
 | `ability-looks` | Abilities you do not own are nearly the same disc | Fix | With `organ-art` | 0 |
 | `elite-looks` | An elite is a normal escort with a mark | Fix | With `escort-depth` | 0 |
-| `real-coop` | Co-op was never tried between two computers | Fix | A second person is around | 0 |
+| `real-coop` | Co-op was never tried between two computers. New to look at: a guest who swings on the Grapple, and wakes and storms of a guest | Fix | A second person is around | 0 |
 | `real-gamepad` | The gamepad was only simulated | Fix | Someone has one | 0 |
 
 ## Asleep

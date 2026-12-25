@@ -59,7 +59,7 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
   color: "#e7d3a1",
   mapId: "DROWNED_BELFRY",
   maxHp: 1930,
-  difficultyHpMultOverride: { HARD: 1.95, NIGHTMARE: 2.3 },
+  difficultyHpMultOverride: { HARD: 2.15, NIGHTMARE: 3.4 },
   coreRadius: 68,
   moveSpeed: 0, // It prowls around the mark instead
   prowl: { radiusPx: 220, speed: 175, turnRateRad: 2.6, phase2Mult: 1.15, recoveryMult: 0, reverseTicks: [140, 280] },
@@ -287,6 +287,6 @@ export const HOLLOW_CANTOR_SPEC: BossSpec = {
     // "The floor remembers"
     HARD: { weakPointDamageMult: 2.2, maxStagger: 420, hearing: { ...HEARING, fadeTicks: 185, closeTicks: 48 }, moveChanges: { ...payRipostes(1.1), cantor_toll: { riposteMult: 1.1, leavesRinging: { ticks: 300 } } } },
     // "Requiem"
-    NIGHTMARE: { weakPointDamageMult: 1.72, maxStagger: 500, hearing: { ...HEARING, fadeTicks: 220, closeTicks: 40 }, moveChanges: { ...payRipostes(1.2), cantor_toll: { riposteMult: 1.2, leavesRinging: { ticks: 420 } } } },
+    NIGHTMARE: { weakPointDamageMult: 2.5, maxStagger: 500, hearing: { ...HEARING, fadeTicks: 220, closeTicks: 48 }, moveChanges: { ...payRipostes(1.2), cantor_toll: { riposteMult: 1.2, leavesRinging: { ticks: 420 } } } },
   },
 };
