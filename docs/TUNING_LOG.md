@@ -651,3 +651,20 @@ Bots in expected gear lost most of their health on the way to the Nightmare crab
 - **It is a cliff for bots:** `32` and `33` gave about the same as `34`. They react after a fixed time, people do not, so `34` leaves some room. For a person the crab's way will cost more than 9%.
 - **Tried and dropped:** 3 instead of 4 escorts attacking at once changed nothing. Longer wind-ups for the other escorts as well did not help further.
 - `approachChecks.ts` now fails when the way to the Nightmare crab costs a class more than 40%.
+
+### Forms for Bastion's guards (December 2026)
+
+Rules in `ABILITY_DESIGN.md`. Bots at expected gear with a 250ms delay.
+
+- **Ram, first try:** `4%` of the stagger bar and `20` damage per load. Its check used a hunter without a weapon; with one, the weapon touched the boss first and no ram ever landed. Now everything the hunter carries counts, with a run-up of `40` → `20px`.
+- **Then it was too strong from one spot:** a Bastion that parries and rams without moving on won `26 of 80` against the Nightmare Angler. Every hit restarts the wait before the bar drains, and heals through rally. Now `2.5%` and `5` damage per load, and a ram no longer keeps the bar from draining: `55 of 320` (17%), against about 12% without rams. New gate in `balance.ts`: 25% of 80 fights, since 80 can pass 20% by luck.
+- **Thrown riposte:** 3 thorns of `16`, about half a Gauntlet riposte.
+- **Found on the way:** Thorn Buckler wins far too often from one spot, already at Form I: `30 of 40` against the Hard crab. The gate only ever tested Chitin Plate. Not changed; now reported by `sim:balance`, and in the backlog as `parked-buckler`.
+
+### Burrow Charge pushed hunters along unhurt, again (December 2026)
+
+- **Bug:** a hunter's weapon, or a Lancer's tail, is solid. It met the crab first and kept the hunter about `130px` from its middle, but the hitbox ended at `103px`. A Lancer dead ahead was carried to the end of the lane without damage. The charge now reaches as far as whatever is solid on the hunter.
+- **Width:** `112` → `144`, as wide as its body. Its shoulders used to shove without hurting. The drawn lane grows with it.
+- **Measured** over 99 spots per class: every spot inside the lane hits.
+- **Angler:** the tail counts now, a weapon still does not. With it the Normal Angler falls to parries from one spot in `37` to `39 of 40`, over its limit of 36 (`angler-lunge-shove`).
+- **Tried and dropped:** the same for escorts. The way to the Angler then cost Bastion 56 to 69% of its health.

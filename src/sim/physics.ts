@@ -9,7 +9,7 @@ import { findNearestOnLine } from "./ropeLine.ts";
 import type { Whirlpool } from "./maps.ts";
 import { getWaterDepth, pullIntoWater } from "./levels/geometry.ts";
 import type { Capsule, PlannedCarry } from "./levels/types.ts";
-import { getGuardParams } from "./guard.ts";
+import { canStepWithGuard, getGuardParams } from "./guard.ts";
 import { findOrganNode, getStepIndex, hasStep } from "./organSteps.ts";
 import { SKILL_CONFIG } from "./skills.ts";
 import { createSkillState, isAnchored } from "./skillEffects.ts";
@@ -575,6 +575,7 @@ export function triggerCreatureDash(
   if (body.dashCharges <= 0 && !free) return false;
 
   const params = computeEffectiveDashParams(body);
+  const takesGuard = canStepWithGuard(body, getDashDirection(body, input));
   if (body.dashActiveTicks > 0) {
     // Form III of the Jet: the second dash goes on where the first one is
     if (body.dashParts !== 1 || !hasStep(findOrganNode(body, "JET_FLAGELLA"), "FORM_3")) return false;
@@ -591,7 +592,7 @@ export function triggerCreatureDash(
   body.dashMaxCharges = params.maxCharges;
   body.dashMaxRechargeTicks = params.cooldownTicks;
   if (body.dashRechargeTicks <= 0) body.dashRechargeTicks = params.cooldownTicks;
-  body.iframeTicks = Math.max(body.iframeTicks, params.iframeTicks);
+  body.iframeTicks = takesGuard ? 0 : Math.max(body.iframeTicks, params.iframeTicks);
   body.dashStrikeTicks = CORE_BODY_PLANS[body.coreBodyPlan].dashStrikeWindowTicks;
   body.lungeChargeTicks = 0;
   return true;

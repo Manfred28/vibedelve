@@ -21,10 +21,10 @@ Every scan checks whether these moved. "Signal" is what to look at.
 
 | Danger | Signal | Today | Our answer |
 |---|---|---|---|
-| **Nothing new after Normal** | Empty cells in the cadence map | **Half open.** Every organ can be had by the end of Normal, but Hard and Nightmare each bring a form of it | `organ-art`: eleven organs only grow so far |
+| **Nothing new after Normal** | Empty cells in the cadence map | **Half open.** Every organ can be had by the end of Normal, but Hard and Nightmare each bring a form of it | `organ-art`: nine organs only grow so far |
 | **The tenth kill is the first again** | What differs between two hunts of the same boss | **Mostly closed.** Three casts and elites on the way, and feeding a boss brings out one of its two to four forms. Not on Nightmare | `third-modifiers` |
 | **No end goal** | What a player who beat everything still wants | **Open.** Endgame was left out on purpose in V2 | `end-goal`. Not urgent |
-| **Upgrades nobody notices** | Can you tell two creatures apart by looks? Does the next fight feel different? | **Half open.** Four organs change their outline with every step, the other eleven only their size | `organ-art` |
+| **Upgrades nobody notices** | Can you tell two creatures apart by looks? Does the next fight feel different? | **Half open.** Six organs change their outline with their forms, the other nine only their size | `organ-art` |
 | **The way is something to swim past** | Reasons to fight an ordinary escort | **Open.** Only elites and glimmers pay | `escort-reward`, `escort-depth` |
 | **One class is less fun** | The designer's words; time and wins per class | **Open.** Bastion "feels not great to play". Its weapons were redone since, and nobody has said if that helped | `bastion-feel` |
 | **Standing still wins** | Parked Bastion in `sim:balance` | **Held** on Hard and Nightmare. Allowed on Normal on purpose, for a bot with perfect parries | Weak points in the boss files |

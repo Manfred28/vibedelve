@@ -10,7 +10,7 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 
 | Name | What and why | Kind | Wakes when | Passed over |
 |---|---|---|---|---|
-| `organ-art` | Eleven organs only grow with their steps: Recoil Spitter, Razor Fins, Crusher Maul, Grinder Maw, Piercing Lunge, Grapple, Chitin Plate, Thorn Buckler, Bumper Sac, Voltaic Node, Ink Cloak. Each needs an outline per form, as in `src/render/organForms.ts` | Extend | The designer has seen the first four in the game | 0 |
+| `organ-art` | Nine organs only grow with their steps: Recoil Spitter, Razor Fins, Crusher Maul, Grinder Maw, Piercing Lunge, Grapple, Bumper Sac, Voltaic Node, Ink Cloak. Each needs an outline per form, as in `src/render/organForms.ts` | Extend | The designer has seen the first four in the game | 0 |
 | `nightmare-meals` | Nightmare hunts take no meals, so their repeats are plain. Allow one meal (a price in `ECONOMY_CONFIG.mealPrice`), or feed both parts at once for two forms: that needs tuning, since no two were ever fought together | Extend | Nightmare is played, and its repeats feel thin | 0 |
 | `nightmare-thin` | Hard and Nightmare differ from Normal by little more than one set piece per boss. One more change of its own for each | Extend | `rate-hard-tiers` says so | 0 |
 | `quiet-forms` | Submerged, Full Peal and Bare Scales look like the plain boss at its mouth, so only the name and the full morsel tell what you fed it | Fix | Someone is confused at a gate | 0 |
@@ -30,8 +30,9 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 
 | Name | What and why | Kind | Wakes when | Passed over |
 |---|---|---|---|---|
-| `guard-forms` | Bastion's two guards only get larger numbers with every step, though a form should change what you can do. Chitin Plate goes from 12 to 15, 18 and 22 points of damage stopped, Thorn Buckler from 2 to 2.7 times the riposte. Give each a Form II and III of its own | Extend | Proposed 2026-12-25 | 0 |
-| `bastion-wyrm-organ` | No Bastion organ comes from the Wyrm or uses its parts, on any tier: three of a Bastion's fifteen hunts give it nothing to build or grow, only materials to melt. Idea: a third guard | Extend | With `guard-forms` | 1 |
+| `parked-buckler` | Thorn Buckler wins from one spot far too often, already at Form I: a bot that only parries beats the Hard crab in 30 to 38 of 40 fights, the Hard Cantor in 25 to 30 and the Nightmare crab in 21 to 26. The limit is 20%. The gate only tests Chitin Plate, so nobody saw it. Its cells in `sim:balance` only report for now | Fix | Now | 0 |
+| `angler-lunge-shove` | The Angler's lunge can push a Bastion with a long weapon along unhurt, as the crab's charge did. Counting the weapon fixes it, but the Normal Angler is then too easy to parry from one spot | Fix | The Angler is tuned | 0 |
+| `bastion-wyrm-organ` | No Bastion organ comes from the Wyrm or uses its parts, on any tier: three of a Bastion's fifteen hunts give it nothing to build or grow, only materials to melt. Idea: a third guard | Extend | Now: `guard-forms` is built | 1 |
 | `plain-grown` | Many first steps only read "hits 15% harder", and the first upgrade should hook you. Agreed as it is, so only with new evidence | Extend | With `organ-art` | 0 |
 | `silence-pays` | On the way to the Cantor, silence only keeps you safe. In the den it also opens the boss. Idea: the first hit on an enemy that lies still counts more if you were quiet before it | Extend | The Belfry was played | 0 |
 | `dash-loaded-spike` | Loading every thrust with a dash is by far the strongest way to play the Spike: a bot that does it beats the Nightmare Siphon in 42 to 50s. Older than the steps, but the chain adds to it | Fix | Short Nightmare fights bother someone | 0 |

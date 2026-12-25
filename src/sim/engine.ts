@@ -48,6 +48,7 @@ import {
 import { SeededPRNG } from "./prng.ts";
 import { burstOwnBlister, countBlisters, dischargeVoltaic, endDecoy, feedBlisters, interruptBoss, leaveDecoy, plantBlister, stepBlisters } from "./abilityEffects.ts";
 import { addRally, evaluateGuard, stepCreatureGuard, stepRally } from "./guard.ts";
+import { landThorn, stepRam, stepThorns, tryThrowRiposte } from "./guardForms.ts";
 import { DEN_CONFIG, DenRuntime, getDenWall, type DenPlan } from "./den.ts";
 import { isSlotHeld } from "./loadout.ts";
 import { findOrganNode, getStepIndex, hasStep } from "./organSteps.ts";
@@ -90,6 +91,7 @@ import type {
   ArenaMapId,
   ArenaToyEntity,
   BlisterImplant,
+  StuckThorns,
   BossBreakableState,
   BossDifficulty,
   BossId,
@@ -242,7 +244,7 @@ export class ArenaSimulation {
   /** @internal */ creatures: CreatureEntity[] = [];
   /** @internal */ arenaToys: ArenaToyEntity[] = [];
   /** @internal */ electricArcs: ElectricArcVisual[] = [];
-  private projectiles: ProjectileEntity[] = [];
+  /** @internal */ projectiles: ProjectileEntity[] = [];
   private tethers: TetherConstraint[] = [];
   /** @internal */ bossGrabTethers: BossGrabTether[] = [];
   /** @internal */ telegraphs: BossTelegraph[] = [];
@@ -310,6 +312,8 @@ export class ArenaSimulation {
   /** @internal Set while a hit gets through shell, guard and parts. */ ignoresArmor = false;
   /** @internal */ wasLastHitWeakPoint = false;
   /** @internal */ implants: BlisterImplant[] = [];
+  /** @internal */ thorns: StuckThorns[] = [];
+  /** @internal Where each running step with the guard up began. */ ramStarts = new Map<number, { x: number; y: number }>();
   /** @internal */ hazardCooldownByPlayerId = new Map<number, number>();
   /** @internal The player whose hit on the guard the boss is about to answer. */
   bossRiposteTargetId: number | null = null;
@@ -1058,7 +1062,7 @@ export class ArenaSimulation {
       for (const b of this.bossState.breakables) {
         if (this.ignoresArmor || isBuried || b.broken || (fortress && b.id !== fortress.vent.id)) continue;
         const d = Math.hypot(sourceX - b.worldX, sourceY - b.worldY);
-        if (d <= b.radius + 16 && d < bestBreakDist) {
+        if (d <= b.radius + SIM_CONFIG.partHitMarginPx && d < bestBreakDist) {
           bestBreakDist = d;
           hitBreakable = b;
         }
@@ -1790,6 +1794,12 @@ export class ArenaSimulation {
           break;
         }
 
+        if (p.kind === "THORN" && owner) {
+          landThorn(this, p, owner, target);
+          consumed = true;
+          break;
+        }
+
         this.applyDamage(
           target,
           p.damage * getProjectileFalloff(p),
@@ -2208,7 +2218,7 @@ export class ArenaSimulation {
         if (!c.downed && dashJustPressed && triggerCreatureDash(c, input, { distanceMult, free })) {
           makeNoise(this, c);
           noteDashStarted(this, c, input, free, isSurge);
-          this.tryHonorGuestRewind(c, input, "DODGE");
+          if (c.iframeTicks > 0) this.tryHonorGuestRewind(c, input, "DODGE");
           const stats = this.matchStats.get(c.id);
           if (stats) stats.dashesUsed++;
           this.emitCue("DASH_TRIGGER", c.x, c.y, 1.0, c.coreRadius + 18, plan.accentColor, undefined, c.id);
@@ -2226,6 +2236,7 @@ export class ArenaSimulation {
         }
         if (!c.downed) {
           bendDash(c, input);
+          stepRam(this, c);
           stepCreatureDashTimers(c);
         }
         stepSkillTimers(c);
@@ -2243,7 +2254,9 @@ export class ArenaSimulation {
             pressed: held && !org.triggerHeld,
             released: !isDown && org.triggerHeld,
           };
+          const isPressed = isDown && !org.triggerHeld;
           org.triggerHeld = isDown;
+          if (slotIsWeapon && isPressed && tryThrowRiposte(this, c, input)) continue;
           // Pressing or letting go both count as the strike, so a charge held through the parry lands it
           if (slotIsWeapon && c.guardTicks === 0 && (trigger.pressed || trigger.released) && tryRiposte(this, c, org)) continue;
           if (slotIsWeapon && (trigger.pressed || trigger.released)) ringBellInReach(this, c);
@@ -2367,6 +2380,7 @@ export class ArenaSimulation {
     this.stepTethers();
     this.stepElectricArcs();
     stepBlisters(this);
+    stepThorns(this);
 
     for (const toy of this.arenaToys) {
       if (toy.flashTicks > 0) toy.flashTicks--;
@@ -2434,6 +2448,7 @@ export class ArenaSimulation {
           }
         : null,
       implants: this.implants.map((b) => ({ ...b })),
+      thorns: this.thorns.map((t) => ({ ...t })),
       approach: this.approach?.getView() ?? null,
       winnerId: this.runPhase === "VICTORY" ? "PLAYERS" : this.runPhase === "DEFEAT" ? "BOSS" : null,
       matchStatsByCreatureId: statsRecord,

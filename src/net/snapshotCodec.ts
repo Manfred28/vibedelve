@@ -25,6 +25,7 @@ import type {
   SimEventCue,
   SimEventCueKind,
   SimSnapshot,
+  StuckThorns,
 } from "../sim/types.ts";
 
 function r1(n: number): number {
@@ -39,11 +40,16 @@ function roundImplant(b: BlisterImplant): BlisterImplant {
   return { ...b, localX: r1(b.localX), localY: r1(b.localY), worldX: r1(b.worldX), worldY: r1(b.worldY), fed: r2(b.fed) };
 }
 
+function roundThorns(t: StuckThorns): StuckThorns {
+  return { ...t, localX: r1(t.localX), localY: r1(t.localY), worldX: r1(t.worldX), worldY: r1(t.worldY), angle: r2(t.angle), damage: Math.round(t.damage) };
+}
+
 const TOY_KINDS: readonly ArenaToyKind[] = ["REEF_ROCK", "ANCHOR_PYLON", "BELL"];
 const PROJ_KINDS: readonly ProjectileKind[] = [
   "ACID_GLOB",
   "BOSS_BOLT",
   "GRAPPLE_HOOK",
+  "THORN",
 ];
 const ARC_KINDS: readonly ElectricArcVisual["kind"][] = [
   "DISCHARGE",
@@ -202,6 +208,7 @@ export interface PackedSnapshot {
   es?: Array<[number, EscortView]>;
   tg?: BossTelegraph[];
   im?: BlisterImplant[];
+  th?: StuckThorns[];
   rv?: Array<[number, number, number]>; // [creatureId, reviveProgressTicks, selfRevivesRemaining]
   c: PackedCreatureTuple[];
   ty: PackedToyTuple[];
@@ -410,6 +417,7 @@ export class SnapshotPacker {
       ...(escorts.length > 0 ? { es: escorts } : {}),
       ...(snapshot.telegraphs.length > 0 ? { tg: snapshot.telegraphs } : {}),
       ...(snapshot.implants.length > 0 ? { im: snapshot.implants.map(roundImplant) } : {}),
+      ...(snapshot.thorns.length > 0 ? { th: snapshot.thorns.map(roundThorns) } : {}),
       ...(revives.length > 0 ? { rv: revives } : {}),
       c: creatures,
       ty: arenaToys,
@@ -674,6 +682,7 @@ export class SnapshotUnpacker {
       telegraphs: packed.tg ?? [],
       boss: packed.b ?? null,
       implants: packed.im ?? [],
+      thorns: packed.th ?? [],
       approach: packed.ap ?? null,
       winnerId: packed.w,
       matchStatsByCreatureId: packed.ms,

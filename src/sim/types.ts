@@ -114,7 +114,7 @@ export interface MountedOrganState {
   actionTicks: number;          // Recharge of the weapon's button action (spike thrust, maw clamp)
   /**
    * 0..100, what the organ has built up: thrust or slam wind-up, Voltaic power (up to 200 with a second
-   * charge), Gauntlet Pressure, open Fin cuts, or chewing speed.
+   * charge), Gauntlet Pressure, open Fin cuts, chewing speed, or the loads of a Chitin Plate.
    */
   charge?: number;
   /** Until built-up Pressure or cuts are lost. */
@@ -1014,6 +1014,25 @@ export interface BlisterImplant {
   fed: number;
 }
 
+/** Thorns that a thrown riposte left in a boss, from Form III of the Thorn Buckler on. One set per hunter. */
+export interface StuckThorns {
+  ownerId: number;
+  targetId: number;
+  /** The boss part they sit in, or null for its body. */
+  partId: string | null;
+  localX: number;
+  localY: number;
+  ropeIndex?: number;
+  worldX: number;
+  worldY: number;
+  /** Which way they point, in the target's own frame. */
+  angle: number;
+  ticks: number;
+  /** What tearing them out deals. */
+  damage: number;
+  count: number;
+}
+
 export interface BossRuntimeState {
   creatureId: number;
   bossId: BossId;
@@ -1249,7 +1268,8 @@ export interface TetherConstraint {
 export type ProjectileKind =
   | "ACID_GLOB"
   | "BOSS_BOLT"
-  | "GRAPPLE_HOOK";
+  | "GRAPPLE_HOOK"
+  | "THORN";
 
 export interface ProjectileEntity {
   id: number;
@@ -1378,6 +1398,7 @@ export interface SimSnapshot {
   telegraphs: BossTelegraph[];
   boss: BossRuntimeState | null;
   implants: BlisterImplant[];
+  thorns: StuckThorns[];
   /** Set until the den closes behind the hunters. */
   approach: ApproachView | null;
   winnerId: string | null;

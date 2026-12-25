@@ -247,6 +247,32 @@ Passive on Normal: a dash that carries farther, and more so when Grown.
 8. **Overlap:** Piercing Lunge goes straight through, Grapple needs something to hold.
 9. **Source:** the Siphon.
 
+### Chitin Plate from Form II on: take the wall with you
+
+A guard, but it follows the same sheet. Up to Grown it only stops more.
+
+1. **Verb:** walk your wall into it.
+2. **Moment:** a yellow attack is coming and you stand in the wrong place, or the boss backs off after a string.
+3. **Effect:** Form II: **a step to where the guard faces keeps the guard up**, so a step into a yellow attack can still parry it. That step is not invulnerable; any other step lowers the guard and dodges as ever. Form III: **Ram.** Good and perfect parries load the plate, up to three times, a volley only once. A guarded step with a short run-up slams all of it into an enemy: a share of its stagger bar and a little damage per load. Held blocks load nothing, and there is no ram from where you already stand.
+4. **Cooldown:** none of its own. It costs the step, Bastion's only dodge, and its invulnerability.
+5. **Class:** Bastion only, like every guard.
+6. **Steps:** see above. The plate also stops a little more with each step, as before.
+7. **Feedback:** each load lights a horn on the plate. The slam has a hard ring, a clang and hit-stop, and the horns go dark.
+8. **Overlap:** Advancing Guard walks faster behind the guard but cannot jump a gap. The Maul gives more stagger, from a swing without a guard.
+9. **Source:** the crab.
+
+### Thorn Buckler from Form II on: throw the riposte
+
+1. **Verb:** throw it.
+2. **Moment:** you parried and the boss is out of reach, or the part you want is.
+3. **Effect:** Form II: **a strike from behind the raised guard throws the riposte** as three thorns toward the cursor, at about half its strength. A strike without the guard lands in full, as always, so nobody throws by accident. Form III: **thrown thorns stay for 8s, and your next riposte by hand on the same part, or on the body if they sit there, tears them out** for what the throw lost. One set per hunter; a new throw replaces it.
+4. **Cooldown:** none. It needs a parry, and spends it.
+5. **Class:** Bastion only.
+6. **Steps:** see above. Ripostes also get a little stronger with each step, as before.
+7. **Feedback:** the barbs leave the shield and grow back. Thorns are seen on the boss, and tearing them out throws splinters.
+8. **Overlap:** the only thing that lets a Bastion's weapon hurt a boss that has left. Razor Fins also mark and tear, but by swimming past.
+9. **Source:** the Siphon.
+
 ## Still open
 
 - **Bastion's feel** beyond its abilities is a separate workshop.

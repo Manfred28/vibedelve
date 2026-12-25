@@ -37,8 +37,8 @@ First look by Claude in December 2026: the first moves on each boss sheet, three
 | Grapple | 2 | A small disc with hooks |
 | Bumper Sac, Volatile Blister, Voltaic Node, Ink Cloak | **1 to 2** | At least two are plain discs as a shadow, so you cannot tell them apart before you own one |
 | **Upgrades** | | |
-| Grown, Form II and Form III of Bone Spike, Pincer Gauntlet, Volatile Blister, Jet Flagella | **In the game, not scored** | Waits for the designer. See them with `?organSheet=steps`, `states`, `worn` or `blind` |
-| Steps of the other eleven organs | **1** | Only larger, up to 1.75 times. `?organSheet=rest`. No outlines yet: `organ-art` |
+| Grown, Form II and Form III of Bone Spike, Pincer Gauntlet, Volatile Blister, Jet Flagella; Form II and III of Chitin Plate and Thorn Buckler | **In the game, not scored** | Waits for the designer. See them with `?organSheet=steps`, `states`, `worn` or `blind` |
+| Steps of the other nine organs | **1** | Only larger, up to 1.75 times. `?organSheet=rest`. No outlines yet: `organ-art` |
 | **Arenas** | | |
 | Molting den, crater, Rift, Belfry, Gyre | 2 to 3 | Each has its own floor and its own objects |
 | The way to the boss | 2 | Plain walls and round rocks. The Wyrm's has the boss itself in it |

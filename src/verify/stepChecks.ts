@@ -1,7 +1,9 @@
 /** Contract checks for the four steps of every organ: docs/UPGRADE_DESIGN.md, and the "Steps" lines of the weapon and ability sheets. */
 import { ALL_ORGAN_IDS, CORE_BODY_PLANS, ORGAN_SPECS, ORGANS_WITHOUT_HITS, SIM_CONFIG } from "../config.ts";
 import { sanitizePeerBlueprint } from "../net/network.ts";
+import { SnapshotPacker, SnapshotUnpacker } from "../net/snapshotCodec.ts";
 import { getGuardParams, getParryCounterMult } from "../sim/guard.ts";
+import { loadPlate } from "../sim/guardForms.ts";
 import { buildLoadoutBlueprint, isMadeFor } from "../sim/loadout.ts";
 import { getLungeHit, getMaulSlamArea, getSpikeReachPx } from "../sim/organs.ts";
 import { ORGAN_STEPS, getStepPower } from "../sim/organSteps.ts";
@@ -490,6 +492,121 @@ function checkOtherOrgans(): void {
   assert(lunged[2] > lunged[1] + 15 && lunged[3] > lunged[2] + 15, `The lunge must go farther at Form II and III (${lunged.map((d) => d.toFixed(0)).join()})`);
 }
 
+/** Chitin Plate: Form II takes the guard along on a step forward, Form III rams with what it parried. */
+function checkPlateForms(): void {
+  const stepWith = (step: OrganStep, dir: { moveX: number; moveY: number }) => {
+    const f = fight("BASTION", { guard: "CHITIN_PLATE" }, { step });
+    f.place(200);
+    f.step({ altFire: true });
+    const at = { x: f.p.x, y: f.p.y };
+    f.step({ altFire: true, dash: true, ...dir });
+    const isUp = f.p.guardTicks > 0;
+    const isSafe = f.p.iframeTicks > 0;
+    for (let t = 0; t < 8; t++) f.step({ altFire: true });
+    return { f, isUp, isSafe, moved: Math.hypot(f.p.x - at.x, f.p.y - at.y), stillUp: f.p.guardTicks > 0 };
+  };
+  const toBoss = (() => {
+    const { p, boss, place } = fight("BASTION", { guard: "CHITIN_PLATE" });
+    place(200);
+    const d = Math.hypot(boss.x - p.x, boss.y - p.y);
+    return { moveX: (boss.x - p.x) / d, moveY: (boss.y - p.y) / d };
+  })();
+  const away = { moveX: -toBoss.moveX, moveY: -toBoss.moveY };
+  for (const step of ["FORM_1", "GROWN"] as const) {
+    const s = stepWith(step, toBoss);
+    assert(!s.isUp && s.isSafe, `${step}: a step must lower the guard and dodge, as ever`);
+  }
+  for (const step of ["FORM_2", "FORM_3"] as const) {
+    const s = stepWith(step, toBoss);
+    assert(s.isUp && s.stillUp && !s.isSafe && s.moved > 60, `${step}: a step forward must keep the guard up and give no invulnerability (${s.isUp}, ${s.stillUp}, ${s.isSafe}, ${s.moved.toFixed(0)}px)`);
+    const back = stepWith(step, away);
+    assert(!back.isUp && back.isSafe, `${step}: a step away must dodge`);
+  }
+
+  // A step into a sweep parries it
+  const into = fight("BASTION", { guard: "CHITIN_PLATE" }, { step: "FORM_2" });
+  into.place(60);
+  windUp(into, "carapace_claw_sweep", 5);
+  const hp = into.p.hp;
+  into.step({ altFire: true });
+  into.step({ altFire: true, dash: true, ...toBoss });
+  for (let t = 0; t < 20; t++) into.step({ altFire: true });
+  assert(into.p.hp === hp && into.sim.matchStats.get(into.p.id)?.perfectParries === 1, "A step into an attack must be able to parry it");
+
+  const ram = (charge: number, gapPx: number, step: OrganStep = "FORM_3", weapon?: OrganId) => {
+    const f = fight("BASTION", { ...(weapon ? { weapon } : {}), guard: "CHITIN_PLATE" }, { step });
+    f.place(gapPx);
+    const plate = f.organ("CHITIN_PLATE");
+    plate.charge = charge;
+    f.step({ altFire: true });
+    f.step({ altFire: true, dash: true, ...toBoss });
+    for (let t = 0; t < 12; t++) f.step({ altFire: true });
+    return { stagger: f.sim.getBossState()!.stagger / f.sim.getBossState()!.maxStagger, left: plate.charge };
+  };
+  const [one, three] = [ram(100 / 3, 70), ram(100, 70)];
+  assert(one.left === 0 && isNear(one.stagger, C.ramStaggerFrac, 0.015), `One load must fill ${C.ramStaggerFrac} of the bar, not ${one.stagger.toFixed(3)}`);
+  assert(isNear(three.stagger, C.ramStaggerFrac * 3, 0.015), `Three loads must fill three times as much, not ${three.stagger.toFixed(3)}`);
+  for (const weapon of ALL_ORGAN_IDS.filter((id) => ORGAN_SPECS[id].slot === "WEAPON" && isMadeFor("BASTION", id))) {
+    assert(ram(100, 80, "FORM_3", weapon).left === 0, `${weapon} reaches the boss first, and must not stop a ram`);
+  }
+  assert(ram(100, 2).left === 100, "A ram needs a run-up: standing at the hull must not work");
+  assert(ram(0, 70).stagger === 0 && ram(100, 70, "FORM_2").left === 100, "Nothing loaded, or no Form III: no ram");
+
+  const loaded = fight("BASTION", { guard: "CHITIN_PLATE" }, { step: "FORM_3" });
+  loadPlate(loaded.p);
+  loadPlate(loaded.p);
+  assert(isNear(loaded.organ("CHITIN_PLATE").charge!, 100 / 3, 0.1), "A volley must load the plate only once");
+}
+
+/** Thorn Buckler: Form II throws a riposte from behind the guard, Form III gets back by hand what the throw lost. */
+function checkBucklerForms(): void {
+  const earn = (step: OrganStep, gapPx: number) => {
+    const f = fight("BASTION", { weapon: "PINCER_GAUNTLET", guard: "THORN_BUCKLER" }, { step });
+    f.place(gapPx, "REAR");
+    f.p.riposteTicks = C.riposteWindowTicks;
+    f.sim.pendingRipostes.set(f.p.id, { powerMult: getParryCounterMult(f.p), partDamageMult: 1 });
+    return f;
+  };
+  const wait = (f: Fight, ticks: number): void => {
+    for (let t = 0; t < ticks; t++) f.step();
+  };
+  const thrown = (step: OrganStep, gapPx: number) => {
+    const f = earn(step, gapPx);
+    const damage = damageOf(f, () => {
+      f.step({ altFire: true });
+      f.step({ altFire: true, firePrimary: true });
+      wait(f, 40);
+    });
+    return { f, damage };
+  };
+  assert(thrown("GROWN", 250).damage === 0, "Before Form II nothing may be thrown");
+  const far = thrown("FORM_2", 250);
+  const near = earn("FORM_2", 20);
+  const byHand = damageOf(near, () => near.step({ firePrimary: true }));
+  assert(far.damage > byHand * 0.35 && far.damage < byHand * 0.7, `A throw must deal about half a riposte: ${far.damage.toFixed(0)} against ${byHand.toFixed(0)}`);
+  assert(far.f.p.riposteTicks === 0 && far.f.p.guardLockoutTicks === 0, "A throw must spend the riposte, and not count as a whiff");
+  assert(far.f.sim.thorns.length === 0, "Thorns only stay from Form III on");
+  const out = earn("FORM_2", 250);
+  out.step({ firePrimary: true });
+  assert(out.p.riposteTicks > 0 && out.sim.projectiles.length === 0, "A strike without the guard must never throw");
+
+  const stuck = thrown("FORM_3", 250).f;
+  assert(stuck.sim.thorns.length === 1 && stuck.sim.thorns[0].count === C.thornCount, "Form III: all thorns of a throw must stay");
+  const carried = new SnapshotUnpacker().unpack(JSON.parse(JSON.stringify(new SnapshotPacker().pack(stuck.sim.getSnapshot(), []))));
+  assert(carried?.thorns.length === 1, "A partner must see the thorns");
+  const plain = earn("FORM_3", 20);
+  const without = damageOf(plain, () => plain.step({ firePrimary: true }));
+  stuck.place(20, "REAR");
+  stuck.p.riposteTicks = C.riposteWindowTicks;
+  stuck.sim.pendingRipostes.set(stuck.p.id, { powerMult: getParryCounterMult(stuck.p), partDamageMult: 1 });
+  const extra = damageOf(stuck, () => stuck.step({ firePrimary: true })) - without;
+  assert(stuck.sim.thorns.length === 0 && extra > without * 0.3 && extra < without * 0.75, `Tearing thorns out must pay what the throw lost: ${extra.toFixed(0)} on top of ${without.toFixed(0)}`);
+
+  const old = thrown("FORM_3", 250).f;
+  wait(old, C.thornStuckTicks);
+  assert(old.sim.thorns.length === 0, "Thorns must fall out in time");
+}
+
 /** What a partner sends is held to the four steps, and arrives as it is worn. */
 function checkPeers(): void {
   for (const step of ORGAN_STEPS) {
@@ -515,5 +632,7 @@ export function runStepChecks(): void {
   runCheck("Jet Flagella: farther, then bent, then two dashes in one without a gap", checkJet);
   runCheck("Volatile Blister: wider, then two sacs, then overfilled in time or fizzled", checkBlister);
   runCheck("The other organs: what each step adds", checkOtherOrgans);
+  runCheck("Chitin Plate: a step with the guard up, and the ram", checkPlateForms);
+  runCheck("Thorn Buckler: a thrown riposte, and thorns that stay", checkBucklerForms);
   runCheck("Steps: a partner's organs are held to the four steps", checkPeers);
 }

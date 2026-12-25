@@ -12,6 +12,7 @@ import { getBossSpec, getCurrentBossSpec } from "../sim/bosses/tiers.ts";
 import { areEarsOpen } from "../sim/bossHearing.ts";
 import { areSpinesUp, getWeakPointAngle, isCrashedOpen, isWeakPointOpen } from "../sim/bossWeakPoint.ts";
 import { getTellTicks } from "../sim/moveTiming.ts";
+import { countLoads } from "../sim/guardForms.ts";
 import { getHazardExit, getRimHazards, isOnSeabedHazard } from "../sim/arenaHazards.ts";
 import { computePlayerModifiers } from "../sim/progression.ts";
 import type {
@@ -437,6 +438,27 @@ function useTheSteps(snap: SimSnapshot, p: CreatureEntity, input: ControlInput, 
   const canHit = d < boss.coreRadius + 200 && (snap.boss.stage === "STAGGERED" || (isAtWeakPoint && isWeakPointOpen(snap.boss)));
   if (!canHit || !spike.comboStep || isThreatened(p.x, p.y, 45)) return input;
   return { ...input, moveX: dx / d, moveY: dy / d, dash: !p.dashWasPressed, firePrimary: true };
+}
+
+/** What the later forms of the guards add: a ram once the plate is loaded, and a riposte thrown at a boss that left. */
+function useTheGuard(snap: SimSnapshot, p: CreatureEntity, input: ControlInput, minLoads: number): ControlInput {
+  const boss = snap.creatures.find((c) => c.isBoss && c.alive);
+  if (!boss || p.downed || p.coreBodyPlan !== "BASTION") return input;
+  const hull = getNearestHull(boss, snap.boss?.rope, p.x, p.y);
+  const [dx, dy] = [hull.x - p.x, hull.y - p.y];
+  const d = Math.max(1, Math.hypot(dx, dy));
+  const gap = d - hull.radius - p.coreRadius;
+  const aim = { aimWorldX: hull.x, aimWorldY: hull.y, hasAimTarget: true };
+  if (p.riposteTicks > 0 && p.riposteTicks < 45 && gap > 130 && gap < 380 && hasStep(findOrganNode(p, "THORN_BUCKLER"), "FORM_2")) {
+    const weapon = p.organs.find((o) => ORGAN_SPECS[o.node.organId].slot === "WEAPON");
+    return { ...input, ...aim, dash: false, altFire: p.guardTicks > 0 || !p.guardWasPressed, firePrimary: p.guardTicks > 0 && !weapon?.triggerHeld };
+  }
+  const plate = p.organs.find((o) => o.node.organId === "CHITIN_PLATE");
+  if (!plate || !hasStep(plate.node, "FORM_3") || countLoads(plate) < minLoads || p.dashCharges === 0 || p.dashActiveTicks > 0) return input;
+  // A ram gives up the dodge, so it waits for the boss to be done with an attack
+  if (snap.boss?.stage !== "RECOVERY" || snap.boss.stageTicksRemaining < 30) return input;
+  if (gap < 48 || gap > 85 || snap.telegraphs.some((tg) => isInTelegraph(p, tg, 30))) return input;
+  return { ...input, ...aim, moveX: dx / d, moveY: dy / d, altFire: p.guardTicks > 0 || !p.guardWasPressed, dash: p.guardTicks > 0 && !p.dashWasPressed };
 }
 
 /** Weapons that are not for standing in front of the boss: the Fins circle it, the Spitter keeps its range. */
@@ -1364,15 +1386,29 @@ export function computeRealisticHunterBotInput(
 }
 
 /** Stands in front of the boss, parries everything perfectly and hits back, but never dodges or walks around it. */
-function computeParkedBotInput(snap: SimSnapshot, p: CreatureEntity, input: ControlInput): ControlInput {
+function computeParkedBotInput(snap: SimSnapshot, p: CreatureEntity, input: ControlInput, usesForms: boolean): ControlInput {
   const boss = snap.creatures.find((c) => c.isBoss);
   if (!boss) return input;
   const dx = boss.x - p.x;
   const dy = boss.y - p.y;
   const d = Math.max(1, Math.hypot(dx, dy));
-  const isClose = d - boss.coreRadius - p.coreRadius < 45;
+  const plate = p.organs.find((o) => o.node.organId === "CHITIN_PLATE");
+  const canRam = usesForms && plate !== undefined && countLoads(plate) >= 3 && p.dashCharges > 0;
+  // Loaded, it backs off just far enough for the run-up
+  const wantGap = canRam ? 60 : 45;
+  const gap = d - boss.coreRadius - p.coreRadius;
+  const isClose = gap < wantGap;
+  const isParrying = snap.telegraphs.some((tg) => tg.parryWindowOpen);
+  if (usesForms && !isParrying) {
+    const formed = useTheGuard(snap, p, input, 3);
+    if (formed !== input) return formed;
+  }
+  if (canRam && gap < 50 && !isParrying) return { ...input, dash: false, altFire: false, moveX: -dx / d, moveY: -dy / d, aimWorldX: boss.x, aimWorldY: boss.y, hasAimTarget: true };
+  // Ripostes by hand: a strike from behind the guard would throw them for half
+  const wouldThrow = p.riposteTicks > 0 && p.guardTicks > 0 && p.organs.some((o) => o.node.organId === "THORN_BUCKLER");
   return {
     ...input,
+    ...(wouldThrow ? { firePrimary: false } : {}),
     dash: false,
     altFire: snap.telegraphs.some((tg) => tg.parryWindowOpen) && p.guardTicks === 0,
     moveX: isClose ? 0 : dx / d,
@@ -1403,8 +1439,8 @@ export interface BotTrialParams {
   skill?: PlayerSkillId;
   /** 0 = expert bot (perfect information). 15 = realistic bot (~250ms reaction delay). */
   realisticDelayTicks?: number;
-  /** The parry-only bot: shows whether a boss can be beaten standing still. */
-  parked?: boolean;
+  /** The parry-only bot: shows whether a boss can be beaten standing still. `USES_FORMS` also rams and throws from its spot. */
+  parked?: boolean | "USES_FORMS";
   /** Fights a boss that hears like any other: shows whether being quiet pays. */
   noisy?: boolean;
   modifierId?: string;
@@ -1515,7 +1551,8 @@ export function runBotTrial(params: BotTrialParams): BotTrialResult {
     if (!params.parked) in1 = kickTheLamp(delayTicks > 0 ? snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)] : snap, p1, in1);
     in1 = useTheRope(delayTicks > 0 ? snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)] : snap, p1, in1, delayTicks);
     in1 = useTheSteps(delayTicks > 0 ? snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)] : snap, p1, in1, delayTicks);
-    if (params.parked) in1 = computeParkedBotInput(snap, p1, in1);
+    if (params.parked) in1 = computeParkedBotInput(snap, p1, in1, params.parked === "USES_FORMS");
+    else in1 = useTheGuard(delayTicks > 0 ? snapQueue[Math.max(0, snapQueue.length - 1 - delayTicks)] : snap, p1, in1, 2);
     const stageBefore = snap.boss?.stage;
     const bossBefore = snap.creatures.find((c) => c.isBoss);
     const [beforeX, beforeY] = [bossBefore?.x ?? 0, bossBefore?.y ?? 0];

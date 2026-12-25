@@ -71,7 +71,7 @@ const SPRITE_SCALE: Record<OrganStep, number> = { FORM_1: 5, GROWN: 4.6, FORM_2:
 /** How much larger an organ without outlines of its own looks at each step, in a picture that must still hold it. */
 const PLAIN_SPRITE_GROWTH: Record<OrganStep, number> = { FORM_1: 1, GROWN: 1.12, FORM_2: 1.24, FORM_3: 1.36 };
 /** Large organs start smaller, so that they have room to grow. */
-const PLAIN_SPRITE_ROOM: Partial<Record<OrganId, number>> = { CHITIN_PLATE: 0.72, RAZOR_FINS: 0.68, GRINDER_MAW: 0.8, THORN_BUCKLER: 0.86, CRUSHER_MAUL: 0.78 };
+const PLAIN_SPRITE_ROOM: Partial<Record<OrganId, number>> = { CHITIN_PLATE: 0.72, RAZOR_FINS: 0.68, GRINDER_MAW: 0.8, THORN_BUCKLER: 0.68, CRUSHER_MAUL: 0.78 };
 const SPRITE_SHIFT_X: Partial<Record<OrganId, Partial<Record<OrganStep, number>>>> = {
   BONE_SPIKE: { FORM_2: -22, FORM_3: -40 },
   PINCER_GAUNTLET: { FORM_2: -20, FORM_3: -16 },

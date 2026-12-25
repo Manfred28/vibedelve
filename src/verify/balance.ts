@@ -27,6 +27,9 @@ const TWENTY_SEEDS = [...TUNING_SEEDS, ...Array.from({ length: 10 }, (_, i) => 9
  * meet a boss for the first time, and hardly anyone parries like that. Harder damage to stop it hurts everyone else.
  */
 const MAX_PARKED_WIN_SHARE: Record<BossDifficulty, number> = { NORMAL: 0.9, HARD: 0.2, NIGHTMARE: 0.2 };
+/** The Siphon wins 17% of 160 such fights, so 80 can pass 20% by luck. */
+const MAX_RAMMING_WIN_SHARE = 0.25;
+const PARKED_BUCKLER: Loadout = { weapon: "PINCER_GAUNTLET", guard: "THORN_BUCKLER", ability1: "BUMPER_SAC", ability2: "VOLATILE_BLISTER" };
 const REALISTIC_DELAY_TICKS = 15; // 250ms
 
 const CLASSES = ["LANCER", "BASTION"] as const;
@@ -141,6 +144,17 @@ function buildCells(): Cell[] {
       seeds,
       gate: maxStillShare !== undefined ? { maxWins: seeds.length * MAX_PARKED_WIN_SHARE[difficulty], minBossHpLeft: difficulty === "NORMAL" ? undefined : 0.12 } : undefined,
     });
+  }
+  // Nor may the later forms of the guards change that. The Buckler only reports: it wins too much from Form I on
+  // (parked-buckler in harness/BACKLOG.md)
+  for (const { bossId, difficulty, gear } of TUNED_TIERS) {
+    const base = { bossId, difficulty, gear, mode: "SOLO" as const, body: "BASTION" as const, maxSec: MAX_FIGHT_SEC[difficulty], realisticDelayTicks: REALISTIC_DELAY_TICKS, parked: "USES_FORMS" as const };
+    if (difficulty === "NIGHTMARE") {
+      cells.push({ label: `${bossId} ${difficulty} BASTION parked, rams`, params: base, seeds: PARKED_SEEDS, gate: { maxWins: PARKED_SEEDS.length * MAX_RAMMING_WIN_SHARE } });
+    }
+    if (difficulty !== "NORMAL") {
+      cells.push({ label: `${bossId} ${difficulty} BASTION parked, Buckler`, params: { ...base, loadout: PARKED_BUCKLER }, seeds: MANY_SEEDS });
+    }
   }
   // A boss that hears has to reward silence: whoever ignores its ears is compared with the realistic cells above
   for (const { bossId, difficulty, gear } of TUNED_TIERS.filter((c) => BOSS_SPECS[c.bossId].hearing)) {

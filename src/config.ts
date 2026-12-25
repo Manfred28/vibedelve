@@ -417,6 +417,25 @@ export const SIM_CONFIG = {
   counterGrinderGuardFill: 80,            // Added straight to a guard meter
   counterMaulDamage: 125,
   counterMaulStagger: 26,
+  // Chitin Plate, Form III: Ram
+  ramMaxLoads: 3,
+  ramLoadEveryTicks: 45,                  // A volley or a quick string loads the plate once
+  ramRunUpPx: 20,                         // So that it never works from where a hunter already stands
+  ramTouchPx: 14,                         // A step covers 13px a tick
+  ramDamage: 5,                           // Per load
+  ramStaggerFrac: 0.025,                   // Per load, as a share of the boss's current bar
+  ramShoveSpeed: 520,
+  ramHitStopTicks: 6,
+  // Thorn Buckler, Form II: the thrown riposte
+  thornCount: 3,
+  thornDamage: 16,                        // Each, before the riposte's own strength: about half a riposte by hand
+  thornStagger: 3,
+  thornSpreadRad: 0.05,
+  thornSpeed: 1000,
+  thornFlightTicks: 28,                   // About 470px
+  thornRegrowTicks: 40,
+  thornStuckTicks: 480,
+  partHitMarginPx: 16,                    // How far around a boss part a hit still counts as on it
   boltParryStagger: 9,                    // A perfectly parried bolt, whatever the weapon
 
   // Positional slop correction (Baumgarte-style)
@@ -780,8 +799,13 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
       "Carapace guard that makes parrying forgiving: a longer good-parry window and more damage stopped by good parries and held guards.",
     stepDesc: [
       `Guards and good parries stop ${pct(CHITIN_REDUCTION[1] - CHITIN_REDUCTION[0])} more`,
-      `Guards and good parries stop ${pct(CHITIN_REDUCTION[2] - CHITIN_REDUCTION[0])} more`,
-      `${pct(CHITIN_REDUCTION[3] - CHITIN_REDUCTION[0])} more stopped, longer time for good parries`,
+      "Step forward with your guard still up",
+      "Parries load it. Step in to ram",
+    ],
+    stepRules: [
+      "",
+      `Hold your guard and step to where it faces. That step can parry, but it does not make you invulnerable. The plate also stops ${pct(CHITIN_REDUCTION[2] - CHITIN_REDUCTION[1])} more.`,
+      `Good and perfect parries load it, up to ${SIM_CONFIG.ramMaxLoads} times. A step with the guard up and a short run-up slams all of it into an enemy. Good parries also have more time, and the plate stops ${pct(CHITIN_REDUCTION[3] - CHITIN_REDUCTION[2])} more.`,
     ],
     accentColor: "#94a3b8",
     mass: 6.5,
@@ -866,8 +890,13 @@ export const ORGAN_SPECS: Record<OrganId, OrganSpec> = {
       "A small barbed guard for exact timing: the perfect-parry window is shorter, but the ripostes it earns hit twice as hard.",
     stepDesc: [
       `Ripostes hit ${BUCKLER_MULT[1]} times as hard`,
-      `Ripostes hit ${BUCKLER_MULT[2]} times as hard`,
-      `Ripostes hit ${BUCKLER_MULT[3]} times as hard`,
+      "Strike from behind your guard: throw the riposte",
+      "Thrown thorns stick. A riposte tears them out",
+    ],
+    stepRules: [
+      "",
+      `With a riposte waiting, raise your guard and strike: thorns fly to the cursor for about half its damage. Ripostes hit ${BUCKLER_MULT[2]} times as hard.`,
+      `They stay for ${SIM_CONFIG.thornStuckTicks / 60}s. Your next riposte by hand on the same part, or on the body if they sit there, deals what the throw lost. Ripostes hit ${BUCKLER_MULT[3]} times as hard.`,
     ],
     accentColor: "#c084fc",
     mass: 3.4,

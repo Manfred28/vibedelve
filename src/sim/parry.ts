@@ -6,6 +6,7 @@ import { SKILL_CONFIG } from "./skills.ts";
 import { hasSkill, notePerfectParry, reflectProjectile } from "./skillEffects.ts";
 import { findWeaponTarget, ORGAN_PLUGINS, pullToward } from "./organs.ts";
 import { pushBossBack } from "./bossMovement.ts";
+import { findThornsAt, loadPlate, tearThorns } from "./guardForms.ts";
 import { echoParryIntoVent } from "./bossFortress.ts";
 import { isPayingBeat } from "./bossStrings.ts";
 import { throwHead } from "./bossRope.ts";
@@ -56,6 +57,7 @@ export function resolvePerfectParry(
   const staggerOnPerfectParry = move.staggerOnPerfectParry * shatterMult;
   consumeGuard(target, "PERFECT");
   target.dashStrikeTicks = 0;
+  loadPlate(target);
   notePerfectParry(sim, target);
   echoParryIntoVent(sim);
 
@@ -167,9 +169,12 @@ export function tryRiposte(sim: ArenaSimulation, body: CreatureEntity, weapon: M
 
   body.riposteTicks = 0;
   sim.pendingRipostes.delete(body.id);
+  // Before the strike: it may break the part they sit in
+  const thorns = findThornsAt(sim, body, hit.target, hit, riposte.partId);
   pullToward(ctx, body, weapon, hit);
   sim.counterHit = riposte;
   strike(ctx, body, weapon, hit.target, riposte.powerMult);
+  if (thorns) tearThorns(sim, body, hit.target, thorns, hit);
   sim.counterHit = null;
   ctx.requestHitStop(SIM_CONFIG.riposteHitStopTicks);
   return true;
@@ -186,6 +191,7 @@ export function announceGoodParry(
 ): void {
   const leadMs = target.guardTicks * TICK_MS;
   consumeGuard(target, "GOOD");
+  loadPlate(target);
   const stats = sim.matchStats.get(target.id);
   if (stats) stats.goodParries++;
   if (attacker.isBoss) {
@@ -237,6 +243,7 @@ export function resolveProjectileGuard(
   }
   const leadMs = target.guardTicks * TICK_MS;
   consumeGuard(target, "PERFECT");
+  loadPlate(target);
   notePerfectParry(sim, target);
   echoParryIntoVent(sim);
   const stats = sim.matchStats.get(target.id);

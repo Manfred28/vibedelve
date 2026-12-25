@@ -11,7 +11,7 @@ import { canWear } from "./body/bodyLayout.ts";
 
 /**
  * The upgrade steps, for the designer to judge (docs/UPGRADE_DESIGN.md). Not part of the game.
- * `?organSheet=steps` all steps of the four organs with outlines of their own · `rest` the ones that only grow larger · `states` charging, Pressure, fuse and so on · `worn` Form III beside a warning
+ * `?organSheet=steps` all steps of the organs with outlines of their own · `rest` the ones that only grow larger · `states` charging, Pressure, fuse and so on · `worn` Form III beside a warning
  * · `blind` the steps shuffled and without names, for asking someone fresh
  */
 const VIEWS = ["steps", "rest", "states", "worn", "blind"] as const;
@@ -35,6 +35,8 @@ const SUBJECTS: readonly Subject[] = [
   { organ: "PINCER_GAUNTLET", body: "BASTION", slotId: "weapon", lookAt: { x: 28, y: 0 } },
   { organ: "VOLATILE_BLISTER", body: "LANCER", slotId: "ability1", lookAt: { x: 0, y: 20 } },
   { organ: "JET_FLAGELLA", body: "LANCER", slotId: "mobility1", lookAt: { x: -25, y: -20 } },
+  { organ: "CHITIN_PLATE", body: "BASTION", slotId: "guard", lookAt: { x: 20, y: 0 } },
+  { organ: "THORN_BUCKLER", body: "BASTION", slotId: "guard", lookAt: { x: 20, y: 0 } },
 ];
 
 const REST: readonly Subject[] = ALL_ORGAN_IDS.filter((id) => !SUBJECTS.some((s) => s.organ === id)).map((organ) => {
@@ -174,6 +176,15 @@ const STATES: Record<string, ReadonlyArray<Pick<Shot, "pose" | "isDashing" | "pl
   ],
   JET_FLAGELLA: [
     { name: "dashing", isDashing: true },
+    { name: "flash", pose: { flashTicks: 6 } },
+  ],
+  CHITIN_PLATE: [
+    ...[1, 2, 3].map((n) => ({ name: `loaded ${n} of ${SIM_CONFIG.ramMaxLoads}`, pose: { charge: (n / SIM_CONFIG.ramMaxLoads) * 100 } })),
+    { name: "flash", pose: { flashTicks: 6 } },
+  ],
+  THORN_BUCKLER: [
+    { name: "just thrown", pose: { actionTicks: SIM_CONFIG.thornRegrowTicks } },
+    { name: "growing back", pose: { actionTicks: SIM_CONFIG.thornRegrowTicks / 2 } },
     { name: "flash", pose: { flashTicks: 6 } },
   ],
 };
