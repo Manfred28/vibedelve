@@ -40,7 +40,7 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-24 | Testing | "a test mode where each boss/each difficulty can be fought with what we consider the expected lvl of gear" |
 | 2026-12-24 | Feeding | Paying to open the next tier, in any order, "is enough". It is "an essence sink" |
 | 2026-12-24 | Random modifiers | "mold the random modifiers into this instead". "unfed boss is plain. losing surprise is fine". This replaces rerolling after a loss |
-| 2026-12-24 | Feeding on Nightmare | "no feeding on nightmare I guess for now" |
+| 2026-12-24 | Feeding on Nightmare | "no feeding on nightmare I guess for now". Built as: opened by feeding, but no meals there. "Nightmare is fine" |
 
 ## Decided while you were away
 
@@ -48,7 +48,6 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 
 | When | Feature | Chosen | Instead of | Why |
 |---|---|---|---|---|
-| 2026-12-24 | Feeding, Nightmare | Nightmare is still opened by feeding, but its bosses take no meals | Opening Nightmare for free, or allowing single meals | "No feeding on nightmare" could mean either. One number changes it |
 | 2026-12-24 | Feeding, two forms on one part | The other form comes after you win with this one | By turns with every kill | With every kill, someone who alternates parts would never see half the forms |
 | 2026-12-24 | Ink Cloak | Costs Throat Reed and Clapper Bone | Throat Reed alone | Nothing used Clapper Bone, so feeding the Cantor's tail would have paid for nothing |
 | 2026-12-24 | Feeding, bad first pick | No warning that a boss is a hard one to start a tier with | A hint at the gate | You lose nothing: the food comes back, and another boss can be fed |
