@@ -52,8 +52,8 @@ Each has a **dash strike**: what the first strike after a dash does.
 
 | Organ | Identity | Source | Grown → Form II → Form III |
 |---|---|---|---|
-| Chitin Plate | Baseline guard: wider good window, stronger reduction | Starter; crab materials | Stops 3% more → 6% → 10%, and a longer good window |
-| Thorn Buckler | Narrower perfect window, much bigger riposte | Crab and Siphon | Riposte 2.2× → 2.4× → 2.7× |
+| Chitin Plate | Baseline guard: wider good window, stronger reduction | Starter; crab materials | Stops 3% more → a step forward keeps the guard up → parries load a ram |
+| Thorn Buckler | Narrower perfect window, much bigger riposte | Crab and Siphon | Riposte 2.2× → a strike from behind the guard throws it → thrown thorns stay, and a riposte tears them out |
 
 ### Ability (both classes)
 

@@ -290,7 +290,7 @@ The one place for everything you own and everything you can become. `Tab` opens 
 
 Strike your own body in the body view and you dive one step deeper. `Space` or the wheel goes back out. The three depths are all organs, your body, inside.
 
-Light stirs in your body when something inside is waiting for you: Essence you can use, or a scar that has not healed.
+Light stirs in your body when something inside is waiting for you: Essence you can use, or a scar that has not healed. The same light circles you in the den and at a carcass, without opening anything, and words say why: "Tab: a skill to choose", "Tab: Essence to spend". A skill keeps saying so until it is chosen. For Essence the words end once you opened your body, since you may be saving it for a meal; the light stays.
 
 **Essence is the light in the middle.** Around it are four glands, one for each of the class's stats. A gland grows rings: the inner one on Normal, the next on Hard, the outer one on Nightmare. A ring is one level, or is cut into as many pieces as it has levels.
 

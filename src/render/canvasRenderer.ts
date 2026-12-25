@@ -70,6 +70,8 @@ import {
   drawHunterAura,
   drawHunterTrails,
   drawImplant,
+  drawStuckThorns,
+  drawThorn,
   drawInkDecoy,
   drawOpenCuts,
   drawRazorFins,
@@ -80,6 +82,8 @@ import {
 import {
   drawBlister,
   drawBlisterBud,
+  drawBucklerForm,
+  drawPlateForm,
   drawBoneSpike,
   drawJetFlagella,
   drawPincerGauntlet,
@@ -458,6 +462,10 @@ export function renderArenaSnapshot(
   for (const implant of snapshot.implants) {
     const owner = snapshot.creatures.find((c) => c.id === implant.ownerId);
     drawImplant(ctx, implant, timeSec, owner && findOrganNode(owner, "VOLATILE_BLISTER")?.step);
+  }
+  for (const thorns of snapshot.thorns) {
+    const carrier = snapshot.creatures.find((c) => c.id === thorns.targetId);
+    if (carrier) drawStuckThorns(ctx, thorns, carrier.angle, timeSec);
   }
   if (approach) drawPackBars(ctx, snapshot.creatures);
 
@@ -2490,6 +2498,7 @@ export function drawMountedOrgan(
     case "CHITIN_PLATE": {
       // LARGE Chitin Bulwark (r: 20) — overlapping layered abyssal carapace plates + riveted ridge + sheen
       const sheen = Math.sin(timeSec * 3.5 + index) * 0.15;
+      drawPlateForm(ctx, organ, step, r);
 
       // Primary heavy crescent shield plate
       const plateGrad = ctx.createLinearGradient(-4, -r, 14, r);
@@ -2545,8 +2554,10 @@ export function drawMountedOrgan(
     case "THORN_BUCKLER": {
       // Small round shield ringed with barbs that point outward
       ctx.lineJoin = "round";
+      const hasOwnBarbs = step === "FORM_2" || step === "FORM_3";
+      if (hasOwnBarbs) drawBucklerForm(ctx, organ, step, r);
       ctx.fillStyle = isFlashing ? "#ffffff" : "#e9d5ff";
-      for (const ang of [-1.05, -0.52, 0, 0.52, 1.05]) {
+      for (const ang of hasOwnBarbs ? [] : [-1.05, -0.52, 0, 0.52, 1.05]) {
         const c = Math.cos(ang);
         const s = Math.sin(ang);
         ctx.beginPath();
@@ -2776,6 +2787,18 @@ function drawProjectiles(
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
+    } else if (p.kind === "THORN") {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(angle);
+      ctx.fillStyle = "rgba(192, 132, 252, 0.35)";
+      ctx.beginPath();
+      ctx.moveTo(0, -4);
+      ctx.lineTo(-34, 0);
+      ctx.lineTo(0, 4);
+      ctx.fill();
+      drawThorn(ctx, 20);
       ctx.restore();
     } else if (p.kind === "BOSS_BOLT") {
       // Enemy bolts carry the parryable yellow; one a player sent back turns violet

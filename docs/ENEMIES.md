@@ -19,7 +19,7 @@ A role is the problem an enemy poses. Good casts pair two.
 
 | Enemy | HP | Speed | Move | Tell | Recovery | Damage | Answer | Parryable |
 |---|---|---|---|---|---|---|---|---|
-| Reef Scuttler | 115 | 200 | Pincer Snap: 160px, 90° cone, started within 190px | 46/42/30 | 54 | 12% | `MOVE_OUT` | Yes |
+| Reef Scuttler | 115 | 200 | Pincer Snap: 160px, 90° cone, started within 190px | 46/42/34 | 54 | 12% | `MOVE_OUT` | Yes |
 | Brood Tick | 15 | 240 | Hop: 140 × 50 line | 40/38/28 | 50 | 4% | `MOVE_OUT` | Yes |
 | Barnacle Knot | 90 | 0 | None. Escorts within 260px take 40% less damage | — | — | — | Kill it | — |
 | Vent Spitter | 130 | 145 | Magma Lob: 94px zone, up to 620px away | 48/44/32 | 54 | 15% | `MOVE_OUT` | No |
@@ -97,10 +97,10 @@ Measured with bots that know nothing of the openings (Lancer / Bastion, seconds 
 
 | | Normal | Hard | Nightmare |
 |---|---|---|---|
-| The Molter | 19–34 / 10–13 | 29–31 / 9–10 | 21–29 / 7–11 |
-| The Slag Gunner | 22–23 / 21 | 23–30 / 22–24 | 29–30 / 26–34 |
-| The Lamplighter | 19–30 / 23–30 | 18–19 / 24–33 | 21–27 / 22–32 |
-| The Verger | 22–27 / 13–14 | 26 / 12 | 26–27 / 12–13 |
-| The Wyrmling | 9–22 / 21–32 | 22–32 / 11–12 | 18–26 / 18–20 |
+| The Molter | 19–34 / 10–13 | 29–31 / 9–10 | 28–37 / 9–11 |
+| The Slag Gunner | 22–23 / 21 | 23–30 / 22–24 | 25–30 / 25–27 |
+| The Lamplighter | 19–30 / 23–30 | 18–19 / 24–33 | 18–25 / 23–41 |
+| The Verger | 22–27 / 13–14 | 26 / 12 | 26–27 / 12–14 |
+| The Wyrmling | 9–22 / 21–32 | 22–32 / 11–12 | 20–28 / 15–20 |
 
 Bastion is quick wherever a parry stuns: Molter, Verger. Two hunters take 10 to 33s.

@@ -5,7 +5,7 @@
  */
 import { CORE_BODY_PLANS, ORGAN_SPECS, SIM_CONFIG, type GuardSpec } from "../config.ts";
 import { wrapAngleRad } from "./angles.ts";
-import { getStepIndex } from "./organSteps.ts";
+import { findOrganNode, getStepIndex, hasStep } from "./organSteps.ts";
 import { SKILL_CONFIG } from "./skills.ts";
 import type { CreatureEntity } from "./types.ts";
 
@@ -49,6 +49,18 @@ function areArmsBusy(body: CreatureEntity): boolean {
   });
 }
 
+/** From Form II of the Chitin Plate on, a step to where the guard faces takes it along, and gives up its invulnerability. */
+export function canStepWithGuard(body: CreatureEntity, dir: { x: number; y: number }): boolean {
+  const base = CORE_BODY_PLANS[body.coreBodyPlan].guard;
+  if (!base || body.guardTicks <= 0 || !hasStep(findOrganNode(body, "CHITIN_PLATE"), "FORM_2")) return false;
+  return Math.abs(wrapAngleRad(Math.atan2(dir.y, dir.x) - body.angle)) <= base.frontArcRad * 0.5;
+}
+
+/** Whether the plate is up during a step. Any other step is invulnerable for longer than it lasts, which tells the two apart. */
+export function isStepGuarded(body: CreatureEntity): boolean {
+  return body.dashActiveTicks > 0 && body.guardTicks > 0 && body.iframeTicks <= 0 && hasStep(findOrganNode(body, "CHITIN_PLATE"), "FORM_2");
+}
+
 /**
  * Advances the guard by one tick. A press raises it; a tap keeps it up through the good window;
  * holding keeps it up as a weaker block. Lowering a guard that stopped nothing is a whiff.
@@ -67,7 +79,7 @@ export function stepCreatureGuard(
 
   if (body.guardTicks > 0) {
     body.guardTicks++;
-    const stillUp = body.dashActiveTicks === 0 && (held || body.guardTicks <= params.goodTicks);
+    const stillUp = (body.dashActiveTicks === 0 || isStepGuarded(body)) && (held || body.guardTicks <= params.goodTicks);
     if (stillUp) return null;
     return lowerGuard(body, params) ? "WHIFFED" : null;
   }

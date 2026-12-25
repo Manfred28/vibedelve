@@ -106,7 +106,7 @@ Not built: shells that break in a crash and open the guard. Decide after a playt
 - **Crusher Grab** is the attack in front that a parry does not answer. It keeps a Bastion's feet moving.
 - Tail Slam fires only after a player stays behind for about 0.8s, so flanking is a rhythm and not a camp. It has a 6s cooldown: in between, the crab turns and skitters to face the flanker again.
 - The Pincer Jab is a snap and the Crusher Grab a heavy reach. Their wind-ups differ by more than the perfect-parry window on every tier.
-- **Burrow Charge** has a long wind-up, and its aim follows its target until the floor marker shows. From then on the lane is fixed. So you lead the aim onto a shell or the rim, and sidestep once the lane shows. The crash stuns the crab: long recovery and bonus stagger.
+- **Burrow Charge** hits as wide as its body (144px), and everything it pushes. It has a long wind-up, and its aim follows its target until the floor marker shows. From then on the lane is fixed. So you lead the aim onto a shell or the rim, and sidestep once the lane shows. The crash stuns the crab: long recovery and bonus stagger.
 - The rim carries urchin beds; Crusher Grab throws toward them.
 
 ### Timings
@@ -205,7 +205,7 @@ The rules are in [`BOSS_DESIGN.md`](../BOSS_DESIGN.md#modifiers). Unfed it has n
 | In short | Drops its guard and hardly pauses | Carries a rock as a shield, then throws it | Hunts from under the sand while elites attack | Leaves its shell and fights soft and fast |
 | Starts | Every time it gets up from a topple, or after 40s without one | After 12s, then 30s after the last one | Once, at 50% health | Once: at the first topple below 60% health, or by itself at 45% |
 | Lasts | 14s | 12s, or until the rock breaks | 15s, or until it crashes or both elites are dead | 20s, or for good if its shell breaks |
-| Health, Normal / Hard / Nightmare | ×1.04 | ×1 | ×0.85 / 0.94 / 0.78 | ×0.92 / 0.94 / 1 |
+| Health, Normal / Hard / Nightmare | ×1.04 | ×1 | ×0.85 / 0.94 / 0.78 | ×0.9 / 0.94 / 1 |
 | Lancer | Hit it from any side | Go around: the rock only covers the front | Kill the elites; bait it into a rock or the rim | Chase it, or break the shell |
 | Bastion | More attacks to parry, and no guard to open | Break the rock: the guard falls with it | Parry the elites; bait it into a rock or the rim | Hold the shell and parry it when it comes |
 

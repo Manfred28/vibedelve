@@ -114,7 +114,7 @@ export interface MountedOrganState {
   actionTicks: number;          // Recharge of the weapon's button action (spike thrust, maw clamp), or what is left of a storm
   /**
    * 0..100, what the organ has built up: thrust or slam wind-up, Voltaic power (up to 200 with a second
-   * charge), Gauntlet Pressure, open Fin cuts, or chewing speed.
+   * charge), Gauntlet Pressure, open Fin cuts, chewing speed, or the loads of a Chitin Plate.
    */
   charge?: number;
   /** Until built-up Pressure or cuts are lost. */
@@ -539,8 +539,9 @@ export interface BossStringSpec {
 
 /** What a tier changes. Tiers stack, so Nightmare also gets every Hard change. */
 export interface BossTierPatch
-  extends Partial<Omit<BossSpec, "id" | "moves" | "guard" | "tiers" | "modifiers" | "hearing" | "rope">> {
+  extends Partial<Omit<BossSpec, "id" | "moves" | "guard" | "tiers" | "modifiers" | "hearing" | "rope" | "prowl">> {
   /** Merged with what the boss has, like the guard. */
+  prowl?: Partial<BossProwlSpec>;
   hearing?: Partial<BossHearingSpec>;
   rope?: Partial<Omit<BossRopeSpec, "ring">> & { ring?: Partial<BossRopeSpec["ring"]> };
   /** `null` takes the guard away. */
@@ -1077,6 +1078,25 @@ export interface HunterTrail {
   power: number;
 }
 
+/** Thorns that a thrown riposte left in a boss, from Form III of the Thorn Buckler on. One set per hunter. */
+export interface StuckThorns {
+  ownerId: number;
+  targetId: number;
+  /** The boss part they sit in, or null for its body. */
+  partId: string | null;
+  localX: number;
+  localY: number;
+  ropeIndex?: number;
+  worldX: number;
+  worldY: number;
+  /** Which way they point, in the target's own frame. */
+  angle: number;
+  ticks: number;
+  /** What tearing them out deals. */
+  damage: number;
+  count: number;
+}
+
 export interface BossRuntimeState {
   creatureId: number;
   bossId: BossId;
@@ -1316,7 +1336,8 @@ export interface TetherConstraint {
 export type ProjectileKind =
   | "ACID_GLOB"
   | "BOSS_BOLT"
-  | "GRAPPLE_HOOK";
+  | "GRAPPLE_HOOK"
+  | "THORN";
 
 export interface ProjectileEntity {
   id: number;
@@ -1450,6 +1471,7 @@ export interface SimSnapshot {
   boss: BossRuntimeState | null;
   implants: BlisterImplant[];
   trails: HunterTrail[];
+  thorns: StuckThorns[];
   /** Set until the den closes behind the hunters. */
   approach: ApproachView | null;
   winnerId: string | null;
@@ -1463,6 +1485,8 @@ export interface SimSnapshot {
 export type GameMode = "TRAINING_ARENA" | "BOSS_HUNT";
 
 export interface PhysicsStepOptions {
+  /** A boss in the middle of a charge: it meets bodies, and passes through whatever hunters carry. */
+  chargingBossId?: number;
   dragEnabled?: boolean;
   arenaContainmentEnabled?: boolean;
   testDriveContainmentRadius?: number;

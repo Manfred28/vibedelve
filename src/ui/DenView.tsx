@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { drawBodyCall } from "./body/bodyDraw.ts";
 import { soundEngine } from "../audio/soundEngine.ts";
 import { ECONOMY_CONFIG, ORGAN_SPECS, SIM_CONFIG } from "../config.ts";
 import { drawCreature, getEffectiveWorldScale, renderArenaSnapshot, type CameraState } from "../render/canvasRenderer.ts";
@@ -308,6 +309,7 @@ export const DenView: React.FC<DenViewProps> = (props) => {
             getKey: view.getKey,
           });
         }
+        if (!bodyView.isLessonDue()) drawBodyCall(ctx, bodyView, gate ? null : view.getKey("BODY"), ...toScreen(me.x, me.y), look.time);
         drawDenWords({
           ctx,
           width,
@@ -323,7 +325,6 @@ export const DenView: React.FC<DenViewProps> = (props) => {
           isInspecting,
           hasMoved: hasMovedRef.current,
           isFriendHere: friendGate !== null && friendGate === openGate?.id,
-          bodyKey: bodyView.isFresh && bodyView.hasNews() ? view.getKey("BODY") : null,
           dashKey: view.getHint("DASH"),
           inspectKey: view.getHint("INSPECT"),
           strikeKey: view.getKey("LMB"),
@@ -375,7 +376,6 @@ interface WordsScene {
   isInspecting: boolean;
   hasMoved: boolean;
   isFriendHere: boolean;
-  bodyKey: string | null;
   dashKey: string | null;
   inspectKey: string | null;
   strikeKey: string;
@@ -392,7 +392,6 @@ function drawDenWords(scene: WordsScene): void {
     say(ctx, scene.moveKeys, ...toScreen(me.x, me.y + 92), { size: 19 });
     return;
   }
-  if (scene.bodyKey) say(ctx, scene.bodyKey, ...toScreen(me.x, me.y - 84 - Math.abs(Math.sin(look.time * 3)) * 6), { size: 19 });
   if (gate) return drawGateWords(scene, gate);
   if (look.wallLeft > 0 && me.y > 150) {
     say(ctx, `${scene.strikeKey}: break through`, ...toScreen(0, me.y < 372 ? 440 : 300), { size: 24, weight: 700 });

@@ -120,8 +120,8 @@ export class BodyView {
   healed: Mark | null = null;
   motes: Mote[] = [];
   melted: string[] = [];
-  /** Something new waits to be looked at. */
-  isFresh = false;
+  /** Not looked at since the last kill, or since the game was opened. */
+  isFresh = true;
   /** The first growth: what is left of it. Until it is empty, only the thing it is about can be used. */
   lesson: LessonStep[] = [];
   /** The first growth is done, and the view waits to be closed for the first time. */
@@ -217,6 +217,17 @@ export class BodyView {
   hasInsideNews(): boolean {
     const { saved } = this;
     return countUnspentSkills(saved) > 0 || CLASS_STATS[saved.body].some((stat) => canBuyLevel(saved, stat));
+  }
+
+  /**
+   * What the den and a carcass say beside the hunter, or null. A skill asks until it is chosen. The rest is quiet
+   * once the body was opened, since Essence may be saved for a meal: then only the light goes on.
+   */
+  getCall(): string | null {
+    if (countUnspentSkills(this.saved) > 0) return "a skill to choose";
+    if (!this.isFresh) return null;
+    if (this.hasInsideNews()) return "Essence to spend";
+    return this.hasNews() ? "an organ to build" : null;
   }
 
   hasNews(): boolean {

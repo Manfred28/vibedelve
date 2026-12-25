@@ -21,10 +21,10 @@ Every scan checks whether these moved. "Signal" is what to look at.
 
 | Danger | Signal | Today | Our answer |
 |---|---|---|---|
-| **Nothing new after Normal** | Empty cells in the cadence map | **Half open.** Every organ can be had by the end of Normal. Hard and Nightmare each bring a new thing to do with every Lancer organ; Bastion's own mostly get numbers | `bastion-steps` |
+| **Nothing new after Normal** | Empty cells in the cadence map | **Half open.** Every organ can be had by the end of Normal. Hard and Nightmare each bring a new thing to do with every Lancer organ and both guards; Bastion's weapons mostly get numbers | `bastion-steps` |
 | **The tenth kill is the first again** | What differs between two hunts of the same boss | **Mostly closed.** Three casts and elites on the way, and feeding a boss brings out one of its two to four forms. Not on Nightmare | `third-modifiers` |
 | **No end goal** | What a player who beat everything still wants | **Open.** Endgame was left out on purpose in V2 | `end-goal`. Not urgent |
-| **Upgrades nobody notices** | Can you tell two creatures apart by looks? Does the next fight feel different? | **Half open.** Each step of a Lancer's organs changes how you play, not yet confirmed by a player. Four organs change their outline, the other eleven only their size | `organ-art`, `bastion-steps` |
+| **Upgrades nobody notices** | Can you tell two creatures apart by looks? Does the next fight feel different? | **Half open.** Each step of a Lancer's organs and of the two guards changes how you play, not yet confirmed by a player. Six organs change their outline, the other nine only their size | `organ-art`, `bastion-steps` |
 | **The way is something to swim past** | Reasons to fight an ordinary escort | **Half open.** Every way ends with a guardian you must beat, and it heals and pays. Ordinary escorts still pay next to nothing | `escort-reward`, `escort-depth`, `longer-lairs` |
 | **One class is less fun** | The designer's words; time and wins per class | **Open.** Bastion "feels not great to play". Its weapons were redone since, and nobody has said if that helped | `bastion-feel` |
 | **Standing still wins** | Parked Bastion in `sim:balance` | **Held** on Hard and Nightmare. Allowed on Normal on purpose, for a bot with perfect parries | Weak points in the boss files |

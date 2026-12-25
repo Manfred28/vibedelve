@@ -23,6 +23,9 @@ const STEP_SIZES: Partial<Record<OrganId, Record<OrganStep, StepSize>>> = {
   PINCER_GAUNTLET: { FORM_1: FORM_1_SIZE, GROWN: { ring: 1.45, outPx: 3 }, FORM_2: { ring: 1.9, outPx: 6 }, FORM_3: { ring: 2, outPx: 2 } },
   VOLATILE_BLISTER: { FORM_1: FORM_1_SIZE, GROWN: { ring: 1.32, outPx: 5 }, FORM_2: { ring: 2, outPx: 9 }, FORM_3: { ring: 1.95, outPx: 17 } },
   JET_FLAGELLA: { FORM_1: FORM_1_SIZE, GROWN: { ring: 1.45, outPx: 5 }, FORM_2: { ring: 1.8, outPx: 10 }, FORM_3: { ring: 2, outPx: 10 } },
+  // The shield itself is the same, larger one; what grows behind and around it is new
+  CHITIN_PLATE: { FORM_1: { ...FORM_1_SIZE, zoom: 1 }, GROWN: { ring: 1, outPx: 4, zoom: 1.25 }, FORM_2: { ring: 1, outPx: 6, zoom: 1.35 }, FORM_3: { ring: 1, outPx: 8, zoom: 1.45 } },
+  THORN_BUCKLER: { FORM_1: { ...FORM_1_SIZE, zoom: 1 }, GROWN: { ring: 1, outPx: 4, zoom: 1.25 }, FORM_2: { ring: 1, outPx: 6, zoom: 1.35 }, FORM_3: { ring: 1, outPx: 8, zoom: 1.45 } },
 };
 const PLAIN_SIZES: Record<OrganStep, StepSize> = {
   FORM_1: { ring: 1, outPx: 0, zoom: 1 },
@@ -321,6 +324,60 @@ function drawTwinCrushers(ctx: CanvasRenderingContext2D, organ: MountedOrganStat
   ctx.fill();
   ctx.stroke();
   drawPressure(ctx, pressure, (i) => [-6, (i - (SIM_CONFIG.jabMaxPressure - 1) / 2) * 6], 2.3);
+}
+
+// --- Chitin Plate ---
+
+/** What the plate grows behind its shield: from Form II on wings that sweep back, in Form III three horns that light up with its loads. */
+export function drawPlateForm(ctx: CanvasRenderingContext2D, organ: MountedOrganState, step: OrganStep, r: number): void {
+  if (step !== "FORM_2" && step !== "FORM_3") return;
+  const isFlashing = organ.flashTicks > 0;
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.fillStyle = isFlashing ? "#e2e8f0" : "#334155";
+  for (const side of [-1, 1]) {
+    polygon(ctx, [[2, side * (r + 1)], [-3, side * (r + 13)], [-19, side * (r + 17)], [-10, side * (r + 7)], [-15, side * (r - 1)]]);
+    ctx.fill();
+    ctx.stroke();
+  }
+  if (step !== "FORM_3") return;
+  const loads = Math.round(((organ.charge ?? 0) / 100) * SIM_CONFIG.ramMaxLoads);
+  [0, -0.62, 0.62].forEach((angle, i) => {
+    ctx.save();
+    ctx.translate(-11, 0);
+    ctx.rotate(angle);
+    ctx.fillStyle = i < loads ? "#ffffff" : "#64748b";
+    ctx.strokeStyle = i < loads ? "#67e8f9" : "#cbd5e1";
+    ctx.lineWidth = i < loads ? 2.6 : 1.8;
+    polygon(ctx, [[r + 9, -5.5], [r + 27, 0], [r + 9, 5.5]]);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+// --- Thorn Buckler ---
+
+/** Long barbs from Form II on, which leave with a throw and grow back. In Form III they are hooked. */
+export function drawBucklerForm(ctx: CanvasRenderingContext2D, organ: MountedOrganState, step: OrganStep, r: number): void {
+  const grown = 1 - Math.min(1, organ.actionTicks / SIM_CONFIG.thornRegrowTicks);
+  const isHooked = step === "FORM_3";
+  ctx.fillStyle = organ.flashTicks > 0 ? "#ffffff" : "#e9d5ff";
+  ctx.strokeStyle = "#581c87";
+  ctx.lineWidth = 1.2;
+  const angles = isHooked ? [-1.5, -1, -0.5, 0, 0.5, 1, 1.5] : [-1.05, -0.52, 0, 0.52, 1.05];
+  for (const angle of angles) {
+    // The three in front are the ones that fly
+    const length = 5 + (isHooked ? 19 : 16) * (Math.abs(angle) < 0.6 ? grown : 0.6);
+    ctx.save();
+    ctx.rotate(angle);
+    if (isHooked) polygon(ctx, [[r - 2, -4.5], [r + length * 0.6, -3], [r + length, 0], [r + length * 0.55, 1.5], [r + length * 0.45, 7], [r + length * 0.3, 3], [r - 2, 4.5]]);
+    else polygon(ctx, [[r - 2, -4.2], [r + length, 0], [r - 2, 4.2]]);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 // --- Volatile Blister ---

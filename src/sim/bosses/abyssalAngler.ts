@@ -120,7 +120,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
   pylonCrash: { stunTicks: 118, stagger: 34, sinkTicks: 960, label: "TEETH STUCK!" },
   staggeredDamageMult: 1.85, // It lies open often enough without a topple
   maxStagger: 280,
-  idlePauseTicks: 32,
+  idlePauseTicks: 40,
   phase2HpFrac: 0.55,
   phase2Opening: { stringId: DARK_STRING.id, label: "LIGHTS OUT" },
   finale: { atHpFrac: 0.3, stringId: LAST_HUNT_STRING.id, label: "IT IS STARVING", holdsPerAttackFrac: 0.07 },
@@ -169,7 +169,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       hardTellTicks: 42,      // 700ms
       nightmareTellTicks: 36, // 600ms
       activeTicks: 26,
-      recoveryTicks: 100,
+      recoveryTicks: 94,
       shape: "LINE",
       markerTicks: LUNGE_MARKER_TICKS,
       radius: 470,
@@ -434,7 +434,7 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
       name: "Slack Jaw",
       partId: "angler_harpoon_tendril",
       hint: "It cannot shut its mouth and sucks you in. Hit the throat, and leave before it swallows.",
-      hpMult: { NORMAL: 1.2, HARD: 1.3, NIGHTMARE: 1.3 },
+      hpMult: { NORMAL: 1.18, HARD: 1.3, NIGHTMARE: 1.3 },
       starts: { onToppleBelowHpFrac: 1, afterTicks: 720, againAfterTicks: 1500 },
       form: {
         ticks: 900,
@@ -442,6 +442,8 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
         endLabel: "ITS JAW SNAPS BACK",
         changes: {
           shutter: { isJammed: true },
+          prowl: { recoveryMult: 1 }, // Jaws that cannot shut do not rest
+          idlePauseTicks: 54, // It circles for longer
           inhales: { accel: 420, radiusPx: 420, arcRad: 110 * DEG },
           stringShare: 1,
           strings: HUNGRY_STRINGS,
@@ -456,8 +458,9 @@ export const ABYSSAL_ANGLER_SPEC: BossSpec = {
     // "The water is live"
     HARD: {
       prowl: HARD_PROWL,
+      idlePauseTicks: 32,
       moveChanges: {
-        angler_maw_lunge: { trail: WIRE },
+        angler_maw_lunge: { trail: WIRE, recoveryTicks: 100 },
         angler_ambush: { trail: WIRE },
         angler_gulp: { cooldownTicks: 300, feedsBossFrac: 0.25 }, // Baiting it over and over must not be the whole fight
       },

@@ -1,6 +1,6 @@
 # Organ upgrades: directions
 
-**Status: built, twice.** The second round (next section) replaced what the steps of all ten Lancer organs do; what older sections say about those effects is history. Direction A, with an upgrade on Normal added by the designer. All fifteen organs run on the steps; four have outlines of their own, the other eleven only grow (`organ-art` in the backlog). "As built" below lists where the game differs from "Agreed"; the comparison after it is history. Outlines of the four example organs are in [`upgrade-silhouettes.html`](upgrade-silhouettes.html), drawn before the Normal step was added.
+**Status: built, twice.** The second round (next section) replaced what the steps of all ten Lancer organs do; what older sections say about those effects is history. Direction A, with an upgrade on Normal added by the designer. All fifteen organs run on the steps; six have outlines of their own (the two guards from Form II on), the other nine only grow (`organ-art` in the backlog). "As built" below lists where the game differs from "Agreed"; the comparison after it is history. Outlines of the four example organs are in [`upgrade-silhouettes.html`](upgrade-silhouettes.html), drawn before the Normal step was added.
 
 "Feeding" means only what it means in [`PROGRESSION_DESIGN.md`](PROGRESSION_DESIGN.md): giving a boss Essence so that it grows into its next tier.
 

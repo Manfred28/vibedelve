@@ -50,6 +50,9 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-25 | Lairs, again | "slightly extend each lair's pre-boss part". The Angler's chase "slightly longer", then "an actual dungeon part with some enemies before the boss" |
 | 2026-12-25 | What hurts | Obstacles "need to make it visually clear that they deal dmg" |
 | 2026-12-25 | Blessings | Fine if there are enough exciting ones. Seeing all of them soon, or rerolling by a restart, is no problem. Waits until organs and minibosses are done |
+| 2026-12-25 | Thorn Buckler, parrying from one spot | "leave the buckler alone for now, I will test it at some point. Maybe it makes sense to have a weapon that makes this playstyle viable" |
+| 2026-12-25 | Charges and weapon size | "why does the weapon size affect this at all?" Charging bosses pass through weapons and hit the body |
+| 2026-12-25 | Essence and skills | "SOMETHING should drawn attention when essences can be upgraded / skills can be assigned", "even without pressing tab" |
 
 ## Decided while you were away
 
@@ -66,6 +69,13 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 | 2026-12-25 | Boss health | On Hard and Nightmare 9 to 48% more for the last four bosses, none for the crab. On Normal only the Angler, 17% | Weaker organs | "the later the more". A Lancer still wins sooner than before |
 | 2026-12-25 | Cantor, Nightmare | Open ears pay 2.5x, not 1.72x, and stay open a little longer | Letting noise win | Being quiet is what this boss is about |
 | 2026-12-25 | Standing still on Nightmare | A Bastion with perfect parries may win 40% of the time, not 20% | Weaker Blister and Bumper | No single organ is to blame, and hardly anyone parries like that |
+| 2026-12-25 | Ways on Nightmare | The Scuttler's claw warns for 34 ticks instead of 30 | Fewer escorts attacking at once | It removed the cliff by itself |
+| 2026-12-25 | Chitin Plate, Form II | A step forward keeps the guard up but is not invulnerable | Both at once | Then it would be the only step anyone takes |
+| 2026-12-25 | Chitin Plate, Form III | Only parries load the ram, and it is weak: 2.5% of the stagger bar per load | Every blocked hit loads it, 4% | Standing still won a third of the Nightmare Angler fights |
+| 2026-12-25 | Thorn Buckler, Form II | Guard and strike throws the riposte | A strike with nothing in reach throws it | You would throw by accident just before getting there |
+| 2026-12-25 | Thorn Buckler, Form III | Thorns are only torn out on the same part | Anywhere on the boss | Where you throw should matter |
+| 2026-12-25 | Angler on Normal, after charges pass through weapons | 10% more health and a longer pause between attacks | Paying less for a parried lunge | That hardly helped, and its fights were shorter than your 60s |
+| 2026-12-25 | Essence and skills call from the main screen | Light circles you as long as something can be spent. The words go once you looked, but stay for a skill | Words until everything is spent | Essence may be saved for a meal |
 | 2026-12-24 | Feeding, two forms on one part | The other form comes after you win with this one | By turns with every kill | With every kill, someone who alternates parts would never see half the forms |
 | 2026-12-24 | Ink Cloak | Costs Throat Reed and Clapper Bone | Throat Reed alone | Nothing used Clapper Bone, so feeding the Cantor's tail would have paid for nothing |
 | 2026-12-24 | Feeding, bad first pick | No warning that a boss is a hard one to start a tier with | A hint at the gate | You lose nothing: the food comes back, and another boss can be fed |
@@ -87,7 +97,7 @@ Choices an agent made alone. They are not the designer's taste. A row goes when 
 | 2026-12-24 | Crab's spines | Out after 6% of its health through the rear, for 7s. A strike by hand costs 8% health; shots, hooks and blasts are free | Hurting everyone who hits them | You touch them only with your body, and Lancer keeps a second answer |
 | 2026-12-24 | Shorter Hard and Nightmare | Less health on most, but Bastion's parries pay more on the Hard Siphon and above Normal on the Cantor | Only less health | Bastion took up to twice as long as Lancer there |
 | 2026-12-24 | Cast Off | Lasts 20s instead of 12, with more charges | Harder hits everywhere | With a soft rear again, standing still won a third of the Nightmare fights |
-| 2026-12-23 | The other eleven organs | Old Rank 2 became Form II, Rank 3 Form III. Grown is mostly 15% more damage, or a little more reach or guard | New effects | They get their own when they get outlines |
+| 2026-12-23 | The other eleven organs (the two guards have their own since 2026-12-25) | Old Rank 2 became Form II, Rank 3 Form III. Grown is mostly 15% more damage, or a little more reach or guard | New effects | They get their own when they get outlines |
 | 2026-12-23 | Apex traits | Hunger went to the Maw, Hush to the Cloak, Coil to the Grapple, all at Form III. Breaker and Pressurized are gone | Keeping them for every organ of a boss | They fit those three organs |
 | 2026-12-23 | Old saves | The form pays for building and levels. Grown counts as paid by Rank 2, the rare of Form III by Rank 3. The rest comes back | Paying back everything and keeping the form | Nothing is lost and nothing is paid twice |
 | 2026-12-23 | Body view | Long texts have a dark plate behind them | Text on the organ | Large organs made it unreadable |
@@ -137,7 +147,7 @@ Exceptions of a single boss are under "Deviations" in its file. Here are those t
 | Nothing is locked on the way | The gate behind a guardian | "Minibosses dont need to be optional" | People feel held up |
 | Nothing heals before the fight | Beating a guardian heals 25% | It costs health to fight, and it is not optional | People arrive with full health anyway |
 
-**Changed:** "Ranks change use, not only size" is now "a form changes use". Grown, the small step on Normal, may be only numbers (`ABILITY_DESIGN.md` rule 7, `WEAPON_DESIGN.md` rule 8, `AGENTS.md` section 3). Known exceptions: Piercing Lunge, Chitin Plate and Thorn Buckler only get larger numbers at every step.
+**Changed:** "Ranks change use, not only size" is now "a form changes use". Grown, the small step on Normal, may be only numbers (`ABILITY_DESIGN.md` rule 7, `WEAPON_DESIGN.md` rule 8, `AGENTS.md` section 3). No known exceptions among the Lancer's organs and the guards since both were redone.
 
 ## Rules that do not bend
 

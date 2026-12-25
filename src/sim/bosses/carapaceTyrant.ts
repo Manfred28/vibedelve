@@ -282,7 +282,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       recoveryTicks: 58,      // 967ms normal recovery (extends to 132 ticks / 2.2s on rock/rim crash!)
       shape: "LINE",
       radius: 440,
-      width: 112,             // Exact ±56px hitbox matching drawn dirt lane
+      width: 144,             // As wide as its body, so that a shoulder never shoves without hurting
       damageFrac: 0.35,        // A heavy wind-up costs at least this much
       knockbackSpeed: 390,
       staggerOnPerfectParry: 46,
@@ -538,7 +538,7 @@ export const CARAPACE_TYRANT_SPEC: BossSpec = {
       name: "Cast Off",
       partId: "carapace_crusher_claw",
       hint: "It leaves its shell and turns soft and fast. Break the shell, and it stays that way.",
-      hpMult: { NORMAL: 0.92, HARD: 0.94, NIGHTMARE: 1 },
+      hpMult: { NORMAL: 0.9, HARD: 0.94, NIGHTMARE: 1 },
       starts: { onToppleBelowHpFrac: 0.6, atHpFrac: 0.45 },
       form: {
         ticks: 1200,

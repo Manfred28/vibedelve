@@ -252,6 +252,22 @@ function drawThreads(ctx: CanvasRenderingContext2D, view: BodyView, body: CoreBo
   ctx.restore();
 }
 
+/** The same light around the hunter out in the water, and the key that opens the body. Without a key, only the light. */
+export function drawBodyCall(ctx: CanvasRenderingContext2D, view: BodyView, key: string | null, x: number, y: number, time: number): void {
+  if (view.hasInsideNews()) {
+    for (let i = 0; i < 7; i++) {
+      const angle = time * (0.9 + (i % 3) * 0.2) + i * 2.4;
+      const d = 50 + (i % 3) * 10;
+      ctx.save();
+      ctx.globalAlpha *= 0.7 + Math.sin(time * 3 + i) * 0.25;
+      drawGlow(ctx, x + Math.cos(angle) * d, y + Math.sin(angle) * d, 13);
+      ctx.restore();
+    }
+  }
+  const call = view.getCall();
+  if (key && call) say(ctx, `${key}: ${call}`, x, y - 90 - Math.abs(Math.sin(time * 3)) * 6, { size: 24, weight: 700 });
+}
+
 /** Light in the body stirs when something inside waits for a decision. */
 function drawStirringLight(ctx: CanvasRenderingContext2D, view: BodyView, isFocused: boolean): void {
   const { width, height, unit: u, time } = view;

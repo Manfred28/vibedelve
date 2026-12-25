@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { drawBodyCall } from "./body/bodyDraw.ts";
 import { soundEngine } from "../audio/soundEngine.ts";
 import { SIM_CONFIG } from "../config.ts";
 import { GuestSelfPredictor, type HostGuestInputQueue } from "../net/guestPredictor.ts";
@@ -370,7 +371,8 @@ export const ArenaView: React.FC<ArenaViewProps> = (props) => {
         readout.draw(ctx, snap, { width, height, camera, localId, isInspecting, getHint: view.getHint, getKey: view.getKey });
         const scale = getEffectiveWorldScale(width, height, snap.arenaRadius, false, camera);
         const toScreen = (x: number, y: number): [number, number] => [width / 2 + (x - camera.x) * scale, height / 2 + (y - camera.y) * scale];
-        if (carcass) drawCarcassWords(ctx, carcass, bodyView.isFresh && bodyView.hasNews() && !bodyView.isLessonDue() ? view.getKey("BODY") : null, me, toScreen);
+        if (carcass) drawCarcassWords(ctx, carcass, toScreen);
+        if (carcass && !bodyView.isLessonDue()) drawBodyCall(ctx, bodyView, view.getKey("BODY"), ...toScreen(me.x, me.y), (now - start) / 1000);
         if (carcass && !isLearned("CARCASS")) drawCarcassLesson(ctx, carcass, view.getKey("LMB"), toScreen, width, height);
         if (!carcass) drawWayWords(ctx, snap, me, (now - start) / 1000, width, height, toScreen);
       }
@@ -393,11 +395,10 @@ export const ArenaView: React.FC<ArenaViewProps> = (props) => {
 
 type ToScreen = (x: number, y: number) => [number, number];
 
-function drawCarcassWords(ctx: CanvasRenderingContext2D, carcass: Carcass, bodyKey: string | null, me: CreatureEntity, toScreen: ToScreen): void {
+function drawCarcassWords(ctx: CanvasRenderingContext2D, carcass: Carcass, toScreen: ToScreen): void {
   const { place } = carcass;
   if (!carcass.hasBeenStruck && isLearned("CARCASS")) say(ctx, "Strike", ...toScreen(place.x, place.y - 190), { size: 20 });
   else if (carcass.isOpen) say(ctx, "Home", ...toScreen(place.exit.x * 0.8, place.exit.y * 0.8), { size: 20 });
-  if (bodyKey) say(ctx, bodyKey, ...toScreen(me.x, me.y - 90), { size: 19 });
 }
 
 /** The first carcass says what to do until it is empty. It stays in sight when the carcass does not. */

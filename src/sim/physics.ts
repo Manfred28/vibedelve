@@ -9,7 +9,7 @@ import { findNearestOnLine } from "./ropeLine.ts";
 import type { Whirlpool } from "./maps.ts";
 import { getWaterDepth, pullIntoWater } from "./levels/geometry.ts";
 import type { Capsule, PlannedCarry } from "./levels/types.ts";
-import { getGuardParams } from "./guard.ts";
+import { canStepWithGuard, getGuardParams } from "./guard.ts";
 import { findOrganNode, getStepIndex, hasStep, isInFrenzy } from "./organSteps.ts";
 import { SKILL_CONFIG } from "./skills.ts";
 import { createSkillState, isAnchored } from "./skillEffects.ts";
@@ -576,6 +576,7 @@ export function triggerCreatureDash(
   if (body.dashCharges <= 0 && !free) return false;
 
   const params = computeEffectiveDashParams(body);
+  const takesGuard = canStepWithGuard(body, getDashDirection(body, input));
   if (body.dashActiveTicks > 0) {
     // Form II of the Jet: the second dash goes on where the first one is
     if (body.dashParts !== 1 || !hasStep(findOrganNode(body, "JET_FLAGELLA"), "FORM_2")) return false;
@@ -592,7 +593,7 @@ export function triggerCreatureDash(
   body.dashMaxCharges = params.maxCharges;
   body.dashMaxRechargeTicks = params.cooldownTicks;
   if (body.dashRechargeTicks <= 0) body.dashRechargeTicks = params.cooldownTicks;
-  body.iframeTicks = Math.max(body.iframeTicks, params.iframeTicks);
+  body.iframeTicks = takesGuard ? 0 : Math.max(body.iframeTicks, params.iframeTicks);
   body.dashStrikeTicks = CORE_BODY_PLANS[body.coreBodyPlan].dashStrikeWindowTicks;
   body.lungeChargeTicks = 0;
   return true;
@@ -1513,6 +1514,8 @@ export function stepPhysicsSubsteps(params: {
           const collidersA = collectColliders(a);
           const collidersB = collectColliders(b);
           const involvesBoss = Boolean(a.isBoss || b.isBoss);
+          const chargingId = options?.chargingBossId;
+          const isCharge = chargingId !== undefined && (a.id === chargingId || b.id === chargingId);
 
           for (let ci = 0; ci < collidersA.length; ci++) {
             const ca = collidersA[ci];
@@ -1523,16 +1526,18 @@ export function stepPhysicsSubsteps(params: {
               const minDist = ca.radius + cb.radius;
               const distSq = dx * dx + dy * dy;
               if (distSq >= minDist * minDist) continue;
+              // Weapons held out in front would keep the hunter out of a charge's reach. They still touch, and so can still hurt
+              const isPassedThrough = isCharge && ((a.isPlayer && ca.part.kind === "ORGAN") || (b.isPlayer && cb.part.kind === "ORGAN"));
 
               const dist = Math.sqrt(distSq);
               const nx = dist > 1e-5 ? dx / dist : 1;
               const ny = dist > 1e-5 ? dy / dist : 0;
               const pen = minDist - dist;
-              if (pen > maxPenetration) maxPenetration = pen;
+              if (!isPassedThrough && pen > maxPenetration) maxPenetration = pen;
 
               // Gentle positional separation
               const invMassSum = a.invMass + b.invMass;
-              if (invMassSum > 0 && pen > SIM_CONFIG.positionSlop) {
+              if (!isPassedThrough && invMassSum > 0 && pen > SIM_CONFIG.positionSlop) {
                 const corr =
                   ((pen - SIM_CONFIG.positionSlop) * SIM_CONFIG.positionCorrectionPercent) /
                   invMassSum;
@@ -1575,7 +1580,7 @@ export function stepPhysicsSubsteps(params: {
                 (a.immovable ? 0 : rAxN * rAxN * a.invInertia) +
                 (b.immovable ? 0 : rBxN * rBxN * b.invInertia);
 
-              const jMag = denom > 1e-6 ? (-(1 + e) * velAlongNormal) / denom : 0;
+              const jMag = !isPassedThrough && denom > 1e-6 ? (-(1 + e) * velAlongNormal) / denom : 0;
               if (jMag > 0) {
                 const ix = nx * jMag;
                 const iy = ny * jMag;
@@ -1698,4 +1703,9 @@ export function advanceProjectilePositions(
     p.x += p.vx * dt;
     p.y += p.vy * dt;
   }
+}
+
+/** How far a body, tail included and organs left out, sticks out from its middle in a direction. */
+export function getBodyReach(body: CreatureEntity, dirX: number, dirY: number): number {
+  return Math.max(...collectColliders(body).filter((c) => c.part.kind === "CORE").map((c) => (c.wx - body.x) * dirX + (c.wy - body.y) * dirY + c.radius));
 }

@@ -2,7 +2,7 @@
 import { SIM_CONFIG } from "../config.ts";
 import { getBlisterSize } from "../sim/abilityEffects.ts";
 import { findOrganNode, getFinMaxCuts, hasStep, isInFrenzy } from "../sim/organSteps.ts";
-import type { BlisterImplant, BossRuntimeState, CreatureEntity, HunterTrail, InkDecoy, MountedOrganState, OrganStep, SimSnapshot } from "../sim/types.ts";
+import type { BlisterImplant, StuckThorns, BossRuntimeState, CreatureEntity, HunterTrail, InkDecoy, MountedOrganState, OrganStep, SimSnapshot } from "../sim/types.ts";
 import { drawPlantedSac } from "./organForms.ts";
 import { drawCracks } from "./telegraphs.ts";
 
@@ -84,6 +84,38 @@ function line(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number,
   ctx.moveTo(x0, y0);
   ctx.lineTo(x1, y1);
   ctx.stroke();
+}
+
+/** One thorn, its tip at the origin's right. */
+export function drawThorn(ctx: CanvasRenderingContext2D, length: number): void {
+  ctx.fillStyle = "#e9d5ff";
+  ctx.strokeStyle = "#581c87";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(length * 0.6, 0);
+  ctx.lineTo(-length * 0.4, -4.2);
+  ctx.lineTo(-length * 0.25, 0);
+  ctx.lineTo(-length * 0.4, 4.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+/** Thorns in a boss. They shake when they are about to fall out. */
+export function drawStuckThorns(ctx: CanvasRenderingContext2D, thorns: StuckThorns, carrierAngle: number, timeSec: number): void {
+  const isLoose = thorns.ticks < 90;
+  ctx.save();
+  ctx.translate(thorns.worldX, thorns.worldY);
+  ctx.rotate(carrierAngle + thorns.angle + (isLoose ? Math.sin(timeSec * 40) * 0.08 : 0));
+  for (let i = 0; i < thorns.count; i++) {
+    const side = i - (thorns.count - 1) / 2;
+    ctx.save();
+    ctx.translate(-10, side * 9);
+    ctx.rotate(-side * 0.3);
+    drawThorn(ctx, 26);
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 /** A planted blister. Its size says how much the burst will do, and it beats faster as the fuse runs out. */
