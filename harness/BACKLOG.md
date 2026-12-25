@@ -23,21 +23,21 @@ Nothing here is agreed. **Passed over** counts the scans that looked at an item 
 | `loss-teaches` | A loss teaches nothing: it pays a little Essence and puts you back at the gate. The game does not record what beat you. Idea: the sleeping boss behind the gate performs that attack, and you can answer it there without risk | Fix | Someone new plays | 1 |
 | `two-endings` | From Hard on, a known phrase ends in one of two ways, by where the hunter stands. Never by chance | Wild | Known phrases feel like routine | 0 |
 | `wager` | On a boss you have beaten, choose before the fight what makes it harder: strike it awake at its gate, once per wager. Winning leaves a mark on your creature. A goal you pick yourself, also after Nightmare. Would answer `end-goal` | Wild | Proposed 2026-12-24 | 1 |
-| `trespasser` | From Hard on, a boss you have already beaten breaks into another boss's den for one attack, shown early, and leaves. It hits everything in its way: the crab's charge can topple the Angler if you stand right. The only place where two bosses meet, and it makes use of what Normal taught. Fills the empty cell "new to do" on Hard. Risk: two questions at once | Wild | Proposed 2026-12-24 | 0 |
+| `trespasser` | From Hard on, a boss you have already beaten breaks into another boss's den for one attack, shown early, and leaves. It hits everything in its way: the crab's charge can topple the Angler if you stand right. The only place where two bosses meet, and it makes use of what Normal taught. Fills the empty cell "new to do" on Hard. Risk: two questions at once | Wild | Proposed 2026-12-24 | 1 |
+| `live-prey` | Drive or drag a living escort into the den and the boss eats it first: a bigger one buys a longer opening at the start of the fight. A dead one buys nothing. Then every ordinary escort is a choice: kill it, leave it or bring it. Risk: herding is fiddly, or always the best answer | Wild | Proposed 2026-12-25 | 0 |
 
 ## Smaller things
 
 | Name | What and why | Kind | Wakes when | Passed over |
 |---|---|---|---|---|
-| `bastion-wyrm-organ` | No Bastion organ comes from the Wyrm or uses its parts, on any tier: three of a Bastion's fifteen hunts give it nothing to build or grow, only materials to melt. Idea: a third guard. The two it has only get larger numbers with every step | Extend | Proposed 2026-12-24 | 0 |
+| `guard-forms` | Bastion's two guards only get larger numbers with every step, though a form should change what you can do. Chitin Plate goes from 12 to 15, 18 and 22 points of damage stopped, Thorn Buckler from 2 to 2.7 times the riposte. Give each a Form II and III of its own | Extend | Proposed 2026-12-25 | 0 |
+| `bastion-wyrm-organ` | No Bastion organ comes from the Wyrm or uses its parts, on any tier: three of a Bastion's fifteen hunts give it nothing to build or grow, only materials to melt. Idea: a third guard | Extend | With `guard-forms` | 1 |
 | `plain-grown` | Many first steps only read "hits 15% harder", and the first upgrade should hook you. Agreed as it is, so only with new evidence | Extend | With `organ-art` | 0 |
 | `silence-pays` | On the way to the Cantor, silence only keeps you safe. In the den it also opens the boss. Idea: the first hit on an enemy that lies still counts more if you were quiet before it | Extend | The Belfry was played | 0 |
 | `dash-loaded-spike` | Loading every thrust with a dash is by far the strongest way to play the Spike: a bot that does it beats the Nightmare Siphon in 42 to 50s. Older than the steps, but the chain adds to it | Fix | Short Nightmare fights bother someone | 0 |
 | `weak-crush` | The Gauntlet's crush without a parry is worth about one heavy jab at Form III. Stronger, it lets a parked Bastion win Nightmare | Fix | The Gauntlet is touched | 0 |
 | `crab-phase-two` | On Normal the crab's second phase only adds a wave and speed. Change moves, or drop the phase | Cut | The crab is touched | 0 |
 | `crab-breaking-shells` | Shells that break in a crash and open the guard | Extend | Solid shells were played | 0 |
-| `nightmare-trench-toll` | The way to the Nightmare crab costs a Lancer bot 70% of its health and Bastion 44% (30 runs), against 3 and 10% on Hard. Most of it is one attack: the plain Scuttler's claw, whose warning drops from 42 to 30 ticks. A loss starts you at the den with full health, so losing once is the better way in | Fix | Proposed 2026-12-24 | 0 |
-| `nightmare-belfry-toll` | The way to the Nightmare Cantor costs a Bastion bot 64% of its health, Lancer 22%. The level was made when the den still healed | Fix | With `nightmare-trench-toll`, or someone plays the Nightmare Cantor | 0 |
 | `gyre-eye-rescore` | Version 2 of the Wyrm's way was not scored again. Version 1 got 6.9 and 6.5, the goal is 8. Much of the rest hangs on `boss-meetings` | Fix | The way was played | 0 |
 | `caldera-guns` | The sweeping gun and falling blocks, the Rift's harpoon in the current, and what bosses do to the ground on Hard and Nightmare. Designed, not built | Extend | With `boss-meetings` | 0 |
 | `rate-hard-tiers` | No boss has been rated on Hard or Nightmare | Fix | The next boss review | 0 |
@@ -70,3 +70,4 @@ Only the designer wakes these.
 | 2026-12-24 | Compare with the vision | The Siphon's recoil path (first in the order of its file), `feeding` with shorter harder tiers, `healed-wrong` | The recoil path |
 | 2026-12-24 | Fresh player | `guide-spoils` (a cut), `boss-modifiers` for the Siphon, `wager` | The guide and the Siphon |
 | 2026-12-24 | Empty cells (organs by boss and class, new things by tier) | `nightmare-trench-toll`, `bastion-wyrm-organ`, `trespasser`. Asked: keep or drop `feeding` and `healed-wrong` | `feeding`. `healed-wrong` dropped |
+| 2026-12-25 | Walk the loop | `nightmare-trench-toll`, `guard-forms`, `live-prey` | The first two |

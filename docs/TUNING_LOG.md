@@ -633,3 +633,21 @@ Realistic bots in expected gear, 20 tuning seeds, 40 for the parked Bastion. The
   - Overcharge, parked Bastion: 60 of 160, where 30% are allowed. It was 66 of 160 before feeding, so that gate had passed on lucky seeds.
   - Loose Lamp, Bastion: 155s, the upper limit. It was 146s.
   - Slack Jaw, duo Bastion: the Angler stands still for 78% of the fight, the limit.
+
+## The ways on Nightmare
+
+Bots in expected gear lost most of their health on the way to the Nightmare crab, and a loss starts over at the den in full health. So losing once was the better way in.
+
+- **Scuttler's claw, wind-up on Nightmare** `30` → `34` ticks (567ms; Hard keeps `42`). It is the only number that changed. Share of health lost on the way, 40 fresh seeds per cell, Lancer / Bastion:
+
+| Way to | Before | After |
+|---|---|---|
+| Crab | 79 / 57% | 9 / 1% |
+| Siphon | 32 / 49% | 25 / 30% |
+| Cantor | 27 / 58% | 16 / 36% |
+| Wyrm | 26 / 45% | 9 / 27% |
+
+- **The Angler's way has no Scuttlers** and stays at 9 and 27% (30 seeds).
+- **It is a cliff for bots:** `32` and `33` gave about the same as `34`. They react after a fixed time, people do not, so `34` leaves some room. For a person the crab's way will cost more than 9%.
+- **Tried and dropped:** 3 instead of 4 escorts attacking at once changed nothing. Longer wind-ups for the other escorts as well did not help further.
+- `approachChecks.ts` now fails when the way to the Nightmare crab costs a class more than 40%.

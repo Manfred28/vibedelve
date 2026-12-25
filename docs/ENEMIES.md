@@ -19,7 +19,7 @@ A role is the problem an enemy poses. Good casts pair two.
 
 | Enemy | HP | Speed | Move | Tell | Recovery | Damage | Answer | Parryable |
 |---|---|---|---|---|---|---|---|---|
-| Reef Scuttler | 115 | 200 | Pincer Snap: 160px, 90° cone, started within 190px | 46/42/30 | 54 | 12% | `MOVE_OUT` | Yes |
+| Reef Scuttler | 115 | 200 | Pincer Snap: 160px, 90° cone, started within 190px | 46/42/34 | 54 | 12% | `MOVE_OUT` | Yes |
 | Brood Tick | 15 | 240 | Hop: 140 × 50 line | 40/38/28 | 50 | 4% | `MOVE_OUT` | Yes |
 | Barnacle Knot | 90 | 0 | None. Escorts within 260px take 40% less damage | — | — | — | Kill it | — |
 | Vent Spitter | 130 | 145 | Magma Lob: 94px zone, up to 620px away | 48/44/32 | 54 | 15% | `MOVE_OUT` | No |

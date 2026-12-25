@@ -349,6 +349,18 @@ function checkPlaces(): void {
       }
     }
   });
+
+  // A loss starts over at the den in full health, so an expensive way would make losing once the better way in
+  runCheck("Approach: the way to the Nightmare crab leaves a hunter most of its health", () => {
+    const draws = 6;
+    for (const body of ["LANCER", "BASTION"] as const) {
+      let lost = 0;
+      for (let index = 0; index < draws; index++) {
+        lost += runApproachTrial({ bossId: "CARAPACE_TYRANT", body, difficulty: "NIGHTMARE", key: { index, start: "ENTRY" }, seed: 300 + index }).damageFrac / draws;
+      }
+      assert(lost <= 0.4, `${body} loses ${(lost * 100).toFixed(0)}% of its health`);
+    }
+  });
 }
 
 /** An empty basin with the hunter beside the first flank, and the boss on its round already. */

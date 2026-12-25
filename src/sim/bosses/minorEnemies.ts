@@ -39,7 +39,7 @@ export const MINOR_ENEMY_SPECS: Record<MinorEnemyKind, MinorEnemySpec> = {
         cooldownTicks: 120,
         tellTicks: 42,          // 700ms (>=600ms)
         hardTellTicks: 42,
-        nightmareTellTicks: 30, // 500ms (>=450ms)
+        nightmareTellTicks: 34, // 567ms: at 30 the way to the Nightmare crab cost most of a hunter's health
         activeTicks: 8,
         recoveryTicks: 54,      // 900ms (>=800ms)
         shape: "CONE",
