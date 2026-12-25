@@ -41,6 +41,8 @@ The designer's own words, so that new work aims at a person and not at an averag
 | 2026-12-24 | Feeding | Paying to open the next tier, in any order, "is enough". It is "an essence sink" |
 | 2026-12-24 | Random modifiers | "mold the random modifiers into this instead". "unfed boss is plain. losing surprise is fine". This replaces rerolling after a loss |
 | 2026-12-24 | Feeding on Nightmare | "no feeding on nightmare I guess for now". Built as: opened by feeding, but no meals there. "Nightmare is fine" |
+| 2026-12-25 | Thorn Buckler, parrying from one spot | "leave the buckler alone for now, I will test it at some point. Maybe it makes sense to have a weapon that makes this playstyle viable" |
+| 2026-12-25 | Essence and skills | "SOMETHING should drawn attention when essences can be upgraded / skills can be assigned", "even without pressing tab" |
 
 ## Decided while you were away
 
